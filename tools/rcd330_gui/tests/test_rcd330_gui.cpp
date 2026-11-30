@@ -9,6 +9,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSlider>
+#include <QSignalSpy>
+#include <QStatusBar>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -21,6 +23,7 @@
 #include "rfb_protocol.h"
 #include "rfb_widget.h"
 #include "rotary_knob_widget.h"
+#include "vehicle_tab.h"
 #include "vip_client.h"
 
 static void appendU16BE(QByteArray &buf, quint16 v) {
@@ -457,6 +460,259 @@ private slots:
         QCOMPARE(hb->text(), QString("Handbrake: OFF"));
         QCOMPARE(lang->currentIndex(), 0);
         QVERIFY(sent.isEmpty());
+    }
+
+    void testVehicleTabAuxEcallAndSafeCodeControls() {
+        VehicleTab tab;
+        QStringList sent;
+        connect(&tab, &VehicleTab::commandRequested, &tab, [&](const QString &c) {
+            sent.append(c);
+        });
+
+        auto *auxBtn = tab.findChild<QPushButton *>("auxBtn");
+        auto *ecallBtn = tab.findChild<QPushButton *>("ecallBtn");
+        auto *safeCodeBtn = tab.findChild<QPushButton *>("safeCodeBtn");
+        QVERIFY(auxBtn != nullptr);
+        QVERIFY(ecallBtn != nullptr);
+        QVERIFY(safeCodeBtn != nullptr);
+
+        QVERIFY(auxBtn->isCheckable());
+        QVERIFY(ecallBtn->isCheckable());
+        QVERIFY(safeCodeBtn->isCheckable());
+        QVERIFY(!auxBtn->isChecked());
+        QVERIFY(!ecallBtn->isChecked());
+        QVERIFY(!safeCodeBtn->isChecked());
+
+        auxBtn->click();
+        QVERIFY(auxBtn->isChecked());
+        QCOMPARE(sent.last(), QString("AUX 1"));
+        auxBtn->click();
+        QVERIFY(!auxBtn->isChecked());
+        QCOMPARE(sent.last(), QString("AUX 0"));
+
+        ecallBtn->click();
+        QVERIFY(ecallBtn->isChecked());
+        QCOMPARE(sent.last(), QString("ECALL 1"));
+        ecallBtn->click();
+        QVERIFY(!ecallBtn->isChecked());
+        QCOMPARE(sent.last(), QString("ECALL 0"));
+
+        safeCodeBtn->click();
+        QVERIFY(safeCodeBtn->isChecked());
+        QCOMPARE(sent.last(), QString("SAFECODE 1"));
+        safeCodeBtn->click();
+        QVERIFY(!safeCodeBtn->isChecked());
+        QCOMPARE(sent.last(), QString("SAFECODE 0"));
+
+        // resetForReboot silently unchecks all three without emitting commands
+        auxBtn->click();
+        ecallBtn->click();
+        safeCodeBtn->click();
+        QVERIFY(auxBtn->isChecked());
+        QVERIFY(ecallBtn->isChecked());
+        QVERIFY(safeCodeBtn->isChecked());
+        sent.clear();
+
+        tab.resetForReboot();
+        QVERIFY(!auxBtn->isChecked());
+        QVERIFY(!ecallBtn->isChecked());
+        QVERIFY(!safeCodeBtn->isChecked());
+        QVERIFY(sent.isEmpty());
+    }
+
+    void testVipClientAsyncBacklightAudioAndEvtDoNotStealReplies() {
+        QTcpServer srv;
+        QVERIFY(srv.listen(QHostAddress::LocalHost, 0));
+
+        QTcpSocket *serverSide = nullptr;
+        connect(&srv, &QTcpServer::newConnection, &srv, [&]() {
+            serverSide = srv.nextPendingConnection();
+        });
+
+        VipClient cli;
+        QSignalSpy blSpy(&cli, &VipClient::backlightChanged);
+        QSignalSpy audioSpy(&cli, &VipClient::audioStateChanged);
+        QSignalSpy logSpy(&cli, &VipClient::logAppended);
+
+        QString auxReply;
+        QVERIFY(cli.sendCommand("AUX 1", [&](const QString &r) { auxReply = r; }));
+
+        cli.connectToServer("127.0.0.1", srv.serverPort());
+        QTRY_VERIFY_WITH_TIMEOUT(serverSide != nullptr, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(serverSide->bytesAvailable() >= 6, 2000);
+        QCOMPARE(serverSide->readAll(), QByteArray("AUX 1\n"));
+
+        serverSide->write(
+            "BACKLIGHT 0\n"
+            "AUDIO VOL=18 MUTE=1 BAL=12 FAD=6 BASS=11 MID=7 TREB=14\n"
+            "EVT TUNER_TRACE 8750\n"
+            "USB_PWR cmd=0x02 val=1\n"
+            "DISP_PWR cmd=0x04 val=0\n"
+            "BACKLIGHT 1\n");
+        serverSide->flush();
+
+        QTRY_COMPARE_WITH_TIMEOUT(blSpy.count(), 2, 2000);
+        QCOMPARE(blSpy.at(0).at(0).toBool(), false);
+        QCOMPARE(blSpy.at(1).at(0).toBool(), true);
+        QCOMPARE(audioSpy.count(), 1);
+        QCOMPARE(audioSpy.at(0).at(0).toString(), QString("VOL=18 MUTE=1 BAL=12 FAD=6 BASS=11 MID=7 TREB=14"));
+        QVERIFY(auxReply.isEmpty());
+        QVERIFY(cli.logLines().contains("EVT TUNER_TRACE 8750"));
+        QVERIFY(cli.logLines().contains("USB_PWR cmd=0x02 val=1"));
+        QVERIFY(cli.logLines().contains("DISP_PWR cmd=0x04 val=0"));
+        QVERIFY(logSpy.count() >= 6);
+
+        serverSide->write("OK AUX\n");
+        serverSide->flush();
+        QTRY_COMPARE_WITH_TIMEOUT(auxReply, QString("OK AUX"), 2000);
+        QVERIFY(cli.isConnected());
+    }
+
+    void testRfbWidgetBacklightDimmingAndMainWindowStatusReadout() {
+        // 1. Verify RfbScreenWidget draws a dim overlay when backlight is off over rendered framebuffer
+        QTcpServer rfbSrv;
+        QVERIFY(rfbSrv.listen(QHostAddress::LocalHost, 0));
+        QTcpSocket *rfbPeer = nullptr;
+        connect(&rfbSrv, &QTcpServer::newConnection, &rfbSrv, [&]() {
+            rfbPeer = rfbSrv.nextPendingConnection();
+        });
+
+        RfbScreenWidget screen;
+        QVERIFY(screen.isBacklightOn());
+        screen.show();
+        screen.connectToServer("127.0.0.1", rfbSrv.serverPort());
+        QTRY_VERIFY_WITH_TIMEOUT(rfbPeer != nullptr, 2000);
+
+        rfbPeer->write("RFB 003.008\n");
+        rfbPeer->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(rfbPeer->bytesAvailable() >= 12, 2000);
+        rfbPeer->readAll();
+
+        QByteArray secTypes;
+        secTypes.append(char(1));
+        secTypes.append(char(1));
+        rfbPeer->write(secTypes);
+        rfbPeer->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(rfbPeer->bytesAvailable() >= 1, 2000);
+        rfbPeer->readAll();
+
+        rfbPeer->write(QByteArray(4, '\0'));
+        rfbPeer->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(rfbPeer->bytesAvailable() >= 1, 2000);
+        rfbPeer->readAll();
+
+        QByteArray srvInit;
+        appendU16BE(srvInit, 8);
+        appendU16BE(srvInit, 4);
+        srvInit.append(QByteArray(16, '\0'));
+        appendU32BE(srvInit, 4);
+        srvInit.append("QEMU");
+        rfbPeer->write(srvInit);
+        rfbPeer->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(screen.isConnected(), 2000);
+
+        QByteArray fbu;
+        fbu.append(char(0));
+        fbu.append(char(0));
+        appendU16BE(fbu, 1);
+        appendU16BE(fbu, 0); appendU16BE(fbu, 0);
+        appendU16BE(fbu, 8); appendU16BE(fbu, 4);
+        appendS32BE(fbu, 0);
+        const quint32 whiteLe = qToLittleEndian<quint32>(0x00FFFFFFu);
+        for (int i = 0; i < 32; ++i) {
+            fbu.append(reinterpret_cast<const char *>(&whiteLe), 4);
+        }
+        rfbPeer->write(fbu);
+        rfbPeer->flush();
+        QTest::qWait(40);
+
+        const QImage brightImg = screen.grab().toImage();
+        const QColor brightPx = brightImg.pixelColor(brightImg.width() / 2, brightImg.height() / 2);
+        QVERIFY2(brightPx.red() >= 240 && brightPx.green() >= 240 && brightPx.blue() >= 240,
+                 qPrintable(QString("Expected bright white pixel, got %1,%2,%3")
+                                .arg(brightPx.red()).arg(brightPx.green()).arg(brightPx.blue())));
+
+        screen.setBacklightOn(false);
+        QVERIFY(!screen.isBacklightOn());
+        QTest::qWait(40);
+        const QImage dimImg = screen.grab().toImage();
+        const QColor dimPx = dimImg.pixelColor(dimImg.width() / 2, dimImg.height() / 2);
+        QVERIFY2(dimPx.red() <= 100 && dimPx.green() <= 100 && dimPx.blue() <= 100,
+                 qPrintable(QString("Expected dimmed pixel <= 100, got %1,%2,%3")
+                                .arg(dimPx.red()).arg(dimPx.green()).arg(dimPx.blue())));
+
+        screen.setBacklightOn(true);
+        QVERIFY(screen.isBacklightOn());
+        QTest::qWait(40);
+        const QImage restoredImg = screen.grab().toImage();
+        const QColor restoredPx = restoredImg.pixelColor(restoredImg.width() / 2, restoredImg.height() / 2);
+        QVERIFY(restoredPx.red() >= 240);
+
+        // 2. Verify MainWindow updates screen backlight, status bar readout, preserves statusBadge, and resets on reboot
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer vipSrv;
+        QVERIFY(vipSrv.listen(QHostAddress::LocalHost, 0));
+        QTcpSocket *vipPeer = nullptr;
+        QByteArray vipRx;
+        connect(&vipSrv, &QTcpServer::newConnection, &vipSrv, [&]() {
+            vipPeer = vipSrv.nextPendingConnection();
+            connect(vipPeer, &QTcpSocket::readyRead, vipPeer, [&]() {
+                vipRx.append(vipPeer->readAll());
+                while (true) {
+                    const int nl = vipRx.indexOf('\n');
+                    if (nl < 0) break;
+                    const QByteArray cmd = vipRx.left(nl).trimmed();
+                    vipRx.remove(0, nl + 1);
+                    if (cmd == "PING") {
+                        vipPeer->write("PONG rcd330-vip\n");
+                    } else if (!cmd.isEmpty()) {
+                        vipPeer->write("OK\n");
+                    }
+                    vipPeer->flush();
+                }
+            });
+        });
+
+        GuiConfig cfg;
+        cfg.fwName = "5624_VW";
+        cfg.codingFile = dir.filePath("mw_phase3_coding.json");
+        cfg.codingScript = QDir(QStringLiteral(RCD330_REPO_ROOT)).filePath("tools/rcd330_coding.py");
+        cfg.vipHost = "127.0.0.1";
+        cfg.vipPort = vipSrv.serverPort();
+        cfg.vncHost = "127.0.0.1";
+        cfg.vncPort = 1; // offline unused port
+        cfg.autoConnect = true;
+
+        MainWindow win(cfg);
+        win.show();
+        auto *badge = win.findChild<QLabel *>("statusBadge");
+        QVERIFY(badge != nullptr);
+        QTRY_COMPARE_WITH_TIMEOUT(badge->text(), QString("Display ...  |  VIP Connected"), 3000);
+
+        auto *mwScreen = win.findChild<RfbScreenWidget *>();
+        QVERIFY(mwScreen != nullptr);
+        QVERIFY(mwScreen->isBacklightOn());
+
+        auto *audioStatus = win.findChild<QLabel *>("audioBacklightStatus");
+        QVERIFY(audioStatus != nullptr);
+
+        vipPeer->write("BACKLIGHT 0\nAUDIO VOL=14 MUTE=0 BAL=9 FAD=9 BASS=9 MID=9 TREB=9\n");
+        vipPeer->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(!mwScreen->isBacklightOn(), 2000);
+        QCOMPARE(badge->text(), QString("Display ...  |  VIP Connected"));
+        QVERIFY(audioStatus->text().contains("OFF"));
+        QVERIFY(audioStatus->text().contains("VOL=14 MUTE=0"));
+
+        vipPeer->write("REBOOT POWER_10S\n");
+        vipPeer->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(mwScreen->isBacklightOn(), 2000);
+        QCOMPARE(audioStatus->text(), QString("Backlight: ON  |  Audio: --"));
+        auto *vehTab = win.findChild<VehicleTab *>();
+        QVERIFY(vehTab != nullptr);
+        QVERIFY2(vehTab->minimumSizeHint().height() <= 362,
+                 qPrintable(QString("VehicleTab min height too tall: %1")
+                                .arg(vehTab->minimumSizeHint().height())));
     }
 };
 

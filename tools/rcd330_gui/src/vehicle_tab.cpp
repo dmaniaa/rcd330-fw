@@ -9,13 +9,14 @@
 
 VehicleTab::VehicleTab(QWidget *parent) : QWidget(parent) {
     auto *root = new QHBoxLayout(this);
-    root->setContentsMargins(10, 8, 10, 8);
+    root->setContentsMargins(10, 6, 10, 6);
     root->setSpacing(12);
 
     // Left column: Emulated Car Components (CAN / BAP)
     auto *canBox = new QGroupBox("Emulated Car Components (CAN / BAP)", this);
     auto *canGrid = new QGridLayout(canBox);
-    canGrid->setVerticalSpacing(5);
+    canGrid->setContentsMargins(10, 4, 10, 4);
+    canGrid->setVerticalSpacing(4);
     canGrid->setHorizontalSpacing(10);
     int row = 0;
 
@@ -228,14 +229,14 @@ VehicleTab::VehicleTab(QWidget *parent) : QWidget(parent) {
 
     root->addWidget(canBox, 3);
 
-    // Right column: 12V Battery (BEM) + SWC + FM/RDS Radio Simulator
+    // Right column: 12V Battery (BEM) + SWC + Hardware Inputs + FM/RDS Radio Simulator
     auto *rightCol = new QVBoxLayout();
-    rightCol->setSpacing(8);
+    rightCol->setSpacing(4);
 
     auto *battBox = new QGroupBox("12V Battery & Low-Voltage Warning (BEM)", this);
     auto *battLayout = new QVBoxLayout(battBox);
-    battLayout->setSpacing(5);
-    battLayout->setContentsMargins(10, 6, 10, 6);
+    battLayout->setSpacing(4);
+    battLayout->setContentsMargins(10, 4, 10, 4);
 
     auto *battSlRow = new QHBoxLayout();
     m_battSlider = new QSlider(Qt::Horizontal, battBox);
@@ -286,6 +287,8 @@ VehicleTab::VehicleTab(QWidget *parent) : QWidget(parent) {
 
     auto *swcBox = new QGroupBox("Steering Wheel Controls (MFSW CAN)", this);
     auto *swcGrid = new QGridLayout(swcBox);
+    swcGrid->setContentsMargins(10, 4, 10, 4);
+    swcGrid->setVerticalSpacing(4);
     const struct { const char *lbl; const char *cmd; bool isKeyTap; } swc[] = {
         {"VOL-", "SWC VOL-", false},
         {"VOL+", "SWC VOL+", false},
@@ -307,6 +310,8 @@ VehicleTab::VehicleTab(QWidget *parent) : QWidget(parent) {
 
     auto *tunerBox = new QGroupBox("FM / RDS Radio Station Simulator", this);
     auto *tunerGrid = new QGridLayout(tunerBox);
+    tunerGrid->setContentsMargins(10, 4, 10, 4);
+    tunerGrid->setVerticalSpacing(4);
     const struct { const char *lbl; const char *cmd; } stations[] = {
         {"87.5 VW RADIO", "TUNER 8750 VW RADIO"},
         {"91.2 BAYERN 3", "TUNER 9120 BAYERN 3"},
@@ -318,9 +323,40 @@ VehicleTab::VehicleTab(QWidget *parent) : QWidget(parent) {
     for (int i = 0; i < 6; ++i) {
         auto *b = new QPushButton(stations[i].lbl, tunerBox);
         connect(b, &QPushButton::clicked, this, [this, c = QString(stations[i].cmd)]() { emit commandRequested(c); });
-        tunerGrid->addWidget(b, i / 2, i % 2);
+        tunerGrid->addWidget(b, i / 3, i % 3);
     }
     rightCol->addWidget(tunerBox);
+
+    auto *hwBox = new QGroupBox("Hardware Inputs & Security (VIP)", this);
+    auto *hwLayout = new QHBoxLayout(hwBox);
+    hwLayout->setContentsMargins(10, 4, 10, 4);
+    hwLayout->setSpacing(6);
+    const struct {
+        const char *objName;
+        const char *baseLabel;
+        const char *cmdPrefix;
+        const char *tooltip;
+        QPushButton **outBtn;
+    } hwToggles[] = {
+        {"auxBtn", "AUX Plugged", "AUX", "Simulate 3.5mm AUX jack sense (IPCL 0x08:0x02 [0x82])", &m_auxBtn},
+        {"ecallBtn", "eCall Mute", "ECALL", "Assert hardware eCall/telematics mute pin (IPCL 0x08:0x02 [0x90])", &m_ecallBtn},
+        {"safeCodeBtn", "Safe Code Lock", "SAFECODE", "Lock component protection / Safe Code (IPCL 0x06:0x0C [0x01])", &m_safeCodeBtn},
+    };
+    for (const auto &t : hwToggles) {
+        auto *b = new QPushButton(QString("%1: OFF").arg(t.baseLabel), hwBox);
+        b->setObjectName(t.objName);
+        b->setCheckable(true);
+        b->setToolTip(t.tooltip);
+        const QString base = t.baseLabel;
+        const QString prefix = t.cmdPrefix;
+        connect(b, &QPushButton::toggled, this, [this, b, base, prefix](bool on) {
+            b->setText(QString("%1: %2").arg(base, on ? "ON" : "OFF"));
+            emit commandRequested(QString("%1 %2").arg(prefix).arg(on ? 1 : 0));
+        });
+        hwLayout->addWidget(b);
+        *t.outBtn = b;
+    }
+    rightCol->addWidget(hwBox);
     rightCol->addStretch(1);
 
     root->addLayout(rightCol, 2);
@@ -358,10 +394,21 @@ void VehicleTab::resetForReboot() {
         m_battSlider->setValue(126);
         updateBatteryVisual(126);
     }
-    if (m_handbrakeBtn) {
-        QSignalBlocker b(m_handbrakeBtn);
-        m_handbrakeBtn->setChecked(false);
-        m_handbrakeBtn->setText("Handbrake: OFF");
+    const struct {
+        QPushButton *btn;
+        const char *offText;
+    } rebootToggles[] = {
+        {m_handbrakeBtn, "Handbrake: OFF"},
+        {m_auxBtn, "AUX Plugged: OFF"},
+        {m_ecallBtn, "eCall Mute: OFF"},
+        {m_safeCodeBtn, "Safe Code Lock: OFF"},
+    };
+    for (const auto &rt : rebootToggles) {
+        if (rt.btn) {
+            QSignalBlocker b(rt.btn);
+            rt.btn->setChecked(false);
+            rt.btn->setText(rt.offText);
+        }
     }
     if (m_canLangCombo) {
         QSignalBlocker b(m_canLangCombo);

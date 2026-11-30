@@ -15,6 +15,7 @@ FW_SRC=""
 DRY_RUN=0
 REBUILD=0
 SD_IMG=""
+USB_IMG=""
 CODING_FILE=""
 HEADLESS=0
 MONITOR_SOCK=""
@@ -66,6 +67,18 @@ while [[ $# -gt 0 ]]; do
             ;;
         --sd=*)
             SD_IMG="${1#*=}"
+            shift
+            ;;
+        --usb)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --usb requires a path argument" >&2
+                exit 1
+            fi
+            USB_IMG="$2"
+            shift 2
+            ;;
+        --usb=*)
+            USB_IMG="${1#*=}"
             shift
             ;;
         --headless)
@@ -122,7 +135,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -*)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--hmi <path>] [--profile-env KEY=VAL]..." >&2
+            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--usb <usb_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--hmi <path>] [--profile-env KEY=VAL]..." >&2
             exit 1
             ;;
         *)
@@ -242,6 +255,13 @@ QEMU_CMD=(
 
 if [[ -n "$SD_IMG" ]]; then
     QEMU_CMD+=(-drive "if=sd,file=$SD_IMG,format=raw")
+fi
+
+if [[ -n "$USB_IMG" ]]; then
+    QEMU_CMD+=(
+        -drive "if=none,id=usbstick,file=$USB_IMG,format=raw"
+        -device "usb-storage,drive=usbstick,bus=usb-bus.0"
+    )
 fi
 
 QEMU_CMD+=(

@@ -8,6 +8,8 @@ Detailed specification of Noname/Visteon `.tar` update packages based on our com
 
 Unlike older MIB2 units using signed nested containers (`Signature.Hat` + inner archives), both `std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar` (`3,749` entries) and `std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar` (`3,487` entries) are **flat, unencrypted, unsigned tarballs**:
 
+> **Scope:** "unsigned" holds for the PQ builds (`5624_vw`, `5606_skoda`, `PACK_TYPE=VW_PQ_PSS`) and the unsigned MQB `5532` (`280B`, `PACK_TYPE=VW_MQB_PSS`). It does **not** hold for HAB-enabled `CR222` builds (RCD 780 `8.5.9.7`, `8.5.9.9`, `*_VW_MQB_CR222_sig.tar`): there `opt/sysupdate` ([`0x1c194`](decompiled/diff-5624vs780/services/sysupdate/functions/0x1c194.c), `src/security/crypto_openssl.c`) verifies a companion `.sig` RSA-2048 / SHA-256 signature with the public key held in the HAB-signed U-Boot on `/dev/mtd0`, and the signed MQB `vipImage.bin` is `1,049,344` B (`1 MB` + `768` B signature trailer). See [diff-5624-vs-rcd780.md](diff-5624-vs-rcd780.md) and [diff-5624-vs-8599.md](diff-5624-vs-8599.md).
+
 ```text
 <update>.tar
 ├── config.txt                  # Flags + list of filesystem subtrees to extract
@@ -21,7 +23,7 @@ Unlike older MIB2 units using signed nested containers (`Signature.Hat` + inner 
 ├── etc/, usr/, mirrorlink/, lib/firmware/   # Optional rootfs directories
 ├── kernelImage                 # Optional Linux uImage (flashed to mtd1 if kernel_update:1)
 ├── u-boot.bin                  # Optional U-Boot (flashed via kobs-ng if bootloader_update:1)
-├── vipImage.bin                # Optional Renesas RH850 VIP firmware (1 MB)
+├── vipImage.bin                # Optional Renesas RH850 VIP firmware (1 MB; 1 MB + 768 B when RSA-signed on CR222)
 └── bt_ac_firm/...              # Optional ALPS Bluetooth firmware
 ```
 
@@ -45,9 +47,9 @@ For software-only or HMI/translation overlay updates, `kernel_update:0`, `bootlo
 ## 2. How `opt/sysupdate` Validates & Flashes Packages
 
 From [`FUN_000147fc`](decompiled/5624/services/sysupdate/functions/0x147fc.c) (`IsPackageValid`), [`FUN_00010fac`](decompiled/5624/services/sysupdate/functions/0x10fac.c) (`ParseConfigFile`), and [`FUN_000190fc`](decompiled/5624/services/sysupdate/functions/0x190fc.c) (`ExtractFileToDir`):
-1. Runs `tar -xvf "<pkg>.tar" <member> -C /sysupdate/system/` without checking any cryptographic signature in standard upgrade mode.
+1. Runs `tar -xvf "<pkg>.tar" <member> -C /sysupdate/system/` without checking any cryptographic signature in standard upgrade mode (PQ and `5532`; `CR222` builds add the `.sig` check above).
 2. Requires **`opt/stdplus.ini`**, **`config.txt`**, and **`script/`** to be present in the archive.
-3. Checks `[Upgrade] PACK_TYPE` (`VW_PQ_PSS`) matches the device and checks `[Version] AP_VER` differs from the currently flashed `AP_VER` ([`FUN_00011f70`](decompiled/5624/services/sysupdate/functions/0x11f70.c)).
+3. Checks `[Upgrade] PACK_TYPE` (`VW_PQ_PSS` on PQ, `VW_MQB_PSS` on MQB) matches the device and checks `[Version] AP_VER` differs from the currently flashed `AP_VER` ([`FUN_00011f70`](decompiled/5624/services/sysupdate/functions/0x11f70.c)).
 4. Writes `FLAG_UPDATE_HOST` (or `FLAG_UPDATE_VIP`) into `/sysupdate/flag.ini` and triggers a hard reboot through VIP watchdog shutdown via VMF `(0x8F, 0x19, payload=[0x01])`.
 5. On reboot, `/etc/rc.d/rcS` inspects `/sysupdate/flag.ini`:
    - When `FLAG_UPDATE_HOST`, `FLAG_UPDATE_VIP`, or `FLAG_UPDATE_HOST_ERROR` is set, `rcS` remounts `/` read-write, restores `/sysupdate/backup/*` on error, starts only `./vmf &`, `./hal_init`, `./vgw &`, and `./sysupdate &`, executes `script/before_app_update.sh`, flashes enabled images (`u-boot.bin` via `kobs-ng`, `kernelImage` to `mtd1`, `vipImage.bin` over SPI, `bt_ac_firm`), untars `[file]:[...]` trees, and executes `script/after_app_update.sh`.

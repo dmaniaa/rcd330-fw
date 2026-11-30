@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QStatusBar>
 #include <QVBoxLayout>
 #include <cerrno>
 #include <csignal>
@@ -175,12 +176,39 @@ MainWindow::MainWindow(const GuiConfig &cfg, QWidget *parent)
     connect(&m_vip, &VipClient::rebootObserved, this, [this]() {
         if (m_qemuExited) return;
         m_statusBadge->setText("Rebooting headunit (POWER 10s)...");
+        m_backlightOn = true;
+        m_audioState.clear();
+        if (m_screen) {
+            m_screen->setBacklightOn(true);
+        }
+        updateAudioBacklightStatus();
         if (m_vehicleTab) {
             m_vehicleTab->resetForReboot();
         }
         QTimer::singleShot(4000, this, &MainWindow::updateStatusBadges);
     });
+    connect(&m_vip, &VipClient::backlightChanged, this, [this](bool on) {
+        if (m_qemuExited) return;
+        m_backlightOn = on;
+        if (m_screen) {
+            m_screen->setBacklightOn(on);
+        }
+        updateAudioBacklightStatus();
+    });
+    connect(&m_vip, &VipClient::audioStateChanged, this, [this](const QString &state) {
+        if (m_qemuExited) return;
+        m_audioState = state;
+        updateAudioBacklightStatus();
+    });
     connect(m_screen, &RfbScreenWidget::connectionChanged, this, &MainWindow::updateStatusBadges);
+
+    m_audioBacklightLabel = new QLabel(this);
+    m_audioBacklightLabel->setObjectName("audioBacklightStatus");
+    m_audioBacklightLabel->setStyleSheet("color: #9bb1cc; font-size: 11px; padding: 0 6px;");
+    statusBar()->setSizeGripEnabled(false);
+    statusBar()->setStyleSheet("QStatusBar { background-color: #10151d; border-top: 1px solid #262e3d; }");
+    statusBar()->addWidget(m_audioBacklightLabel, 1);
+    updateAudioBacklightStatus();
 
     setCentralWidget(central);
     adjustSize();
@@ -233,6 +261,13 @@ void MainWindow::updateStatusBadges() {
     const QString disp = m_screen->isConnected() ? "Display OK" : "Display ...";
     const QString vip = m_vip.isConnected() ? "VIP Connected" : "VIP ...";
     m_statusBadge->setText(QString("%1  |  %2").arg(disp, vip));
+}
+
+void MainWindow::updateAudioBacklightStatus() {
+    if (!m_audioBacklightLabel) return;
+    const QString blText = m_backlightOn ? "Backlight: ON" : "Backlight: OFF (Dimmed)";
+    const QString audioText = m_audioState.isEmpty() ? "Audio: --" : ("Audio: " + m_audioState);
+    m_audioBacklightLabel->setText(QString("%1  |  %2").arg(blText, audioText));
 }
 
 void MainWindow::checkQemuLiveness() {

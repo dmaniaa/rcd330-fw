@@ -18,6 +18,8 @@ public:
     void connectToServer(const QString &host, quint16 port);
     void disconnectFromServer();
     bool isConnected() const { return m_connected; }
+    void setBacklightOn(bool on);
+    bool isBacklightOn() const { return m_backlightOn; }
     QPoint mapWidgetToFramebuffer(const QPointF &pos) const;
 
 signals:
@@ -49,6 +51,7 @@ private:
     quint16 m_port = 5900;
     bool m_wantConnect = false;
     bool m_connected = false;
+    bool m_backlightOn = true;
     bool m_touchDown = false;
     QPoint m_lastFbPos{-1, -1};
     QString m_statusText = "Connecting to QEMU display...";

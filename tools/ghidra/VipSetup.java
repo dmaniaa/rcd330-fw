@@ -44,8 +44,29 @@ public class VipSetup extends GhidraScript {
         MemoryBlock rom = mem.getBlock(toAddr(0));
         rom.setName("code_flash"); rom.setWrite(false); rom.setExecute(true);
 
-        // Application initialized-data image (ROM 0x5fb1c..0x619ad -> RAM 0xfede8000).
-        long src = u32(0x10688), srcEnd = u32(0x1068c), dst = u32(0x10690);
+        long copyTable = 0x10688L;
+        long bmEnd = 0x8000L;
+        long flBase = 0x8000L, flEnd = 0x10000L;
+        long appBase = 0x10000L, appEnd = 0x67000L;
+        long bmMain = 0x3096L;
+        long appMain = 0x13de2L;
+        long rodataStart = 0x54e68L;
+        long rodataEnd = 0x61aa0L;
+        for (String a : getScriptArgs()) {
+            if (a.startsWith("copyTable=")) copyTable = Long.decode(a.substring(10));
+            else if (a.startsWith("bmEnd=")) bmEnd = Long.decode(a.substring(6));
+            else if (a.startsWith("flBase=")) flBase = Long.decode(a.substring(7));
+            else if (a.startsWith("flEnd=")) flEnd = Long.decode(a.substring(6));
+            else if (a.startsWith("appBase=")) appBase = Long.decode(a.substring(8));
+            else if (a.startsWith("appEnd=")) appEnd = Long.decode(a.substring(7));
+            else if (a.startsWith("bmMain=")) bmMain = Long.decode(a.substring(7));
+            else if (a.startsWith("appMain=")) appMain = Long.decode(a.substring(8));
+            else if (a.startsWith("rodataStart=")) rodataStart = Long.decode(a.substring(12));
+            else if (a.startsWith("rodataEnd=")) rodataEnd = Long.decode(a.substring(10));
+        }
+
+        // Application initialized-data image (e.g. 5624: ROM 0x5fb1c..0x619ad -> RAM 0xfede8000).
+        long src = u32(copyTable), srcEnd = u32(copyTable + 4), dst = u32(copyTable + 8);
         byte[] init = new byte[(int) (srcEnd - src)];
         mem.getBytes(toAddr(src), init);
         uninit("ram_lo", 0xFEBC0000L, dst, false);
@@ -58,7 +79,7 @@ public class VipSetup extends GhidraScript {
 
         String[] vn = {"RESET","SYSERR","HVTRAP","FETRAP","TRAP0","TRAP1","RIE","FPP_FPI",
                        "UCPOP","MIP_MDP","PIE","DEBUG","MAE","RFU_D","FENMI","FEINT"};
-        long[][] stages = {{0x0, 0x8000}, {0x8000, 0x10000}, {0x10000, 0x67000}};
+        long[][] stages = {{0x0, bmEnd}, {flBase, flEnd}, {appBase, appEnd}};
         String[] sn = {"BM", "FL", "APP"};
         for (int s = 0; s < stages.length; s++) {
             long base = stages[s][0], lim = stages[s][1];
@@ -83,23 +104,15 @@ public class VipSetup extends GhidraScript {
                     createLabel(toAddr(t), String.format("%s_isr_%04x", sn[s], t & 0xffff), true, SourceType.USER_DEFINED);
             }
         }
-        long appMain = 0x13de2L;
-        long rodataStart = 0x54e68L;
-        long rodataEnd = 0x61aa0L;
-        for (String a : getScriptArgs()) {
-            if (a.startsWith("appMain=")) appMain = Long.decode(a.substring(8));
-            else if (a.startsWith("rodataStart=")) rodataStart = Long.decode(a.substring(12));
-            else if (a.startsWith("rodataEnd=")) rodataEnd = Long.decode(a.substring(10));
-        }
-        entry(0x3096, "BM_main");
-        entry(appMain, "APP_main");
+        if (bmMain > 0) entry(bmMain, "BM_main");
+        if (appMain > 0) entry(appMain, "APP_main");
 
         // Seed indirect function-pointer tables in APP rodata/init-data
         // so Ghidra discovers task, KWP/UDS, BAP, and state-machine callbacks before auto-analysis.
         int seeded = 0;
         for (long off = rodataStart; off < rodataEnd; off += 4) {
             long tgt = u32(off);
-            if (tgt < 0x106a0L || tgt >= rodataStart || (tgt & 1) != 0) continue;
+            if (tgt < appBase + 0x6a0L || tgt >= rodataStart || (tgt & 1) != 0) continue;
             int first16 = mem.getShort(toAddr(tgt)) & 0xffff;
             int prev16 = mem.getShort(toAddr(tgt - 2)) & 0xffff;
             boolean isPrepare = (first16 & 0xffc0) == 0x0780;

@@ -150,13 +150,28 @@ void VipClient::onReadyRead() {
         m_rxBuf.remove(0, nl + 1);
         if (line.isEmpty()) continue;
 
-        if (line.startsWith("HOST_TX ")) {
+        if (line.startsWith("HOST_TX ") || line.startsWith("EVT ") ||
+            line.startsWith("USB_PWR ") || line.startsWith("DISP_PWR ")) {
             appendLog(line);
             continue;
         }
         if (line.startsWith("REBOOT ")) {
             appendLog(line);
             emit rebootObserved();
+            continue;
+        }
+        if (line.startsWith("BACKLIGHT ")) {
+            appendLog(line);
+            bool ok = false;
+            const int val = line.mid(10).trimmed().toInt(&ok);
+            if (ok) {
+                emit backlightChanged(val != 0);
+            }
+            continue;
+        }
+        if (line.startsWith("AUDIO ")) {
+            appendLog(line);
+            emit audioStateChanged(line.mid(6).trimmed());
             continue;
         }
 

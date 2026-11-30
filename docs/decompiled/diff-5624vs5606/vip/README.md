@@ -2,7 +2,7 @@
 
 # Decompiled RH850 VIP Firmware (`5606_skoda/vipImage.bin`)
 
-Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`R7F7010253`, `V850:LE:32:v850e3v5`) Vehicle Interface Processor firmware from `extracted-fw/5606_skoda/vipImage.bin` (`1,048,588` bytes, SHA-256 `3ae3c736c55c884c06f96d108802bc836dece39f3d8d65e1ae1d3380e2d65e78`, `stdplus.ini` `VIPAP_VER=7.1.1.0`, trailer version bytes `06 05 05 01` @ `0xffffc` vs. `5624` `05 05 06 01`).
+Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`R7F7010253`, `V850:LE:32:v850e3v5`) Vehicle Interface Processor firmware from `extracted-fw/5606_skoda/vipImage.bin` (`1,048,588` bytes, SHA-256 `3ae3c736c55c884c06f96d108802bc836dece39f3d8d65e1ae1d3380e2d65e78`, trailer version bytes `06 05 05 01` = `VIPAP 6.5.5.1` @ `0xffffc` vs. `5624` `05 05 06 01` = `5.5.6.1`; `stdplus.ini` `[Version] VIPAP_VER=7.1.1.0` is package metadata, not the image version).
 
 - **Exported**: `2,814` functions (`2,814` decompiled, `0` failed) in [functions/](functions), indexed in [functions_index.json](functions_index.json) and [strings.json](strings.json).
 - **Reproducible command**:
@@ -22,4 +22,4 @@ Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`R7F70
 - **BAP Date Forwarding Absent ([`0x2dfcc`](functions/0x2dfcc.c) / [`0x2e070`](functions/0x2e070.c))**: `5606` lacks `5624`'s calendar date sync (`year + 2000`, `month`, `day` → `DAT_ram_fee00786..789` → `FUN_ram_00045900(4)`) added to `5624` `0x2e06e` / `0x2e126`.
 - **AM/Tuner `0x26b` Retry State Machine Absent ([`0x40d98`](functions/0x40d98.c) / [`0x40e26`](functions/0x40e26.c))**: Lacks `5624`'s special handling for parameter `0x26b` and its 5-attempt retry handler (`5624 0x41160`), as well as `5624`-only helper `0x1808c` and `0x3c29a`.
 - **PQ 7-Byte Coding Validator ([`0x1f402`](functions/0x1f402.c))**: Logic is identical to `5624` `0x1f48a`.
-- **BAP Stack Banner**: Retains older `20140410_BAP_v1.7.1` string.
+- **BAP Stack Banner**: Unchanged — `20140410_BAP_v1.7.1` is present in every decompiled `vipImage.bin` (`5624` `@0x57611`, `5606` `@0x57275`, `5532` `@0x744e0`, `8.5.9.9` `@0xa64e4`).

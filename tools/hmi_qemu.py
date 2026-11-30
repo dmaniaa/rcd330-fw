@@ -13,6 +13,7 @@ staged /etc/profile as exports, which the variant /opt/launch.sh sources so
 pwr_agent and the hmi it spawns inherit them. hmi's log_simple(" ==== HMI ==== ...") lines
 reach the serial console through the libhal_gpio_shim.so LD_PRELOAD hook.
 """
+import collections
 import json
 import os
 import pathlib
@@ -46,15 +47,23 @@ def _short_tmpdir():
 
 
 class Rcd330Qemu:
-    def __init__(self, hmi=None, env=None):
+    def __init__(self, hmi=None, env=None, sd_img=None, usb_img=None):
         self.hmi = None if hmi is None else str((ROOT / hmi).resolve())
         self.env = dict(env or {})
+        self.sd_img = None if sd_img is None or os.fspath(sd_img) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(sd_img)))
+        self.usb_img = None if usb_img is None or os.fspath(usb_img) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(usb_img)))
         self._proc = None
         self._serial = bytearray()
         self._serial_lock = threading.Lock()
         self._reader = None
         self._vip_sock = None
         self._vip_drain = None
+        self._vip_lock = threading.Lock()
+        self._vip_reply_cond = threading.Condition()
+        self._vip_replies = collections.deque()
+        self._vip_closed = False
+        self._tuner_lock = threading.Lock()
+        self._tuner_events = []
         self._tmpdir = None
         self.vip_port = None
         self.monitor_path = None
@@ -79,6 +88,10 @@ class Rcd330Qemu:
         cmd = [str(RUN_SCRIPT), "--headless", "--monitor", self.monitor_path, "--qmp", self.qmp_path]
         if self.hmi is not None:
             cmd += ["--hmi", self.hmi]
+        if self.sd_img is not None:
+            cmd += ["--sd", self.sd_img]
+        if self.usb_img is not None:
+            cmd += ["--usb", self.usb_img]
         for key, val in self.env.items():
             cmd += ["--profile-env", f"{key}={val}"]
         proc_env = dict(os.environ, QEMU_VIP_PORT=str(self.vip_port))
@@ -135,15 +148,61 @@ class Rcd330Qemu:
         self.wait_serial(r"VPowerProxy::WS_RUNNING[\s\S]*wangqin cur main = ", page_timeout)
 
     def vip(self, cmd, timeout=10.0):
-        """Send one text line to the VIP control socket (see vip_process_cmd in rcd330_vip.c).
+        """Send one text line to the VIP control socket and return its reply line.
 
         The connection stays open: the VIP releases all held keys when it closes.
         """
-        if self._vip_sock is None:
-            self._vip_sock = self._connect_vip(timeout)
-            self._vip_drain = threading.Thread(target=self._drain_vip, args=(self._vip_sock,), daemon=True)
-            self._vip_drain.start()
-        self._vip_sock.sendall(cmd.encode("ascii") + b"\n")
+        with self._vip_lock:
+            if self._vip_sock is None:
+                self._vip_closed = False
+                self._vip_sock = self._connect_vip(timeout)
+                self._vip_drain = threading.Thread(
+                    target=self._drain_vip, args=(self._vip_sock,), daemon=True)
+                self._vip_drain.start()
+            with self._vip_reply_cond:
+                if self._vip_closed:
+                    raise ConnectionError(f"VIP control socket closed before {cmd!r}")
+                self._vip_replies.clear()
+            self._vip_sock.sendall(cmd.encode("ascii") + b"\n")
+            deadline = time.monotonic() + timeout
+            with self._vip_reply_cond:
+                while not self._vip_replies:
+                    if self._vip_closed:
+                        raise ConnectionError(
+                            f"VIP control socket closed while waiting for reply to {cmd!r}")
+                    rem = deadline - time.monotonic()
+                    if rem <= 0:
+                        raise TimeoutError(
+                            f"VIP reply timeout after {timeout}s waiting for {cmd!r}")
+                    self._vip_reply_cond.wait(timeout=rem)
+                return self._vip_replies.popleft()
+
+    def hostcmd(self, grp, sub, payload=b"", timeout=10.0):
+        """Inject one host->VIP IPCL payload via the VIP HOSTCMD control command."""
+        data = bytes(payload)
+        hex_part = (" " + data.hex()) if data else ""
+        reply = self.vip(f"HOSTCMD {grp:02x} {sub:02x}{hex_part}", timeout=timeout)
+        if reply != "OK HOSTCMD":
+            raise RuntimeError(f"HOSTCMD {grp:02x}:{sub:02x} failed: {reply!r}")
+        return reply
+
+    def tuner_trace(self, on: bool, timeout=10.0):
+        """Enable or disable asynchronous EVT TUNERCMD / EVT TUNER trace lines."""
+        reply = self.vip(f"TUNER_TRACE {1 if on else 0}", timeout=timeout)
+        if reply != "OK TUNER_TRACE":
+            raise RuntimeError(f"TUNER_TRACE failed: {reply!r}")
+        return reply
+
+    def tuner_mark(self):
+        """Current count of captured tuner trace events, for tuner_events(since=...)."""
+        with self._tuner_lock:
+            return len(self._tuner_events)
+
+    def tuner_events(self, since=0):
+        """Return captured ('CMD'|'RX', payload_bytes) tuples starting from index `since`."""
+        start = 0 if since is None else since
+        with self._tuner_lock:
+            return list(self._tuner_events[start:])
 
     def _connect_vip(self, timeout):
         deadline = time.monotonic() + timeout
@@ -155,19 +214,56 @@ class Rcd330Qemu:
                     raise ConnectionError(f"VIP control port 127.0.0.1:{self.vip_port} unreachable: {err}") from err
                 time.sleep(0.2)
 
-    @staticmethod
-    def _drain_vip(sock):
-        # VIP notifications ("OK BTN", ...) are not needed; read them so the socket never backs up.
+    def _drain_vip(self, sock):
+        # Demux unsolicited async notices & EVT TUNER* traces from synchronous command replies.
         sock.settimeout(None)
+        buf = bytearray()
         try:
-            while sock.recv(4096):
-                pass
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while True:
+                    nl = buf.find(b"\n")
+                    if nl < 0:
+                        break
+                    line = buf[:nl].decode("utf-8", errors="replace").rstrip("\r").strip()
+                    del buf[:nl + 1]
+                    if not line:
+                        continue
+                    if line.startswith("EVT TUNERCMD "):
+                        payload = bytes.fromhex(line[len("EVT TUNERCMD "):].strip())
+                        with self._tuner_lock:
+                            self._tuner_events.append(("CMD", payload))
+                    elif line.startswith("EVT TUNER "):
+                        payload = bytes.fromhex(line[len("EVT TUNER "):].strip())
+                        with self._tuner_lock:
+                            self._tuner_events.append(("RX", payload))
+                    elif line.startswith(("EVT ", "HOST_TX ", "AUDIO ",
+                                          "BACKLIGHT ", "REBOOT ",
+                                          "USB_PWR ", "DISP_PWR ")):
+                        continue
+                    else:
+                        with self._vip_reply_cond:
+                            self._vip_replies.append(line)
+                            self._vip_reply_cond.notify_all()
         except OSError:
             pass
+        finally:
+            with self._vip_reply_cond:
+                self._vip_closed = True
+                self._vip_reply_cond.notify_all()
 
     def knob(self, steps):
         """Rotate the TUNE rotary encoder by steps (+ clockwise, - counter-clockwise)."""
         self.vip(f"ENC TUNE {int(steps)}")
+
+    @staticmethod
+    def _abs_xy(x, y):
+        if not (0 <= x <= 799 and 0 <= y <= 479):
+            raise ValueError(f"touch ({x}, {y}) outside the 800x480 display")
+        return int(round(x * 32767 / 799.0)), int(round(y * 32767 / 479.0))
 
     def touch(self, x, y, hold_s=0.15):
         """Tap screen coordinate (x, y) of the 800x480 display.
@@ -176,16 +272,41 @@ class Rcd330Qemu:
         touchscreen model, which maps it through the factory /etc/pointercal
         so tslib in the guest reports (x, y) again.
         """
-        if not (0 <= x <= 799 and 0 <= y <= 479):
-            raise ValueError(f"touch ({x}, {y}) outside the 800x480 display")
-        ax = int(round(x * 32767 / 799.0))
-        ay = int(round(y * 32767 / 479.0))
+        ax, ay = self._abs_xy(x, y)
         self._qmp_cmd({"execute": "input-send-event", "arguments": {"events": [
             {"type": "abs", "data": {"axis": "x", "value": ax}},
             {"type": "abs", "data": {"axis": "y", "value": ay}},
             {"type": "btn", "data": {"down": True, "button": "left"}},
         ]}})
         time.sleep(hold_s)
+        self._qmp_cmd({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "btn", "data": {"down": False, "button": "left"}},
+        ]}})
+
+    def drag(self, x0, y0, x1, y1, steps=10, hold_s=0.05, step_delay_s=0.02):
+        """Press at (x0, y0), slide smoothly in `steps` increments to (x1, y1), and release."""
+        if steps < 1:
+            raise ValueError(f"drag steps must be >= 1 (got {steps})")
+        ax0, ay0 = self._abs_xy(x0, y0)
+        self._abs_xy(x1, y1)
+        self._qmp_cmd({"execute": "input-send-event", "arguments": {"events": [
+            {"type": "abs", "data": {"axis": "x", "value": ax0}},
+            {"type": "abs", "data": {"axis": "y", "value": ay0}},
+            {"type": "btn", "data": {"down": True, "button": "left"}},
+        ]}})
+        if hold_s > 0:
+            time.sleep(hold_s)
+        for i in range(1, steps + 1):
+            frac = i / steps
+            xi = int(round(x0 + (x1 - x0) * frac))
+            yi = int(round(y0 + (y1 - y0) * frac))
+            axi, ayi = self._abs_xy(xi, yi)
+            self._qmp_cmd({"execute": "input-send-event", "arguments": {"events": [
+                {"type": "abs", "data": {"axis": "x", "value": axi}},
+                {"type": "abs", "data": {"axis": "y", "value": ayi}},
+            ]}})
+            if step_delay_s > 0:
+                time.sleep(step_delay_s)
         self._qmp_cmd({"execute": "input-send-event", "arguments": {"events": [
             {"type": "btn", "data": {"down": False, "button": "left"}},
         ]}})
@@ -264,8 +385,15 @@ class Rcd330Qemu:
 
     def close(self):
         if self._vip_sock is not None:
+            try:
+                self._vip_sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
             self._vip_sock.close()
             self._vip_sock = None
+        if self._vip_drain is not None:
+            self._vip_drain.join(timeout=2)
+            self._vip_drain = None
         if self._proc is not None:
             if self._proc.poll() is None:
                 os.killpg(self._proc.pid, signal.SIGTERM)

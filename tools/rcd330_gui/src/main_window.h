@@ -42,6 +42,7 @@ protected:
 
 private slots:
     void updateStatusBadges();
+    void updateAudioBacklightStatus();
     void checkQemuLiveness();
 
 private:
@@ -54,6 +55,7 @@ private:
     QTabWidget *m_dock = nullptr;
     QPushButton *m_dockToggleBtn = nullptr;
     QLabel *m_statusBadge = nullptr;
+    QLabel *m_audioBacklightLabel = nullptr;
     VehicleTab *m_vehicleTab = nullptr;
     CodingTab *m_codingTab = nullptr;
     LogTab *m_logTab = nullptr;
@@ -61,4 +63,6 @@ private:
     QTimer m_qemuWatchTimer;
     bool m_initialCodingSynced = false;
     bool m_qemuExited = false;
+    bool m_backlightOn = true;
+    QString m_audioState;
 };

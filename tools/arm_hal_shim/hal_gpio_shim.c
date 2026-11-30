@@ -6,9 +6,12 @@
  *    real kernel /dev/v850srq device (GPIO2_8 IRQ 0x128) when available, and
  *    wakes SIGIO cleanly on outbound tx_msg_id frames, VIP RX queue, and
  *    single-shot ACK completion without leaving libHAL stuck in ACK state.
- * 3. Virtualizes /dev/ttymxc4 for opt/bt (no physical ALPS BT chip in QEMU)
- *    so SDMA RX DMA does not time out and BT_VER from /pss1/stdplus.ini is
- *    reported to opt/pwr_agent via VMF(0x0B, 0x04) [0x04, hi, lo].
+ * 3. With QEMU_ALPS_UART=1 (set by /sbin/init) /dev/ttymxc4 is the real
+ *    i.MX6 UART5 (SDMA-driven) wired to the QEMU rcd330-alps-bt chardev, and
+ *    writes to the emulated gpio176 (C210 BT_RST) value are mirrored to the
+ *    rcd330-vip MMIO BT_RST register (+0x28). Otherwise /dev/ttymxc4 is a
+ *    legacy pipe stub and BT_VER from /pss1/stdplus.ini is reported to
+ *    opt/pwr_agent via VMF(0x0B, 0x04) [0x04, hi, lo].
  */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -34,6 +37,7 @@ static pthread_mutex_t g_shim_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_v850srq_fd = -1;
 static int g_v850srq_is_real = 0;
 static int g_spidev_fd = -1;
+static int g_bt_rst_fd = -1;  /* emulated /sys/class/gpio/gpio176/value */
 static int g_srq_thread_created = 0;
 static int g_srq_thread_started = 0;
 static int g_bt_ver_thread_started = 0;
@@ -283,6 +287,11 @@ static void *bt_version_announce_thread(void *arg) {
     return NULL;
 }
 
+static int alps_uart_passthrough_enabled(void) {
+    const char *v = getenv("QEMU_ALPS_UART");
+    return v && strcmp(v, "1") == 0;
+}
+
 static int open_virtual_bt_uart(void) {
     int pfd[2];
     if (pipe(pfd) != 0) return -1;
@@ -481,21 +490,48 @@ int close(int fd) {
         if (fd == g_spidev_fd) {
             g_spidev_fd = -1;
         }
+        if (fd == g_bt_rst_fd) {
+            g_bt_rst_fd = -1;
+        }
     }
     return real_close(fd);
 }
 
 static int open_gpio_emu(int (*real_open_fn)(const char *, int, ...), const char *mapped_path) {
     int fd = real_open_fn(mapped_path, O_RDWR | O_CREAT, 0666);
+    if (fd >= 0 && strstr(mapped_path, "gpio176_value") && alps_uart_passthrough_enabled()) {
+        /* opt/bt bt_hw_init (0x51a38) drives the C210 reset line through here */
+        g_bt_rst_fd = fd;
+        get_vip_mmio(real_open_fn);
+    }
     if (fd >= 0 && strstr(mapped_path, "gpio44_value")) {
+        volatile uint32_t *mmio = get_vip_mmio(real_open_fn);
+        const char *val = (!mmio || (mmio[0x18 / 4] & 4u)) ? "1\n" : "0\n";
         struct stat st;
-        if (fstat(fd, &st) == 0 && st.st_size == 0) {
-            ssize_t w = write(fd, "1\n", 2);
+        if (fstat(fd, &st) == 0 && st.st_size > 2) {
+            if (ftruncate(fd, 2) < 0) {
+                /* ignore */
+            }
+        }
+        if (lseek(fd, 0, SEEK_SET) == 0) {
+            ssize_t w = write(fd, val, 2);
             (void)w;
             lseek(fd, 0, SEEK_SET);
         }
     }
     return fd;
+}
+
+ssize_t write(int fd, const void *buf, size_t count) {
+    static ssize_t (*real_write)(int, const void *, size_t) = NULL;
+    if (!real_write) real_write = dlsym(RTLD_NEXT, "write");
+    if (fd >= 0 && fd == g_bt_rst_fd && count >= 1 && buf) {
+        volatile uint32_t *mmio = __atomic_load_n(&g_vip_mmio, __ATOMIC_ACQUIRE);
+        if (mmio) {
+            mmio[0x28 / 4] = (((const char *)buf)[0] == '0') ? 0u : 1u;
+        }
+    }
+    return real_write(fd, buf, count);
 }
 
 int open(const char *pathname, int flags, ...) {
@@ -512,7 +548,7 @@ int open(const char *pathname, int flags, ...) {
     if (strcmp(pathname, "/dev/v850srq") == 0) {
         return open_v850srq(real_open, flags);
     }
-    if (strcmp(pathname, "/dev/ttymxc4") == 0) {
+    if (strcmp(pathname, "/dev/ttymxc4") == 0 && !alps_uart_passthrough_enabled()) {
         return open_virtual_bt_uart();
     }
     int fd;
@@ -546,7 +582,7 @@ int open64(const char *pathname, int flags, ...) {
     if (strcmp(pathname, "/dev/v850srq") == 0) {
         return open_v850srq(real_open64, flags);
     }
-    if (strcmp(pathname, "/dev/ttymxc4") == 0) {
+    if (strcmp(pathname, "/dev/ttymxc4") == 0 && !alps_uart_passthrough_enabled()) {
         return open_virtual_bt_uart();
     }
     int fd;

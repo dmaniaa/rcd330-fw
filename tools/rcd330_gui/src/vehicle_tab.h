@@ -40,4 +40,7 @@ private:
     QLabel *m_battVal = nullptr;
     QPushButton *m_handbrakeBtn = nullptr;
     QComboBox *m_canLangCombo = nullptr;
+    QPushButton *m_auxBtn = nullptr;
+    QPushButton *m_ecallBtn = nullptr;
+    QPushButton *m_safeCodeBtn = nullptr;
 };

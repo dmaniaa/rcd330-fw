@@ -30,6 +30,8 @@ signals:
     void connectionChanged(bool connected);
     void logAppended(const QString &line);
     void rebootObserved();
+    void backlightChanged(bool on);
+    void audioStateChanged(const QString &audioState);
 
 private slots:
     void attemptConnect();

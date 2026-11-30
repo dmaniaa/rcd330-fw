@@ -52,10 +52,10 @@ Sources archived in this repo:
 
 ## 3. Unsigned Update Mechanism (`reddit_uploading_files_bur5q0.md` vs. `opt/sysupdate`)
 
-Community members (`571Pro`, `mengxp`) documented that Noname/Visteon update `.tar` files have **no cryptographic signature verification**. Our decompilation of `opt/sysupdate` (`FUN_000147fc` `IsPackageValid` and `FUN_000190fc` `ExtractFileToDir`) confirms the exact preconditions:
+Community members (`571Pro`, `mengxp`) documented that Noname/Visteon update `.tar` files have **no cryptographic signature verification**. That is true for the PQ builds and the unsigned MQB `5532`, but not for HAB-enabled `CR222` builds (RCD 780 `8.5.9.7`, `8.5.9.9`), whose `opt/sysupdate` checks an RSA-2048 / SHA-256 `.sig` (see [firmware-packaging-and-update.md](firmware-packaging-and-update.md) §1). Our decompilation of `opt/sysupdate` (`FUN_000147fc` `IsPackageValid` and `FUN_000190fc` `ExtractFileToDir`) confirms the exact preconditions:
 1. `sysupdate` executes `tar -xvf "<pkg>.tar" <member> -C /sysupdate/system/`.
 2. Required files inside the `.tar`:
-   - `opt/stdplus.ini`: `[Upgrade] PACK_TYPE` **must match** the unit (`VW_PQ_PSS`), while `[Version] AP_VER` must differ from the currently installed `AP_VER` to avoid version-conflict rejection.
+   - `opt/stdplus.ini`: `[Upgrade] PACK_TYPE` **must match** the unit (`VW_PQ_PSS` on PQ, `VW_MQB_PSS` on MQB), while `[Version] AP_VER` must differ from the currently installed `AP_VER` to avoid version-conflict rejection.
    - `config.txt`: specifies `kernel_update`, `bootloader_update`, `vip_update`, `bt_update`, `middleware_update` (`0` or `1`) and `[file]:[<dir>]` directory trees (`opt`, `etc`, `usr`, `mirrorlink`, `lib/firmware`) to extract.
    - `script/before_app_update.sh` & `script/after_app_update.sh`: shell scripts executed during the update cycle.
 3. Custom overlays and third-party seller branding mods place payloads into `script/` or `opt/` and copy/remove files in `before_app_update.sh` (or overwrite `mtd5` for boot logos).

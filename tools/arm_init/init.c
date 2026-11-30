@@ -53,6 +53,7 @@ int main(void) {
     /* Include /opt and . in PATH so unmodified start_carplay.sh ("source sourceme.sh") resolves */
     setenv("PATH", "/opt:/usr/sbin:/usr/bin:/sbin:/bin:.", 1);
     setenv("LD_PRELOAD", "/opt/lib/libhal_gpio_shim.so", 1);
+    setenv("QEMU_ALPS_UART", "1", 0);
 
     printf("\n=== RCD 330 /sbin/init starting (/etc/rc.d/rcS) ===\n");
     fflush(stdout);

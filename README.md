@@ -11,7 +11,7 @@ Based on VW firmware build **`5624`** (`std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar`
 This project consists of two main pieces of software supported by a complete reverse-engineering archive:
 
 1. **QEMU-Based Full-System Emulator (`qemu/` + `tools/`) — *Active Development***:
-   - Boots the **unmodified original retail Linux 3.0.35/3.0.38 kernel (`kernelImage`) and ARMv7 userland (`opt/vmf`, `opt/hal_init`, `opt/vgw`, `opt/pwr_agent`, `opt/sysupdate`, `opt/hmi`)** inside a custom QEMU machine (`-M rcd330`).
+   - Boots the **unmodified original retail Linux 3.0.35 kernel (`kernelImage`) and ARMv7 userland (`opt/vmf`, `opt/hal_init`, `opt/vgw`, `opt/pwr_agent`, `opt/sysupdate`, `opt/hmi`)** inside a custom QEMU machine (`-M rcd330`).
    - Emulates the Freescale i.MX6 Eagle board (`MACH_TYPE 4400`), i.MX6 IPUv3 display controller (`800x480` `/dev/fb0`), Atmel maXTouch T100 I2C capacitive touchscreen (`atmel.mxt` at `0x4b` on I2C4), `ADV7182` RVC video decoder stub, and the Renesas RH850 Vehicle Interface Processor (`rcd330-vip`).
    - Includes a lightweight ARMv7 guest OpenGL ES 2.0 / EGL software framebuffer renderer ([tools/arm_gl/gl_fb_shim.c](tools/arm_gl/gl_fb_shim.c)) for Visteon's proprietary **IGDT** graphics engine, an `LD_PRELOAD` HAL/SPI IPCL/GPIO/button shim ([tools/arm_hal_shim/hal_gpio_shim.c](tools/arm_hal_shim/hal_gpio_shim.c)), a unified native **Qt6** headunit window (`tools/rcd330_gui/`) embedding the live 800×480 touchscreen inside the virtual RCD 330 faceplate with press-and-hold & right-click quick-hold hardware buttons (`2.5 s` Long, `4.5 s` Service Mode, `10.0 s` Engineering Testmode, `10.5 s` `POWER` cold reboot), CAN/BAP simulator, and **Headunit Coding (`DID 0x0600`) / VRM / Adaptation editor**, backed by persistent coding storage (`build/coding/<fw_id>.json`, pre-seeded into `/pss1` & `/pss2` on rootfs staging via [tools/rcd330_coding.py](tools/rcd330_coding.py)).
    - **Current Status**: Boots the stock `5624_vw` firmware on `CL_15` ignition, renders the 800x480 display, supports touchscreen & faceplate buttons/knobs, top-bar volume overlay, exterior temperature, RVC & OPS parking overlays controlled by live/persistent VW Long Coding, ignition OFF/ON standby & wake, and System Information versions (Part Number, Hardware, Software, Bluetooth, CarPlay, Android Auto).
@@ -77,14 +77,18 @@ Or run the individual build steps manually:
 - [Architecture, Boot Chain & Process Map](docs/architecture.md)
 - [`opt/hmi` Internals (Qt4 + IGDT GLES2, Input & All 18 VMF Proxies)](docs/hmi-internals.md)
 - [VMF IPC Protocol & `opt/vgw` SPI IPCL Routing Matrix](docs/ipc-and-vgw.md)
+- [Instrument Cluster (Maxi-DOT / MFA+ / MFD) Integration — PQ vs. MQB](docs/cluster-integration.md)
 - [Headunit Coding (`DID 0x0600`), Feature Manager & RVC/OPS Wire Spec](docs/coding.md)
 - [IGDT Assets (`_ovg.bin`), Scene Graphs & Multi-Language Strings](docs/assets-and-localization.md)
 - [Firmware Packaging (`opt/sysupdate`) & QEMU Rootfs Staging](docs/firmware-packaging-and-update.md)
 - [Community & Online Sources Synthesis](docs/online-sources-summary.md)
 - [Known Firmware Bugs: Android Auto BT Call Echo (ALPS ECNR State Machine)](docs/bugs/android-auto-echo-ecnr.md)
-- [Decompiled Binary Index (`5624/` + `diff-5624vs5606/` + `diff-5624vs780/`)](docs/decompiled/README.md)
+- [Decompiled Binary Index (`5624/` + `diff-5624vs5606/` + `diff-5624vs780/` + `diff-5624vs8599/` + `diff-5624vs5532/`)](docs/decompiled/README.md)
 - [5624 (VW) vs. 5606 (ŠKODA `7.1.2.2` + `DE_CV`) Firmware Diff](docs/diff-5624-vs-5606.md)
 - [5624 (VW) vs. RCD 780 (`8.5.9.7` CR222 + `5814` DE Overlay) Firmware Diff](docs/diff-5624-vs-rcd780.md)
+- [5624 (VW) vs. Official `8.5.9.9` CR222 (`5GD035280C` / `5712`) & RCD 780 Firmware Diff](docs/diff-5624-vs-8599.md)
+- [5624 (VW) vs. `5532` (`280B` / `5.7.9.2` MQB + `rcd330plus.com` Mod) Firmware Diff](docs/diff-5624-vs-5532.md)
+- [Personal RCD 360 Pro 2 (`5606` Škoda Dump) vs. Stock `5606_skoda` & `5624_vw` Forensics](docs/diff-5624-vs-rcd360-pro2.md)
 - [AI Agent Guide (`AGENTS.md`)](AGENTS.md)
 - [Recreated `opt/hmi` Guide (`src/hmi/README.md`)](src/hmi/README.md)
 

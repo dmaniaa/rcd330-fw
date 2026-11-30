@@ -51,6 +51,14 @@ void RfbScreenWidget::disconnectFromServer() {
     }
 }
 
+void RfbScreenWidget::setBacklightOn(bool on) {
+    if (m_backlightOn == on) {
+        return;
+    }
+    m_backlightOn = on;
+    update();
+}
+
 void RfbScreenWidget::attemptConnect() {
     if (!m_wantConnect) return;
     if (m_socket.state() != QAbstractSocket::UnconnectedState) {
@@ -191,6 +199,9 @@ void RfbScreenWidget::paintEvent(QPaintEvent *) {
     QPainter p(this);
     if (m_connected) {
         p.drawImage(rect(), m_session.framebuffer());
+        if (!m_backlightOn) {
+            p.fillRect(rect(), QColor(0, 0, 0, 180));
+        }
     } else {
         p.fillRect(rect(), QColor(0x0b, 0x0e, 0x13));
         p.setPen(QColor(0x8b, 0x97, 0xa8));

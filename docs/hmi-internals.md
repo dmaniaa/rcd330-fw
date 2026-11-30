@@ -71,7 +71,7 @@ Full decompilation of `opt/hmi` reveals three distinct Linux input device paths:
 - **`VCameraTask` ([`0xde600`](decompiled/5624/hmi/functions/0xde600.c)) & `mxc_v4l_overlay_config` ([`0xdf8d4`](decompiled/5624/hmi/functions/0xdf8d4.c))**:
   - Configures the i.MX6 V4L2 capture/overlay pipeline (`VIDIOC_S_PARM`, `VIDIOC_G_PARM`, `VIDIOC_S_CTRL`, `VIDIOC_S_CROP`, `VIDIOC_S_FMT`, `VIDIOC_G_FMT`, `VIDIOC_G_STD`) from the Analog Devices `ADV7182` CVBS decoder.
 - **`VCameraNotifyFilter::HandleCameraRvc` ([`0xac2e0`](decompiled/5624/hmi/functions/0xac2e0.c)) & `VCameraProxy::CloseCameraTVIN` ([`0x4c084`](decompiled/5624/hmi/functions/0x4c084.c))**:
-  - Triggered when `VBAPProxy` receives reverse gear engagement over VMF `(0xA2, 0x05)` (`payload[5] == 1`).
+  - Triggered by reverse gear: `VBAPProxy` ([`0xb9970`](decompiled/5624/hmi/functions/0xb9970.c)) latches it from VMF `(0xA2, 0x06)` `payload[6]` (`this+0x59d`), and the RVC popup itself is driven by VMF `(0x70, 0x01)` sub `0x4B` (`CarIfPopupCmd`). (`(0xA2, 0x05)` `payload[5]` is night mode, `this+0x955`, not reverse — see [ipc-and-vgw.md](ipc-and-vgw.md) §4.)
   - Suspends active CarPlay / Android Auto / CarLife video projection if active, enables local alpha on `/dev/fb0` so the V4L2 camera overlay shows behind the IGDT UI, and switches `VPageManager` to the RVC screen (`eScrId = 0xdf` in `5624_vw`, `0xdb` in `5606_skoda`).
 
 ---

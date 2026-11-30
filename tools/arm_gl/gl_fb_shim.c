@@ -14,9 +14,11 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <unistd.h>
+#ifndef GL_FB_SHIM_HOST_TEST
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <linux/fb.h>
+#endif
 
 #define FB_W 800
 #define FB_H 480
@@ -32,6 +34,8 @@ typedef struct {
     int width;
     int height;
     uint32_t fmt;
+    uint32_t wrap_s;
+    uint32_t wrap_t;
     uint32_t *pixels; /* RGBA8888 */
 } GlTex;
 
@@ -70,6 +74,9 @@ typedef struct {
     int tex_unit;
     int pos_loc;
     int tex_loc;
+    float tex_size[2];
+    float kernel_radius;
+    float kernel_data[30 * 16];
 } GlProg;
 
 typedef struct {
@@ -96,6 +103,7 @@ static struct {
     float clear_color_f[4];
     int vp_x, vp_y, vp_w, vp_h;
     int blend_enabled;
+    uint32_t blend_src_rgb, blend_dst_rgb, blend_src_a, blend_dst_a;
     int scissor_enabled;
     int sc_x, sc_y, sc_w, sc_h;
 
@@ -114,11 +122,8 @@ static struct {
     AttribState attribs[16];
 } g_gl;
 
-static void init_gl_once(void)
+static void reset_gl_defaults(void)
 {
-    static int inited = 0;
-    if (inited) return;
-    inited = 1;
     memset(&g_gl, 0, sizeof(g_gl));
     g_gl.fb_fd = -1;
     g_gl.fb_swap_rb = 1;
@@ -128,6 +133,10 @@ static void init_gl_once(void)
     g_gl.vp_h = FB_H;
     g_gl.sc_w = FB_W;
     g_gl.sc_h = FB_H;
+    g_gl.blend_src_rgb = 0x0302u;
+    g_gl.blend_dst_rgb = 0x0303u;
+    g_gl.blend_src_a = 0x0001u;
+    g_gl.blend_dst_a = 0x0303u;
     g_gl.clear_color = 0xff000000u;
     g_gl.clear_color_f[3] = 1.0f;
 
@@ -143,6 +152,14 @@ static void init_gl_once(void)
         g_gl.programs[i].mvp[10] = 1.0f;
         g_gl.programs[i].mvp[15] = 1.0f;
     }
+}
+
+static void init_gl_once(void)
+{
+    static int inited = 0;
+    if (inited) return;
+    inited = 1;
+    reset_gl_defaults();
 }
 
 static inline void mark_backbuf_dirty(const uint32_t *dst, int y0, int y1) {
@@ -210,6 +227,7 @@ EGLSurface eglCreateWindowSurface(EGLDisplay dpy, EGLConfig config,
                                   void *win, const EGLint *attrib_list) {
     (void)dpy; (void)config; (void)win; (void)attrib_list;
     init_gl_once();
+#ifndef GL_FB_SHIM_HOST_TEST
     if (g_gl.fb_fd < 0) {
         g_gl.fb_fd = open("/dev/fb0", O_RDWR);
         if (g_gl.fb_fd >= 0) {
@@ -234,6 +252,7 @@ EGLSurface eglCreateWindowSurface(EGLDisplay dpy, EGLConfig config,
             fprintf(stderr, "gl_fb_shim: failed to open /dev/fb0\n");
         }
     }
+#endif
     return (EGLSurface)(uintptr_t)1;
 }
 
@@ -450,9 +469,19 @@ uint8_t glIsEnabled(uint32_t cap) {
     if (cap == 0x0c11) return (uint8_t)g_gl.scissor_enabled;
     return 0;
 }
-void glBlendFunc(uint32_t sfactor, uint32_t dfactor) { (void)sfactor; (void)dfactor; }
+void glBlendFunc(uint32_t sfactor, uint32_t dfactor) {
+    init_gl_once();
+    g_gl.blend_src_rgb = sfactor;
+    g_gl.blend_dst_rgb = dfactor;
+    g_gl.blend_src_a = sfactor;
+    g_gl.blend_dst_a = dfactor;
+}
 void glBlendFuncSeparate(uint32_t sr, uint32_t dr, uint32_t sa, uint32_t da) {
-    (void)sr; (void)dr; (void)sa; (void)da;
+    init_gl_once();
+    g_gl.blend_src_rgb = sr;
+    g_gl.blend_dst_rgb = dr;
+    g_gl.blend_src_a = sa;
+    g_gl.blend_dst_a = da;
 }
 void glDepthMask(uint8_t flag) { (void)flag; }
 void glDepthFunc(uint32_t func) { (void)func; }
@@ -555,6 +584,10 @@ uint32_t glCreateProgram(void) {
             g_gl.programs[i].kind = PROG_TEX_SKIN;
             g_gl.programs[i].pos_loc = 0;
             g_gl.programs[i].tex_loc = 1;
+            g_gl.programs[i].tex_size[0] = 0.0f;
+            g_gl.programs[i].tex_size[1] = 0.0f;
+            g_gl.programs[i].kernel_radius = 0.0f;
+            memset(g_gl.programs[i].kernel_data, 0, sizeof(g_gl.programs[i].kernel_data));
             return i;
         }
     }
@@ -604,7 +637,8 @@ void glVertexAttribPointer(uint32_t idx, int size, uint32_t type,
     g_gl.attribs[idx].buf_id = g_gl.bound_vbo;
 }
 
-/* Uniforms: 1=MVPMatrix, 2=s_texture/texture, 3=Alpha, 4=v_skin_color, 5=fgColor, 6=fillColor */
+/* Uniforms: 1=MVPMatrix, 2=s_texture/texture, 3=Alpha, 4=v_skin_color, 5=fgColor, 6=fillColor,
+ *           7=textureSize, 8=kernel_radius, 9=kernel_data */
 int glGetUniformLocation(uint32_t p, const char *name) {
     (void)p;
     if (!name) return -1;
@@ -614,6 +648,9 @@ int glGetUniformLocation(uint32_t p, const char *name) {
     if (strcmp(name, "v_skin_color") == 0) return 4;
     if (strcmp(name, "fgColor") == 0) return 5;
     if (strcmp(name, "fillColor") == 0) return 6;
+    if (strcmp(name, "textureSize") == 0) return 7;
+    if (strcmp(name, "kernel_radius") == 0) return 8;
+    if (strncmp(name, "kernel_data", 11) == 0) return 9;
     return -1;
 }
 
@@ -624,9 +661,14 @@ void glUniform1i(int loc, int v0) {
 void glUniform1f(int loc, float v0) {
     GlProg *p = &g_gl.programs[g_gl.cur_prog < MAX_PROGRAMS ? g_gl.cur_prog : 0];
     if (loc == 3) p->alpha = v0;
+    else if (loc == 8) p->kernel_radius = v0;
 }
 void glUniform2f(int loc, float v0, float v1) {
-    (void)loc; (void)v0; (void)v1;
+    GlProg *p = &g_gl.programs[g_gl.cur_prog < MAX_PROGRAMS ? g_gl.cur_prog : 0];
+    if (loc == 7) {
+        p->tex_size[0] = v0;
+        p->tex_size[1] = v1;
+    }
 }
 void glUniform4f(int loc, float x, float y, float z, float w) {
     GlProg *p = &g_gl.programs[g_gl.cur_prog < MAX_PROGRAMS ? g_gl.cur_prog : 0];
@@ -646,9 +688,17 @@ void glUniform4fv(int loc, int count, const float *v) {
     if (v) glUniform4f(loc, v[0], v[1], v[2], v[3]);
 }
 void glUniformMatrix4fv(int loc, int count, uint8_t trans, const float *v) {
-    (void)count; (void)trans;
+    (void)trans;
     GlProg *p = &g_gl.programs[g_gl.cur_prog < MAX_PROGRAMS ? g_gl.cur_prog : 0];
-    if (loc == 1 && v) memcpy(p->mvp, v, 16 * sizeof(float));
+    if (loc == 1 && v) {
+        memcpy(p->mvp, v, 16 * sizeof(float));
+    } else if (loc == 9 && v && count > 0) {
+        int n = count > 30 ? 30 : count;
+        memcpy(p->kernel_data, v, (size_t)n * 16 * sizeof(float));
+        if (n < 30) {
+            memset(p->kernel_data + n * 16, 0, (size_t)(30 - n) * 16 * sizeof(float));
+        }
+    }
 }
 
 void glGenBuffers(int n, uint32_t *bufs) {
@@ -700,6 +750,8 @@ void glGenTextures(int n, uint32_t *tex) {
         for (int j = 1; j < MAX_TEXTURES; j++) {
             if (!g_gl.textures[j].used) {
                 g_gl.textures[j].used = 1;
+                g_gl.textures[j].wrap_s = 0x812Fu; /* GL_CLAMP_TO_EDGE */
+                g_gl.textures[j].wrap_t = 0x812Fu;
                 tex[i] = j;
                 break;
             }
@@ -724,7 +776,11 @@ void glBindTexture(uint32_t target, uint32_t tex) {
     g_gl.bound_tex[g_gl.active_tex] = tex;
 }
 void glTexParameteri(uint32_t target, uint32_t pname, int param) {
-    (void)target; (void)pname; (void)param;
+    (void)target;
+    uint32_t id = g_gl.bound_tex[g_gl.active_tex];
+    if (id == 0 || id >= MAX_TEXTURES) return;
+    if (pname == 0x2802) g_gl.textures[id].wrap_s = (uint32_t)param;
+    else if (pname == 0x2803) g_gl.textures[id].wrap_t = (uint32_t)param;
 }
 void glPixelStorei(uint32_t pname, int param) { (void)pname; (void)param; }
 
@@ -956,33 +1012,452 @@ static inline uint32_t f_to_256(float f) {
     return (uint32_t)(f * 256.0f + 0.5f);
 }
 
+static inline int blend_zero_alpha_is_noop(void) {
+    return g_gl.blend_src_rgb == 0x0302u && g_gl.blend_dst_rgb == 0x0303u &&
+           g_gl.blend_dst_a != 0u;
+}
+
+static inline int blend_opaque_overwrites(void) {
+    return g_gl.blend_src_rgb == 0x0302u && g_gl.blend_dst_rgb == 0x0303u;
+}
+
+static inline uint32_t blend_alpha_channel(uint32_t a, uint32_t ba) {
+    uint32_t oa;
+    if (g_gl.blend_src_a == 1u && g_gl.blend_dst_a == 1u) {
+        oa = a + ba; /* IGDT FBO: GL_ONE, GL_ONE */
+    } else if (g_gl.blend_src_a == 0x0302u && g_gl.blend_dst_a == 0x0303u) {
+        oa = div255(a * a + ba * (255u - a));
+    } else if (g_gl.blend_src_a == 1u && g_gl.blend_dst_a == 0u) {
+        oa = a;
+    } else {
+        oa = a + div255(ba * (255u - a));
+    }
+    return oa > 255u ? 255u : oa;
+}
+
 static inline uint32_t blend_pixel(uint32_t r, uint32_t g, uint32_t b, uint32_t a, uint32_t bg) {
-    uint32_t inv = 255u - a;
     uint32_t br = bg & 0xffu;
     uint32_t bgc = (bg >> 8) & 0xffu;
     uint32_t bb = (bg >> 16) & 0xffu;
     uint32_t ba = bg >> 24;
-    r = div255(r * a + br * inv);
-    g = div255(g * a + bgc * inv);
-    b = div255(b * a + bb * inv);
-    uint32_t oa = a + div255(ba * inv);
-    if (oa > 255u) oa = 255u;
+    if (g_gl.blend_src_rgb == 1u && g_gl.blend_dst_rgb == 0u) {
+        /* GL_ONE, GL_ZERO: keep source RGB */
+    } else if (g_gl.blend_src_rgb == 1u && g_gl.blend_dst_rgb == 1u) {
+        r += br; if (r > 255u) r = 255u;
+        g += bgc; if (g > 255u) g = 255u;
+        b += bb; if (b > 255u) b = 255u;
+    } else {
+        /* GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA (0x0302, 0x0303) & default */
+        uint32_t inv = 255u - a;
+        r = div255(r * a + br * inv);
+        g = div255(g * a + bgc * inv);
+        b = div255(b * a + bb * inv);
+    }
+    uint32_t oa = blend_alpha_channel(a, ba);
     return (oa << 24) | (b << 16) | (g << 8) | r;
 }
 
-static void draw_quad(int i0, int i1, int i2, int i3) {
-    float x[4], y[4], u[4], v[4];
-    int idxs[4] = { i0, i1, i2, i3 };
-    float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
-    float u_left = 0.0f, u_right = 0.0f, v_top = 0.0f, v_bot = 0.0f;
-    for (int k = 0; k < 4; k++) {
-        fetch_vertex(idxs[k], &x[k], &y[k], &u[k], &v[k]);
-        if (x[k] < minx) { minx = x[k]; u_left = u[k]; }
-        if (x[k] > maxx) { maxx = x[k]; u_right = u[k]; }
-        if (y[k] < miny) { miny = y[k]; v_top = v[k]; }
-        if (y[k] > maxy) { maxy = y[k]; v_bot = v[k]; }
+static inline float fabs_f(float x) {
+    return x < 0.0f ? -x : x;
+}
+
+static inline int floor_to_int(float f) {
+    if (f > -2147483648.0f && f < 2147483648.0f) {
+        int i = (int)f;
+        return (f < (float)i) ? (i - 1) : i;
+    }
+    if (f >= 2147483648.0f) return INT32_MAX;
+    if (f <= -2147483648.0f) return INT32_MIN;
+    return 0;
+}
+
+static inline int floor_fp16(int64_t fp) {
+    if (fp >= 0) return (int)((uint64_t)fp >> 16);
+    uint64_t neg = 0ull - (uint64_t)fp;
+    return -(int)((neg + 0xffffull) >> 16);
+}
+
+static inline int wrap_coord(int c, int size, uint32_t mode) {
+    if (size <= 0) return 0;
+    if (mode == 0x2901u) { /* GL_REPEAT */
+        int r = c % size;
+        return r < 0 ? r + size : r;
+    }
+    return c < 0 ? 0 : (c >= size ? size - 1 : c);
+}
+
+static inline int64_t uv_to_fp16(float uv, int size) {
+    float f = uv * (float)size * 65536.0f;
+    if (f > -4294967296.0f && f < 4294967296.0f) {
+        int64_t i = (int64_t)f;
+        return (f < (float)i) ? (i - 1) : i;
+    }
+    return (f >= 4294967296.0f) ? (int64_t)4294967296LL : (int64_t)-4294967296LL;
+}
+
+static inline uint32_t clamp_u8_255(float f) {
+    if (!(f > 0.0f)) return 0u;
+    if (f >= 255.0f) return 255u;
+    return (uint32_t)(f + 0.5f);
+}
+
+typedef struct {
+    int rad;
+    int fullsize;
+    int offset;
+    int64_t step_u_fp;
+    int64_t step_v_fp;
+    float weights[59 * 59];
+} BlurKernel;
+
+static BlurKernel s_blur_kernel;
+
+static int blur_prepare_kernel(const GlProg *prog, int tw, int th, BlurKernel *bk) {
+    if (!(prog->kernel_radius >= 1.5f)) return 0;
+    int rad = (prog->kernel_radius >= 30.0f) ? 30 : (int)prog->kernel_radius;
+    if (rad < 1) rad = 1;
+    int fullsize = rad * 2 - 1;
+    int offset = fullsize / 2;
+    float ts_x = (prog->tex_size[0] >= 1e-4f) ? prog->tex_size[0] : (float)tw;
+    float ts_y = (prog->tex_size[1] >= 1e-4f) ? prog->tex_size[1] : (float)th;
+    bk->rad = rad;
+    bk->fullsize = fullsize;
+    bk->offset = offset;
+    bk->step_u_fp = (int64_t)(((float)tw / ts_x) * 65536.0f + 0.5f);
+    bk->step_v_fp = (int64_t)(((float)th / ts_y) * 65536.0f + 0.5f);
+    for (int ly = 0; ly < fullsize; ly++) {
+        int dy_r = ly - offset;
+        if (dy_r < 0) dy_r = -dy_r;
+        int ky = (rad - 1) - dy_r;
+        for (int lx = 0; lx < fullsize; lx++) {
+            int dx_r = lx - offset;
+            if (dx_r < 0) dx_r = -dx_r;
+            int kx = (rad - 1) - dx_r;
+            int maxv = kx > ky ? kx : ky;
+            int minv = kx < ky ? kx : ky;
+            int idx = (maxv * (maxv + 1)) / 2 + minv;
+            bk->weights[ly * fullsize + lx] =
+                (idx >= 0 && idx < 480) ? prog->kernel_data[idx] : 0.0f;
+        }
+    }
+    return 1;
+}
+
+static inline uint32_t blur_sample_rgba(const GlTex *tex, int tw, int th,
+                                        int64_t u_fp, int64_t v_fp,
+                                        const BlurKernel *bk,
+                                        const int *sy_taps_opt) {
+    int sx0 = floor_fp16(u_fp);
+    int sy0 = floor_fp16(v_fp);
+    uint32_t fc = (sx0 >= 0 && sx0 < tw && sy0 >= 0 && sy0 < th)
+                  ? tex->pixels[sy0 * tw + sx0] : 0u;
+
+    float gr = 0.0f, gg = 0.0f, gb = 0.0f, ga = 0.0f;
+    int fullsize = bk->fullsize;
+    int offset = bk->offset;
+    if (bk->step_u_fp == 65536 && bk->step_v_fp == 65536) {
+        int base_x = sx0 - offset;
+        int lx0 = (base_x < 0) ? -base_x : 0;
+        int lx1 = (base_x + fullsize > tw) ? (tw - base_x) : fullsize;
+        if (lx0 < lx1) {
+            for (int ly = 0; ly < fullsize; ly++) {
+                int sy = sy_taps_opt ? sy_taps_opt[ly] : (sy0 + ly - offset);
+                if (sy < 0 || sy >= th) continue;
+                const uint32_t *srow = &tex->pixels[sy * tw];
+                const float *wrow = &bk->weights[ly * fullsize];
+                for (int lx = lx0; lx < lx1; lx++) {
+                    uint32_t tc = srow[base_x + lx];
+                    if (tc == 0u) continue;
+                    float w = wrow[lx];
+                    gr += w * (float)(tc & 0xffu);
+                    gg += w * (float)((tc >> 8) & 0xffu);
+                    gb += w * (float)((tc >> 16) & 0xffu);
+                    ga += w * (float)(tc >> 24);
+                }
+            }
+        }
+    } else {
+        for (int ly = 0; ly < fullsize; ly++) {
+            int sy = sy_taps_opt ? sy_taps_opt[ly]
+                                 : floor_fp16(v_fp + (int64_t)(ly - offset) * bk->step_v_fp);
+            if (sy < 0 || sy >= th) continue;
+            const uint32_t *krow = &tex->pixels[sy * tw];
+            const float *wrow = &bk->weights[ly * fullsize];
+            for (int lx = 0; lx < fullsize; lx++) {
+                int sx = floor_fp16(u_fp + (int64_t)(lx - offset) * bk->step_u_fp);
+                if (sx < 0 || sx >= tw) continue;
+                uint32_t tc = krow[sx];
+                if (tc == 0u) continue;
+                float w = wrow[lx];
+                gr += w * (float)(tc & 0xffu);
+                gg += w * (float)((tc >> 8) & 0xffu);
+                gb += w * (float)((tc >> 16) & 0xffu);
+                ga += w * (float)(tc >> 24);
+            }
+        }
     }
 
+    uint32_t out_r = clamp_u8_255((float)(fc & 0xffu) + gr * 1.7f);
+    uint32_t out_g = clamp_u8_255((float)((fc >> 8) & 0xffu) + gg * 1.7f);
+    uint32_t out_b = clamp_u8_255((float)((fc >> 16) & 0xffu) + gb * 1.7f);
+    uint32_t out_a = clamp_u8_255((float)(fc >> 24) + ga * 1.7f);
+    return pack_rgba((uint8_t)out_r, (uint8_t)out_g, (uint8_t)out_b, (uint8_t)out_a);
+}
+
+static inline void write_blur_pixel(uint32_t *dst_px, uint32_t rgba, int blend) {
+    if (!blend) {
+        *dst_px = rgba;
+        return;
+    }
+    uint32_t a = rgba >> 24;
+    if (a == 0u && blend_zero_alpha_is_noop()) return;
+    if (a == 255u && blend_opaque_overwrites()) {
+        *dst_px = rgba;
+    } else {
+        *dst_px = blend_pixel(rgba & 0xffu, (rgba >> 8) & 0xffu,
+                              (rgba >> 16) & 0xffu, a, *dst_px);
+    }
+}
+
+static inline void write_font_pixel(uint32_t *dst_px, uint32_t tex_px,
+                                    uint32_t fr, uint32_t fg, uint32_t fb,
+                                    uint32_t sa, int blend) {
+    uint32_t a = ((tex_px >> 24) * sa) >> 8;
+    if (blend) {
+        if (a == 0u && blend_zero_alpha_is_noop()) return;
+        if (a >= 255u && blend_opaque_overwrites()) {
+            *dst_px = 0xff000000u | (fb << 16) | (fg << 8) | fr;
+        } else {
+            *dst_px = blend_pixel(fr, fg, fb, a, *dst_px);
+        }
+    } else {
+        *dst_px = (a << 24) | (fb << 16) | (fg << 8) | fr;
+    }
+}
+
+static inline void write_tex_skin_pixel(uint32_t *dst_px, uint32_t tc,
+                                        uint32_t sr, uint32_t sg, uint32_t sb,
+                                        uint32_t sa, int identity_tint, int blend) {
+    if (identity_tint) {
+        if (!blend) {
+            *dst_px = tc;
+        } else {
+            uint32_t a = tc >> 24;
+            if (a == 0u && blend_zero_alpha_is_noop()) return;
+            if (a == 255u && blend_opaque_overwrites()) {
+                *dst_px = tc;
+            } else {
+                *dst_px = blend_pixel(tc & 0xffu, (tc >> 8) & 0xffu,
+                                      (tc >> 16) & 0xffu, a, *dst_px);
+            }
+        }
+    } else {
+        uint32_t a = ((tc >> 24) * sa) >> 8;
+        if (blend && a == 0u && blend_zero_alpha_is_noop()) return;
+        uint32_t r = ((tc & 0xffu) * sr) >> 8;
+        uint32_t g = (((tc >> 8) & 0xffu) * sg) >> 8;
+        uint32_t b = (((tc >> 16) & 0xffu) * sb) >> 8;
+        if (blend && (a < 255u || !blend_opaque_overwrites())) {
+            *dst_px = blend_pixel(r, g, b, a, *dst_px);
+        } else {
+            *dst_px = (a << 24) | (b << 16) | (g << 8) | r;
+        }
+    }
+}
+
+static inline int classify_quad_corner(float px, float py,
+                                       float minx, float maxx,
+                                       float miny, float maxy) {
+    float dl = fabs_f(px - minx), dr = fabs_f(px - maxx);
+    float dt = fabs_f(py - miny), db = fabs_f(py - maxy);
+    int cx = (dl <= dr) ? 0 : 1;
+    int cy = (dt <= db) ? 0 : 1;
+    if ((cx ? dr : dl) > 1e-3f || (cy ? db : dt) > 1e-3f) return -1;
+    return cy * 2 + cx;
+}
+
+static int quad_corner_mask(const float x[4], const float y[4],
+                            float *out_minx, float *out_maxx,
+                            float *out_miny, float *out_maxy,
+                            int corner_idx[4]) {
+    float minx = x[0], maxx = x[0], miny = y[0], maxy = y[0];
+    for (int k = 1; k < 4; k++) {
+        if (x[k] < minx) minx = x[k];
+        if (x[k] > maxx) maxx = x[k];
+        if (y[k] < miny) miny = y[k];
+        if (y[k] > maxy) maxy = y[k];
+    }
+    *out_minx = minx; *out_maxx = maxx;
+    *out_miny = miny; *out_maxy = maxy;
+    if (!(maxx - minx >= 1e-4f && maxy - miny >= 1e-4f)) return 0;
+
+    int mask = 0;
+    for (int k = 0; k < 4; k++) {
+        int c = classify_quad_corner(x[k], y[k], minx, maxx, miny, maxy);
+        if (c < 0) return 0;
+        corner_idx[k] = c;
+        mask |= (1 << c);
+    }
+    return mask;
+}
+
+static int is_axis_aligned_quad(const float x[4], const float y[4]) {
+    float minx, maxx, miny, maxy;
+    int corner_idx[4];
+    return quad_corner_mask(x, y, &minx, &maxx, &miny, &maxy, corner_idx) == 0xF;
+}
+
+static int quad_uv_axis_aligned(const float u_c[4], const float v_c[4]) {
+    if (fabs_f(u_c[0] - u_c[2]) > 1e-3f) return 0;
+    if (fabs_f(u_c[1] - u_c[3]) > 1e-3f) return 0;
+    if (fabs_f(v_c[0] - v_c[1]) > 1e-3f) return 0;
+    if (fabs_f(v_c[2] - v_c[3]) > 1e-3f) return 0;
+    return 1;
+}
+
+static inline float edge_canonical(float ax, float ay, float bx, float by,
+                                   float px, float py) {
+    if (ay < by || (ay == by && ax < bx)) {
+        return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    }
+    return -((ax - bx) * (py - by) - (ay - by) * (px - bx));
+}
+
+static inline int is_top_left_edge(float ax, float ay, float bx, float by) {
+    return (by < ay) || (by == ay && bx > ax);
+}
+
+static void draw_triangle_affine(float x0, float y0, float u0, float v0,
+                                 float x1, float y1, float u1, float v1,
+                                 float x2, float y2, float u2, float v2) {
+    float area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+    if (!(fabs_f(area) >= 1e-4f)) return;
+    if (area < 0.0f) {
+        float t;
+        t = x1; x1 = x2; x2 = t;
+        t = y1; y1 = y2; y2 = t;
+        t = u1; u1 = u2; u2 = t;
+        t = v1; v1 = v2; v2 = t;
+        area = -area;
+    }
+
+    float fminx = x0; if (x1 < fminx) fminx = x1; if (x2 < fminx) fminx = x2;
+    float fmaxx = x0; if (x1 > fmaxx) fmaxx = x1; if (x2 > fmaxx) fmaxx = x2;
+    float fminy = y0; if (y1 < fminy) fminy = y1; if (y2 < fminy) fminy = y2;
+    float fmaxy = y0; if (y1 > fmaxy) fmaxy = y1; if (y2 > fmaxy) fmaxy = y2;
+
+    int dw, dh;
+    uint32_t *dst = current_target(&dw, &dh);
+    int bx0 = floor_to_int(fminx);
+    int by0 = floor_to_int(fminy);
+    int bx1 = floor_to_int(fmaxx + 0.5f);
+    int by1 = floor_to_int(fmaxy + 0.5f);
+    clip_scissor(dw, dh, &bx0, &by0, &bx1, &by1);
+    if (bx1 <= bx0 || by1 <= by0) return;
+
+    GlProg *prog = &g_gl.programs[g_gl.cur_prog < MAX_PROGRAMS ? g_gl.cur_prog : 0];
+    int kind = prog->kind;
+    int blend = g_gl.blend_enabled;
+
+    GlTex *tex = NULL;
+    int tw = 0, th = 0;
+    uint32_t sr = 0, sg = 0, sb = 0, sa = 0;
+    uint32_t solid = 0;
+    int opaque_solid = 0, identity_tint = 0, blur_active = 0;
+
+    if (kind == PROG_SOLID) {
+        sr = clamp_u8(prog->fill_color[0]);
+        sg = clamp_u8(prog->fill_color[1]);
+        sb = clamp_u8(prog->fill_color[2]);
+        sa = clamp_u8(prog->fill_color[3]);
+        if (blend && sa == 0u && blend_zero_alpha_is_noop()) return;
+        solid = (sa << 24) | (sb << 16) | (sg << 8) | sr;
+        opaque_solid = (!blend || (sa >= 255u && blend_opaque_overwrites()));
+    } else {
+        uint32_t tid = g_gl.bound_tex[prog->tex_unit < 8 ? prog->tex_unit : 0];
+        tex = (tid > 0 && tid < MAX_TEXTURES && g_gl.textures[tid].pixels) ?
+              &g_gl.textures[tid] : NULL;
+        if (!tex) return;
+        tw = tex->width;
+        th = tex->height;
+        if (kind == PROG_FONT) {
+            sr = clamp_u8(prog->fg_color[0]);
+            sg = clamp_u8(prog->fg_color[1]);
+            sb = clamp_u8(prog->fg_color[2]);
+            sa = f_to_256(prog->alpha);
+            if (blend && sa == 0u && blend_zero_alpha_is_noop()) return;
+        } else if (kind == PROG_BLUR) {
+            blur_active = blur_prepare_kernel(prog, tw, th, &s_blur_kernel);
+        } else {
+            sr = f_to_256(prog->skin_color[0]);
+            sg = f_to_256(prog->skin_color[1]);
+            sb = f_to_256(prog->skin_color[2]);
+            sa = f_to_256(prog->alpha);
+            if (blend && sa == 0u && blend_zero_alpha_is_noop()) return;
+            identity_tint = (sr == 256u && sg == 256u && sb == 256u && sa == 256u);
+        }
+    }
+
+    mark_backbuf_dirty(dst, by0, by1);
+
+    int tl0 = is_top_left_edge(x1, y1, x2, y2);
+    int tl1 = is_top_left_edge(x2, y2, x0, y0);
+    int tl2 = is_top_left_edge(x0, y0, x1, y1);
+    float inv_area = 1.0f / area;
+    float du1 = u1 - u0, du2 = u2 - u0;
+    float dv1 = v1 - v0, dv2 = v2 - v0;
+
+    for (int py = by0; py < by1; py++) {
+        float fy = (float)py + 0.5f;
+        uint32_t *drow = &dst[py * dw];
+        for (int px = bx0; px < bx1; px++) {
+            float fx = (float)px + 0.5f;
+            float w0 = edge_canonical(x1, y1, x2, y2, fx, fy);
+            if (!(tl0 ? w0 >= 0.0f : w0 > 0.0f)) continue;
+            float w1 = edge_canonical(x2, y2, x0, y0, fx, fy);
+            if (!(tl1 ? w1 >= 0.0f : w1 > 0.0f)) continue;
+            float w2 = edge_canonical(x0, y0, x1, y1, fx, fy);
+            if (!(tl2 ? w2 >= 0.0f : w2 > 0.0f)) continue;
+
+            if (kind == PROG_SOLID) {
+                drow[px] = opaque_solid ? solid : blend_pixel(sr, sg, sb, sa, drow[px]);
+                continue;
+            }
+
+            float uf = u0 + (w1 * du1 + w2 * du2) * inv_area;
+            float vf = v0 + (w1 * dv1 + w2 * dv2) * inv_area;
+            if (kind == PROG_BLUR) {
+                if (blur_active) {
+                    uint32_t rgba = blur_sample_rgba(
+                        tex, tw, th, uv_to_fp16(uf, tw), uv_to_fp16(vf, th),
+                        &s_blur_kernel, NULL);
+                    write_blur_pixel(&drow[px], rgba, blend);
+                } else {
+                    int sx = floor_to_int(uf * (float)tw);
+                    int sy = floor_to_int(vf * (float)th);
+                    if (sx < 0 || sx >= tw || sy < 0 || sy >= th) {
+                        if (!blend) drow[px] = 0;
+                    } else {
+                        drow[px] = tex->pixels[sy * tw + sx];
+                    }
+                }
+            } else {
+                int sx = wrap_coord(floor_to_int(uf * (float)tw), tw, tex->wrap_s);
+                int sy = wrap_coord(floor_to_int(vf * (float)th), th, tex->wrap_t);
+                uint32_t tc = tex->pixels[sy * tw + sx];
+                if (kind == PROG_FONT) {
+                    write_font_pixel(&drow[px], tc, sr, sg, sb, sa, blend);
+                } else {
+                    write_tex_skin_pixel(&drow[px], tc, sr, sg, sb, sa,
+                                         identity_tint, blend);
+                }
+            }
+        }
+    }
+}
+
+static void draw_aabb_quad(float minx, float maxx, float miny, float maxy,
+                           float u_left, float u_right, float v_top, float v_bot) {
     int dw, dh;
     uint32_t *dst = current_target(&dw, &dh);
     int x0 = (int)minx, y0 = (int)miny, x1 = (int)(maxx + 0.5f), y1 = (int)(maxy + 0.5f);
@@ -1003,10 +1478,10 @@ static void draw_quad(int i0, int i1, int i2, int i3) {
         uint32_t g = clamp_u8(prog->fill_color[1]);
         uint32_t b = clamp_u8(prog->fill_color[2]);
         uint32_t a = clamp_u8(prog->fill_color[3]);
-        if (blend && a == 0u) return;
+        if (blend && a == 0u && blend_zero_alpha_is_noop()) return;
         mark_backbuf_dirty(dst, y0, y1);
         uint32_t solid = (a << 24) | (b << 16) | (g << 8) | r;
-        if (!blend || a >= 255u) {
+        if (!blend || (a >= 255u && blend_opaque_overwrites())) {
             for (int py = y0; py < y1; py++) {
                 uint32_t *drow = &dst[py * dw + x0];
                 for (int i = 0; i < span_w; i++) drow[i] = solid;
@@ -1033,11 +1508,10 @@ static void draw_quad(int i0, int i1, int i2, int i3) {
     float inv_fh = 1.0f / fh;
     float u_scale = (u_right - u_left) * (float)tw * inv_fw;
     float v_scale = (v_bot - v_top) * (float)th * inv_fh;
-    int32_t du_fp = (int32_t)(u_scale * 65536.0f);
-    int32_t dv_fp = (int32_t)(v_scale * 65536.0f);
-    int32_t u0_fp = (int32_t)((u_left * (float)tw + ((float)x0 + 0.5f - minx) * u_scale) * 65536.0f);
-    int32_t v_fp  = (int32_t)((v_top * (float)th + ((float)y0 + 0.5f - miny) * v_scale) * 65536.0f);
-    int32_t max_u_fp = (tw - 1) << 16;
+    int64_t du_fp = (int64_t)(u_scale * 65536.0f);
+    int64_t dv_fp = (int64_t)(v_scale * 65536.0f);
+    int64_t u0_fp = (int64_t)((u_left * (float)tw + ((float)x0 + 0.5f - minx) * u_scale) * 65536.0f);
+    int64_t v_fp  = (int64_t)((v_top * (float)th + ((float)y0 + 0.5f - miny) * v_scale) * 65536.0f);
 
     /* Fast path B: PROG_FONT (fgColor.rgb, tex.a * Alpha) */
     if (prog->kind == PROG_FONT) {
@@ -1045,51 +1519,72 @@ static void draw_quad(int i0, int i1, int i2, int i3) {
         uint32_t fg = clamp_u8(prog->fg_color[1]);
         uint32_t fb = clamp_u8(prog->fg_color[2]);
         uint32_t sa = f_to_256(prog->alpha);
-        if (blend && sa == 0u) return;
+        if (blend && sa == 0u && blend_zero_alpha_is_noop()) return;
         mark_backbuf_dirty(dst, y0, y1);
         for (int py = y0; py < y1; py++, v_fp += dv_fp) {
-            int sy = v_fp >> 16;
-            if (sy < 0) sy = 0; else if (sy >= th) sy = th - 1;
+            int sy = wrap_coord(floor_fp16(v_fp), th, tex->wrap_t);
             const uint32_t *srow = &tex->pixels[sy * tw];
             uint32_t *drow = &dst[py * dw + x0];
-            int32_t u_fp = u0_fp;
+            int64_t u_fp = u0_fp;
             for (int i = 0; i < span_w; i++, u_fp += du_fp) {
-                int32_t cu = u_fp < 0 ? 0 : (u_fp > max_u_fp ? max_u_fp : u_fp);
-                uint32_t a = ((srow[cu >> 16] >> 24) * sa) >> 8;
-                if (blend) {
-                    if (a == 0u) continue;
-                    if (a >= 255u) {
-                        drow[i] = 0xff000000u | (fb << 16) | (fg << 8) | fr;
-                    } else {
-                        drow[i] = blend_pixel(fr, fg, fb, a, drow[i]);
-                    }
-                } else {
-                    drow[i] = (a << 24) | (fb << 16) | (fg << 8) | fr;
-                }
+                int sx = wrap_coord(floor_fp16(u_fp), tw, tex->wrap_s);
+                write_font_pixel(&drow[i], srow[sx], fr, fg, fb, sa, blend);
             }
         }
         return;
     }
 
-    /* Fast path C: PROG_BLUR (clamped pass-through into FBO, out-of-range -> 0) */
+    /* Fast path C: PROG_BLUR (blur_fs @ 0x8d4bc0 convolution or clamped pass-through) */
     if (prog->kind == PROG_BLUR) {
         mark_backbuf_dirty(dst, y0, y1);
-        int32_t lim_u_fp = tw << 16;
+        if (!blur_prepare_kernel(prog, tw, th, &s_blur_kernel)) {
+            int64_t lim_u_fp = (int64_t)tw << 16;
+            for (int py = y0; py < y1; py++, v_fp += dv_fp) {
+                int sy = floor_fp16(v_fp);
+                uint32_t *drow = &dst[py * dw + x0];
+                if (sy < 0 || sy >= th) {
+                    if (!blend) memset(drow, 0, (size_t)span_w * 4);
+                    continue;
+                }
+                const uint32_t *srow = &tex->pixels[sy * tw];
+                int64_t u_fp = u0_fp;
+                for (int i = 0; i < span_w; i++, u_fp += du_fp) {
+                    if (u_fp < 0 || u_fp >= lim_u_fp) {
+                        if (!blend) drow[i] = 0;
+                    } else {
+                        drow[i] = srow[floor_fp16(u_fp)];
+                    }
+                }
+            }
+            return;
+        }
+        int sy_taps[59];
+        int fullsize = s_blur_kernel.fullsize;
+        int offset = s_blur_kernel.offset;
+        int zero_noop = blend_zero_alpha_is_noop();
         for (int py = y0; py < y1; py++, v_fp += dv_fp) {
-            int sy = v_fp >> 16;
+            int any_valid_row = 0;
+            for (int ly = 0; ly < fullsize; ly++) {
+                int sy_tap = floor_fp16(v_fp + (int64_t)(ly - offset) * s_blur_kernel.step_v_fp);
+                sy_taps[ly] = sy_tap;
+                if (sy_tap >= 0 && sy_tap < th) any_valid_row = 1;
+            }
             uint32_t *drow = &dst[py * dw + x0];
-            if (sy < 0 || sy >= th) {
-                if (!blend) memset(drow, 0, (size_t)span_w * 4);
+            if (!any_valid_row) {
+                if (!blend) {
+                    memset(drow, 0, (size_t)span_w * 4);
+                } else if (!zero_noop) {
+                    for (int i = 0; i < span_w; i++) {
+                        drow[i] = blend_pixel(0, 0, 0, 0, drow[i]);
+                    }
+                }
                 continue;
             }
-            const uint32_t *srow = &tex->pixels[sy * tw];
-            int32_t u_fp = u0_fp;
+            int64_t u_fp = u0_fp;
             for (int i = 0; i < span_w; i++, u_fp += du_fp) {
-                if (u_fp < 0 || u_fp >= lim_u_fp) {
-                    if (!blend) drow[i] = 0;
-                } else {
-                    drow[i] = srow[u_fp >> 16];
-                }
+                uint32_t rgba = blur_sample_rgba(tex, tw, th, u_fp, v_fp,
+                                                 &s_blur_kernel, sy_taps);
+                write_blur_pixel(&drow[i], rgba, blend);
             }
         }
         return;
@@ -1100,33 +1595,33 @@ static void draw_quad(int i0, int i1, int i2, int i3) {
     uint32_t sg = f_to_256(prog->skin_color[1]);
     uint32_t sb = f_to_256(prog->skin_color[2]);
     uint32_t sa = f_to_256(prog->alpha);
-    if (blend && sa == 0u) return;
+    if (blend && sa == 0u && blend_zero_alpha_is_noop()) return;
     mark_backbuf_dirty(dst, y0, y1);
 
     int identity_tint = (sr == 256u && sg == 256u && sb == 256u && sa == 256u);
     int is_1to1_x = (du_fp >= 65520 && du_fp <= 65552);
-    int sx0 = u0_fp >> 16;
-    int can_direct_x = is_1to1_x && sx0 >= 0 && (sx0 + span_w) <= tw;
+    int sx0 = floor_fp16(u0_fp);
+    int can_direct_x = is_1to1_x && u0_fp >= 0 && sx0 >= 0 && sx0 <= tw - span_w;
 
     /* Fast path D: 1:1 unscaled, untinted blit (covers full-screen FBO & UI sprites) */
     if (identity_tint && can_direct_x) {
         if (!blend) {
             for (int py = y0; py < y1; py++, v_fp += dv_fp) {
-                int sy = v_fp >> 16;
-                if (sy < 0) sy = 0; else if (sy >= th) sy = th - 1;
+                int sy = wrap_coord(floor_fp16(v_fp), th, tex->wrap_t);
                 memcpy(&dst[py * dw + x0], &tex->pixels[sy * tw + sx0], (size_t)span_w * 4);
             }
         } else {
+            int zero_noop = blend_zero_alpha_is_noop();
+            int opaque_ok = blend_opaque_overwrites();
             for (int py = y0; py < y1; py++, v_fp += dv_fp) {
-                int sy = v_fp >> 16;
-                if (sy < 0) sy = 0; else if (sy >= th) sy = th - 1;
+                int sy = wrap_coord(floor_fp16(v_fp), th, tex->wrap_t);
                 const uint32_t *srow = &tex->pixels[sy * tw + sx0];
                 uint32_t *drow = &dst[py * dw + x0];
                 for (int i = 0; i < span_w; i++) {
                     uint32_t tc = srow[i];
                     uint32_t a = tc >> 24;
-                    if (a == 0u) continue;
-                    if (a == 255u) {
+                    if (a == 0u && zero_noop) continue;
+                    if (a == 255u && opaque_ok) {
                         drow[i] = tc;
                     } else {
                         drow[i] = blend_pixel(tc & 0xffu, (tc >> 8) & 0xffu,
@@ -1140,61 +1635,160 @@ static void draw_quad(int i0, int i1, int i2, int i3) {
 
     /* General path E: pure integer fixed-point UV + integer tint/blend */
     for (int py = y0; py < y1; py++, v_fp += dv_fp) {
-        int sy = v_fp >> 16;
-        if (sy < 0) sy = 0; else if (sy >= th) sy = th - 1;
+        int sy = wrap_coord(floor_fp16(v_fp), th, tex->wrap_t);
         const uint32_t *srow = &tex->pixels[sy * tw];
         uint32_t *drow = &dst[py * dw + x0];
-        int32_t u_fp = u0_fp;
+        int64_t u_fp = u0_fp;
 
-        if (identity_tint) {
-            if (!blend) {
-                for (int i = 0; i < span_w; i++, u_fp += du_fp) {
-                    int32_t cu = u_fp < 0 ? 0 : (u_fp > max_u_fp ? max_u_fp : u_fp);
-                    drow[i] = srow[cu >> 16];
-                }
-            } else {
-                for (int i = 0; i < span_w; i++, u_fp += du_fp) {
-                    int32_t cu = u_fp < 0 ? 0 : (u_fp > max_u_fp ? max_u_fp : u_fp);
-                    uint32_t tc = srow[cu >> 16];
-                    uint32_t a = tc >> 24;
-                    if (a == 0u) continue;
-                    if (a == 255u) {
-                        drow[i] = tc;
-                    } else {
-                        drow[i] = blend_pixel(tc & 0xffu, (tc >> 8) & 0xffu,
-                                              (tc >> 16) & 0xffu, a, drow[i]);
-                    }
-                }
-            }
-        } else {
-            for (int i = 0; i < span_w; i++, u_fp += du_fp) {
-                int32_t cu = u_fp < 0 ? 0 : (u_fp > max_u_fp ? max_u_fp : u_fp);
-                uint32_t tc = srow[cu >> 16];
-                uint32_t a = ((tc >> 24) * sa) >> 8;
-                if (blend && a == 0u) continue;
-                uint32_t r = ((tc & 0xffu) * sr) >> 8;
-                uint32_t g = (((tc >> 8) & 0xffu) * sg) >> 8;
-                uint32_t b = (((tc >> 16) & 0xffu) * sb) >> 8;
-                if (blend && a < 255u) {
-                    drow[i] = blend_pixel(r, g, b, a, drow[i]);
-                } else {
-                    drow[i] = (a << 24) | (b << 16) | (g << 8) | r;
-                }
-            }
+        for (int i = 0; i < span_w; i++, u_fp += du_fp) {
+            int sx = wrap_coord(floor_fp16(u_fp), tw, tex->wrap_s);
+            write_tex_skin_pixel(&drow[i], srow[sx], sr, sg, sb, sa, identity_tint, blend);
         }
     }
+}
+
+static void draw_quad(int i0, int i1, int i2, int i3) {
+    float x[4], y[4], u[4], v[4];
+    int idxs[4] = { i0, i1, i2, i3 };
+    for (int k = 0; k < 4; k++) {
+        fetch_vertex(idxs[k], &x[k], &y[k], &u[k], &v[k]);
+    }
+
+    float minx, maxx, miny, maxy;
+    int corner_idx[4];
+    if (is_axis_aligned_quad(x, y) &&
+        quad_corner_mask(x, y, &minx, &maxx, &miny, &maxy, corner_idx) == 0xF &&
+        corner_idx[1] == (corner_idx[2] ^ 3)) {
+        GlProg *prog = &g_gl.programs[g_gl.cur_prog < MAX_PROGRAMS ? g_gl.cur_prog : 0];
+        float uc[4], vc[4];
+        for (int k = 0; k < 4; k++) {
+            uc[corner_idx[k]] = u[k];
+            vc[corner_idx[k]] = v[k];
+        }
+        if (prog->kind == PROG_SOLID || quad_uv_axis_aligned(uc, vc)) {
+            draw_aabb_quad(minx, maxx, miny, maxy, uc[0], uc[1], vc[0], vc[2]);
+            return;
+        }
+    }
+
+    draw_triangle_affine(x[0], y[0], u[0], v[0],
+                         x[1], y[1], u[1], v[1],
+                         x[2], y[2], u[2], v[2]);
+    draw_triangle_affine(x[1], y[1], u[1], v[1],
+                         x[3], y[3], u[3], v[3],
+                         x[2], y[2], u[2], v[2]);
+}
+
+static void draw_tri_pair(int a0, int a1, int a2, int b0, int b1, int b2) {
+    float ax[3], ay[3], au[3], av[3];
+    float bx[3], by[3], bu[3], bv[3];
+    int ai[3] = { a0, a1, a2 };
+    int bi[3] = { b0, b1, b2 };
+    for (int k = 0; k < 3; k++) {
+        fetch_vertex(ai[k], &ax[k], &ay[k], &au[k], &av[k]);
+        fetch_vertex(bi[k], &bx[k], &by[k], &bu[k], &bv[k]);
+    }
+
+    float minx = ax[0], maxx = ax[0], miny = ay[0], maxy = ay[0];
+    for (int k = 0; k < 3; k++) {
+        if (ax[k] < minx) minx = ax[k];
+        if (ax[k] > maxx) maxx = ax[k];
+        if (ay[k] < miny) miny = ay[k];
+        if (ay[k] > maxy) maxy = ay[k];
+        if (bx[k] < minx) minx = bx[k];
+        if (bx[k] > maxx) maxx = bx[k];
+        if (by[k] < miny) miny = by[k];
+        if (by[k] > maxy) maxy = by[k];
+    }
+
+    GlProg *prog = &g_gl.programs[g_gl.cur_prog < MAX_PROGRAMS ? g_gl.cur_prog : 0];
+    int check_uv = (prog->kind != PROG_SOLID);
+    int axis_quad = (maxx - minx >= 1e-4f && maxy - miny >= 1e-4f);
+    int mask_a = 0, mask_b = 0;
+    float ua[4] = {0}, va[4] = {0}, ub[4] = {0}, vb[4] = {0};
+
+    if (axis_quad) {
+        for (int k = 0; k < 3; k++) {
+            int c = classify_quad_corner(ax[k], ay[k], minx, maxx, miny, maxy);
+            if (c < 0) { axis_quad = 0; break; }
+            mask_a |= (1 << c);
+            ua[c] = au[k]; va[c] = av[k];
+        }
+    }
+    if (axis_quad) {
+        for (int k = 0; k < 3; k++) {
+            int c = classify_quad_corner(bx[k], by[k], minx, maxx, miny, maxy);
+            if (c < 0) { axis_quad = 0; break; }
+            mask_b |= (1 << c);
+            ub[c] = bu[k]; vb[c] = bv[k];
+        }
+    }
+    if (axis_quad) {
+        int valid_a = (mask_a == 0x7 || mask_a == 0xB || mask_a == 0xD || mask_a == 0xE);
+        int valid_b = (mask_b == 0x7 || mask_b == 0xB || mask_b == 0xD || mask_b == 0xE);
+        int shared = mask_a & mask_b;
+        if (!valid_a || !valid_b || (shared != 0x6 && shared != 0x9)) {
+            axis_quad = 0;
+        }
+    }
+    float uc[4] = {0}, vc[4] = {0};
+    if (axis_quad) {
+        for (int c = 0; c < 4; c++) {
+            if (check_uv && (mask_a & (1 << c)) && (mask_b & (1 << c))) {
+                if (fabs_f(ua[c] - ub[c]) > 1e-3f || fabs_f(va[c] - vb[c]) > 1e-3f) {
+                    axis_quad = 0;
+                    break;
+                }
+            }
+            uc[c] = (mask_a & (1 << c)) ? ua[c] : ub[c];
+            vc[c] = (mask_a & (1 << c)) ? va[c] : vb[c];
+        }
+        if (axis_quad && check_uv && !quad_uv_axis_aligned(uc, vc)) {
+            axis_quad = 0;
+        }
+    }
+
+    if (axis_quad) {
+        draw_aabb_quad(minx, maxx, miny, maxy, uc[0], uc[1], vc[0], vc[2]);
+        return;
+    }
+
+    draw_triangle_affine(ax[0], ay[0], au[0], av[0],
+                         ax[1], ay[1], au[1], av[1],
+                         ax[2], ay[2], au[2], av[2]);
+    draw_triangle_affine(bx[0], by[0], bu[0], bv[0],
+                         bx[1], by[1], bu[1], bv[1],
+                         bx[2], by[2], bu[2], bv[2]);
+}
+
+static void draw_single_triangle(int i0, int i1, int i2) {
+    float x0, y0, u0, v0, x1, y1, u1, v1, x2, y2, u2, v2;
+    fetch_vertex(i0, &x0, &y0, &u0, &v0);
+    fetch_vertex(i1, &x1, &y1, &u1, &v1);
+    fetch_vertex(i2, &x2, &y2, &u2, &v2);
+    draw_triangle_affine(x0, y0, u0, v0, x1, y1, u1, v1, x2, y2, u2, v2);
 }
 
 void glDrawArrays(uint32_t mode, int first, int count) {
     static int logged = 0;
     if (!logged) { logged = 1; fprintf(stderr, "gl_fb_shim: first glDrawArrays(mode=%u, first=%d, count=%d)\n", mode, first, count); }
-    if (mode == 5 && count >= 4) { /* GL_TRIANGLE_STRIP */
-        for (int i = 0; i + 3 < count; i += 2) {
+    if (count < 3) return;
+    if (mode == 5) { /* GL_TRIANGLE_STRIP */
+        int i = 0;
+        for (; i + 3 < count; i += 2) {
             draw_quad(first + i, first + i + 1, first + i + 2, first + i + 3);
         }
-    } else if (mode == 4 && count >= 6) { /* GL_TRIANGLES */
-        for (int i = 0; i + 5 < count; i += 6) {
-            draw_quad(first + i, first + i + 1, first + i + 2, first + i + 4);
+        if (i + 2 < count) {
+            draw_single_triangle(first + i, first + i + 1, first + i + 2);
+        }
+    } else if (mode == 4) { /* GL_TRIANGLES */
+        int i = 0;
+        for (; i + 5 < count; i += 6) {
+            draw_tri_pair(first + i, first + i + 1, first + i + 2,
+                          first + i + 3, first + i + 4, first + i + 5);
+        }
+        if (i + 2 < count) {
+            draw_single_triangle(first + i, first + i + 1, first + i + 2);
         }
     }
 }
@@ -1211,23 +1805,56 @@ static int fetch_index(const void *indices, uint32_t type, int k) {
 }
 
 void glDrawElements(uint32_t mode, int count, uint32_t type, const void *indices) {
-    if (mode == 5 && count >= 4) {
-        for (int i = 0; i + 3 < count; i += 2) {
+    if (count < 3) return;
+    if (mode == 5) { /* GL_TRIANGLE_STRIP */
+        int i = 0;
+        for (; i + 3 < count; i += 2) {
             draw_quad(fetch_index(indices, type, i),
                       fetch_index(indices, type, i + 1),
                       fetch_index(indices, type, i + 2),
                       fetch_index(indices, type, i + 3));
         }
-    } else if (mode == 4 && count >= 6) {
-        for (int i = 0; i + 5 < count; i += 6) {
-            /* Collect the 4 distinct vertex indices of the 2-triangle quad */
-            int v0 = fetch_index(indices, type, i);
-            int v1 = fetch_index(indices, type, i + 1);
-            int v2 = fetch_index(indices, type, i + 2);
-            int v3 = fetch_index(indices, type, i + 3);
-            if (v3 == v0 || v3 == v1 || v3 == v2) v3 = fetch_index(indices, type, i + 4);
-            if (v3 == v0 || v3 == v1 || v3 == v2) v3 = fetch_index(indices, type, i + 5);
-            draw_quad(v0, v1, v2, v3);
+        if (i + 2 < count) {
+            draw_single_triangle(fetch_index(indices, type, i),
+                                 fetch_index(indices, type, i + 1),
+                                 fetch_index(indices, type, i + 2));
+        }
+    } else if (mode == 4) { /* GL_TRIANGLES */
+        int i = 0;
+        for (; i + 5 < count; i += 6) {
+            draw_tri_pair(fetch_index(indices, type, i),
+                          fetch_index(indices, type, i + 1),
+                          fetch_index(indices, type, i + 2),
+                          fetch_index(indices, type, i + 3),
+                          fetch_index(indices, type, i + 4),
+                          fetch_index(indices, type, i + 5));
+        }
+        if (i + 2 < count) {
+            draw_single_triangle(fetch_index(indices, type, i),
+                                 fetch_index(indices, type, i + 1),
+                                 fetch_index(indices, type, i + 2));
         }
     }
 }
+
+#ifdef GL_FB_SHIM_HOST_TEST
+void gl_fb_shim_test_reset(void) {
+    init_gl_once();
+    for (int i = 1; i < MAX_TEXTURES; i++) free(g_gl.textures[i].pixels);
+    for (int i = 1; i < MAX_BUFFERS; i++) free(g_gl.buffers[i].data);
+    reset_gl_defaults();
+}
+const uint32_t *gl_fb_shim_test_backbuf(void) {
+    return g_gl.backbuf;
+}
+const uint32_t *gl_fb_shim_test_tex_pixels(uint32_t tex_id, int *w, int *h) {
+    if (tex_id > 0 && tex_id < MAX_TEXTURES && g_gl.textures[tex_id].used && g_gl.textures[tex_id].pixels) {
+        if (w) *w = g_gl.textures[tex_id].width;
+        if (h) *h = g_gl.textures[tex_id].height;
+        return g_gl.textures[tex_id].pixels;
+    }
+    if (w) *w = 0;
+    if (h) *h = 0;
+    return NULL;
+}
+#endif

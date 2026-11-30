@@ -61,7 +61,7 @@ Derived from `VBaseProxy::RegisterVmfGroup` ([`0x5fdd4`](decompiled/5624/hmi/fun
 | `0x3C` (`60`), `0x3E` (`62`), `0x47` (`71`) | `HMI -> audio_proc` | `VAudioProxy`, `VMirrorLinkProxy` -> `opt/audio_proc` | Audio channel switch, volume/mute request, bass/mid/treble EQ, fader/balance |
 | `0x3D` (`61`), `0x3F` (`63`), `0x45` (`69`) | `audio_proc -> HMI` | `opt/audio_proc` -> `VAudioProxy`, `VCarLifeProxy`, `VMirrorLinkProxy` | Primary volume status (`0x3F:0x00`), mute status, active audio focus/channel grant |
 | `0x6E` (`110`), `0x74` (`116`) | `vgw/pwr -> HMI` | `opt/vgw`, `opt/pwr_agent` -> `VPowerProxy` | VIP audio mode status (`0x74:0x01`), power/wake notifications |
-| `0x6F` (`111`) | `vgw -> HMI` | `opt/vgw` -> `VAMFMProxy`, `VServiceProxy` | AM/FM tuner frequency, RDS PS/RT, signal strength, station list updates |
+| `0x6F` (`111`) | `vgw -> HMI` | `opt/vgw` -> `VAMFMProxy`, `VServiceProxy` | AM/FM tuner status (`0x3d`/`0x3e`, freq + RDS PS), `0x48`-byte preset matrix (`0x3f`), station list (`0x40`), seek mode (`0x43`), band limits (`0x44`) (see §5) |
 | `0x70` (`112`), `0x7B` (`123`), `0xA2` (`162`) | `vgw -> HMI` | `opt/vgw` -> `VBAPProxy`, `VSystemTimeCalendarProxy` | CAN/BAP vehicle telemetry (speed, RPM, exterior temp, reverse gear, doors, OPS, MFA, climate) |
 | `0x71` (`113`) | `HMI -> services` | `VSubsystemProxy`, `VMediaProxy` -> services | Current tuner band (`0x71:0x09`) & audio source (`0x71:0x0A`) broadcast |
 | `0x72` (`114`) / `0x8C` (`140`) | `pss <-> HMI` | `opt/pss` <-> `VPSSProxy`, `VAppConnectProxy` | Read/write persistent `/pss1` & `/pss2` blocks (`0x8C` request, `0x72` response) |
@@ -86,8 +86,10 @@ Derived from `VBaseProxy::RegisterVmfGroup` ([`0x5fdd4`](decompiled/5624/hmi/fun
 | `sysupdate -> VIP` | `(0x8F, 0x19)` | `(0x0B, 0x02)` | 1-byte status; `1` disables watchdog and hard-resets SoC |
 | `audio_proc <-> VIP` | `(0x8F, 0x1F)` / `(0x50, 0x02)` | `(0x03, 0x00)` / `(0x03, 0x02)` | VIP DSP commands (`0x18` PSS read, `0x16` DSP run, `0x00` source connect, `0x01` mute, `0x02` volume, `0x17` PSS write) & ACKs (`+0x40`) |
 | `diag <-> VIP` | `(0x8F, 0x21)` / `(0xA5, 0x02)` | `(0x07, 0x00)` / `(0x07, 0x01)` | UDS/KWP2000 diagnostic sync (`actionId=1` speakers, `actionId=5` Long Coding, `actionId=6` KWP info, `actionId=7` Ch 50 EngMode) |
-| `HMI -> VIP` (`VAMFMProxy`) | `(0x8F, 0x22)` | `(0x05, 0x01)` | AM/FM tuner seek, manual tune (`0x37`), band switch (`0x30`), preset recall (`0x65`), seek mode (`0x4E`) |
-| `HMI -> VIP` (`VBAPProxy`) | `(0x8F, 0x24)` | `(0x0C, 0x01)` | BAP HMI startup (`0x57` -> ACK `0x69`), BAP HMI exit (`0x72` -> ACK `0x6B`), vehicle settings, OPS/RVC popup control (`0x49`), climate, MFA reset, and cluster clock/time sync |
+| `HMI -> VIP` (`VAMFMProxy`) | `(0x8F, 0x22)` | `(0x05, 0x01)` | AM/FM tuner control: status, seek, scan, step, presets, auto-store, station list, band, seek mode, reset (see §5) |
+| `HMI -> VIP` (`VBAPProxy`) | `(0x8F, 0x24)` | `(0x0C, 0x01)` | BAP HMI startup (`0x57` -> ACK `0x69`), BAP HMI exit (`0x72` -> ACK `0x6B`), vehicle settings, OPS/RVC popup control (`0x49`), climate, MFA reset, and cluster clock/time sync; PQ single-call `0x6F` via `LSG 0x31`; on MQB also BAP Telephone `LSG 0x28` opcodes `0x5D..0x79` (see [cluster-integration.md](cluster-integration.md)) |
+| `bt -> VIP` | `(0x8F, 0x26)` | `(0x0C, 0x05)` | Direct `opt/bt` ([`0xdaa8`](decompiled/5624/services/bt/functions/0xdaa8.c)) BAP feed; enters the same VIP `IPCL 0x0C` switch as `0x0C:0x01` (MQB VIP handles `0x53`, `0x5E`, `0x5F`, `0x62`, `0x6C`, `0x6D`; see [cluster-integration.md](cluster-integration.md) §4.3) |
+| `exlap -> VIP` | `(0x8F, 0x2F)` | `(0x0C, 0x07)` | EXLAP / CarIf version query (`[0x00]` -> reply on `IPCL 0x0C:0x08`) |
 | `HMI <-> VIP` (`VAudioProxy` / `VPowerProxy`) | `(0x8F, 0x27)` / `(0x74, 0x01)` | `(0x08, 0x03)` / `(0x08, 0x02)` | Audio mode save/get (`0x01`/`0x02` -> `0x81`), backlight (`0x04`/`0x05`), battery voltage query (`0x13` -> `0x8B` `[0x8B, hw_state, volt_dV_hi, volt_dV_lo]` displayed as `%u.%u V` in ETM), hardware eCall mute pin (`0x19` -> `0x90`, `0`=inactive, `1`=eCall), volume knob (`0x8C`), SWC keys (`0x83`) |
 | `pwr_agent <-> VIP` | `(0x8F, 0x2B)` / `(0x10, 0x05)` | `(0x0E, 0x01)` / `(0x0E, 0x02)` | VRM platform/brand/vehicle/part-number (`0x01` -> `0x02`, 17 B) & HW part/version/serial (`0x03` -> `0x04`, 29 B) |
 | `HMI -> VIP` (`VPowerProxy`) | `(0x8F, 0x2E)` | `(0x01, 0x0C)` | USB power reset, display power control |
@@ -99,10 +101,68 @@ Derived from `VBaseProxy::RegisterVmfGroup` ([`0x5fdd4`](decompiled/5624/hmi/fun
 | `VIP -> HMI` (`VBAPProxy`) | `(0xA2, 0x02)` | `(0x06, 0x03)` | Handbrake / park-brake status flag (`vbap+0x230`, `vipImage.bin` `0x2d6e4`) |
 | `VIP -> HMI` (`VBAPProxy`) | `(0xA2, 0x03)` | `(0x06, 0x04)` | Clamp states `[CL_S (0/1), CL_15 (0/1), CL_58 (0/1)]` (`vipImage.bin` `0x2d29c` -> `vbap+0x231..0x233`, read by ETM `VETMSwCarMainPage` `0x23cc20`) |
 | `VIP -> HMI` (`VBAPProxy`) | `(0xA2, 0x05)` | `(0x06, 0x06)` | `[0]` PQ ambient light sensor (`0..253`, `254`=hold, `255`=fault), `[1]` PQ ext temp (`(C + 50) * 2`), `[2]` temp unit (`0`=°C/`1`=°F), `[3]` PQ temp invalid (`0`/`1`) / MQB `CL_58d` (`0..100`), `[4]` MQB `CL_58s` (`0..100`), `[5]` night mode (`0`/`1` -> CarPlay/AA/MirrorLink), `[6]` RHD (`0`/`1`) (`vipImage.bin` `0x2d554`) |
-| `VIP -> HMI` (`VBAPProxy`) | `(0xA2, 0x06)` | `(0x06, 0x08)` | 38 B car/BEM info (`vipImage.bin` `0x2d360` -> `VBAPProxy` `0xb71f4`): `[0..1]` CAN language, `[2]` BEM Stage 1 low-battery warning (popup `0x6B` "Attention: 12V battery low..."), `[3]` BEM Stage 2 critical shutdown (popup `0x64` "12V battery almost drained..."), `[5]` trunk open, `[6]` reverse gear, `[7..37]` CAN/BAP stack versions (`V03.70.03` / `V03.05.01`) |
+| `VIP -> HMI` (`VBAPProxy`) | `(0xA2, 0x06)` | `(0x06, 0x08)` | 38 B car/BEM info (`vipImage.bin` `0x2d360` -> `VBAPProxy` `0xb71f4`): `[0..1]` CAN language, `[2]` BEM Stage 1 low-battery warning (popup `0x6B` "Attention: 12V battery low..."), `[3]` BEM Stage 2 critical shutdown (popup `0x64` "12V battery almost drained..."), `[5]` trunk open, `[6]` reverse gear, `[7..37]` CAN/BAP stack versions (PQ `V03.70.03` / `V03.05.01`; MQB `5532` / `8.5.9.9` `V02.02.00` / `V02.00.06` @ `0x742a5` / `0xa62a5`) |
 | `VIP -> HMI` (`VBAPProxy`) | `(0xA2, 0x09)` | `(0x06, 0x0C)` | Net-to-HMI status: `[1, sc_state]` (`MSG_NET2AP_HMI_SC_STATE`, `0`=Safe Code unlocked, `1`=locked), `[2, deliver]` (`MSG_NET2AP_HMI_DELIVER_STATE`), `[3, odo_b2..0]` (odometer), `[4, fl, fr, rl, rr, trunk, hood]` (doors) |
-| `VIP -> HMI` (`VBAPProxy`) | `(0x70, 0x01)` | `(0x0C, 0x02)` | BAP OPS distances (`0x01..0x04`), sensor count (`0x0C`), `CarIfPopupCmd_Acknowledge` (`0x4B`), MQB temp (`0x55`), Car Menu adaptation (`0x70`) |
+| `VIP -> HMI` (`VBAPProxy`) | `(0x70, 0x01)` | `(0x0C, 0x02)` | BAP OPS distances (`0x01..0x04`), sensor count (`0x0C`), `CarIfPopupCmd_Acknowledge` (`0x4B`), MQB temp (`0x55`), Car Menu adaptation (`0x70`, 60 B on MQB), and on MQB the cluster Telephone commands (`0x62..0x66`, `0x6C`, `0x6D`, `0x6F`, `0x71..0x73`) |
 | `VIP -> HMI` (`VBAPProxy`) | `(0x34, 0x01)` | `(0x0C, 0x04)` | BAP Climatronic status |
+| `VIP -> exlap` | `(0xC6, 0x00)` | `(0x0C, 0x08)` | Raw CAN vehicle telemetry from virtual LSGs `0x89`/`0x8A` to `opt/exlap` ([`0xd4e4`](decompiled/5624/services/exlap/functions/0xd4e4.c)) |
+| `VIP -> bt` | `(0x1E, 0x01)` | `(0x0C, 0x06)` | Routed by `opt/vgw` to `opt/bt` ([`0x11970`](decompiled/5624/services/bt/functions/0x11970.c)), but never emitted by any decompiled PQ or MQB VIP; cluster call actions go via `0x0C:0x02` -> `VBAPProxy` instead |
 | `audio_proc -> HMI` (`VAudioProxy`) | `(0x3F, 0x01)` | — | `AUDIO_AM_PRIMARY_VOLUME_STATUS` 6 B `[0x00, v_act, v_ent, v_phone, v_ring, v_sds]` (`0..30`) & `AUDIO_AM_HMI_MUTE_STATUS` 5 B `[0x04, active, ent, phone, ring]` |
+
+---
+
+## 5. AM/FM Tuner Protocol (`IPCL 0x05:0x01` <-> `0x05:0x00` / `VMF 0x8F:0x22` <-> `0x6F:0x00`)
+
+Verified directly against `5624_vw` `opt/hmi` `VAMFMProxy` ([`0xae28c`](decompiled/5624/hmi/functions/0xae28c.c)), `VTunerData` ([`0x199278`](decompiled/5624/hmi/functions/0x199278.c)), `VTunerMainPage` ([`0x121ad8`](decompiled/5624/hmi/functions/0x121ad8.c), [`0x12226c`](decompiled/5624/hmi/functions/0x12226c.c), [`0x1232e4`](decompiled/5624/hmi/functions/0x1232e4.c)), `VTunerStationList` ([`0x16d160`](decompiled/5624/hmi/functions/0x16d160.c)), volume-permit check ([`0x4aed0`](decompiled/5624/hmi/functions/0x4aed0.c)), and RH850 `vipImage.bin` ([`0x3185e`](decompiled/5624/vip/functions/0x3185e.c), [`0x31af8`](decompiled/5624/vip/functions/0x31af8.c), [`0x32126`](decompiled/5624/vip/functions/0x32126.c), [`0x34adc`](decompiled/5624/vip/functions/0x34adc.c), [`0x366b0`](decompiled/5624/vip/functions/0x366b0.c)).
+
+### VIP -> HMI Notifications (`IPCL 0x05:0x00` -> `VMF 0x6F:0x00`)
+
+| Item | Total Payload Len | Layout & Semantics |
+|---|---:|---|
+| `0x3b` | `0x19` (`25` B) | `[0x3b, monitor[24]]` — ETM tuner monitor block ([`0x31674`](decompiled/5624/vip/functions/0x31674.c), PS stripped on EU/ROW in `VAMFMProxy`) |
+| `0x3d` | `0x0f` (`15` B) | Current tuner status `[0x3d, freq_lo, freq_hi, ps[8], band, active_preset, state, 0x00]` ([`0x3185e`](decompiled/5624/vip/functions/0x3185e.c)) |
+| `0x3e` | `0x0f` (`15` B) | `MSG_TUNER_BAND_CHANGED` (same 14-byte status struct as `0x3d`; updates `VAMFMProxy+0x4a` to `1` when switching back to FM `< 3`) |
+| `0x3f` | `0x49` (`73` B) | **Preset matrix block** (`0x48` / 72 bytes copied to `VTunerData+0x1a` by [`0x199278`](decompiled/5624/hmi/functions/0x199278.c), rendered by [`0x1232e4`](decompiled/5624/hmi/functions/0x1232e4.c)): `uint16_t` LE `[36]` = **6 sub-banks (`0..2` FM1..FM3, `3..5` AM1..AM3) × 6 words**. In each 6-word sub-bank, word `0` is unused (`0x0000`) and words `1..5` hold the 5 visible preset slots. **Empty-slot rule**: `0x1232e4`, `VTunerStorePresetPage` ([`0x179444`](decompiled/5624/hmi/functions/0x179444.c)), and `VTunerDeletePresetPage` ([`0x17a1d8`](decompiled/5624/hmi/functions/0x17a1d8.c)) format any word `< 0x2a30` (FM) or `< 20000` (AM) (`0x0000` renders `"0.0 MHz"`!). Stock VIP writes empty sentinels `> max_freq`: `0x3200` (`12800`) for FM and `0xa0ab` (`41131`) for AM ([`0x32126`](decompiled/5624/vip/functions/0x32126.c), [`0x33e56`](decompiled/5624/vip/functions/0x33e56.c), [`0x35856`](decompiled/5624/vip/functions/0x35856.c)). |
+| `0x40` | `stock: 14 + 12*n` (up to `0x1b2`)<br>`QEMU: 2 + 12*n` | Station list `[0x40, list_band (1=FM, 2=AM), ...]` ([`0x31af8`](decompiled/5624/vip/functions/0x31af8.c), [`0xae28c`](decompiled/5624/hmi/functions/0xae28c.c), [`0x16d160`](decompiled/5624/hmi/functions/0x16d160.c)). **Stock VIP wire format** precedes entries with a **12-byte header record** at `param_2 + 0xc` (`[active_idx, count, flags, status_byte, ..., pkt_num (1\|2)]`) followed at `param_2 + 0x18` by 12-byte station entries `[freq_lo, freq_hi, flags, ps[8], sig_or_0]` (`pkt_num=1` carries up to 35 stations; `pkt_num=2` carries overflow stations `36..60`). **QEMU simplified format** (Task 5 contract) sends `[0x40, list_band (1=FM, 2=AM), n × 12 B]` directly without the 12-byte header record (`VAMFMProxy` `0xae28c` handles every 12-byte entry; stock `VTunerStationList` `0x16d160` expects the 12-byte header first). |
+| `0x42` | `0x21` (`33` B) | `[0x42, para[32]]` — parameter block copied to `VAMFMProxy+0x17..0x36` |
+| `0x43` | `2` B | `[0x43, seek_mode]` (`0x00`=all, `0x07`/`0x08` seek modes; stored in `VAMFMProxy+0x3a`) |
+| `0x44` | `11` B | `[0x44, fm_min_10k_le16, fm_max_10k_le16, am_min_le16, am_max_le16, fm_step_10k, am_step]` ([`0x365d6`](decompiled/5624/vip/functions/0x365d6.c)) |
+
+- **No RadioText (RT) Carrier in `5624_vw`**: Neither `vipImage.bin` nor `VAMFMProxy` ([`0xae28c`](decompiled/5624/hmi/functions/0xae28c.c)) has a RadioText field or IPCL message. `VTunerMainPageImpl_::UpdateStationInfo` ([`0x12226c`](decompiled/5624/hmi/functions/0x12226c.c)) writes only the **8-byte RDS PS string** (`param_1 + 0x56`, from `0x3d[3..10]`) into `m_pRadioText` when `VAppConnectProxy::GetRegionMode() != 2` (EU/ROW; region `2` puts PS in `m_pStationName`), and clears `m_pRadioText` to `""` on AM (`band >= 3`) or empty PS.
+- **`0x3d` Status Byte Layout & State Machine**:
+  - `freq` (`[1..2]` LE16): `10 kHz` units on FM (`band < 3`, e.g. `9580` = `95.8 MHz`), `1 kHz` units on AM (`band >= 3`, e.g. `999` = `999 kHz`).
+  - `band` (`[11]`): `0..2` = `FM1..FM3`, `3..5` = `AM1..AM3`.
+  - `active_preset` (`[12]` / `0x5f`): `1..5` within active sub-bank when tuned to a stored preset, `0` otherwise.
+  - `state` (`[13]` / `VAMFMProxy+0x14` via [`0xaf304`](decompiled/5624/hmi/functions/0xaf304.c)):
+    - `0x00`: Idle / pre-init
+    - `0x01`: Tuned / running (`0x121ad8` stops seek-recovery `QTimer` when leaving `2..5` -> `1`; `0x4aed0` allows volume)
+    - `0x02` / `0x03`: Seek Up / Seek Down (`0x37 00 02` / `0x37 01 02`; [`0x11d920`](decompiled/5624/hmi/functions/0x11d920.c) returns seeking=true)
+    - `0x04` / `0x05`: Manual Repeat Seek Up / Down (`0x38 00 07` / `0x38 01 07`, [`0x35efc`](decompiled/5624/vip/functions/0x35efc.c))
+    - `0x06` / `0x07`: Scan Up / Scan Down (`0x40 00 00` / `0x40 01 00`, [`0x11d988`](decompiled/5624/hmi/functions/0x11d988.c))
+    - `0x08`: Scan dwell pause on locked station (~5 s timer before next hop, `vipImage.bin` [`0x34adc`](decompiled/5624/vip/functions/0x34adc.c))
+    - `0x09`: AutoStore in progress (`0x3e 00 04`, [`0x35c98`](decompiled/5624/vip/functions/0x35c98.c); `0x16d160` drops station lists and `0x3185e` suppresses `0x3d` while `0x09`)
+    - `0x0c` / `0x0d`: InitAutoStore FM / AM (`0x3f 00 00`, [`0x35de4`](decompiled/5624/vip/functions/0x35de4.c); `VAMFMProxy` [`0xae28c`](decompiled/5624/hmi/functions/0xae28c.c) **drop rule**: drops incoming `0x3d` when both cached `+0x14` and incoming `param_4[0xd]` are in `{0x0c, 0x0d}`, and preserves old `band` when state is `0x09`, `0x0c`, or `0x0d`)
+    - `0x0e` / `0x0f`: Tuner sleep / off
+
+### HMI -> VIP Commands (`IPCL 0x05:0x01`, `VAMFMProxy` [`0xad104`](decompiled/5624/hmi/functions/0xad104.c)..[`0xaf298`](decompiled/5624/hmi/functions/0xaf298.c))
+
+| Item | Payload (`05:01`) | Operation |
+|---|---|---|
+| `0x30` | `30 <band>` | Switch band (`0..2` FM1..3, `3..5` AM1..3) -> `0x3e`, `0x3d`, `0x3f`, `0x40` |
+| `0x31` | `31` | Refresh station list -> `0x40` |
+| `0x33` / `0x34` | `33 <x> ff` / `34 <0a..0f> 00` | Sub-band / list band selection (`0x0a..0x0f` -> bands `0..5`) |
+| `0x35` / `0x36` | `35 <slot 1..15> ff` / `36 <slot 1..15> ff` | Store current freq into preset / recall preset -> `0x3d` (+ `0x3f` on store) |
+| `0x37` | `37 <dir\|steps<<1> 01` / `37 <00\|01> 02` / `37 <02\|03> 00` | Manual step / Seek Up|Dn / SeekStop|SeekCancel |
+| `0x38` | `38 <00\|01> 07` | ManualRepeatSeekUp / Down until `0x37 02/03 00` |
+| `0x3a` / `0x3b` / `0x3c` | `3a 00 00` / `3b 00 00` / `3c <band> 00` | StationlistBack / ETM monitor (`0x3b`) / GetStationList (`0x40`) |
+| `0x3d` | `3d` | GetCurrentInfo -> `0x3d` |
+| `0x3e` / `0x3f` | `3e <00 04\|02 00>` / `3f <00\|02> 00` | AutoStore / InitAutoStore & Cancel (`0x40` + `0x3f` + `0x3d`) |
+| `0x40` | `40 <00\|01\|04\|06> 00` | ScanUp / ScanDown / ScanStop / ScanCancel |
+| `0x47` / `0x48` / `0x4e` | `47 <m> 00` / `48 <00\|07\|08> 00` / `4e 00 00` | SetSortingSTL (`0x00`/`0x09`/`0x0a`), SetSeekmode, GetSeekmode (`-> 0x43`) |
+| `0x49` / `0x4a` / `0x4d` | `49 00 00` / `4a <slot 1..15> 00` / `4d <arg> <slot>` | DeletePresetAll / DeletePreset / StationlistStorePreset (`-> 0x3f`, `0x3d`) |
+| `0x4b` / `0x4c` | `4b <00\|01> 00` / `4c <idx> <mode>` | StationOrPresetNext|Prev / StationlistTune (`-> 0x3d`) |
+| `0x4f` / `0x50` / `0x5f` / `0x64` / `0x65` | `4f` / `50 00 00` / `5f 00 00` / `64 <32B>` / `65 <f_hi> <f_lo>` | BandLimits (`-> 0x44`), FactoryReset (`-> 0x3f`, `0x3d`), ParaSet (`-> 0x42`), SetFrequency (`-> 0x3d`) |
+
+---
 
 Full route tables and raw SPI reader/writer implementations are preserved in [`docs/decompiled/5624/vgw/pseudocode/functions/`](decompiled/5624/vgw/pseudocode/functions) and [`docs/decompiled/5624/hal_osal/libHAL/functions/0x1439c.c`](decompiled/5624/hal_osal/libHAL/functions/0x1439c.c).
