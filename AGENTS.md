@@ -2,8 +2,8 @@
 
 This repository contains:
 1. **The archived reverse-engineering knowledge base & full decompilation archive** (`docs/` and `resources/`) for the Noname/Visteon RCD 330 (`6RD 035 187 B/C/E/F`).
-2. **The QEMU-based full-system emulator** (`qemu/` and `tools/`) that boots and runs the unmodified original retail firmware (`5624_vw`) with display (`800x480`), touchscreen, physical faceplate buttons/knobs, and simulated CAN/BAP vehicle telemetry.
-3. **The recreated headunit software** (`src/hmi/` — C++ recreation of `opt/hmi` for `5624_vw`, with Phase 0–1 toolchain & IGDT renderer complete; one `src/<binary>/` directory per recreated stock binary).
+2. **The dual-QEMU full-system emulator** (`qemu/` and `tools/`) that boots and runs unmodified retail PQ (`5624_vw`, `5606_skoda`) and MQB (`5532`, `8.5.9.9`) firmware alongside stock RH850 `vipImage.bin` with display (`800x480`), touchscreen, physical faceplate buttons/knobs, AM/FM tuner, USB/SD/BT/RVC peripherals, and PQ/MQB CAN/BAP vehicle telemetry.
+3. **The recreated headunit software** (`src/hmi/` — C++ recreation of `opt/hmi` for `5624_vw`, with Phases 0–2 and Phase 3a Tuner complete, Phase 3b Media planned; one `src/<binary>/` directory per recreated stock binary).
 
 > **Rule #1 — Do NOT re-decompile binaries unnecessarily.** All **31 core ARMv7 ELF binaries and libraries** (`24,598` functions, including all `9,580` functions of `opt/hmi`) **plus the Renesas RH850 VIP MCU firmware `vipImage.bin` (`2,824` functions)** from `5624_vw` have already been decompiled via Ghidra 12.2 into `docs/decompiled/5624/` (plus `20` differing core `5606_skoda` binaries in `docs/decompiled/diff-5624vs5606/`, `12` differing core RCD 780 binaries in `docs/decompiled/diff-5624vs780/`, `2` unique differing core `8.5.9.9` CR222 binaries + `11` deduplicated in `docs/decompiled/diff-5624vs8599/`, and `13` differing core `5532` `280B` binaries in `docs/decompiled/diff-5624vs5532/`) and documented in `docs/`. Consult those files first.
 

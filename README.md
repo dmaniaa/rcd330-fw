@@ -1,8 +1,8 @@
-# RCD 330 QEMU Firmware Emulator & Alternative Headunit Software Project
+# RCD 330 QEMU Firmware Emulator & Recreated Headunit Software Project
 
-Full-system **QEMU hardware emulator (`-M rcd330`)**, complete **reverse-engineering knowledge base & decompilation archive (`docs/`)**, and upcoming **alternative headunit software** for the **Volkswagen / ŠKODA RCD 330 Noname / Visteon (`6RD 035 187 B/C/E/F`)** infotainment headunit.
+Dual-QEMU **full-system hardware emulator (`-M rcd330` + `-M rh850-f1l`)**, complete **reverse-engineering knowledge base & decompilation archive (`docs/`)**, and clean-room **C++ recreation of `opt/hmi` (`src/hmi/`)** for the **Volkswagen / ŠKODA RCD 330 / 340 / 780 Noname / Visteon (`6RD 035 187 B/C/E/F`, `5GD 035 280 B/C`)** infotainment headunits.
 
-Based on VW firmware build **`5624`** (`std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar`) and ŠKODA firmware build **`5606`** (`std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`).
+Primary reference builds: VW **`5624`** (`std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar`) and ŠKODA **`5606`** (`std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`), with MQB co-simulation verified against **`5532`** (`280B`) and **`8.5.9.9`** (`5GD035280C` / `5712`).
 
 ---
 
@@ -10,21 +10,27 @@ Based on VW firmware build **`5624`** (`std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar`
 
 This project consists of two main pieces of software supported by a complete reverse-engineering archive:
 
-1. **QEMU-Based Full-System Emulator (`qemu/` + `tools/`) — *Active Development***:
-   - Boots the **unmodified original retail Linux 3.0.35 kernel (`kernelImage`) and ARMv7 userland (`opt/vmf`, `opt/hal_init`, `opt/vgw`, `opt/pwr_agent`, `opt/sysupdate`, `opt/hmi`)** inside a custom QEMU machine (`-M rcd330`).
-   - Emulates the Freescale i.MX6 Eagle board (`MACH_TYPE 4400`), i.MX6 IPUv3 display controller (`800x480` `/dev/fb0`), Atmel maXTouch T100 I2C capacitive touchscreen (`atmel.mxt` at `0x4b` on I2C4), `ADV7182` RVC video decoder stub, and the Renesas RH850 Vehicle Interface Processor (`rcd330-vip`).
-   - Includes a lightweight ARMv7 guest OpenGL ES 2.0 / EGL software framebuffer renderer ([tools/arm_gl/gl_fb_shim.c](tools/arm_gl/gl_fb_shim.c)) for Visteon's proprietary **IGDT** graphics engine, an `LD_PRELOAD` HAL/SPI IPCL/GPIO/button shim ([tools/arm_hal_shim/hal_gpio_shim.c](tools/arm_hal_shim/hal_gpio_shim.c)), a unified native **Qt6** headunit window (`tools/rcd330_gui/`) embedding the live 800×480 touchscreen inside the virtual RCD 330 faceplate with press-and-hold & right-click quick-hold hardware buttons (`2.5 s` Long, `4.5 s` Service Mode, `10.0 s` Engineering Testmode, `10.5 s` `POWER` cold reboot), CAN/BAP simulator, and **Headunit Coding (`DID 0x0600`) / VRM / Adaptation editor**, backed by persistent coding storage (`build/coding/<fw_id>.json`, pre-seeded into `/pss1` & `/pss2` on rootfs staging via [tools/rcd330_coding.py](tools/rcd330_coding.py)).
-   - **Current Status**: Boots the stock `5624_vw` firmware on `CL_15` ignition, renders the 800x480 display, supports touchscreen & faceplate buttons/knobs, top-bar volume overlay, exterior temperature, RVC & OPS parking overlays controlled by live/persistent VW Long Coding, ignition OFF/ON standby & wake, and System Information versions (Part Number, Hardware, Software, Bluetooth, CarPlay, Android Auto).
-2. **Recreated Headunit Software (`src/hmi/`) — *Phase 0–1 Complete***:
-   - Clean-room C++ recreation of stock `opt/hmi` (`5624_vw`, ARMv7 softfp, glibc 2.13 / GCC 4.6 libstdc++ ABI) cross-built with `zig` via `tools/build_hmi.sh`, including the IGDT GLES2 renderer, `_ovg.bin` texture loader, FreeType 2.4.8 text pipeline, and QEMU pixel-parity tests (~99.94% parity on `AppNoConn`). See [src/hmi/README.md](src/hmi/README.md).
+1. **Dual-QEMU Full-System Emulator (`qemu/` + `tools/`) — *Full PQ & MQB Co-Simulation***:
+   - Boots the **unmodified original retail Linux 3.0.35 kernel (`kernelImage`) and ARMv7 userland (`opt/vmf`, `opt/hal_init`, `opt/vgw`, `opt/pwr_agent`, `opt/sysupdate`, `opt/media`, `opt/bt`, `opt/hmi`, etc.)** in `qemu-system-arm` (`-M rcd330`) alongside the **unmodified stock Renesas RH850/F1L VIP MCU firmware (`vipImage.bin`)** in `qemu-system-rh850` (`-M rh850-f1l`), bridged over virtual SPI IPCL + GPIO SRQ + RSCAN0 CAN with persistent DataFlash (`vip_dflash.bin`) and optional VIP GDB debugging (`--vip-gdb`).
+   - Emulates the Freescale i.MX6 Eagle board (`MACH_TYPE 4400`), i.MX6 IPUv3 display controller (`800x480` `/dev/fb0` + foreground overlay), Atmel maXTouch T100 I2C capacitive touchscreen (`atmel.mxt` at `0x4b` on I2C4), Silicon Labs `Si47xx` AM/FM tuner (live seek, scan, RDS PS, 15 presets, auto-store), `ADV7182` RVC video decoder, USB mass storage (`--usb`) & SD card (`--sd`), and UART5 Bluetooth HCI.
+   - Includes an ARMv7 guest OpenGL ES 2.0 / EGL software framebuffer renderer ([tools/arm_gl/gl_fb_shim.c](tools/arm_gl/gl_fb_shim.c)) for Visteon's proprietary **IGDT** graphics engine, an `LD_PRELOAD` HAL/SPI IPCL/GPIO/button shim ([tools/arm_hal_shim/hal_gpio_shim.c](tools/arm_hal_shim/hal_gpio_shim.c)), and a unified native **Qt6** headunit window (`tools/rcd330_gui/`) embedding the live 800×480 touchscreen inside the virtual RCD 330 faceplate with press-and-hold & right-click quick-hold hardware buttons (`2.5 s` Long, `4.5 s` Service Mode, `10.0 s` Engineering Testmode, `10.5 s` `POWER` cold reboot), PQ/MQB CAN simulator, **MQB Car (BAP) dock tab** (Driving Data / MFA, Vehicle Status / TPMS / Start-Stop, Service Intervals, Climate / AirCare, Driving Profile / FPA, Outdoor Temperature, Mirrors/Wipers/Lights), and **Headunit Coding (`DID 0x0600`) / VRM / Adaptation editor** backed by persistent coding storage ([tools/rcd330_coding.py](tools/rcd330_coding.py)).
+   - **Current Status**: Boots both **PQ** (`5624_vw`, `5606_skoda`) and **MQB** (`5532`, `8.5.9.9`) retail `.tar` packages end-to-end via the real RH850 `vipImage.bin` (legacy HLE VIP fully retired), with full 800×480 rendering, touchscreen & faceplate buttons/knobs, live AM/FM tuner, top-bar volume overlay, exterior temperature, RVC & 29-bit/11-bit OPS parking overlays, full MQB Car menu BAP telemetry & controls, ignition OFF/ON standby & wake, and System Information / ETM diagnostics.
+2. **Recreated Headunit Software (`src/hmi/`) — *Phases 0–2 & Phase 3a (Tuner) Complete***:
+   - Function-by-function C++98 recreation of stock `opt/hmi` (`5624_vw`, ARMv7 softfp, glibc 2.13 / GCC 4.6 libstdc++ ABI, Qt Embedded 4.7.4 `libQtCore.so.4` only; **`1,053 / 9,580`** stock functions traced in [src/hmi/TRACE.json](src/hmi/TRACE.json)), cross-built with `zig` 0.17.1 via `./tools/build_hmi.sh` and bootable directly in QEMU via `./tools/run_rcd330.sh --hmi build/hmi/hmi`.
+   - **Completed**:
+     - **Phase 0–1:** Zig ARMv7 toolchain, 14-check ABI/`DT_NEEDED`/Qt-import gate, IGDT scene-graph & string tables, `_ovg.bin` texture loader, GLES2 + FreeType 2.4.8 text renderer.
+     - **Phase 2:** Host Qt 4.7.4 `moc`, `VBaseTask`, `VmfThread`/`VBaseProxy`, subsystem proxies, notify filter chain, key/knob/tslib input drivers, IGDT touch & key focus, `ControlCreator`, `VPageManager`/`VDisplayTask`, and boot / App-Connect pages (`0x04` AppNoConn `99.88%`, `0x03` AppConnectInfo `100.00%` unmasked QEMU parity).
+     - **Phase 3a (Tuner / AM-FM):** Full `VAMFMProxy`, `VAMFMNotifyFilter`, `VAMFMCmdFilter`, `VTunerData`, `DISPLAY_MSG` routing, tuner controls (`VTunerPresetsBar`, `DynamicList`, `StaticList`, `ScrollbarControl`, `Slider`, `VDropdownCtrl`, `VLoadingCtrl`, `VlpushupCtrl`, `VCursorLogic`), and **all 7 tuner screens** (`0xf9` Main, `0xfa` Setup, `0xfb` Station List, `0xfc` Station Update, `0xfd` Store Preset, `0xf8` Delete Preset, `0xdd` Auto-Store) — verified at **99.83%–100.00%** pixel parity against stock `opt/hmi` with exact VIP `EVT TUNERCMD` trace parity under both **PQ** (red accent) and **MQB** (blue accent) coding profiles.
+   - **Next**: **Phase 3b (Media: USB / SD / AUX / BT audio)** — planned in [docs/superpowers/plans/2026-12-07-hmi-phase3b-media.md](docs/superpowers/plans/2026-12-07-hmi-phase3b-media.md), followed by Phone/BT, Sound, System Setup, Car, Popups, Service/ETM, App-Connect, and Camera. See [src/hmi/README.md](src/hmi/README.md).
 3. **Complete Reverse Engineering Archive (`docs/` & `resources/`)**:
    - **All 31 ARMv7 ELF binaries and libraries** plus the **Renesas RH850 VIP MCU firmware (`vipImage.bin`)** from `5624_vw` (`27,422` total functions analyzed) are documented with per-binary `README.md` guides, symbol/asset metadata, and cross-cutting specs under [docs/decompiled/](docs/decompiled/README.md) *(raw Ghidra `functions/*.c` dumps are intentionally omitted from the public GitHub mirror; see [docs/decompiled/README.md](docs/decompiled/README.md))*.
    - **Official YanFeng Visteon `SW5515` (`7.4.8.2`) Engineering Knowledge Base (`docs/r340-analysis/`)**: Release notes, Renesas `CC-RH` linker maps (`18,323` VIP symbols across Bootloader / PQ LS / PQ HS / MQB), host source tree & function catalogs (`1,881` files, `17,962` functions), `619` VMF interfaces, `162` UDS/FDIAG DIDs, memory/boot budgets, and QA behavioral specs ([docs/r340-analysis/README.md](docs/r340-analysis/README.md)).
+   - **VW UHV-NAR / PQ35/46 CAN DBC & FIS Knowledge Base (`docs/uhv-nar-analysis/`)**: Authoritative PQ35/PQ46 Infotainment CAN DBC (`235` messages, `2,084` signals), BAP 1.4, and KPB/APP_SD instrument-cluster menu protocol ([docs/uhv-nar-analysis/README.md](docs/uhv-nar-analysis/README.md)).
    - **100% decoded `_ovg.bin` UI texture catalogs** ([gresfiles_catalog_5624.json](docs/decompiled/5624/hmi/gresfiles_catalog_5624.json), [gresfiles_catalog_5606.json](docs/decompiled/5624/hmi/gresfiles_catalog_5606.json)), declarative **IGDT scene graphs** ([resources/scenes/](resources/scenes)), and **multi-language string dictionaries** ([resources/translations/](resources/translations)).
 
 ---
 
-## Quickstart: Running the Original Firmware in QEMU
+## Quickstart: Running Original or Recreated Firmware in QEMU
 
 ### 1. Clone (with the modified QEMU submodule)
 ```sh
@@ -43,11 +49,11 @@ cd rcd330-fw
     git build-essential cmake ninja-build meson pkg-config qt6-base-dev e2fsprogs cpio \
     python3 python3-venv libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev
   ```
-- *(Optional, for rebuilding ARM guest shims from source instead of using `tools/prebuilt/`)*: `arm-linux-gnueabi-gcc` or `zig`.
+- *(Optional, for rebuilding the recreated `opt/hmi` in `src/hmi/`)*: `zig` **0.17.1** and `llvm-readelf`.
 - Place original firmware `.tar` packages in `original-fw/` (e.g. `original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar` or `original-fw/std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`, gitignored).
 
-### 3. Build & Launch the Emulator
-The one-command launcher automatically builds `qemu/build/qemu-system-arm` (`-M rcd330`) and the native Qt6 window (`build/gui/rcd330_gui`) if needed, extracts `zImage` and stages the cached initramfs directly from a retail firmware `.tar` under `build/cache/<fw_id>/`, and opens the unified RCD 330 faceplate + display + CAN/Coding window (closing the window shuts down QEMU cleanly):
+### 3. Build & Launch the Emulator (Stock Firmware)
+The one-command launcher automatically builds `qemu/build/qemu-system-arm` (`-M rcd330`), `qemu/build/qemu-system-rh850` (`-M rh850-f1l`), and the native Qt6 window (`build/gui/rcd330_gui`) if needed, extracts `zImage` + `vipImage.bin` and stages the cached initramfs directly from a retail firmware `.tar` under `build/cache/<fw_id>/`, and opens the unified RCD 330 faceplate + display + CAN/Coding/MQB Car window (closing the window shuts down both QEMU instances cleanly):
 
 ```sh
 ./tools/run_rcd330.sh [path/to/firmware.tar]
@@ -55,7 +61,7 @@ The one-command launcher automatically builds `qemu/build/qemu-system-arm` (`-M 
 
 Or run the individual build steps manually:
 ```sh
-# 1. Configure and build qemu-system-arm with the rcd330 machine:
+# 1. Configure and build qemu-system-arm (-M rcd330) and qemu-system-rh850 (-M rh850-f1l):
 ./tools/build_qemu.sh
 
 # 2. Build and test the native Qt6 display & control panel:
@@ -64,11 +70,27 @@ Or run the individual build steps manually:
 # 3. Build (or copy prebuilt) ARM guest shims (libEGL/libGLESv2, libhal_gpio_shim, /sbin/init):
 ./tools/build_shims.sh
 
-# 4. Stage a retail firmware .tar into build/cache/<fw_id>/{zImage,rootfs.cpio.gz}:
+# 4. Stage a retail firmware .tar into build/cache/<fw_id>/{zImage,rootfs.cpio.gz,vipImage.bin}:
 ./tools/build_rootfs.sh [path/to/firmware.tar]
 
-# 5. Launch QEMU + unified native RCD 330 window:
+# 5. Launch dual-QEMU + unified native RCD 330 window:
 ./tools/run_rcd330.sh [path/to/firmware.tar]
+```
+
+### 4. Build & Run the Recreated `opt/hmi` (`src/hmi/`)
+```sh
+# Cross-build build/hmi/hmi and run the 14-check ABI/Qt gate:
+./tools/build_hmi.sh
+
+# Run host C++ unit tests (add --no-assets to skip the full _ovg.bin texture sweep):
+./tools/build_hmi.sh --host-tests
+
+# Launch dual-QEMU with the recreated opt/hmi in place of the stock binary:
+./tools/run_rcd330.sh --hmi build/hmi/hmi
+
+# Run full QEMU stock-vs-recreated pixel & trace parity tests (PQ or MQB):
+RCD330_QEMU_TESTS=1 python3 -m unittest discover -s tools/tests -p "test_hmi_*.py" -v
+RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.test_hmi_tuner -v
 ```
 
 ---
