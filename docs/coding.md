@@ -192,6 +192,8 @@ Instead, **speaker count (`2` vs `4`)** is sent by VIP via `IPCL(0x07, 0x01)` (`
 
 ### 3.5 Vehicle Model / Silhouette Tables (OPS & Sound Fader Car Image)
 
+> For full ODIS project-code mappings of all 26 PQ vehicles, VW ↔ Škoda sister-car cross-checks, decoded TEF663x 7-band PEQ curves, European retrofit matching, and custom-firmware cross-linking addresses, see [vehicle-profiles-and-eq.md](vehicle-profiles-and-eq.md).
+
 **PQ Coding Byte 6 (`1..26`, `opt/hmi` VA `0x8de308`)**:
 `1`=VW321, `2`=VW310, `3`=VW351, `4`=VW350, `5`=VW411, `6`=Skoda SK350, `7`=Skoda SK316, `8`=VW351, `9`=VW321, `10`=VW361, `11`=VW463, `12`=VW320, `13`=VW218, `14`=VW210, `15`=VW250, `16`=VW251, `17`=VW361, `18`=VN417, **`19` (`0x13`, default)**=VW370, `20`=Skoda SK351, `21`=Skoda SK260, `22`=Skoda SK251, `23`=VW251, `24`=VW230, `25`=VW231, `26`=VW237.
 

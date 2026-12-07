@@ -102,6 +102,7 @@ RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.te
 - [VMF IPC Protocol & `opt/vgw` SPI IPCL Routing Matrix](docs/ipc-and-vgw.md)
 - [Instrument Cluster (Maxi-DOT / MFA+ / MFD) Integration — PQ vs. MQB](docs/cluster-integration.md)
 - [Headunit Coding (`DID 0x0600`), Feature Manager & RVC/OPS Wire Spec](docs/coding.md)
+- [Vehicle Profiles, Sister-Car Cross-Checks & DSP Frequency Response (EQ)](docs/vehicle-profiles-and-eq.md)
 - [IGDT Assets (`_ovg.bin`), Scene Graphs & Multi-Language Strings](docs/assets-and-localization.md)
 - [Firmware Packaging (`opt/sysupdate`) & QEMU Rootfs Staging](docs/firmware-packaging-and-update.md)
 - [Community & Online Sources Synthesis](docs/online-sources-summary.md)
