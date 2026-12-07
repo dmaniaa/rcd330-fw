@@ -7,6 +7,8 @@
 
 #include <stdint.h>
 
+#include <QtCore/QString>
+
 #include "display/controls/controlbase/itembase.h"
 
 namespace STDPlusLogicalControlLibrary {
@@ -31,12 +33,20 @@ public:
 
     // Shows string str_id (re-translated on a language change).
     virtual void SetText(uint32_t str_id);
-    // Shows a UTF-8 string.
-    virtual void SetText(const char* utf8);
+    // Shows a UTF-8 string; tabular != 0 maps the digits to the tabular
+    // digit glyphs (U+F830..U+F839).
+    virtual void SetText(const char* utf8, int tabular = 0);
+    // The QString / wchar_t forms of the above (stock slots 0xbc / 0xb8).
+    virtual void SetText(const QString& text, int tabular);
+    virtual void SetText(const wchar_t* text, int tabular);
+    // Stock slot 0xc4 (0x002cf624): localized template str_id with %1 = arg1.
+    virtual void SetTextArg(uint32_t str_id, const QString& arg1);
     void SetGlowIds(uint32_t glow_l, uint32_t glow_c, uint32_t glow_r);
     virtual void ShowGlow(bool show);
     virtual void SetColor(uint32_t argb);
     uint32_t GetColor() const { return m_color; }
+    // Stock slot 0x100 (0x002cf8b4, no decompile export): text width delta.
+    virtual void SetWidthDelta(int16_t delta);
 
 private:
     uint32_t m_unused70;   // +0x70: always 0 from CreateText

@@ -32,7 +32,7 @@ bool IsCallChannel(uint8_t ch) {
 
 // 0x00046a9c VAudioProxy::VAudioProxy
 VAudioProxy::VAudioProxy()
-    : m_connect_result(0), m_cur_channel(0), m_target_channel(1), m_prev_channel(0), m_channel_type(0), m_mute_p4(0) {
+    : m_connect_result(0), m_tuner_page_pending(0), m_cur_channel(0), m_target_channel(1), m_prev_channel(0), m_channel_type(0), m_mute_p4(0) {
     // TODO(phase3): the audio mode priority queue (0x000368ac, 0x00036c10).
     m_volume.active = 0;
     m_volume.primary_p2 = 0;
@@ -67,6 +67,11 @@ void VAudioProxy::Init() {
 // 0x00046fb8 VAudioProxy::GetAudioMode
 uint8_t VAudioProxy::GetAudioMode() const {
     return m_cur_channel;
+}
+
+// 0x0004729c VAudioProxy::GetMuteStatus
+uint8_t VAudioProxy::GetMuteStatus() const {
+    return m_volume.mute_p2;
 }
 
 // 0x00046f10 VAudioProxy::SetCurPrimaryAudioChannel
@@ -172,6 +177,15 @@ int VAudioProxy::OnOffConnectionReq(int audio_mode) {
     return 1;
 }
 
+// The key beep (VMF group 0x3e, item 0x15 0x3f, value 1).
+// 0x000490cc VAudioProxy::onSetBeepCmd
+void VAudioProxy::onSetBeepCmd() {
+    const uint8_t msg[7] = {0x3e, 0x00, 0x00, 0x03, 0x15, 0x3f, 0x01};
+    AUDIO_LOG("onSetBeepCmd", 0xc4d, " ==== HMI ==== INFO: VAudioProxy::onSetBeepCmd!%d,%d,%d,%d,%d", msg[0], msg[1],
+              msg[4], msg[5], msg[6]);
+    SendVmfMsg(msg, sizeof(msg));
+}
+
 // 0x00049da8 VAudioProxy::OnGetAllAudioSetting
 void VAudioProxy::OnGetAllAudioSetting() {
     const uint8_t msg[6] = {0x3e, 0x00, 0x00, 0x02, 0x19, 0x3f};
@@ -185,6 +199,14 @@ void VAudioProxy::OnGetAudioModeFromVIP() {
     AUDIO_LOG("OnGetAudioModeFromVIP", 0x9bf, " ==== HMI ==== INFO: VAudioProxy::OnGetAudioModeFromVIP pData[5]=%d",
               kGetAudioModeFromVipMsg[4]);
     SendVmfMsg(kGetAudioModeFromVipMsg, sizeof(kGetAudioModeFromVipMsg));
+}
+
+// 0x00047970 VAudioProxy::OnSendHMIRunningStatusToVIP
+void VAudioProxy::OnSendHMIRunningStatusToVIP() {
+    const uint8_t msg[5] = {0x8f, 0x27, 0x00, 0x01, 0x06};
+    AUDIO_LOG("OnSendHMIRunningStatusToVIP", 0x9d7,
+              " ==== HMI ==== INFO: VAudioProxy::OnSendHMIRunningStatusToVIP pData[5]=%d", msg[4]);
+    SendVmfMsg(msg, sizeof(msg));
 }
 
 // 0x00049f24 VAudioProxy::RecieveVmfMsg

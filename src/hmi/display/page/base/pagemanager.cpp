@@ -11,7 +11,13 @@
 #include "display/page/appconnect/vappconnectinfo.h"
 #include "display/page/appconnect/vappnoconnection.h"
 #include "display/page/base/basepage.h"
+#include "display/page/tuner/vtunerautostore.h"
+#include "display/page/tuner/vtunerdeletepreset.h"
 #include "display/page/tuner/vtunermainpage.h"
+#include "display/page/tuner/vtunersetup.h"
+#include "display/page/tuner/vtunerstationlist.h"
+#include "display/page/tuner/vtunerstationupdate.h"
+#include "display/page/tuner/vtunerstorepreset.h"
 #include "service/osal/osal_api.h"
 
 namespace {
@@ -26,7 +32,13 @@ const uint8_t kScrAppNoConnection = 0x04;
 const uint8_t kScrClimatePopup = 0x1f;   // popup closed when a main page shows
 const uint8_t kScrUnsupportedPopup = 0x26;
 const uint8_t kScrKeepOnForce = 0x6c;    // RemovePagesAbove leaves it
+const uint8_t kScrTunerAutoStore = 0xdd;
+const uint8_t kScrTunerDeletePreset = 0xf8;
 const uint8_t kScrTuner = 0xf9;
+const uint8_t kScrTunerSetup = 0xfa;
+const uint8_t kScrStationList = 0xfb;
+const uint8_t kScrStationUpdate = 0xfc;
+const uint8_t kScrTunerStorePreset = 0xfd;
 
 VPageManager* g_pageManager = 0;    // 0x009704e0
 bool g_phase3Logged[256];           // ours: ShowPage log-once per missing page
@@ -44,6 +56,22 @@ VPageManager::VPageManager()
     m_saved.page = 0;
     m_saved.scr_id = kNoScreen;
     m_saved.active = false;
+    // DEVIATION: stock's IGDT key handler table is static (0xdd -> 0x001b0434
+    // at 0x004534b8, 0xf8 -> 0x00179b1c at 0x004535fc, 0xf9 -> 0x00121884 at
+    // 0x00453608, 0xfa -> 0x001743cc at 0x00453614, 0xfb -> 0x0016b56c at
+    // 0x00453620, 0xfc -> 0x0017375c at 0x0045362c, 0xfd -> 0x00178404 at
+    // 0x00453638); ours registers them with the page manager.
+    hmi_wrapper_igdt_set_screen_key_handler(kScrTunerAutoStore, VTunerAutoStorePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(kScrTunerDeletePreset, VTunerDeletePresetPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(kScrTuner, VTunerMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(kScrTunerSetup, VTunerSetupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(kScrStationList, VTunerStationListPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(kScrStationUpdate, VTunerStationUpdatePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(kScrTunerStorePreset, VTunerStorePresetPage::IgdtKeyHandler);
+    // TODO(phase3x): stock has a key handler for almost every screen; each
+    // page's plan registers its own. Already-ported screens without theirs:
+    // 0x03 AppConnectInfo (0x00345a58) and 0x04 AppNoConn (0x0033a58c);
+    // also 0xfe (0x001b6ad8) with the knob-count page of VKnobDriver.
     // TODO(phase3): VControlTask SigRemoveHighestPage -> RemoveHighestPriorityPage
     // and the phone / climate page-stack fields (+0xf4..+0x131).
 }
@@ -74,6 +102,14 @@ VBasePage* VPageManager::FindPage(uint8_t scr_id) const {
     return i < 0 ? 0 : m_layers[i].page;
 }
 
+// 0x0002bd88 VPageManager::GetLayerScreen
+// Name is ours.
+uint8_t VPageManager::GetLayerScreen(uint32_t layer) const {
+    if (layer >= kLayerCount) return 0xff;
+    const volatile Entry& e = m_layers[layer];
+    return e.active ? e.scr_id : 0xff;
+}
+
 // IPageQuery: FindPage (0x0002b8b8) != NULL.
 bool VPageManager::IsScreenShown(uint8_t scr_id) const {
     return FindPage(scr_id) != 0;
@@ -89,6 +125,26 @@ int VPageManager::GetCurrentScreen() const {
 int VPageManager::GetBaseScreen() const {
     QMutexLocker lock(&m_mutex);
     return m_layers[0].scr_id;
+}
+
+// Name is ours.
+// 0x0002bd1c VPageManager::IsPopupAboveTop
+bool VPageManager::IsPopupAboveTop() const {
+    QMutexLocker lock(&m_mutex);
+    for (int layer = m_top + 1; layer < kLayerCount; ++layer) {
+        if (m_layers[layer].active) return VDisplayProxy::Instance()->IsPopupScreen(m_layers[layer].scr_id);
+    }
+    return false;
+}
+
+// Name is ours.
+// 0x0002bb78 VPageManager::HasScreenEntry
+bool VPageManager::HasScreenEntry(uint8_t scr_id) const {
+    QMutexLocker lock(&m_mutex);
+    for (int layer = 0; layer < kLayerCount; ++layer) {
+        if (m_layers[layer].scr_id == scr_id) return true;
+    }
+    return false;
 }
 
 // 0x0002bbf8 VPageManager::IsScreenInStack
@@ -138,8 +194,26 @@ void VPageManager::ShowPage(uint8_t scr_id) {
         }
         if (!reuse) page = new vAppNoConnection();
         break;
+    case kScrTunerAutoStore:
+        page = new VTunerAutoStorePage();
+        break;
+    case kScrTunerDeletePreset:
+        page = new VTunerDeletePresetPage();
+        break;
     case kScrTuner:
         page = new VTunerMainPage();
+        break;
+    case kScrTunerSetup:
+        page = new VTunerSetupPage();
+        break;
+    case kScrStationList:
+        page = new VTunerStationListPage();
+        break;
+    case kScrStationUpdate:
+        page = new VTunerStationUpdatePage();
+        break;
+    case kScrTunerStorePreset:
+        page = new VTunerStorePresetPage();
         break;
     default:
         // A screen in kPhase2PageScreens without a case here is a bug.
@@ -163,8 +237,9 @@ void VPageManager::ForceShowPage(uint8_t scr_id) {
     const uint8_t layer = IgdtScreenLayer(g_igdtTablesVw, scr_id);
     if (scr_id == kScrTuner && layer < kLayerCount && m_layers[layer].scr_id == kScrTuner) {
         // The tuner is still on its layer: keep the page, only re-show it.
-        if (FindPage(kScrTuner)) {
-            // TODO(phase3): tuner refresh 0x0011e280(page, 0) / 0x0011e434(page).
+        if (VTunerMainPage* tuner = dynamic_cast<VTunerMainPage*>(FindPage(kScrTuner))) {
+            tuner->ShowManualTuneBar(false);  // 0x0011e280(page, 0)
+            tuner->HidePushUp();              // 0x0011e434
             if (!hmi_wrapper_igdt_is_page_shown(kScrTuner)) ShowIgdtScreen(kScrTuner);
         }
     } else {
@@ -317,7 +392,7 @@ void VPageManager::OnTouchEvent(int32_t x, int32_t y, int raw_type) {
     QMutexLocker lock(&m_mutex);
     if (m_top >= kLayerCount) return;
     for (int i = m_top; i >= 0; --i) {
-        if (m_layers[i].active && m_layers[i].page) m_layers[i].page->OnTouchEvent(x, y, raw_type);
+        if (m_layers[i].active && m_layers[i].page) m_layers[i].page->TouchScreenHandler(x, y, raw_type);
     }
 }
 
@@ -328,6 +403,18 @@ void VPageManager::OnIgdtTouchEvent(uint32_t tag, const IgdtTouchEvent& ev) {
     for (int i = m_top; i >= 0; --i) {
         VBasePage* page = m_layers[i].page;
         if (m_layers[i].active && page && page->DispatchIgdtTouch(tag, ev)) return;
+    }
+}
+
+// Stock's by-value entry 0x0002b97c only passes &msg on to this body.
+// DEVIATION: stock 0x0002b910 walks the layers unlocked; ours holds the page mutex like the other fan-outs.
+// 0x0002b910 VPageManager::DispatchMsg
+void VPageManager::DispatchMsg(const DISPLAY_MSG& msg) {
+    QMutexLocker lock(&m_mutex);
+    if (m_top >= kLayerCount) return;
+    if (m_force_show) return;
+    for (int i = m_top; i >= 0; --i) {
+        if (m_layers[i].active && m_layers[i].page) m_layers[i].page->OnReceiveMsg(msg);
     }
 }
 

@@ -21,6 +21,9 @@ endfunction()
 
 hmi_add_test(test_igdt_strings "${HMI_SRC}/display/igdt/igdt_strings.cpp")
 
+# Hard-key focus walk of the IGDT screen key handlers (0x0031c1d0 / 0x0031c5e0).
+hmi_add_test(test_igdt_keyfocus "${HMI_SRC}/display/igdt/igdt_keyfocus.cpp")
+
 # The gresfiles sweep needs the generated tex_table; only available after a
 # full tools/build_hmi.sh run (RCD330_GEN_DIR), otherwise it is compiled out.
 set(HMI_OVG_SOURCES "${HMI_SRC}/display/igdt/igdt_ovg.cpp")
@@ -63,7 +66,8 @@ hmi_add_test(test_proxies "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp
 
 # Notify filter chain (control_logic/mode) against a mock IFilterActions.
 set(HMI_MODE "${HMI_SRC}/control_logic/mode")
-hmi_add_test(test_filters "${HMI_MODE}/vbasefilter.cpp" "${HMI_MODE}/vprehandlefilter.cpp"
+hmi_add_test(test_filters "${HMI_MODE}/vbasefilter.cpp" "${HMI_MODE}/amfm_filter_msg.cpp" "${HMI_MODE}/vprehandlefilter.cpp"
+    "${HMI_MODE}/amfm/vamfmnotifyfilter.cpp"
     "${HMI_MODE}/ipcl/vhmikey.cpp" "${HMI_MODE}/ipcl/vipclnotifyfilter.cpp"
     "${HMI_MODE}/power/vpowernotifyfilter.cpp" "${HMI_MODE}/display/vdisplaycmdfilter.cpp")
 target_compile_definitions(test_filters PRIVATE HMI_HOST_TEST)
@@ -72,13 +76,29 @@ target_compile_definitions(test_filters PRIVATE HMI_HOST_TEST)
 hmi_add_test(test_input_drivers "${HMI_SRC}/control_logic/input/input_decoders.cpp")
 
 # Control library layout (display/base/control_layout): node lookup, rects,
-# composite sizing and the button touch state machine. The scene-table
+# composite sizing, the button touch state machine and the list maths. The scene-table
 # checks need the generated tables, like test_igdt_touch.
-set(HMI_CONTROLS_SOURCES "${HMI_SRC}/display/base/control_layout.cpp" "${HMI_SRC}/display/igdt/igdt_runtime.cpp")
+set(HMI_CONTROLS_SOURCES "${HMI_SRC}/display/base/control_layout.cpp" "${HMI_SRC}/display/igdt/igdt_runtime.cpp"
+    "${HMI_SRC}/display/controls/list_math.cpp" "${HMI_SRC}/display/controls/controlbase/sliderengine_core.cpp"
+    "${HMI_SRC}/display/igdt/extend/ui_auto_add_line.cpp")
 if(RCD330_GEN_DIR AND EXISTS "${RCD330_GEN_DIR}/igdt_tables_vw.cpp")
     list(APPEND HMI_CONTROLS_SOURCES "${RCD330_GEN_DIR}/igdt_tables_vw.cpp")
 endif()
 hmi_add_test(test_controls ${HMI_CONTROLS_SOURCES})
+target_compile_definitions(test_controls PRIVATE HMI_HOST_TEST)
 if(RCD330_GEN_DIR AND EXISTS "${RCD330_GEN_DIR}/igdt_tables_vw.cpp")
     target_compile_definitions(test_controls PRIVATE HMI_HAVE_IGDT_TABLES)
 endif()
+
+# AM/FM tuner command byte table (pinned to the stock VAMFMProxy senders).
+hmi_add_test(test_amfm_cmd "${HMI_SRC}/control_logic/subsystem/amfm/amfm_cmd.cpp")
+
+# Tuner data store and the tuner page frequency / preset / PS text.
+hmi_add_test(test_tuner_data "${HMI_SRC}/display/page/tuner/vtunerdata.cpp"
+    "${HMI_SRC}/display/page/tuner/tuner_format.cpp")
+
+# Tuner page band-changing flag across page replacement (impl +0x14f).
+hmi_add_test(test_tuner_band_flag "${HMI_SRC}/display/page/tuner/tuner_band_flag.cpp")
+
+# DISPLAY_MSG packing (VDisplayTask::PostSubsystemMsg 0x00063bd8).
+hmi_add_test(test_display_msg "${HMI_SRC}/display/display_msg.cpp")

@@ -42,10 +42,14 @@ void VDisplayTask::Init() {
     m_multitouch = new VMultiTouch();
     m_multitouch->Init();
     m_multitouch->SetMoveInterval(kTouchMoveIntervalMs);
+    qRegisterMetaType<DISPLAY_MSG>("DISPLAY_MSG");
     qRegisterMetaType<GFX_MGR02_TOUCH_QDATA>("GFX_MGR02_TOUCH_QDATA");
-    // TODO(phase3): DISPLAY_MSG / VMULTITOUCH_RAW_DATA / HMI_MEDIA_DEVICE and
-    // their subsystem, SWDL, MirrorLink, camera and remote-key connections.
+    // TODO(phase3): VMULTITOUCH_RAW_DATA / HMI_MEDIA_DEVICE, the
+    // DisplaySubsystemCmdMsg / WidgetMsg DISPLAY_MSG pairs and the SWDL,
+    // MirrorLink, camera and remote-key connections.
     connect(this, SIGNAL(SigInitialize()), this, SLOT(InitializeSlot()), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigSubsystemNotifyMsg(DISPLAY_MSG)), this, SLOT(SubsystemNotifyMsgSlot(DISPLAY_MSG)),
+            Qt::QueuedConnection);
     connect(this, SIGNAL(SigShowPage(unsigned char)), this, SLOT(OnShowPage(unsigned char)), Qt::QueuedConnection);
     connect(this, SIGNAL(SigForceShowPage(unsigned char)), this, SLOT(OnForceShowPage(unsigned char)),
             Qt::QueuedConnection);
@@ -78,6 +82,12 @@ void VDisplayTask::InitializeSlot() {
     connect(m_display_timer, SIGNAL(timeout()), this, SLOT(OnDisplayTimeOut()), Qt::QueuedConnection);
     // TODO(phase3): the touch-scan, page-status and unsupported-popup timers
     // and the media / MFL / App-Connect / climate / phone-stack connections.
+    // TODO(phase3b): the MFL (steering-wheel) key slot 0x000658a4 (moc slot
+    // 0x45, keys 0x5b..0x5e / 0x9b..0x9e / 0xdb / 0xdc). It drives the media
+    // pages 0x4f / 0x52 and, with tuner audio and the tuner page active,
+    // the tuner page's inlined MFL{Next,Prev}{Short,LongPress,LongRelease}
+    // Handler (seek / repeat-seek / preset step, as OnTuneClicked and
+    // OnTuneLongPress). Its key source (VIP 0x83 / 0x8c) is not ported.
     m_display_timer->start(kDisplayTickMs);
 }
 
@@ -88,6 +98,23 @@ void VDisplayTask::IgdtTouchCallback(uint32_t tag, const IgdtTouchEvent& ev, voi
     if (!task) return;
     GFX_MGR02_TOUCH_QDATA data = {ev.x, ev.y, ev.type, {0, 0, 0, 0}};
     emit task->SigIgdtTouchEvent(tag, data);
+}
+
+// 0x00063bd8 VDisplayTask::PostSubsystemMsg
+void VDisplayTask::PostSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (!PackDisplayMsg(grp, sub, data, len, &msg)) return;
+    emit SigSubsystemNotifyMsg(msg);
+}
+
+// TODO(phase3h): stock first handles type 3 with data {0x0c, 0x06} on a
+// non-zero platform type: when VDiagProxy::RecieveVmfMsg (0x001fe10c) has
+// armed the EOL touch-test flag 0x00969970, it clears it and runs 0x00064cf0,
+// which answers the diagnostic tester through VDiagProxy::OnResponesToDIAG
+// (0x001fc340). Nothing posts type 3 yet.
+// 0x00064d74 VDisplayTask::SubsystemNotifyMsgSlot
+void VDisplayTask::SubsystemNotifyMsgSlot(DISPLAY_MSG msg) {
+    VPageManager::Instance()->DispatchMsg(msg);
 }
 
 // 0x0006497c VDisplayTask::OnShowPage

@@ -34,7 +34,7 @@ public:
     int GetState() const { return m_state; }
     bool IsDisabled() const { return m_state == STATE_DISABLED; }
     virtual void SetSelected(bool selected);
-    bool IsSelected() const { return m_selected; }
+    virtual bool IsSelected() const { return m_selected; }
     void SetTextColors(uint32_t normal, uint32_t disabled);
     uint32_t GetTextColor() const;
     uint32_t GetDisabledTextColor() const { return m_disabled_color; }
@@ -54,6 +54,9 @@ public:
     virtual void OnUltraLongPress(int32_t x, int32_t y);
     // Stops the hold and long-press timers.
     virtual void StopPressTimers();
+    // Stock slots 0x9c / 0xa0: stop press timers when the owning page stops or pauses.
+    virtual void OnStop() { StopPressTimers(); }
+    virtual void OnPause() { StopPressTimers(); }
 
 signals:
     void SigCreate(Item* item);

@@ -1,6 +1,6 @@
 # RCD 330 Firmware & Hardware Architecture
 
-Technical reference derived from direct Ghidra 12.2 decompilation of all 31 core ARMv7 ELF binaries and libraries plus the RH850 VIP firmware in `5624_vw` (`6RD 035 187 B/C/E/F`, Noname/Visteon) and `5606_skoda` firmware images ([docs/decompiled/README.md](decompiled/README.md)), cross-checked against community hardware analysis ([online-sources-summary.md](online-sources-summary.md)).
+Technical reference derived from direct Ghidra 12.2 decompilation of all 31 core ARMv7 ELF binaries and libraries plus the RH850 VIP firmware in `5624_vw` (`6RD 035 187 B/C/E/F`, Noname/Visteon) and `5606_skoda` firmware images ([docs/decompiled/README.md](decompiled/README.md)), cross-checked against the official YanFeng Visteon `SW5515` (`7.4.8.2`) engineering package ([docs/r340-analysis/README.md](r340-analysis/README.md)) and community hardware analysis ([online-sources-summary.md](online-sources-summary.md)).
 
 ---
 
@@ -12,7 +12,8 @@ Technical reference derived from direct Ghidra 12.2 decompilation of all 31 core
 | **GPU & Display** | Vivante GC880 / GC320 / GC355 (`libGAL`, `libEGL`, `libGLESv2`) + i.MX6 IPUv3 | Hardware 2D/3D acceleration for IGDT (`opt/hmi`), IPUv3 Channel 23 (`MEM_BG_SYNC`) scanout |
 | **System RAM** | 512 MB DDR3 (187B/C/E/F) · 256 MB on early 187A | 512 MB required for CarPlay / Android Auto `5xxx` builds |
 | **NAND Flash & MTD** | 256 MB SLC NAND (Spansion `ML02G100BHA00`; Micron `MT29F2G08ABAEAH4` confirmed on an RCD 360 Pro 2), `mtd0`..`mtd5` | `mtd0` U-Boot, `mtd1` Kernel, `mtd2` UBIFS `/`, `mtd3` `/pss1`, `mtd4` `/pss2`, `mtd5` splash logo |
-| **Vehicle MCU (VIP)** | Renesas RH850 (`R7F7010253`, QFP-100, 1 MB flash `vipImage.bin`) | CAN transceiver controller, PQ/MQB identity, power rail `EN` sequencing, hardware watchdog, AM/FM tuner DSP control |
+| **Vehicle MCU (VIP)** | Renesas RH850/F1L (`R7F7010253`, QFP-100, 1 MB flash `vipImage.bin`, 128 KB RAM, 32 KB DataFlash; built with Renesas `CC-RH V1.01.00`) | CAN transceiver controller, PQ/MQB identity, power rail `EN` sequencing, hardware watchdog, audio/tuner DSP & amp control ([vip-architecture-and-memory-maps.md](r340-analysis/vip-architecture-and-memory-maps.md)) |
+| **Audio DSP & Power Amp** | NXP `TEF663x` ("HERO") DSP/AM-FM tuner + NXP `TDF8546` quad BTL audio power amplifier | Controlled over I2C by VIP (`audio.driver.dsp.tef663x` / `audio.driver.amp.tdf8546`); see [vip-architecture-and-memory-maps.md](r340-analysis/vip-architecture-and-memory-maps.md) |
 | **VIP <-> SoC Link** | SPI IPCL (`/dev/spidev0.0`, `/dev/v850srq`, GPIO 83) | Driven by `opt/lib/libHAL.so.1.0.0` (`spi_ipcl_read` / `spi_ipcl_write`) and `opt/vgw` |
 | **Touchscreen** | Atmel maXTouch T100 (`atmel_mxt_ts`, I2C4 `0x021f8000` / `/dev/i2c-3`, addr `0x4b`, GPIO1_27 IRQ) | Configured via `/lib/firmware/maxtouch.cfg`; read via `tslib` (`/dev/event1`, `/etc/pointercal`, `/etc/ts.conf`) |
 | **Faceplate Buttons & Knobs** | `/dev/event0` (`EV_KEY` codes `1..10`) & `/dev/tuner_knob` (`0x32`/`0x33`) | Read by `VKeyDriver` ([`0xaa77c`](decompiled/5624/hmi/functions/0xaa77c.c)) & `VKnobDriver` ([`0xaa3e0`](decompiled/5624/hmi/functions/0xaa3e0.c)) in `opt/hmi` |
@@ -27,6 +28,8 @@ On the target Linux system (`/etc/rc.d/rcS` & `/opt/launch.sh`):
 - **`/` (`ubi0:rootfs` on `mtd2`)**: UBIFS root filesystem holding Linux system libraries (`/lib`, `/usr/lib`, `/usr/local/qte4.7.4`), certificates (`/etc`), MirrorLink kernel modules (`/mirrorlink`), and the `/opt` application tree. Remounted read-only (`mount -o remount,ro /`) by `rcS` prior to launching `/opt/launch.sh`.
 - **`/opt`**: All infotainment binaries, shared libraries (`opt/lib/`), UI bitmap packs (`opt/gresfiles/`), TTF fonts (`opt/data/sysupdate_source/`), shell scripts, and Android Auto / CarPlay / CarLife / MirrorLink components.
 - **`/pss1` & `/pss2` (`ubi1:pss1` on `mtd3`, `ubi2:pss2` on `mtd4`)**: Persistent Vehicle Settings Store (10 MB primary + 10 MB backup with automatic mutual recovery in `rcS` `pss_handle_with_recovery`) containing `stdplus.ini`, `hmi_autotest.ini`, `config/*.conf`, coding (`DIAG_PSS_CODING.pss`), feature flags (`FEATURE_MANAGER_PSS_BLK.pss`), BT state, safecode lock state, and `/pss2/app_data`.
+
+For official Visteon DDR/NAND memory budgets (`512` MB DDR / `256` MB NAND breakdown), cold-boot & RVC timing benchmarks, AP GCC `4.6.2` / Qt `4.7.4` / `CC-RH V1.01.00` toolchains, and the complete host repository tree (`1,881` source files), see [r340-analysis/release-and-build-system.md](r340-analysis/release-and-build-system.md), [r340-analysis/source-architecture-host.md](r340-analysis/source-architecture-host.md), and [r340-analysis/behavioral-specs-and-qa.md](r340-analysis/behavioral-specs-and-qa.md).
 
 ---
 

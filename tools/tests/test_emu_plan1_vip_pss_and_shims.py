@@ -278,120 +278,6 @@ class QemuVipHarness:
 
 
 class TestEmuPlan1VipPssAndShims(unittest.TestCase):
-    def test_vip_handles_pss_warm_ram_backup_and_persists_across_reset(self):
-        src = VIP_C.read_text()
-        self.assertIn("uint8_t pss_warm_ram[512];", src)
-        self.assertIn("grp == 0x0a && sub == 0x04 && plen >= 4", src)
-        self.assertIn("(uint32_t)addr < sizeof(s->pss_warm_ram)", src)
-        self.assertIn("(uint32_t)addr + rlen > sizeof(s->pss_warm_ram)", src)
-        self.assertIn("IPCL_MAX_FRAME - 16", src)
-        self.assertIn("vip_enqueue_ipcl(s, 0x0a, 0x02", src)
-        self.assertIn("grp == 0x0a && sub == 0x05 && plen >= 5", src)
-        self.assertIn("wlen <= plen - 5", src)
-        self.assertIn("(uint32_t)addr + wlen <= sizeof(s->pss_warm_ram)", src)
-        self.assertIn("grp == 0x0a && sub == 0x06", src)
-        self.assertIn("sizeof(s->pss_warm_ram)", src)
-        # Non-volatile: initialized in vip_realize, NOT cleared in vip_reset_hold
-        realize_body = src.split("vip_realize(")[1].split("vip_reset_hold(")[0]
-        self.assertIn("memset(s->pss_warm_ram, 0, sizeof(s->pss_warm_ram));", realize_body)
-        reset_body = src.split("vip_reset_hold(")[1].split("vip_reset_exit(")[0]
-        self.assertNotIn("pss_warm_ram", reset_body)
-
-    def test_vip_pss_warm_ram_runtime_protocol_bounds_and_reset_persistence(self):
-        if not QEMU_BIN.exists():
-            self.fail(f"Built QEMU binary not found: {QEMU_BIN}")
-
-        with QemuVipHarness() as qemu:
-            # 1. Initial warm RAM is zeroed
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 0, 16))
-            frames = qemu.drain_ipcl()
-            self.assertEqual(len(frames), 1)
-            grp, sub, payload = frames[0]
-            self.assertEqual((grp, sub), (0x0A, 0x02))
-            self.assertEqual(payload, struct.pack(">HHB", 0, 16, 0) + b"\x00" * 16)
-
-            # 2. Write + read-back at addr=0x20 and near end addr=500, len=12
-            slice_mid = b"\x11\x22\x33\x44\x55\x66\x77\x88"
-            slice_end = b"\xa1\xb2\xc3\xd4\xe5\xf6\x07\x18\x29\x3a\x4b\x5c"
-            qemu.send_ipcl(0x0A, 0x05, struct.pack(">HHB", 0x20, len(slice_mid), 2) + slice_mid)
-            qemu.send_ipcl(0x0A, 0x05, struct.pack(">HHB", 500, len(slice_end), 8) + slice_end)
-            self.assertEqual(qemu.drain_ipcl(), [])
-
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 0x20, len(slice_mid)))
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 500, len(slice_end)))
-            frames = qemu.drain_ipcl()
-            self.assertEqual(len(frames), 2)
-            self.assertEqual(
-                frames[0],
-                (0x0A, 0x02, struct.pack(">HHB", 0x20, len(slice_mid), 0) + slice_mid),
-            )
-            self.assertEqual(
-                frames[1],
-                (0x0A, 0x02, struct.pack(">HHB", 500, len(slice_end), 0) + slice_end),
-            )
-
-            # 3. Bounds clamping and malformed-frame rejection
-            # 3a. 0x0A:0x04 with plen < 4 -> no reply enqueued
-            qemu.send_ipcl(0x0A, 0x04, b"\x00\x00\x08")
-            self.assertEqual(qemu.drain_ipcl(), [])
-
-            # 3b. 0x0A:0x04 with addr=512, len=8 -> no reply enqueued
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 512, 8))
-            self.assertEqual(qemu.drain_ipcl(), [])
-
-            # 3c. 0x0A:0x04 with addr=508, len=20 -> clamped to rlen=4 (bytes 508..511)
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 508, 20))
-            frames = qemu.drain_ipcl()
-            self.assertEqual(len(frames), 1)
-            self.assertEqual(
-                frames[0],
-                (0x0A, 0x02, struct.pack(">HHB", 508, 4, 0) + slice_end[8:12]),
-            )
-
-            # 3d. Zero-length read at boundary and zero-length write
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 511, 0))
-            frames = qemu.drain_ipcl()
-            self.assertEqual(frames, [(0x0A, 0x02, struct.pack(">HHB", 511, 0, 0))])
-            qemu.send_ipcl(0x0A, 0x05, struct.pack(">HHB", 0x20, 0, 1))
-            self.assertEqual(qemu.drain_ipcl(), [])
-
-            # 3e. 0x0A:0x05 rejections: plen < 5, wlen > plen - 5, addr + wlen > 512
-            qemu.send_ipcl(0x0A, 0x05, b"\x01\xf4\x00\x04")
-            qemu.send_ipcl(0x0A, 0x05, struct.pack(">HHB", 508, 4, 8) + b"\xff\xff")
-            qemu.send_ipcl(0x0A, 0x05, struct.pack(">HHB", 508, 8, 8) + b"\xff" * 8)
-            self.assertEqual(qemu.drain_ipcl(), [])
-
-            # Verify bytes 500..511 were not corrupted
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 500, len(slice_end)))
-            frames = qemu.drain_ipcl()
-            self.assertEqual(
-                frames,
-                [(0x0A, 0x02, struct.pack(">HHB", 500, len(slice_end), 0) + slice_end)],
-            )
-
-            # 3f. 0x0A:0x06 accepted silently (logged on VIP control FIFO, no reply frame)
-            qemu.drain_vip_ctl(wait=0.02)
-            qemu.send_ipcl(0x0A, 0x06, b"\x00\x01\x02\x03")
-            self.assertEqual(qemu.drain_ipcl(), [])
-            ctl_out = qemu.drain_vip_ctl(wait=0.2)
-            self.assertIn("HOST_TX 0x0a 0x06", ctl_out)
-
-            # 4. Persistence across QMP system_reset (vip_reset_hold)
-            reset_resp = qemu.qmp_cmd("system_reset")
-            self.assertIn("return", reset_resp)
-            qemu.drain_ipcl()
-
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 0x20, len(slice_mid)))
-            qemu.send_ipcl(0x0A, 0x04, struct.pack(">HH", 500, len(slice_end)))
-            frames = qemu.drain_ipcl()
-            self.assertEqual(
-                frames,
-                [
-                    (0x0A, 0x02, struct.pack(">HHB", 0x20, len(slice_mid), 0) + slice_mid),
-                    (0x0A, 0x02, struct.pack(">HHB", 500, len(slice_end), 0) + slice_end),
-                ],
-            )
-
     def test_coding_seeds_optional_system_setup_block_0x4b(self):
         import sys
         sys.path.insert(0, str(ROOT / "tools"))
@@ -454,61 +340,30 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
                 self.assertFalse(p1_path.exists())
                 self.assertFalse(p2_path.exists())
 
+            # Feature manager & SafeCode unlock blocks are always seeded dual-partition
+            with tempfile.TemporaryDirectory() as td:
+                rcd330_coding.seed_rootfs_coding(td, cfg_auto)
+                fm1 = (pathlib.Path(td) / "pss1/FEATURE_MANAGER_PSS_BLK.pss").read_bytes()
+                fm2 = (pathlib.Path(td) / "pss2/FEATURE_MANAGER_PSS_BLK.pss").read_bytes()
+                self.assertEqual(fm1, fm2)
+                self.assertEqual(len(fm1), 33)
+                self.assertEqual(fm1[8 + 2], 1)   # CarPlay enabled
+                self.assertEqual(fm1[8 + 10], 1)  # Android Auto enabled
+                sc1 = (pathlib.Path(td) / "pss1/HMI_SYSTEM_SAFECODE_LOCK_STATE_PSS_BLK.pss").read_bytes()
+                sc2 = (pathlib.Path(td) / "pss2/HMI_SYSTEM_SAFECODE_LOCK_STATE_PSS_BLK.pss").read_bytes()
+                self.assertEqual(sc1, sc2)
+                self.assertEqual(len(sc1), 9)
+                self.assertEqual(sc1[8], 0)       # SafeCode unlocked
+
     def test_vip_supports_can_lang_command(self):
         src = VIP_C.read_text()
         self.assertIn("can_lang_valid", src)
         self.assertIn("can_lang_code", src)
         self.assertIn('sscanf(line, "LANG %d %d"', src)
+        self.assertIn("vip_bridge_send_can_lang", src)
         reset_body = src.split("vip_reset_hold(")[1].split("vip_reset_exit(")[0]
         self.assertIn("s->can_lang_valid = 0;", reset_body)
         self.assertIn("s->can_lang_code = 0;", reset_body)
-
-        if not QEMU_BIN.exists():
-            self.fail(f"Built QEMU binary not found: {QEMU_BIN}")
-
-        with QemuVipHarness() as qemu:
-            qemu.drain_vip_ctl(wait=0.02)
-            qemu.drain_ipcl()
-
-            # 1. Send LANG 1 9 -> OK LANG + IPCL 0x06:0x08 (38-byte payload) with [0]=1, [1]=9
-            qemu.vip_fifo.write(b"LANG 1 9\n")
-            ctl_out = qemu.drain_vip_ctl(wait=0.2)
-            self.assertIn("OK LANG", ctl_out)
-            frames = qemu.drain_ipcl()
-            bem_frames = [pl for grp, sub, pl in frames if (grp, sub) == (0x06, 0x08)]
-            self.assertEqual(len(bem_frames), 1)
-            self.assertEqual(len(bem_frames[0]), 38)
-            self.assertEqual(bem_frames[0][0], 1)
-            self.assertEqual(bem_frames[0][1], 9)
-
-            # 2. Send LANG 0 0 -> OK LANG + IPCL 0x06:0x08 with [0]=0, [1]=0
-            qemu.vip_fifo.write(b"LANG 0 0\n")
-            ctl_out = qemu.drain_vip_ctl(wait=0.2)
-            self.assertIn("OK LANG", ctl_out)
-            frames = qemu.drain_ipcl()
-            bem_frames = [pl for grp, sub, pl in frames if (grp, sub) == (0x06, 0x08)]
-            self.assertEqual(len(bem_frames), 1)
-            self.assertEqual(len(bem_frames[0]), 38)
-            self.assertEqual(bem_frames[0][0], 0)
-            self.assertEqual(bem_frames[0][1], 0)
-
-            # 3. Set LANG 1 13, then system_reset, then trigger vip_send_bap_startup via IPCL(0x0C, 0x01) [0x57]
-            qemu.vip_fifo.write(b"LANG 1 13\n")
-            ctl_out = qemu.drain_vip_ctl(wait=0.2)
-            self.assertIn("OK LANG", ctl_out)
-            qemu.drain_ipcl()
-
-            reset_resp = qemu.qmp_cmd("system_reset")
-            self.assertIn("return", reset_resp)
-            qemu.drain_ipcl()
-
-            qemu.send_ipcl(0x0C, 0x01, b"\x57")
-            frames = qemu.drain_ipcl()
-            bem_frames = [pl for grp, sub, pl in frames if (grp, sub) == (0x06, 0x08)]
-            self.assertEqual(len(bem_frames), 1)
-            self.assertEqual(len(bem_frames[0]), 38)
-            self.assertEqual(bem_frames[0][0], 0)
-            self.assertEqual(bem_frames[0][1], 0)
 
     def test_vip_handbrake_arbitrary_raw_and_qdev_properties(self):
         src = VIP_C.read_text()
@@ -552,6 +407,8 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
 
             dummy_vw_tar = td_path / "std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
             dummy_skoda_tar = td_path / "std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar"
+            dummy_vip = td_path / "vipImage.bin"
+            dummy_vip.write_bytes(b"\x00" * 64)
             for tar_path in (dummy_vw_tar, dummy_skoda_tar):
                 with tarfile.open(tar_path, "w"):
                     pass
@@ -589,6 +446,8 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
                     "--dry-run",
                     "--fw",
                     str(dummy_vw_tar),
+                    "--vip-image",
+                    str(dummy_vip),
                     "--coding-file",
                     str(nonexistent_coding),
                 ]
@@ -603,6 +462,8 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
                     "--dry-run",
                     "--fw",
                     str(dummy_skoda_tar),
+                    "--vip-image",
+                    str(dummy_vip),
                     "--coding-file",
                     str(nonexistent_coding),
                 ]
@@ -642,6 +503,8 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
                     "--dry-run",
                     "--fw",
                     str(dummy_vw_tar),
+                    "--vip-image",
+                    str(dummy_vip),
                     "--coding-file",
                     str(mqb_coding_path),
                 ]
@@ -681,6 +544,8 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
                     "--dry-run",
                     "--fw",
                     str(dummy_vw_tar),
+                    "--vip-image",
+                    str(dummy_vip),
                     "--coding-file",
                     str(pq_coding_path),
                 ]
@@ -697,7 +562,7 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
             ):
                 self.assertIn(expected, pq_tokens)
 
-    def test_vip_handbrake_and_raw_runtime_protocol(self):
+    def test_vip_raw_and_bridge_guard_runtime_protocol(self):
         if not QEMU_BIN.exists():
             self.fail(f"Built QEMU binary not found: {QEMU_BIN}")
 
@@ -705,17 +570,12 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
             qemu.drain_vip_ctl(wait=0.02)
             qemu.drain_ipcl()
 
-            # 1. HANDBRAKE 1 / HANDBRAKE 0 / backwards-compat LIGHTS 1
-            self.assertEqual(qemu.send_vip_cmd("HANDBRAKE 1"), "OK HANDBRAKE\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x03, b"\x01\x00")])
+            # 1. Vehicle commands require the RH850 bridge (HLE VIP retired)
+            self.assertEqual(qemu.send_vip_cmd("HANDBRAKE 1"), "ERR RH850 bridge not attached\n")
+            self.assertEqual(qemu.send_vip_cmd("LIGHTS 1"), "ERR RH850 bridge not attached\n")
+            self.assertEqual(qemu.drain_ipcl(), [])
 
-            self.assertEqual(qemu.send_vip_cmd("HANDBRAKE 0"), "OK HANDBRAKE\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x03, b"\x00\x00")])
-
-            self.assertEqual(qemu.send_vip_cmd("LIGHTS 1"), "OK LIGHTS\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x03, b"\x01\x00")])
-
-            # 2. Valid RAW payloads (0-byte, 2-byte, 8-byte, colon-separated, max 1016 bytes)
+            # 2. Valid diagnostic RAW payloads (0-byte, 2-byte, 8-byte, colon-separated, max 1016 bytes)
             self.assertEqual(qemu.send_vip_cmd("RAW 06 03"), "OK RAW\n")
             self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x03, b"")])
 
@@ -757,69 +617,6 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
             self.assertEqual(qemu.drain_ipcl(), [])
             # Chardev stays healthy after overflow
             self.assertEqual(qemu.send_vip_cmd("PING"), "PONG rcd330-vip\n")
-
-    def test_vip_qdev_startup_properties_runtime(self):
-        if not QEMU_BIN.exists():
-            self.fail(f"Built QEMU binary not found: {QEMU_BIN}")
-
-        # 25-byte MQB coding with byte 19 == 0x00 (RVC disabled) to prove 25-byte coding-hex took effect
-        mqb_coding_no_rvc = "027300000000000000000000000000002F0018000000000000"
-        extra_args = [
-            "-global", "rcd330-vip.platform=2",
-            "-global", "rcd330-vip.brand=1",
-            "-global", "rcd330-vip.vehicle=53",
-            "-global", "rcd330-vip.can-speed=2",
-            "-global", "rcd330-vip.speakers=2",
-            "-global", "rcd330-vip.eng-mode=1",
-            "-global", "rcd330-vip.part-num=5GD035187B ",
-            "-global", f"rcd330-vip.coding-hex={mqb_coding_no_rvc}",
-        ]
-        with QemuVipHarness(extra_args=extra_args) as qemu:
-            qemu.drain_vip_ctl(wait=0.02)
-            qemu.drain_ipcl()
-
-            # Query VRM (0x0E:0x01 [0x01]) -> 0x0E:0x02 [0x02, plat=2, brand=1, veh=53, 0, part[11], can=2]
-            qemu.send_ipcl(0x0E, 0x01, b"\x01")
-            frames = qemu.drain_ipcl()
-            self.assertEqual(
-                frames,
-                [(0x0E, 0x02, bytes([0x02, 2, 1, 53, 0]) + b"5GD035187B " + bytes([2]))],
-            )
-
-            # Query HW info (0x0E:0x01 [0x03]) -> 0x0E:0x02 [0x04, part[11], ...]
-            qemu.send_ipcl(0x0E, 0x01, b"\x03")
-            hw_frames = qemu.drain_ipcl()
-            self.assertEqual(len(hw_frames), 1)
-            self.assertEqual(hw_frames[0][0:2], (0x0E, 0x02))
-            self.assertEqual(hw_frames[0][2][:12], b"\x045GD035187B ")
-
-            # Query speakers (0x07:0x00 [0x03, 0x06, 0x00, 0x01]) -> 0x07:0x01 [0x04, 0x06, 0x00, 0x01, 2]
-            qemu.send_ipcl(0x07, 0x00, b"\x03\x06\x00\x01")
-            self.assertEqual(qemu.drain_ipcl(), [(0x07, 0x01, b"\x04\x06\x00\x01\x02")])
-
-            # Query eng-mode (0x07:0x00 [0x03, 0x06, 0x00, 0x07]) -> 0x07:0x01 [0x04, 0x06, 0x00, 0x07, 1]
-            qemu.send_ipcl(0x07, 0x00, b"\x03\x06\x00\x07")
-            self.assertEqual(qemu.drain_ipcl(), [(0x07, 0x01, b"\x04\x06\x00\x07\x01")])
-
-            # Drain HOST_TX notifications emitted by MMIO queries before sending socket command
-            ctl_log = qemu.drain_vip_ctl(wait=0.05)
-            self.assertIn("HOST_TX 0x0e 0x01", ctl_log)
-
-            # REV 1 checks vip_is_rvc_coded(s) on MQB byte 19 (0x00 -> OPS mode 1 instead of RVC mode 4)
-            self.assertEqual(qemu.send_vip_cmd("REV 1"), "OK REV\n")
-            rev_frames = qemu.drain_ipcl()
-            popup_frames = [pl for grp, sub, pl in rev_frames if (grp, sub) == (0x0C, 0x02) and pl[:2] == b"\x4b\x02"]
-            self.assertEqual(popup_frames, [b"\x4b\x02\x01\x00"])
-
-            # Verify startup properties persist across system_reset
-            reset_resp = qemu.qmp_cmd("system_reset")
-            self.assertIn("return", reset_resp)
-            qemu.drain_ipcl()
-            qemu.send_ipcl(0x0E, 0x01, b"\x01")
-            self.assertEqual(
-                qemu.drain_ipcl(),
-                [(0x0E, 0x02, bytes([0x02, 2, 1, 53, 0]) + b"5GD035187B " + bytes([2]))],
-            )
 
     def test_hal_gpio_shim_rx_stash_1024_immediate_tx_sigio_and_log_tags(self):
         shim_c = (ROOT / "tools/arm_hal_shim/hal_gpio_shim.c").read_text()

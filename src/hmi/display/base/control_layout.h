@@ -13,6 +13,8 @@
 
 #include <stdint.h>
 
+#include <vector>
+
 #include "display/igdt/igdt_runtime.h"
 #include "display/igdt/igdt_tables.h"
 
@@ -126,6 +128,14 @@ struct IgdtButtonNodes {
 // usable content (CreateButton returns NULL then).
 bool IgdtParseButtonNodes(const IgdtSkinTables& t, const IgdtNode* root, IgdtButtonNodes* out);
 
+// The node walk of the select-button creator (0x002dcc04, stock log name
+// "ParseButtonStatus"): CreateButton's walk, except that only a branch
+// content[2] is a status branch (anything else is the text root, dyn id 0).
+// status[k] is the first part tag of status child k (child 1 with two or
+// more parts fills [1] and [3]); 0 when absent. Name is ours.
+bool IgdtParseSelectButtonNodes(const IgdtSkinTables& t, const IgdtNode* root, IgdtButtonNodes* out,
+                                uint32_t status[4]);
+
 // One text item as ControlCreator::CreateText builds it: the rect, the
 // runtime text id (= text_layout index = node eidx), the layout's font, the
 // three glow image tags of a composite text (0 otherwise), the text's own
@@ -148,6 +158,53 @@ bool IgdtResolveTextPart(const IgdtSkinTables& t, const IgdtNode* node, uint32_t
 // The text items CreateButton builds from nodes.text_root. Returns the
 // number written (at most max).
 int IgdtCollectButtonTexts(const IgdtSkinTables& t, const IgdtButtonNodes& nodes, IgdtTextPart* out, int max);
+
+// CreateCompositeText (0x002def60): CreateText (move id 0) for each child
+// of root; for every child that yields a text, its part and the child's
+// eidx (stock appends *child, the node's first u16) go to parts / ids.
+// Returns the number written (at most max). Name is ours.
+int IgdtCollectCompositeTexts(const IgdtSkinTables& t, const IgdtNode* root, IgdtTextPart* parts, int* ids,
+                              int max);
+
+// The dynamic id ControlCreator gives a VDynamicButton (0x002d94c8: a
+// branch only) or a VDynamicItem (0x002d71b0: a branch or a state): node
+// eidx | kind, whatever the tag; 0 for NULL or any other kind. Name is ours.
+uint32_t IgdtDynamicControlId(const IgdtNode* node, bool allow_state);
+
+// The touch ids of a VDynamicButton (0x002d94c8): for each child of the
+// branch root, the tag of its first child (the child's touch group).
+// Children without children are skipped and counted in *missing (stock
+// logs "pData->child" for each). Returns the number written (at most max).
+// Name is ours.
+int IgdtCollectDynamicButtonTouchIds(const IgdtSkinTables& t, const IgdtNode* root, uint32_t* out, int max,
+                                     int* missing);
+
+// Child i of node (the creators' node->child + i); NULL for a NULL node,
+// no children or i out of range. Name is ours.
+const IgdtNode* IgdtNodeChild(const IgdtSkinTables& t, const IgdtNode* node, int i);
+
+// ControlCreator::CreateElastic (0x002dbb14): the number of pages it builds,
+// min(child_count, max_pages); 0 for NULL, no children or max_pages < 1.
+// Page i sits at x + i * 800. Name is ours.
+int ElasticPageCount(const IgdtNode* node, int max_pages);
+
+// The three tag lists CreateTunerPresetsBar (0x002d9c94) walks out of the
+// bar (pages -> preset branches -> branch states), in six passes. Pass p
+// takes state p / 2 of each branch (child 1 when the branch has more than
+// one child, child 2 when it has more than two, else child 0) over the
+// branches [0, 5) (even p) or [5, n) (odd p) of every page. Each branch
+// adds its tag to buttons; a state with two or more children adds its
+// second-last child (the name composite) to texts and its last child (the
+// number text) to nums. missing[p] counts the states stock logs as
+// "pBtnState->child" (no children); branches without a child_first count
+// too (stock "pBtnState"). Name is ours.
+struct PresetsBarTags {
+    std::vector<uint32_t> buttons;
+    std::vector<uint32_t> texts;
+    std::vector<uint32_t> nums;
+    int missing[6];
+};
+void IgdtCollectPresetsBarTags(const IgdtSkinTables& t, const IgdtNode* bar, PresetsBarTags* out);
 
 // IgdtButton states (ButtonBase +0x44). Stock SetState only uses 0..2;
 // selection is the separate ButtonBase +0x48 flag. BTN_SELECTED is kept for

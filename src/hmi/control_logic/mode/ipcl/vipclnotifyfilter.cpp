@@ -256,7 +256,8 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyEject(const FILTER_MSG& msg) {
 // 0x00041b74 VIPCLNotifyFilter::HandleLPCLHardKeyTune
 // TODO(phase3): with popup 0x4f shown stock calls 0x0010f8c0.
 FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyTune(const FILTER_MSG& msg) {
-    FilterLog(kFile, "HandleLPCLHardKeyTune", 0x69f, " ==== HMI ==== INFO: VIPCLNotifyFilter HandleLPCLHardKeyTune:%d %d",
+    FilterLog(kFile, "HandleLPCLHardKeyTune", 0x69f,
+              " ==== HMI ==== INFO: VIPCLNotifyFilter::HandleLPCLHardKeyTune========msg.para[2]=%d,msg.para[3]=%d",
               msg.para[2], msg.para[3]);
     return msg;
 }
@@ -271,10 +272,11 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyTuneUp(const FILTER_MSG& msg) {
 
 // 0x00041990 VIPCLNotifyFilter::HandleLPCLHardKeyTuneDown
 // Short release in tuner mode asks the AMFM command filter for {0x0c, 7}.
-// TODO(phase3): popup 0x4f (0x0010f8c0) suppresses it in stock.
+// TODO(phase3g): with popup 0x4f shown stock asks 0x0010f8c0 first, which may
+// swallow the key (popups plan).
 FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyTuneDown(const FILTER_MSG& msg) {
     const int mode = m_actions->GetAudioMode();
-    FilterLog(kFile, "HandleLPCLHardKeyTuneDown", 0x6c6, " ==== HMI ==== INFO: VIPCLNotifyFilter HandleLPCLHardKeyTuneDown:%d",
+    FilterLog(kFile, "HandleLPCLHardKeyTuneDown", 0x732, " ==== HMI ==== INFO: VIPCLNotifyFilter HandleLPCLHardKeyTuneDown:%d",
               msg.para[3]);
     if (msg.para[3] == kKeyShortRelease && (mode == kAudioModeTuner || mode == kAudioModeTuner2)) {
         return Rewrite(msg, kFilterCmd, 2, 0x0c, 7);
@@ -355,7 +357,7 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyRadio(const FILTER_MSG& msg) {
             if (act->GetCurrentScreen() != kScrTuner) {
                 act->InsertPage(kPageTuner);
             }
-            // TODO(phase3): VAMFMProxy 0x000adbd0.
+            act->TunerScanStop();
             return msg;
         }
         if (tuner_state != 0x0c && tuner_state != 0x0d) {
@@ -363,13 +365,13 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyRadio(const FILTER_MSG& msg) {
                 if (act->GetCurrentScreen() != kScrTuner) {
                     act->InsertPage(kPageTuner);
                     act->QueryTunerInfo();
-                    // TODO(phase3): camera close (0x0004bdb4, 0x0004c8b0).
+                    // TODO(phase3j): camera close (0x0004bdb4, 0x0004c8b0).
                 }
                 return msg;
             }
             // Another source plays: ask the audio command filter to switch
             // to the tuner; the page follows the audio mode change.
-            // TODO(phase3): camera close (0x0004bdb4, 0x0004c8b0).
+            // TODO(phase3j): camera close (0x0004bdb4, 0x0004c8b0).
             return Rewrite(msg, kFilterCmd, 2, 2, band < 3 ? 1 : 2);
         }
         // TA / scan running (tuner state 0x0c / 0x0d).
@@ -386,15 +388,24 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyRadio(const FILTER_MSG& msg) {
             }
         }
         act->InsertPage(kPageTuner);
-        // TODO(phase3): camera close (0x0004bdb4, 0x0004c8b0).
+        // TODO(phase3j): camera close (0x0004bdb4, 0x0004c8b0).
         if (mode != kAudioModeTuner && mode != kAudioModeTuner2) {
             return Rewrite(msg, kFilterCmd, 2, 2, band < 3 ? 1 : 2);
         }
         return msg;
     }
+    // TODO(phase3c): with a BT device (VBTProxy 0x000c54ec) stock first
+    // calls 0x000c21e8 and VAudioProxy 0x000484f0(9).
+    // Stock's gate: tuner audio (mode 1 / 2) and VDisplayProxy (0x00052174)
+    // current display page 0x00050590 == 1.
     if (s == kKeyUltralongPressEvent && (mode == kAudioModeTuner || mode == kAudioModeTuner2) &&
         act->GetCurDisplayPage() == kPageTuner) {
-        // TODO(phase3): VAudioProxy 0x000490cc and camera close first.
+        // Beep, then the AMFM command filter starts the initial auto store
+        // (VAMFMProxy::OnInitAutoStoreOpera).
+        act->PlayKeyBeep();
+        // TODO(phase3j): camera close: stock then sets the camera task's
+        // +0x81 flag (0x0004bdb4 Instance, 0x0004c8b0); the camera task is
+        // not ported (camera area plan).
         return Rewrite(msg, kFilterCmd, 2, 0x0c, 0x10);
     }
     return msg;

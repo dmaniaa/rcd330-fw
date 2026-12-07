@@ -24,9 +24,10 @@ class IFilterActions;
 
 enum {
     // Stock FILTER_MSG is 0x100c bytes (valid word, type word, 0x1004 para
-    // bytes; QMetaType ctor 0x00036860). No phase-2 message uses more than
-    // a few para bytes; producers must not write past kFilterParaSize.
-    kFilterParaSize = 64
+    // bytes; QMetaType ctor 0x00036860). The largest message ported so far
+    // is the AM/FM preset list ({5, 2} + 0x48 bytes, VControlTask::
+    // AMFMsubsystemNotifyMsg); producers must not write past kFilterParaSize.
+    kFilterParaSize = 0x80
 };
 
 enum {
@@ -35,10 +36,11 @@ enum {
     kFilterNotify = 2    // notification, handled by HandleNotifyMsg
 };
 
-// para[0] subsystem ids used in phase 2.
+// para[0] subsystem ids in use.
 enum {
     kFilterSubPower = 0x02,
-    kFilterSubIpcl = 0x04
+    kFilterSubIpcl = 0x04,
+    kFilterSubAmfm = 0x05
 };
 
 struct FILTER_MSG {

@@ -24,8 +24,8 @@ Sources archived in this repo:
    - `mtd4` (`10 MB`): `pss2` -> `ubi2:pss2` mounted at `/pss2` (backup PSS partition + `app_data/`)
    - `mtd5` (`12 MB`): `logo` (raw splash framebuffer logo partition; sellers overwrite via `dd of=/dev/mtdblock5`, and `opt/hmi` `VETMHmiLookFeelPage` @ [`0x1fb9b8`](decompiled/5624/hmi/functions/0x1fb9b8.c) can flash it from SD card at offsets `0x0` and `0x300000`)
 3. **Vehicle Interface Processor (VIP MCU)**:
-   - Renesas **RH850** (`R7F7010253`, QFP-100, 1 MB flash updated via `vipImage.bin` over SPI).
-   - **Responsibilities**: CAN bus transceiver interface (PQ/MQB), part number / brand / VIN / coding identity, **power regulator enable (`EN`) sequencing**, and a **hardware watchdog (~60 s reset cycle)** fed by the SoC.
+   - Renesas **RH850/F1L** (`R7F7010253`, QFP-100, 1 MB flash updated via `vipImage.bin` over SPI, compiled with Renesas `CC-RH V1.01.00`).
+   - **Responsibilities**: CAN bus transceiver interface (PQ/MQB), part number / brand / VIN / coding identity, **power regulator enable (`EN`) sequencing**, **hardware watchdog (~60 s reset cycle)** fed by the SoC, and I2C control of the **NXP `TEF663x` ("HERO")** AM/FM tuner & audio DSP plus **NXP `TDF8546`** quad BTL amplifier ([r340-analysis/vip-architecture-and-memory-maps.md](r340-analysis/vip-architecture-and-memory-maps.md)).
    - **IPCL over SPI**: Communicates with `opt/vgw` via `libHAL.so.1.0.0` (`spi_ipcl_write` / `spi_ipcl_read` over `/dev/spidev0.0` + `/dev/v850srq` + GPIO 83).
 4. **Other On-Board Subsystems**:
    - **Touchscreen Controller**: Atmel **maXTouch T100** (`atmel_mxt_ts`) on I2C4 (`0x021f8000` / `/dev/i2c-3`, slave `0x4b`, GPIO1_27 IRQ), configured via `/lib/firmware/maxtouch.cfg` and calibrated with `tslib` (`/etc/pointercal`).
@@ -55,7 +55,7 @@ Sources archived in this repo:
 Community members (`571Pro`, `mengxp`) documented that Noname/Visteon update `.tar` files have **no cryptographic signature verification**. That is true for the PQ builds and the unsigned MQB `5532`, but not for HAB-enabled `CR222` builds (RCD 780 `8.5.9.7`, `8.5.9.9`), whose `opt/sysupdate` checks an RSA-2048 / SHA-256 `.sig` (see [firmware-packaging-and-update.md](firmware-packaging-and-update.md) §1). Our decompilation of `opt/sysupdate` (`FUN_000147fc` `IsPackageValid` and `FUN_000190fc` `ExtractFileToDir`) confirms the exact preconditions:
 1. `sysupdate` executes `tar -xvf "<pkg>.tar" <member> -C /sysupdate/system/`.
 2. Required files inside the `.tar`:
-   - `opt/stdplus.ini`: `[Upgrade] PACK_TYPE` **must match** the unit (`VW_PQ_PSS` on PQ, `VW_MQB_PSS` on MQB), while `[Version] AP_VER` must differ from the currently installed `AP_VER` to avoid version-conflict rejection.
+   - `opt/stdplus.ini`: `[Upgrade] PACK_TYPE` **must match** the unit (`VW_PQ_PSS` on PQ LS, `VW_PQ_PSS_HS` on PQ HS, `VW_MQB_PSS` on MQB), while `[Version] AP_VER` must differ from the currently installed `AP_VER` to avoid version-conflict rejection.
    - `config.txt`: specifies `kernel_update`, `bootloader_update`, `vip_update`, `bt_update`, `middleware_update` (`0` or `1`) and `[file]:[<dir>]` directory trees (`opt`, `etc`, `usr`, `mirrorlink`, `lib/firmware`) to extract.
    - `script/before_app_update.sh` & `script/after_app_update.sh`: shell scripts executed during the update cycle.
 3. Custom overlays and third-party seller branding mods place payloads into `script/` or `opt/` and copy/remove files in `before_app_update.sh` (or overwrite `mtd5` for boot logos).

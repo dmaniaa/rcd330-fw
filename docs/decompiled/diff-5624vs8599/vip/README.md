@@ -14,6 +14,7 @@ Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`V850:
     -postScript VipExport.java out=docs/decompiled/diff-5624vs8599/vip
   ```
 - **Full diff**: [diff-5624-vs-8599.md](../../../diff-5624-vs-8599.md#5-rh850-mqb-vip-firmware-vipimagebin-deep-dive)
+- **Official Visteon Renesas MQB VIP linker map (`SW5515` `7.4.8.2`)**: [vip-architecture-and-memory-maps.md](../../../r340-analysis/vip-architecture-and-memory-maps.md) · [vip_symbols_mqb.tsv](../../../r340-analysis/catalogs/vip_symbols_mqb.tsv) (`8,737` symbols, `CC-RH V1.01.00`)
 
 ---
 

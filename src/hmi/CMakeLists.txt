@@ -100,15 +100,42 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/controls/controlbase/complexcontrol.h
     display/controls/controlbase/buttonbase.h
     display/controls/controlbase/igdtbuttonbase.h
+    display/controls/controlbase/listcommon.h
+    display/controls/controlbase/listbase.h
+    display/controls/controlbase/sliderengine.h
+    display/controls/controlbase/listelem.h
     display/controls/controlparts/igdtimageitem.h
     display/controls/controlparts/igdttextitem.h
     display/controls/controlparts/compositeitem.h
     display/controls/controlparts/igdtbutton.h
+    display/controls/controlparts/slider.h
+    display/controls/controlparts/dynamiclist.h
+    display/controls/controlparts/staticlist.h
+    display/controls/controlparts/vcompositetextctrl.h
+    display/controls/controlparts/vdynamicbutton.h
+    display/controls/controlparts/vdropdownctrl.h
+    display/controls/controlparts/vdynamicitem.h
+    display/controls/controlparts/vloadingctrl.h
+    display/controls/controlparts/vmultitextctrl.h
+    display/controls/controlparts/velasticctrl.h
+    display/controls/controlparts/vmoveableitem.h
+    display/controls/controlparts/vswitcherctrl.h
+    display/controls/controlparts/vtunerpresetsbar.h
+    display/controls/controlparts/vlpushupctrl.h
+    display/controls/controlparts/vstationlistbtnctrl.h
+    display/controls/controlparts/vselectbuttonctrl.h
+    display/controls/controlparts/scrollbarcontrol.h
     display/page/base/basepage.h
     display/page/base/pagemanager.h
     display/page/appconnect/vappnoconnection.h
     display/page/appconnect/vappconnectinfo.h
+    display/page/tuner/vtunerautostore.h
+    display/page/tuner/vtunerdeletepreset.h
     display/page/tuner/vtunermainpage.h
+    display/page/tuner/vtunersetup.h
+    display/page/tuner/vtunerstationlist.h
+    display/page/tuner/vtunerstationupdate.h
+    display/page/tuner/vtunerstorepreset.h
     display/vdisplaytask.h)
 
 add_executable(hmi
@@ -124,6 +151,7 @@ add_executable(hmi
     control_logic/subsystem/appconnect/vappconnectproxy.cpp
     control_logic/subsystem/audio/vaudioproxy.cpp
     control_logic/subsystem/bap/vbapproxy.cpp
+    control_logic/subsystem/amfm/amfm_cmd.cpp
     control_logic/subsystem/amfm/vamfmproxy.cpp
     control_logic/subsystem/media/vmediaproxy.cpp
     control_logic/subsystem/system_time_calendar/vsystemtimecalendarproxy.cpp
@@ -131,10 +159,13 @@ add_executable(hmi
     control_logic/subsystem/pss/vpssretrytimer.cpp
     control_logic/subsystem/diag/vdiagproxy.cpp
     control_logic/mode/vbasefilter.cpp
+    control_logic/mode/amfm_filter_msg.cpp
     control_logic/mode/vprehandlefilter.cpp
     control_logic/mode/audio/vaudionotifyfilter.cpp
     control_logic/mode/camera/vcameranotifyfilter.cpp
     control_logic/mode/display/vdisplaycmdfilter.cpp
+    control_logic/mode/amfm/vamfmnotifyfilter.cpp
+    control_logic/mode/amfm/vamfmcmdfilter.cpp
     control_logic/mode/ipcl/vhmikey.cpp
     control_logic/mode/ipcl/vipclnotifyfilter.cpp
     control_logic/mode/media/vmedianotifyfilter.cpp
@@ -153,28 +184,65 @@ add_executable(hmi
     display/controls/controlbase/complexcontrol.cpp
     display/controls/controlbase/buttonbase.cpp
     display/controls/controlbase/igdtbuttonbase.cpp
+    display/controls/controlbase/vcursorlogic.cpp
+    display/controls/controlbase/listcommon.cpp
+    display/controls/controlbase/listbase.cpp
+    display/controls/controlbase/sliderengine_core.cpp
+    display/controls/controlbase/sliderengine.cpp
+    display/controls/controlbase/listelem.cpp
+    display/controls/list_math.cpp
     display/controls/controlparts/igdtimageitem.cpp
     display/controls/controlparts/igdttextitem.cpp
     display/controls/controlparts/compositeitem.cpp
     display/controls/controlparts/compositebackground.cpp
     display/controls/controlparts/igdtbutton.cpp
+    display/controls/controlparts/slider.cpp
+    display/controls/controlparts/dynamiclist.cpp
+    display/controls/controlparts/staticlist.cpp
+    display/controls/controlparts/vcompositetextctrl.cpp
+    display/controls/controlparts/vdynamicbutton.cpp
+    display/controls/controlparts/vdropdownctrl.cpp
+    display/controls/controlparts/vdynamicitem.cpp
+    display/controls/controlparts/vloadingctrl.cpp
+    display/controls/controlparts/vmultitextctrl.cpp
+    display/controls/controlparts/velasticctrl.cpp
+    display/controls/controlparts/vmoveableitem.cpp
+    display/controls/controlparts/vswitcherctrl.cpp
+    display/controls/controlparts/vtunerpresetsbar.cpp
+    display/controls/controlparts/vlpushupctrl.cpp
+    display/controls/controlparts/vstationlistbtnctrl.cpp
+    display/controls/controlparts/vselectbuttonctrl.cpp
+    display/controls/controlparts/scrollbarcontrol.cpp
     display/controls/controlparts/vmainpagestatusline.cpp
     display/page/base/basepage.cpp
     display/page/base/pagemanager.cpp
     display/page/appconnect/vappnoconnection.cpp
     display/page/appconnect/vappconnectinfo.cpp
+    display/page/tuner/vtunerautostore.cpp
+    display/page/tuner/vtunerdeletepreset.cpp
     display/page/tuner/vtunermainpage.cpp
+    display/page/tuner/vtunersetup.cpp
+    display/page/tuner/vtunerstationlist.cpp
+    display/page/tuner/vtunerstationupdate.cpp
+    display/page/tuner/vtunerstorepreset.cpp
+    display/page/tuner/vtunerdata.cpp
+    display/page/tuner/tuner_band_flag.cpp
+    display/page/etm/vetmdata.cpp
+    display/page/tuner/tuner_format.cpp
+    display/display_msg.cpp
     display/vdisplaytask.cpp
     ${HMI_MOC_SOURCES}
     display/igdt/igdt_strings.cpp
     display/igdt/igdt_ovg.cpp
     display/igdt/igdt_gl.cpp
+    display/igdt/igdt_keyfocus.cpp
     display/igdt/igdt_runtime.cpp
     display/igdt/igdt_scene.cpp
     display/igdt/igdt_text.cpp
     display/igdt/igdt_textbuf.cpp
     display/igdt/igdt_touch.cpp
     display/igdt/extend/igdt_wrapper.cpp
+    display/igdt/extend/ui_auto_add_line.cpp
     "${RCD330_GEN_DIR}/igdt_tables_vw.cpp"
     "${RCD330_GEN_DIR}/strings_vw.cpp")
 target_include_directories(hmi PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

@@ -14,7 +14,7 @@ namespace {
 
 enum { kFontCount = 0x30, kCjkSlot = 0x18 };
 
-// 0x003cb25c font style +0xc flags: bit 1 = no text, bit 2 = FreeType face
+// 0x003cb25c kStyleNoText: font style +0xc flags: bit 1 = no text, bit 2 = FreeType face
 // (otherwise a prebuilt bitmap glyph table; none in 5624: all 48 styles have
 // flags 0x04), bit 0 = not loadable as a face.
 enum { kStyleNoText = 0x02, kStyleFreeType = 0x04, kStyleLoadMask = 0x05 };
@@ -31,7 +31,7 @@ const char kLight[] = "gresfiles/VWThesis MQB Light.ttf";
 const char kRegular[] = "gresfiles/VWThesis MQB Regular.ttf";
 const char kCjk[] = "gresfiles/FZHT_GB18030.ttf";
 
-// 0x003cb25c (20 B per style: flags, line height, path) with the point sizes
+// 0x003cb25c kFontStyles (20 B per style: flags, line height, path) with the point sizes
 // of the 0x0031d2a4 switch and the baseline tweaks of the 0x003278e0 switch
 // (0x003282e4..0x0032915c). Styles 24..47 are the CJK fallbacks of 0..23.
 const FontStyle kFontStyles[kFontCount] = {
@@ -58,7 +58,7 @@ const FontStyle kFontStyles[kFontCount] = {
 const FT_Int32 kLoadRender = FT_LOAD_RENDER | FT_LOAD_FORCE_AUTOHINT;
 const FT_Int32 kLoadMetrics = FT_LOAD_FORCE_AUTOHINT;
 
-// 0x003278e0 local_628 / 0x00329ea0 output: at most 0x140 wchars + 0.
+// Stock 0x003278e0 local_628 / 0x00329ea0 output: at most 0x140 wchars + 0.
 const unsigned kLineMax = 0x140;
 
 FT_Library g_library = 0;                 // 0x00a0f964
@@ -432,4 +432,27 @@ void IgdtDrawText(const IgdtElement& e, const IgdtWchar* text) {
     c.fg_escapes = escapes.empty() ? 0 : &escapes[0];
     c.fg_escape_count = escapes.size() / 2;
     IgdtDrawTextCoverage(c);
+}
+
+// Stock reads the layout through 0x003220dc. DEVIATION: an id without a
+// layout (at or above the table's count) is IGDT_ERR_PARAM here. The
+// truncation bits passed on (align bits 6-7) do not matter: without "..."
+// the line layout never reads them.
+// 0x00322238 IgdtFitText
+int IgdtFitText(const IgdtSkinTables& t, unsigned id, IgdtTextFit* fit) {
+    if (id >= 0xe3f || !fit || id >= t.text_layout_count) return IGDT_ERR_PARAM;
+    const IgdtTextLayout& layout = t.text_layouts[id];
+    unsigned font = fit->font & 0x7f;
+    if (font > 0x2f) font = layout.font;
+    LineLayout l;
+    l.text = fit->text;
+    l.max_w = layout.width;
+    l.width = 0;
+    l.count = 0;
+    l.ellipsis = 0;
+    const int cut = LayoutLine(l, font, layout.align >> 6, 0);
+    fit->font = (uint8_t)((fit->font & 0x7f) | (cut ? 0x80 : 0));
+    fit->width = l.width;
+    fit->count = l.count;
+    return IGDT_OK;
 }

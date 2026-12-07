@@ -1,11 +1,73 @@
 // File name is ours; stock name unknown.
 #include "control_logic/subsystem/proxy_decoders.h"
 
+#include <string.h>
+
 namespace {
 
 const uint8_t kVipAudioModeSelector = 0x81;  // MSG_VIPHMI_APHMI_AUDIO_MODE
 const uint8_t kAudioPrimaryVolumeStatus = 0x00;
 const uint8_t kAudioHmiMuteStatus = 0x04;
+
+// AM/FM items of group 0x6f (0x000ae28c switch).
+const uint8_t kAmfmItemMonitor = 0x3b;
+const uint8_t kAmfmItemStationListInfo = 0x3c;
+const uint8_t kAmfmItemStatus = 0x3d;
+const uint8_t kAmfmItemBandChanged = 0x3e;
+const uint8_t kAmfmItemPresets = 0x3f;
+const uint8_t kAmfmItemStationList = 0x40;
+const uint8_t kAmfmItem41 = 0x41;
+const uint8_t kAmfmItemParams = 0x42;
+const uint8_t kAmfmItemSeekMode = 0x43;
+const uint8_t kAmfmItemBandLimits = 0x44;
+const uint8_t kAmfmFmList = 1;          // 0x40 list_band
+const uint8_t kAmfmFirstAmBand = 3;     // status [10] < 3 is FM
+const uint8_t kAmfmStateAutoStoreFm = 0x0c;  // InitAutoStore FM; 0x0d AM
+const int kAmfmPsLen = 8;
+const int kAmfmListPsOffset = 3;
+
+// Payload size the 0x000ae28c case copies (memcpy length); 0 for the items it
+// forwards unread (0x3c, 0x41), -1 for the items it drops.
+int AmfmItemSize(uint8_t item) {
+    switch (item) {
+    case kAmfmItemMonitor: return kAmfmInfoLen;
+    case kAmfmItemStatus: return kAmfmStatusLen;
+    case kAmfmItemBandChanged: return kAmfmStatusLen;
+    case kAmfmItemPresets: return kAmfmPresetsLen;
+    case kAmfmItemParams: return kAmfmExtLen;
+    case kAmfmItemSeekMode: return kAmfmSeekModeLen;
+    case kAmfmItemBandLimits: return kAmfmBandLimitsLen;
+    case kAmfmItemStationListInfo:
+    case kAmfmItem41:
+        return 0;
+    default:
+        return -1;
+    }
+}
+
+// 0x40 case of 0x000ae28c on the payload after the item byte.
+void DecodeAmfmStationList(const uint8_t* payload, uint16_t avail, uint8_t* out, uint16_t* out_len) {
+    if (avail == 0) {
+        *out_len = 0;
+        return;
+    }
+    // DEVIATION: stock normalises every entry starting below
+    // (len / 12) * 12, which can run past len; ours keeps whole entries only.
+    // For the stock (14 + 12n) and QEMU (2 + 12n) lengths both cover the
+    // same entries.
+    int entries = (avail - 1) / kAmfmListEntryLen;
+    if (entries > kAmfmListMaxEntries) {
+        entries = kAmfmListMaxEntries;
+    }
+    const uint16_t n = (uint16_t)(1 + entries * kAmfmListEntryLen);
+    memcpy(out, payload, n);
+    if (out[0] == kAmfmFmList) {
+        for (int e = 0; e < entries; ++e) {
+            NormalizeTunerPs(out + 1 + e * kAmfmListEntryLen + kAmfmListPsOffset);
+        }
+    }
+    *out_len = n;
+}
 
 // 0x003f3ac4 kMainPageByAudioSource
 // Logical main page for audio sources 3..16.
@@ -118,7 +180,7 @@ uint8_t ScreenForPage(int page_id) {
     return kScreenByPage[page_id];
 }
 
-const uint8_t kPhase2PageScreens[3] = {0xf9, 0x04, 0x03};
+const uint8_t kPhase2PageScreens[9] = {0xf9, 0x04, 0x03, 0xfa, 0xfb, 0xfc, 0xfd, 0xf8, 0xdd};
 
 bool ScreenHasPhase2Page(uint8_t scr_id) {
     for (unsigned i = 0; i < sizeof(kPhase2PageScreens); ++i) {
@@ -273,3 +335,73 @@ SetupReadRetryStep OnSetupReadReply(SetupReadRetryState* state, uint8_t status) 
 }
 
 const uint8_t kPssReadSystemSetupMsg[10] = {0x8c, 0x00, 0x00, 0x06, 0x72, 0x4b, 0x00, 0x00, 0x00, 0x14};
+
+// The loop body 0x000ae28c runs on each PS field (0x3b, 0x3d, 0x40).
+void NormalizeTunerPs(uint8_t ps[8]) {
+    if (ps == 0) {
+        return;
+    }
+    for (int i = kAmfmPsLen - 1; i >= 0; --i) {
+        if (ps[i] == ' ') {
+            ps[i] = 0;
+        } else if (ps[i] != 0) {
+            break;
+        }
+    }
+    // Only spaces count as leading: a NUL ends the skip like any other byte.
+    uint8_t trimmed[kAmfmPsLen] = {0};
+    int n = 0;
+    bool started = false;
+    for (int i = 0; i < kAmfmPsLen; ++i) {
+        if (ps[i] == ' ' && !started) {
+            continue;
+        }
+        started = true;
+        trimmed[n++] = ps[i];
+    }
+    memcpy(ps, trimmed, kAmfmPsLen);
+}
+
+bool DecodeAmfmMsg(const uint8_t* data, uint16_t len, uint8_t proxy_state, uint8_t* out, uint16_t* out_len) {
+    if (data == 0 || len == 0 || out == 0 || out_len == 0) {
+        return false;
+    }
+    const uint8_t item = data[0];
+    const uint8_t* payload = data + 1;
+    const uint16_t avail = (uint16_t)(len - 1);
+    if (item == kAmfmItemStationList) {
+        DecodeAmfmStationList(payload, avail, out, out_len);
+        return true;
+    }
+    const int size = AmfmItemSize(item);
+    if (size < 0) {
+        return false;
+    }
+    if (size == 0) {
+        const uint16_t n = avail < kAmfmListMaxLen ? avail : (uint16_t)kAmfmListMaxLen;
+        memcpy(out, payload, n);
+        *out_len = n;
+        return true;
+    }
+    if (item == kAmfmItemStatus) {
+        // Stock drops a status while an initial auto-store runs and the new
+        // one still reports it (unsigned compare: 0x0c / 0x0d only).
+        const uint8_t state = avail > kAmfmStatusState ? payload[kAmfmStatusState] : 0;
+        const bool autostoring = proxy_state == kAmfmStateAutoStoreFm || proxy_state == kAmfmStateAutoStoreFm + 1;
+        if (autostoring && (uint8_t)(state - kAmfmStateAutoStoreFm) < 2) {
+            return false;
+        }
+    }
+    // DEVIATION: stock copies the full record whatever len is; ours copies
+    // the bytes that arrived and zero-fills the rest.
+    const uint16_t n = avail < size ? avail : (uint16_t)size;
+    memset(out, 0, size);
+    memcpy(out, payload, n);
+    *out_len = (uint16_t)size;
+    // The 0x3b PS is trimmed by the caller: stock trims it only while the
+    // ETM tuner setup value (0x00207eb4) is 1.
+    if (item == kAmfmItemStatus && out[kAmfmStatusBand] < kAmfmFirstAmBand) {
+        NormalizeTunerPs(out + kAmfmStatusPs);
+    }
+    return true;
+}

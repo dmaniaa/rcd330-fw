@@ -245,7 +245,9 @@ void DrawTextNode(const Scene& sc, const IgdtNode& n) {
     IgdtDrawState& s = IgdtCurrentState();
     SavedState saved;
     SaveState(s, saved);
-    IgdtElement e = {IGDT_ELEM_TXT, n.tag, 0, 0, (int16_t)layout.width, layout.max_chars, 0xff, 0, -1,
+    const int16_t width_delta =
+        n.eidx < IGDT_TEXT_WIDTH_DELTA_COUNT ? sc.rt.text_width_delta[n.eidx] : 0;
+    IgdtElement e = {IGDT_ELEM_TXT, n.tag, 0, 0, (int16_t)(layout.width + width_delta), layout.max_chars, 0xff, 0, -1,
                      layout.font, layout.align, IGDT_STR_RUNTIME, layout.off, 0};
     if (!IsDynamic(n.tag)) {
         if (idx < t.static_txt_count) {

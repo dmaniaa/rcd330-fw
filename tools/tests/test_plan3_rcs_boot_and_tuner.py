@@ -11,15 +11,13 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 
 class TestPlan3RcsBootAndTuner(unittest.TestCase):
-    def test_vip_implements_amfm_tuner_and_watchdog_handshake(self):
+    def test_vip_forwards_tuner_over_rh850_bridge_without_hle_fallback(self):
         vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
-        self.assertIn("vip_send_tuner_status", vip_c)
-        self.assertIn("vip_send_station_list", vip_c)
-        self.assertIn("grp == 0x05 && sub == 0x01", vip_c)
-        self.assertNotIn("grp == 0x04 && sub == 0x01", vip_c)
-        self.assertIn("pl[1] & 1", vip_c)
-        self.assertIn("pl[0] == 0x30", vip_c)
-        self.assertIn("pl[0] == 0x4e", vip_c)
+        self.assertIn("vip_bridge_send_tuner_set", vip_c)
+        self.assertIn("VIP_BRIDGE_TUNER_SET", vip_c)
+        self.assertNotIn("vip_send_tuner_status", vip_c)
+        self.assertNotIn("vip_send_station_list", vip_c)
+        self.assertNotIn("vip_handle_host_frame", vip_c)
         self.assertNotIn("static uint8_t pwr_off", vip_c)
         self.assertIn("TUNER", vip_c)
 

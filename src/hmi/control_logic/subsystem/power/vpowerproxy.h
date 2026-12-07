@@ -56,8 +56,14 @@ public:
     uint8_t GetRemoteWakeFlag() const;
     // +0x8d, set by the temperature-protection power mode.
     uint8_t GetTempProtect() const;
+    // +0x88: bit 1 of a PSS coding byte (names ours). The lowline tuner page
+    // keeps the band on RADIO while it is 1.
+    void SetCodingFlag88(const uint8_t* coding_byte);
+    uint8_t GetCodingFlag88() const;
     // Asks pwr_agent for the current power state ({0b 03 00 03 0c 01 02}).
     void GetPwrCurStateToPowerAgent();
+    // Replies to pwr_agent's periodic watchdog ping (0x6e:0xd9 -> {0b 02 00 03 6e a b}).
+    void SendHeartbeatToPowerAgent(uint8_t status, uint8_t reason);
     // +0x04: set while the HMI is running (RUN / TEMP_ON), read by
     // VDisplayProxy and VAudioProxy.
     uint8_t GetHmiRunFlag() const { return m_hmi_run; }
@@ -91,6 +97,7 @@ private:
     uint8_t m_platform_sub;       // +0x84
     uint8_t m_backlight_on;       // +0x85
     uint8_t m_vrm_info;           // +0x86
+    uint8_t m_coding_flag88;      // +0x88
     uint8_t m_rvc_coded;          // +0x8a
     uint8_t m_temp_protect;       // +0x8d
     uint8_t m_remote_wake;        // +0x8e

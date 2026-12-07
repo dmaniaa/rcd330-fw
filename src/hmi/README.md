@@ -27,8 +27,12 @@ tools/build_hmi.sh --host-tests [--no-assets]
 python3 -m unittest discover -s tools/tests -p "test_hmi_*.py" -v
 
 # Slow QEMU tests (several minutes): boot, mask-free pixel parity against
-# stock, and the interactive suite (hardkeys, QMP touch, tune knob).
+# stock, interactive suite (hardkeys, QMP touch, tune knob), and full tuner
+# area parity (all 7 tuner screens + exact VIP command trace).
 RCD330_QEMU_TESTS=1 python3 -m unittest discover -s tools/tests -p "test_hmi_*.py" -v
+
+# Run the tuner parity suite under MQB coding (platform 2, blue accent):
+RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.test_hmi_tuner -v
 
 # Run the recreated hmi in the emulator. --qmp adds a QMP socket, which
 # tools/hmi_qemu.py uses for touch input (input-send-event -> atmel_mxt).
@@ -54,7 +58,7 @@ name is unknown starts with `// File name is ours; stock name unknown.`
 | `main.cpp` | `main` (0x10e58): stock startup order, then `QCoreApplication::exec()` |
 | `control_logic/` | `VControlTask` (control thread), notify filters (`mode/`), key / knob drivers (`input/`) |
 | `control_logic/subsystem/` | the `VBaseProxy` subsystem proxies (power, audio, display, AM/FM, media, BAP, PSS, App-Connect, diag, ...) and their portable decoders |
-| `display/` | `VDisplayTask` (display thread), pages (`page/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
+| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/tuner/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
 | `display/igdt/` | IGDT: tables, runtime state, string lookup, `_ovg.bin` decode, GLES2 renderer, scene walk, FreeType text, touch hit-test, `igdtTask` render thread |
 | `service/` | libOSAL logging, libvmf_client (`VmfThread`, `VBaseProxy`), tslib, `VBaseTask` |
 | `tools/` | `gen_igdt_tables.py`, `gen_strings.py` (tables from the stock binary), `gen_trace.py`, host Qt 4.7.4 `moc` build (`moc/`) |
@@ -122,9 +126,15 @@ Threads, as in stock:
 Hard keys are handled in two passes, as in stock. The driver key goes
 through the filters, which update the `VHMIKey` state. The resulting key
 event (press 3, short release 4, ...) goes to `VDisplayTask` and
-`hmi_wrapper_igdt_post_button_event`. That function re-posts it to the
-filters for the per-key handlers (`HandleLPCLHardKeyApp`, ...) and then
-releases the held key (`0x000632bc` -> `0x00061244`).
+`hmi_wrapper_igdt_post_button_event`. That function first offers it to the
+IGDT screen key handlers, walking the layers from the top
+(`display/igdt/igdt_keyfocus.cpp`, stock `0x0031c1d0`). The screen that
+takes the key keeps its focus until the key is released. The tuner page's
+handler (`0x00121884`) takes the knob and changes the band on RADIO. A key
+no screen took is re-posted to the filters for the per-key handlers
+(`HandleLPCLHardKeyApp`, ...), and then the held key is released
+(`0x000632bc` -> `0x00061244`). The handlers run without the IGDT mutex,
+because they may take the page mutex.
 
 Stock quirks and deviations are marked `STOCK-QUIRK:` / `DEVIATION:` where
 they occur. [docs/hmi-internals.md](../../docs/hmi-internals.md) section 7
@@ -132,7 +142,7 @@ lists the ones that affect behaviour.
 
 ## Status
 
-Phases 0-2 are done:
+Phases 0-2 and **Phase 3a (Tuner)** are done:
 
 - **Phase 0-1:** zig toolchain, ABI gate, IGDT tables, strings, `_ovg.bin`,
   the GLES2 / FreeType renderer.
@@ -144,19 +154,23 @@ Phases 0-2 are done:
   - controls and `ControlCreator`
   - `VPageManager`, `VDisplayTask`, and the boot pages: tuner shell `0xf9`,
     AppNoConn `0x04`, AppConnectInfo `0x03`
-- **QEMU pixel parity is mask-free.** AppNoConn and AppConnectInfo are
-  reached with real input, the same way as stock: APP key, then a QMP touch
-  on Info. The whole 800x480 frame is compared, and at least 99.5 % of
-  pixels must be within +-4 per channel. Current results:
+- **Phase 3a (Tuner / AM-FM):**
+  - full `VAMFMProxy` (`amfm_cmd` TX table + `0x6f` RX decoders), `VAMFMNotifyFilter`, `VAMFMCmdFilter`, `VTunerData`, `VETMData`, and `DISPLAY_MSG` routing (`VDisplayTask::PostSubsystemMsg` -> `VPageManager::DispatchMsg`)
+  - tuner controls (`VTunerPresetsBar`, `VStationListBtnCtrl`, `DynamicList`, `StaticList`, `ScrollbarControl`, `Slider`, `VLoadingCtrl`, `VDropdownCtrl`, `VSelectButtonCtrl`, `VCompositeTextCtrl`, `VSwitcherCtrl`, `VlpushupCtrl`, `VCursorLogic`)
+  - all 7 tuner screens: Main (`0xf9`), Setup (`0xfa`), Station List (`0xfb`), Station Update (`0xfc`), Store Preset (`0xfd`), Delete Preset (`0xf8`), Auto-Store (`0xdd` / popup `0x78`), with IGDT key handlers and exact `EVT TUNERCMD` command trace parity under both PQ (red accent) and MQB (blue accent) coding profiles
+- **QEMU pixel parity** (full 800x480 frame compared against stock `opt/hmi`; at least 99.5 % of pixels must be within +-4 per channel):
 
-  | Screen | Parity |
-  |---|---|
-  | AppNoConn | 99.84 % |
-  | AppConnectInfo | 99.95 % |
-
-  The rest of the AppNoConn difference is in the status line: stock shows
-  the BAP outside temperature, and ours shows a mute icon there (phase 3
-  status line).
+  | Screen | PQ Parity | MQB Parity | Notes |
+  |---|---|---|---|
+  | AppNoConn (`0x04`) | 99.88 % | — | Unmasked; remainder is status line (Phase 3 BAP ext temp vs mute icon) |
+  | AppConnectInfo (`0x03`) | 100.00 % | — | Unmasked |
+  | Tuner Main (`0xf9`) | 99.88 % | 99.83–99.88 % | Unmasked; boot, FM/AM switch, seek, tune knob, presets, recall |
+  | Tuner Setup (`0xfa`) | 100.00 % | 100.00 % | Unmasked; seek-mode dropdown, scan toggle, Back |
+  | Station List (`0xfb`) | 100.00 % | 100.00 % | Knob focus, drag-scroll, select, update (live RDS PS row masked only when independent boots differ) |
+  | Station Update (`0xfc`) | 100.00 % | 100.00 % | Animated spinner masked |
+  | Store Preset (`0xfd`) | 100.00 % | 100.00 % | Unmasked; formatted header + preset bar |
+  | Delete Preset (`0xf8`) | 100.00 % | 100.00 % | Unmasked; single/all confirmation overlays |
+  | Auto-Store (`0xdd`) | 99.91 % | 99.91 % | Unmasked; RADIO ultra-long press, full run + cancel |
 
   STOCK-QUIRK: the language is picked by a boot-time race. If diag's
   App-Connect coding is decoded before the PSS setup-block (0x4b) read
@@ -164,7 +178,7 @@ Phases 0-2 are done:
   otherwise it stays zh_CN. Ours ports that decision (`VPSSProxy` 0x4b
   reply, `VDisplayProxy::SetRegion`) and inherits the race. Ours starts
   earlier than stock, so it re-sends the read while pss answers "not ready"
-  (status 10; DEVIATION, at most 10 x 200 ms). Nothing logs
+  (status 10; DEVIATION, at most 50 x 200 ms). Nothing logs
   the outcome, so the parity test reads both languages from the pixels
   (ink width of the second welcome line on AppNoConn). It re-boots stock
   up to 3 times until stock matches ours, and skips with the race named
@@ -177,6 +191,6 @@ Phases 0-2 are done:
     leaves APP and touch working
   - one hmi start (no `pwr_agent` restart)
 
-Next: phase 3 pages by area (tuner, media, phone, sound, setup, car, popups,
-service, projection, camera), phase 4 Skoda overlay, phase 5 device
-hardening.
+Next: Phase 3b (Media: USB/SD/AUX/BT audio), then remaining Phase 3 areas
+(phone/BT, sound, system setup, car, popups, service, projection, camera),
+Phase 4 Skoda overlay, Phase 5 device hardening.

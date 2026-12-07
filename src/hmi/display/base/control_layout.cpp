@@ -274,6 +274,99 @@ uint32_t IgdtNodeDynId(const IgdtNode* node) {
     return node->tag;
 }
 
+// No origin tag: the child walk of ControlCreator::CreateCompositeText
+// (0x002def60).
+int IgdtCollectCompositeTexts(const IgdtSkinTables& t, const IgdtNode* root, IgdtTextPart* parts, int* ids,
+                              int max) {
+    if (!root) return 0;
+    int n = 0;
+    for (int i = 0; i < root->child_count && n < max; ++i) {
+        const IgdtNode* c = Child(t, root, i);
+        if (!c || !IgdtResolveTextPart(t, c, 0, &parts[n])) continue;
+        ids[n] = c->eidx;
+        ++n;
+    }
+    return n;
+}
+
+// No origin tag: the six tag passes of ControlCreator::CreateTunerPresetsBar
+// (0x002d9c94).
+void IgdtCollectPresetsBarTags(const IgdtSkinTables& t, const IgdtNode* bar, PresetsBarTags* out) {
+    out->buttons.clear();
+    out->texts.clear();
+    out->nums.clear();
+    for (int p = 0; p < 6; ++p) out->missing[p] = 0;
+    if (!bar) return;
+    for (int p = 0; p < 6; ++p) {
+        const int state = p / 2;
+        for (int i = 0; i < bar->child_count; ++i) {
+            const IgdtNode* page = Child(t, bar, i);
+            if (!page || page->child_first < 0) continue;
+            const int n = page->child_count;
+            const int first = (p % 2 == 0) ? 0 : 5;
+            const int last = (p % 2 == 0) ? (n < 5 ? n : 5) : n;
+            for (int j = first; j < last; ++j) {
+                const IgdtNode* branch = Child(t, page, j);
+                if (!branch) continue;
+                out->buttons.push_back(branch->tag);
+                if (branch->child_first < 0) {
+                    ++out->missing[p];
+                    continue;
+                }
+                int s = 0;
+                if (state == 1 && branch->child_count > 1) s = 1;
+                if (state == 2 && branch->child_count > 2) s = 2;
+                const IgdtNode* st = Child(t, branch, s);
+                if (!st || st->child_first < 0) {
+                    ++out->missing[p];
+                    continue;
+                }
+                if (st->child_count > 1) {
+                    out->texts.push_back(Child(t, st, st->child_count - 2)->tag);
+                    out->nums.push_back(Child(t, st, st->child_count - 1)->tag);
+                }
+            }
+        }
+    }
+}
+
+// No origin tag: inline node->child + i in the creators.
+const IgdtNode* IgdtNodeChild(const IgdtSkinTables& t, const IgdtNode* node, int i) {
+    return Child(t, node, i);
+}
+
+// No origin tag: the page count of ControlCreator::CreateElastic (0x002dbb14).
+int ElasticPageCount(const IgdtNode* node, int max_pages) {
+    if (!node || node->child_count == 0 || max_pages < 1) return 0;
+    return node->child_count < max_pages ? (int)node->child_count : max_pages;
+}
+
+// Name is ours: the dyn id half of 0x002d94c8 / 0x002d71b0.
+uint32_t IgdtDynamicControlId(const IgdtNode* node, bool allow_state) {
+    if (!node) return 0;
+    const uint32_t kind = node->tag & IGDT_TAG_KIND_MASK;
+    if (kind == ((uint32_t)IGDT_KIND_BRANCH << 24)) return (uint32_t)node->eidx | kind;
+    if (allow_state && kind == ((uint32_t)IGDT_KIND_STATE << 24)) return (uint32_t)node->eidx | kind;
+    return 0;
+}
+
+// Name is ours: the touch id loop of 0x002d94c8.
+int IgdtCollectDynamicButtonTouchIds(const IgdtSkinTables& t, const IgdtNode* root, uint32_t* out, int max,
+                                     int* missing) {
+    int n = 0;
+    if (missing) *missing = 0;
+    if (!root) return 0;
+    for (int i = 0; i < root->child_count; ++i) {
+        const IgdtNode* first = Child(t, Child(t, root, i), 0);
+        if (!first) {
+            if (missing) ++*missing;
+            continue;
+        }
+        if (n < max) out[n++] = first->tag;
+    }
+    return n;
+}
+
 // Name is ours: the node walk of ControlCreator::CreateImage (0x002d6f04).
 bool IgdtResolveImagePart(const IgdtSkinTables& t, const IgdtNode* node, uint32_t move_id, IgdtImagePart* out) {
     if (!out) return false;
@@ -401,6 +494,43 @@ bool IgdtParseButtonNodes(const IgdtSkinTables& t, const IgdtNode* root, IgdtBut
         out->text_root = Child(t, content, 3);
     } else {
         out->text_root = third;
+    }
+    return true;
+}
+
+// Name is ours: the node walk of the select-button creator (0x002dcc04).
+bool IgdtParseSelectButtonNodes(const IgdtSkinTables& t, const IgdtNode* root, IgdtButtonNodes* out,
+                                uint32_t status[4]) {
+    status[0] = status[1] = status[2] = status[3] = 0;
+    if (!IgdtParseButtonNodes(t, root, out)) return false;
+    const IgdtNode* content = out->content;
+    if (content->child_count < 3) return true;
+    const IgdtNode* third = Child(t, content, 2);
+    if (!third) return true;
+    if (KindOf(third->tag) != IGDT_KIND_BRANCH) {
+        // A state node is a dyn part for CreateButton, text for this walk.
+        out->dyn_id = 0;
+        out->text_root = third;
+        return true;
+    }
+    for (int k = 0; k < third->child_count; ++k) {
+        const IgdtNode* c = Child(t, third, k);
+        if (!c || c->child_count == 0) continue;
+        const IgdtNode* first = Child(t, c, 0);
+        if (!first) continue;
+        if (k == 1) {
+            if (c->child_count < 2) {
+                status[3] = first->tag;
+            } else {
+                const IgdtNode* second = Child(t, c, 1);
+                status[1] = first->tag;
+                status[3] = second ? second->tag : 0;
+            }
+        } else if (k < 4) {
+            // STOCK-QUIRK: stock writes local slot k for every child; a
+            // fifth status child would land past the four ids. Ours stops.
+            status[k] = first->tag;
+        }
     }
     return true;
 }

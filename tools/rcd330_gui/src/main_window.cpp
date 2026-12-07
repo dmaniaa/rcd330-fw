@@ -149,14 +149,19 @@ MainWindow::MainWindow(const GuiConfig &cfg, QWidget *parent)
     CodingBridge bridge(m_cfg.codingScript, m_cfg.codingFile, m_cfg.fwName);
     m_codingTab = new CodingTab(bridge, &m_vip, m_dock);
     m_logTab = new LogTab(&m_vip, m_dock);
+    m_mqbCarTab = new MqbCarTab(m_dock);
 
     m_dock->addTab(m_vehicleTab, "Vehicle (CAN / BAP) & Radio");
     m_dock->addTab(m_codingTab, "Headunit Coding (DID 0x0600)");
     m_dock->addTab(m_logTab, "VIP / IPCL Log");
+    m_dock->addTab(m_mqbCarTab, "MQB Car (BAP)");
     m_dock->setMaximumHeight(395);
     root->addWidget(m_dock);
 
     connect(m_vehicleTab, &VehicleTab::commandRequested, this, [this](const QString &cmd) {
+        m_vip.sendCommand(cmd);
+    });
+    connect(m_mqbCarTab, &MqbCarTab::commandRequested, this, [this](const QString &cmd) {
         m_vip.sendCommand(cmd);
     });
     connect(m_vehicleTab, &VehicleTab::buttonTapRequested, this, [this](const QString &keyName) {
@@ -184,6 +189,9 @@ MainWindow::MainWindow(const GuiConfig &cfg, QWidget *parent)
         updateAudioBacklightStatus();
         if (m_vehicleTab) {
             m_vehicleTab->resetForReboot();
+        }
+        if (m_mqbCarTab) {
+            m_mqbCarTab->resetForReboot();
         }
         QTimer::singleShot(4000, this, &MainWindow::updateStatusBadges);
     });

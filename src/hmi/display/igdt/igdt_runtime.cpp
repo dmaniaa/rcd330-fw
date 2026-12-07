@@ -229,6 +229,21 @@ int IgdtSetColor(IgdtRuntime& rt, uint32_t tag, uint32_t argb) {
     return IGDT_OK;
 }
 
+// 0x0032333c IgdtSetFgColor
+int IgdtSetFgColor(IgdtRuntime& rt, uint32_t tag, uint32_t argb) {
+    if (!IsDynamic(tag)) return IGDT_ERR_BAD_TAG;
+    const uint32_t i = Index(tag);
+    if (IsTxt(tag)) {
+        Store(rt, rt.dyn_txt[i].fg_color, argb);
+        return IGDT_OK;
+    }
+    if (IsImg(tag)) {
+        Store(rt, rt.dyn_img[i].tint, argb);
+        return IGDT_OK;
+    }
+    return IGDT_ERR_BAD_TAG;
+}
+
 // 0x00322bf8 IgdtSetAlpha
 int IgdtSetAlpha(IgdtRuntime& rt, uint32_t tag, uint8_t alpha) {
     if (!IsDynamic(tag)) return IGDT_ERR_BAD_TAG;
@@ -419,6 +434,14 @@ int IgdtResetNode(IgdtRuntime& rt, const IgdtSkinTables& t, uint32_t tag) {
         return IGDT_ERR_BAD_TAG;
     }
     if (changed) rt.dirty = true;
+    return IGDT_OK;
+}
+
+// Stock 0x00322180 (no decompile export): writes the int16 width delta
+// (stock table 0x00c55af0 + text_id * 2), added to layout.width in 0x003220dc.
+int IgdtSetTextWidthDelta(IgdtRuntime& rt, unsigned text_id, int16_t delta) {
+    if (text_id >= IGDT_TEXT_WIDTH_DELTA_COUNT) return IGDT_ERR_RANGE;
+    Store(rt, rt.text_width_delta[text_id], delta);
     return IGDT_OK;
 }
 

@@ -113,6 +113,25 @@ static void test_init_values_and_reset() {
     CHECK_EQ(rt.dyn_txt[0x58].align_override, 2 | 1 << 2 | 3 << 4);
     CHECK(rt.dyn_txt[0x58].has_align_override);
 
+    // Text width delta (0x00322180): zeroed on init, rejects >= 0xe3f.
+    CHECK_EQ(rt.text_width_delta[0xd7f], 0);
+    IgdtConsumeDirty(rt);
+    CHECK_EQ(IgdtSetTextWidthDelta(rt, 0xd7f, 0x47), IGDT_OK);
+    CHECK_EQ(rt.text_width_delta[0xd7f], 0x47);
+    CHECK(IgdtConsumeDirty(rt));
+    CHECK_EQ(IgdtSetTextWidthDelta(rt, 0xd7f, 0x47), IGDT_OK);
+    CHECK(!IgdtConsumeDirty(rt));
+    CHECK_EQ(IgdtSetTextWidthDelta(rt, IGDT_TEXT_WIDTH_DELTA_COUNT, 1), IGDT_ERR_RANGE);
+    CHECK(!IgdtConsumeDirty(rt));
+
+    // Dynamic text foreground colour (0x0032333c).
+    CHECK_EQ(IgdtSetFgColor(rt, 0x45100058u, 0xff1a1a1au), IGDT_OK);
+    CHECK_EQ(rt.dyn_txt[0x58].fg_color, 0xff1a1a1au);
+    CHECK(IgdtConsumeDirty(rt));
+    CHECK_EQ(IgdtSetFgColor(rt, 0x45100058u, 0xff1a1a1au), IGDT_OK);
+    CHECK(!IgdtConsumeDirty(rt));
+    CHECK_EQ(IgdtSetFgColor(rt, 0x05100058u, 0xff1a1a1au), IGDT_ERR_BAD_TAG);
+
     // Hiding a screen that is not shown leaves its layer alone.
     CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0xfe), IGDT_OK);
     CHECK_EQ(IgdtLayerHideScreen(rt, g_igdtTablesVw, 0x04), IGDT_OK);

@@ -31,4 +31,22 @@ void IgdtTextTerm();
 // cannot be loaded, or the text lays out to width 0.
 void IgdtDrawText(const IgdtElement& e, const IgdtWchar* text);
 
+// In / out block of the IGDT text fit (0x00322238), stock layout.
+struct IgdtTextFit {
+    const IgdtWchar* text;  // +0x00 in
+    uint16_t width;         // +0x04 out: laid-out width in pixels
+    uint8_t count;          // +0x06 out: wchars that fit the layout width
+    uint8_t font;           // +0x07 in: bits 0-6 style (above 47: the layout's
+                            //   own); out: bit 7 set when the text was cut
+    uint8_t arg8;           // +0x08 in: stock copies it into the line layout
+                            //   (+0x12), which ours does not model
+};
+
+// 0x00322238: lays fit->text out in text id `id`'s layout width (line
+// layout 0x00329ea0 without an output buffer and without "...") and returns how
+// many wchars fit and their width. IGDT_ERR_PARAM for an id of 0xe3f or
+// more, an id without a layout, or a NULL fit. Needs IgdtTextInit; with no
+// font loaded nothing fits (count 0).
+int IgdtFitText(const IgdtSkinTables& t, unsigned id, IgdtTextFit* fit);
+
 #endif

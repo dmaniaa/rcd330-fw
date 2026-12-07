@@ -219,6 +219,33 @@ class TestHmiTrace(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("0x00010e57", result.stdout + result.stderr)
 
+    def test_rejects_prose_after_va(self):
+        # A wrapped comment line that starts with a VA is not an origin tag.
+        # 0x00010e58 is a real function start, so only the name rule rejects it.
+        for line in ("// 0x0011aabb (some prose", "// 0x00010e58 (some prose",
+                     "// 0x00010e58 / 0x00010e57: two VAs", "// 0x00010e58 as an aside"):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as tmp:
+                src = pathlib.Path(tmp) / "src"
+                src.mkdir()
+                (src / "a.cpp").write_text(line + "\nvoid f();\n")
+                out = pathlib.Path(tmp) / "T.json"
+                result = self.run_gen_trace("--src", str(src), "--out", str(out))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("not an origin tag", result.stderr)
+                self.assertFalse(out.exists())
+
+    def test_accepts_cpp_names(self):
+        for name in ("main", "VFoo::Bar", "VFoo::~VFoo", "VFoo::operator=",
+                     "main (note)", "kTable: note"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                src = pathlib.Path(tmp) / "src"
+                src.mkdir()
+                (src / "a.cpp").write_text(f"// 0x00010e58 {name}\nint main();\n")
+                out = pathlib.Path(tmp) / "T.json"
+                result = self.run_gen_trace("--src", str(src), "--out", str(out))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(out.read_text())["0x00010e58"]["name"], name)
+
     def test_check_detects_stale_index(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = pathlib.Path(tmp) / "src"

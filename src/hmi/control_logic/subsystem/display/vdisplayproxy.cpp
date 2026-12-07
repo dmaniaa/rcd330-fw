@@ -8,6 +8,7 @@
 
 #include <string.h>
 
+#include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
@@ -187,7 +188,10 @@ void VDisplayProxy::InsertPage(int page_id) {
     }
     EmitForceShow(scr);
     if (page_id == kPageTuner) {
-        // TODO(phase3): tuner traffic popup 0x78 (0x000af304).
+        const uint8_t st = VAMFMProxy::Instance()->GetTunerState();
+        if ((st == 0x0c || st == 0x0d) && GetTopPopPage() != 0x78) {
+            ShowPopPage(0x78);
+        }
     }
     // TODO(phase3): page history push (0x00052ad4) and VPowerProxy +0x15.
     m_cur_display_page = page_id;
@@ -214,6 +218,53 @@ void VDisplayProxy::PushPage(uint8_t scr_id) {
         // TODO(phase3): page history push (0x00052ad4) and OnSaveAudioModeToVIP.
         m_main_page = kPageMirrorLink;
         m_cur_display_page = kPageMirrorLink;
+    }
+}
+
+// 0x00053020 VDisplayProxy::ForceShowScreen
+// Name is ours.
+void VDisplayProxy::ForceShowScreen(uint8_t scr_id) {
+    // TODO(phase3d): region-2 BAP climate popup (scr_id == 0x1f).
+    EmitForceShow(scr_id);
+    if (scr_id >= 0x54 && scr_id <= 0x57) {
+        m_main_page = kPageMirrorLink;
+        m_cur_display_page = kPageMirrorLink;
+    }
+}
+
+// 0x00050ce0 VDisplayProxy::GetTopPopPage
+// Name is ours. TODO(phase3d): walk the 10-entry popup priority stack (+0x64);
+// for now returns the first active popup slot (covers 0x78 auto-store).
+uint8_t VDisplayProxy::GetTopPopPage() const {
+    for (int i = 0; i < kPopPageCount; ++i) {
+        if (m_pop_state[i] == kPopShown) {
+            return static_cast<uint8_t>(i);
+        }
+    }
+    return kPopPageCount;
+}
+
+// 0x00053d94 VDisplayProxy::ShowPopPage
+// Name is ours. TODO(phase3d): priority arbitration (0x00050ffc), popup timer
+// table (0x00967a74), RVC/camera/BAP special cases and the 10-entry stack.
+void VDisplayProxy::ShowPopPage(uint8_t pop_id) {
+    if (pop_id >= kPopPageCount || pop_id == 0x9b) {
+        return;
+    }
+    if (m_main_page == 0) {
+        m_pending_popup = pop_id;
+        return;
+    }
+    m_pop_state[pop_id] = kPopShown;
+    m_pop_timer[pop_id] = 0;
+    m_pop_pending[pop_id] = 0;
+    if (m_sink == 0) {
+        log_simple("INFO", " ==== HMI ==== INFO: VDisplayProxy: no display sink, popup %u not shown\n", pop_id);
+        return;
+    }
+    const uint8_t scr = kPopPageScreen[pop_id];
+    if (scr != 0) {
+        m_sink->SigShowPage(scr);
     }
 }
 

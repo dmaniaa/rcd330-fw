@@ -16,6 +16,7 @@ Complete Ghidra 12.2 decompilation archives organized by firmware baseline and b
 
 ## Cross-Cutting Technical Specs
 
+- [Official YanFeng Visteon `SW5515` (`7.4.8.2`) Engineering Knowledge Base & Symbol Catalogs](../r340-analysis/README.md)
 - [Architecture, Boot Chain & Process Supervision](../architecture.md)
 - [`opt/hmi` Internals (Qt4 Event Loop + IGDT GLES2 + All 18 Proxies)](../hmi-internals.md)
 - [VMF IPC Protocol & `opt/vgw` SPI IPCL Routing Matrix](../ipc-and-vgw.md)

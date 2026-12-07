@@ -14,6 +14,7 @@
 #include "display/igdt/igdt_text.h"
 #include "display/page/base/basepage.h"
 #include "display/page/base/pagemanager.h"
+#include "display/page/tuner/vtunermainpage.h"
 #include "service/osal/osal_api.h"
 
 namespace {
@@ -43,7 +44,13 @@ bool g_touchPermit = true;          // 0x00969969 b_touch_permit
 bool g_mutiHardkeyPermit = true;    // 0x0096996a
 
 bool g_pageShown[256];          // 0x00973ec0: screen shown by insert, cleared by remove
-uint16_t g_heldKey = 0xffff;    // 0x00a0f76c: key whose press is being tracked
+IgdtKeyFocus g_keyFocus = {0xffff, 0, 0xff};    // 0x00a0f76c..0x00a0f76f
+// DEVIATION: stock looks the handler up in a static per-screen table
+// (0x00452768 -> 0x00452a68); ours registers it at run time.
+IgdtScreenKeyHandler g_keyHandlers[256];
+
+// igdt_keyfocus.h walks the same 29 layers as the IGDT runtime.
+typedef char KeyLayerCountMatches[IGDT_KEY_LAYER_COUNT == IGDT_LAYER_COUNT ? 1 : -1];
 
 igdtTask* g_igdtTask = 0;   // 0x00973fc4
 
@@ -210,7 +217,7 @@ void hmi_wrapper_igdt_touch_event(int32_t x, int32_t y, int raw_type) {
         return;
     }
     // TODO(phase3): the power / phone gates (0x00055fd4 + 0x0005a0b8,
-    // 0x001ffc10 + 0x001fce34 / 0x001fce44) that drop the event with
+    // stock 0x001ffc10 + 0x001fce34 / 0x001fce44) that drop the event with
     // VPageManager 0x00050bcc, and 0x00050c58 / 0x00050bcc before queueing.
     if (!g_touchPermit) return;
     LogInfo("hmi_wrapper_igdt_touch_event", 0x2a4, "FOR_FREEZE",
@@ -241,12 +248,18 @@ void hmi_wrapper_igdt_post_button_event(uint8_t key, uint8_t state) {
     LogInfo("hmi_wrapper_igdt_post_button_event", 0x204, "FOR_FREEZE",
             " ==== HMI ==== FOR_FREEZE: 533269 hmi_wrapper_igdt_post_button_event   b_hardkey_permit true");
     if (key > 10) return;
-    // One key at a time: another key's press-hold drops this one.
-    if (g_heldKey != 0xffff && g_heldKey != key) return;
-    if (g_heldKey == 0xffff) g_heldKey = key;
-    // TODO(phase3): the IGDT screen key handlers (0x0031c5e0 table
-    // 0x00452a68); no phase-2 screen has one, so no key is consumed here.
-    if (state == 0) g_heldKey = 0xffff;
+    // The screen key handlers may take the page mutex, so they run on a copy
+    // of the layers without the IGDT mutex (lock order: page, then IGDT).
+    uint8_t layers[IGDT_KEY_LAYER_COUNT];
+    IgdtScreenKeyHandler handlers[256];
+    {
+        IgdtLock lock;
+        const IgdtRuntime& rt = IgdtGetRuntime();
+        for (int i = 0; i < IGDT_KEY_LAYER_COUNT; ++i) layers[i] = rt.layers[i];
+        for (int i = 0; i < 256; ++i) handlers[i] = g_keyHandlers[i];
+    }
+    // A key a screen took, or one dropped while another key is held, ends here.
+    if (IgdtKeyFocusDispatch(g_keyFocus, layers, handlers, key, state)) return;
     FILTER_MSG msg;
     msg.Reset();
     msg.valid = kFilterNotify;
@@ -263,12 +276,16 @@ void hmi_wrapper_igdt_post_button_event(uint8_t key, uint8_t state) {
 }
 
 // 0x00061244 hmi_wrapper_igdt_release_key
-// Name is ours. Stock calls 0x0031c5e0(key, 0xff): with focus 0xff it only
-// forgets the held key (0x00a0f76c) if it is this one.
-// TODO(phase3): 0x0031c5e0 with a real focus index (screen key handlers).
+// Name is ours. Stock calls 0x0031c5e0(key, 0xff): it forgets the held key
+// (0x00a0f76c) and its focus screen if it is this one.
 bool hmi_wrapper_igdt_release_key(uint8_t key) {
-    if (g_heldKey == key) g_heldKey = 0xffff;
+    IgdtKeyFocusRelease(g_keyFocus, key);
     return true;
+}
+
+void hmi_wrapper_igdt_set_screen_key_handler(uint8_t screen, IgdtScreenKeyHandler handler) {
+    IgdtLock lock;
+    g_keyHandlers[screen] = handler;
 }
 
 // 0x000615ec hmi_wrapper_igdt_set_text_id
@@ -308,6 +325,43 @@ int hmi_wrapper_igdt_set_text_utf8(unsigned id, const char* utf8) {
     return hmi_wrapper_igdt_set_text_wstr(id, buf);
 }
 
+// 0x001cbe2c FormatLocalizedWstr
+// Name is ours. Substitutes up to three '%<c>' placeholders in localized string
+// str_id with a1..a3 (up to 255 code points + NUL).
+static void FormatLocalizedWstr(IgdtWchar out[256], uint32_t str_id, int lang, const IgdtWchar* a1,
+                                const IgdtWchar* a2, const IgdtWchar* a3) {
+    IgdtWchar tmpl[64];
+    memset(tmpl, 0, sizeof(tmpl));
+    IgdtUtf8ToUtf32(IgdtGetString(str_id, lang), tmpl, 60);
+    const IgdtWchar* args[3] = {a1, a2, a3};
+    unsigned out_pos = 0;
+    unsigned arg_idx = 0;
+    for (unsigned i = 0; i < 59 && tmpl[i] != 0 && out_pos < 255; ++i) {
+        if (tmpl[i] == '%') {
+            const IgdtWchar* a = arg_idx < 3 ? args[arg_idx] : 0;
+            ++arg_idx;
+            if (a != 0) {
+                for (unsigned j = 0; a[j] != 0 && j < 255 && out_pos < 255; ++j) {
+                    out[out_pos++] = a[j];
+                }
+            }
+            if (tmpl[i + 1] != 0) ++i;  // skip specifier char (e.g. '1')
+        } else {
+            out[out_pos++] = tmpl[i];
+        }
+    }
+    out[out_pos] = 0;
+}
+
+// 0x001cc0dc hmi_wrapper_igdt_set_text_arg
+// Name is ours.
+int hmi_wrapper_igdt_set_text_arg(unsigned id, uint32_t str_id, const IgdtWchar* a1, const IgdtWchar* a2,
+                                  const IgdtWchar* a3) {
+    IgdtWchar buf[256];
+    FormatLocalizedWstr(buf, str_id, hmi_wrapper_igdt_get_lang(), a1, a2, a3);
+    return hmi_wrapper_igdt_set_text_wstr(id, buf);
+}
+
 // DEVIATION: stock copies 100 words whatever the string length (its loop
 // test is on the pointer, never NULL); ours stops at the terminator.
 // 0x000624f0 hmi_wrapper_igdt_set_text_tabular
@@ -321,6 +375,14 @@ int hmi_wrapper_igdt_set_text_tabular(unsigned id, const IgdtWchar* wstr) {
     }
     const int ret = hmi_wrapper_igdt_set_text_wstr(id, buf);
     return (unsigned)ret > 1u ? 0 : 1 - ret;
+}
+
+// Stock goes through 0x003210e0, which takes the lock, calls 0x00322238 and
+// sets the redraw flag on success.
+// 0x00061958 hmi_wrapper_igdt_fit_text
+int hmi_wrapper_igdt_fit_text(unsigned id, IgdtTextFit* fit) {
+    IgdtLock lock;
+    return MarkTextDirty(IgdtFitText(g_igdtTablesVw, id, fit));
 }
 
 // 0x0006125c hmi_wrapper_igdt_set_lang
@@ -368,6 +430,12 @@ int hmi_wrapper_igdt_get_touch_area(uint32_t tag, IgdtClipRect* rect) {
 int hmi_wrapper_igdt_set_color(uint32_t tag, uint32_t argb) {
     IgdtLock lock;
     return IgdtSetColor(IgdtGetRuntime(), tag, argb);
+}
+
+// 0x000617b0 hmi_wrapper_igdt_set_fg_color
+int hmi_wrapper_igdt_set_fg_color(uint32_t tag, uint32_t argb) {
+    IgdtLock lock;
+    return IgdtSetFgColor(IgdtGetRuntime(), tag, argb);
 }
 
 // 0x00061784 hmi_wrapper_igdt_set_alpha
@@ -426,6 +494,12 @@ int hmi_wrapper_igdt_set_matrix(uint32_t tag, const float m[9]) {
 int hmi_wrapper_igdt_reset_node(uint32_t tag) {
     IgdtLock lock;
     return IgdtResetNode(IgdtGetRuntime(), g_igdtTablesVw, tag);
+}
+
+// Stock 0x00062088 (no decompile export): per-text-id width delta.
+int hmi_wrapper_igdt_set_text_width_delta(unsigned id, int16_t delta) {
+    IgdtLock lock;
+    return IgdtSetTextWidthDelta(IgdtGetRuntime(), id, delta);
 }
 
 // TODO(phase3): with the flag clear, stock still permits hardkeys while
@@ -498,11 +572,17 @@ void igdtTask::InitializeSlot() {
 // 0x00063260 igdtTask::OnCircleReflash
 void igdtTask::OnCircleReflash() {}
 
-// TODO(phase3): stock skips the show while certain pages (VPageManager at
-// 0x0002b8b8, ids 0x4f, 0xf9, 0x60, 0x6b, 0x5e, 0xfb, 0xf4, 0xf5) report
-// that they are busy animating or loading.
+// Stock asks the first of pages 0xf5, 0xf4, 0x5e, 0x60, 0xfb, 0x4f / 0x6b
+// that exists whether it is busy, then the tuner page 0xf9
+// (VTunerMainPage::IsUpdating, 0x001215f8); a busy page skips this show.
+// TODO(phase3x): the busy checks of 0xf5 (0x001db078), 0xf4 (0x001d1f6c),
+// 0x5e (slot 0x124), 0x60 (0x000f9654), 0xfb (0x0016d754) and 0x4f / 0x6b
+// (slot 0x1cc); those pages are not ported, so FindPage never returns them.
 // 0x00063084 igdtTask::OnTimeOut
 void igdtTask::OnTimeOut() {
-    hmi_wrapper_igdt_show();
+    // Render thread: only FindPage takes the page mutex (released before the
+    // show takes the IGDT mutex).
+    VTunerMainPage* tuner = dynamic_cast<VTunerMainPage*>(VPageManager::Instance()->FindPage(0xf9));
+    if (!tuner || !tuner->IsUpdating()) hmi_wrapper_igdt_show();
     if (m_timer && !m_timer->isActive()) m_timer->start();
 }

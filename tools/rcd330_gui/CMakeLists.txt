@@ -26,6 +26,8 @@ add_library(rcd330_gui_core STATIC
     src/coding_tab.cpp
     src/log_tab.h
     src/log_tab.cpp
+    src/mqb_car_tab.h
+    src/mqb_car_tab.cpp
     src/main_window.h
     src/main_window.cpp
 )

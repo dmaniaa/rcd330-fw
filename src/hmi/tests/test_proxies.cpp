@@ -130,6 +130,12 @@ static void test_phase3_main_page_falls_back_to_tuner() {
     CHECK(ScreenHasPhase2Page(0xf9));
     CHECK(ScreenHasPhase2Page(0x04));
     CHECK(ScreenHasPhase2Page(0x03));
+    CHECK(ScreenHasPhase2Page(0xfa));
+    CHECK(ScreenHasPhase2Page(0xfb));
+    CHECK(ScreenHasPhase2Page(0xfc));
+    CHECK(ScreenHasPhase2Page(0xfd));
+    CHECK(ScreenHasPhase2Page(0xf8));
+    CHECK(ScreenHasPhase2Page(0xdd));
     CHECK(!ScreenHasPhase2Page(0x52));
     CHECK(!ScreenHasPhase2Page(0x02));
     CHECK(!ScreenHasPhase2Page(0x00));
@@ -336,6 +342,112 @@ static void test_setup_read_retry_state_resets() {
     ResetSetupReadRetry(0);
 }
 
+// 8-byte PS in, 8 bytes out (embedded NULs compared too).
+#define CHECK_PS(in, want)                                                     \
+    do {                                                                       \
+        uint8_t ps_[8];                                                        \
+        memcpy(ps_, (in), 8);                                                  \
+        NormalizeTunerPs(ps_);                                                 \
+        CHECK(memcmp(ps_, (want), 8) == 0);                                    \
+    } while (0)
+
+static void test_tuner_ps_normalize() {
+    CHECK_PS("  BBC R1", "BBC R1\0\0");
+    CHECK_PS("        ", "\0\0\0\0\0\0\0\0");
+    CHECK_PS("  X  Y  ", "X  Y\0\0\0\0");
+    CHECK_PS("ANTENNE ", "ANTENNE\0");
+    // A NUL ends the leading-space skip like any other byte (stock loop).
+    CHECK_PS(" \0AB    ", "\0AB\0\0\0\0\0");
+}
+
+static void test_amfm_decoders_short_input() {
+    uint8_t out[kAmfmListMaxLen]; uint16_t n = 0;
+    const uint8_t st[3] = {0x3d, 0x10, 0x27};                    // 2 of 14 payload bytes
+    CHECK(DecodeAmfmMsg(st, 3, 0, out, &n)); CHECK_EQ(n, kAmfmStatusLen); CHECK_EQ(out[2], 0);
+    CHECK_EQ(out[0], 0x10); CHECK_EQ(out[1], 0x27); CHECK_EQ(out[13], 0);
+    uint8_t lst[2 + 12 + 5] = {0x40, 0x01};                      // one entry + 5 stray bytes
+    CHECK(DecodeAmfmMsg(lst, sizeof(lst), 0, out, &n)); CHECK_EQ(n, 1 + 12);   // item byte dropped, partial entry dropped
+    CHECK(!DecodeAmfmMsg(0, 5, 0, out, &n));
+    CHECK(!DecodeAmfmMsg(st, 0, 0, out, &n));
+    CHECK(!DecodeAmfmMsg(st, 3, 0, 0, &n));
+    CHECK(!DecodeAmfmMsg(st, 3, 0, out, 0));
+
+    // Item byte only: an all-zero record.
+    CHECK(DecodeAmfmMsg(st, 1, 0, out, &n)); CHECK_EQ(n, kAmfmStatusLen); CHECK_EQ(out[0], 0);
+    const uint8_t lst_short[1] = {0x40};
+    CHECK(DecodeAmfmMsg(lst_short, 1, 0, out, &n)); CHECK_EQ(n, 0);
+
+    // Fixed records are cut at their size.
+    uint8_t presets[1 + kAmfmPresetsLen + 4];
+    memset(presets, 0xab, sizeof(presets));
+    presets[0] = 0x3f;
+    CHECK(DecodeAmfmMsg(presets, sizeof(presets), 0, out, &n)); CHECK_EQ(n, kAmfmPresetsLen);
+    CHECK_EQ(out[kAmfmPresetsLen - 1], 0xab);
+    const uint8_t ext[3] = {0x42, 1, 2};
+    CHECK(DecodeAmfmMsg(ext, 3, 0, out, &n)); CHECK_EQ(n, kAmfmExtLen); CHECK_EQ(out[1], 2); CHECK_EQ(out[2], 0);
+    const uint8_t info[2] = {0x3b, 7};
+    CHECK(DecodeAmfmMsg(info, 2, 0, out, &n)); CHECK_EQ(n, kAmfmInfoLen); CHECK_EQ(out[0], 7);
+
+    // Items the stock switch does not handle are dropped (not forwarded).
+    const uint8_t unknown[2] = {0x45, 0};
+    CHECK(!DecodeAmfmMsg(unknown, 2, 0, out, &n));
+}
+
+static void test_amfm_ps_fields() {
+    uint8_t out[kAmfmListMaxLen]; uint16_t n = 0;
+    // 0x3d: [0x3d, freq_lo, freq_hi, ps[8], band, preset, state, 0]; PS at
+    // payload +2 (raw +3), band at payload [10] (raw [11]).
+    uint8_t st[15] = {0x3d, 0x2e, 0x22, ' ', ' ', 'B', 'B', 'C', ' ', ' ', ' ', 0, 1, 1, 0};
+    CHECK(DecodeAmfmMsg(st, sizeof(st), 0, out, &n));
+    CHECK(memcmp(out + 2, "BBC\0\0\0\0\0", 8) == 0);
+    CHECK_EQ(out[10], 0);
+    st[11] = 3;  // AM: the PS bytes pass through
+    CHECK(DecodeAmfmMsg(st, sizeof(st), 0, out, &n));
+    CHECK(memcmp(out + 2, "  BBC   ", 8) == 0);
+
+    // 0x3b: the PS at payload +2 passes through (the proxy trims it only
+    // while ETM 0x00207eb4 reports 1).
+    uint8_t info[1 + kAmfmInfoLen] = {0x3b, 0, 0, ' ', 'R', 'T', 'L', ' ', ' ', ' ', ' '};
+    CHECK(DecodeAmfmMsg(info, sizeof(info), 0, out, &n));
+    CHECK(memcmp(out + 2, " RTL    ", 8) == 0);
+
+    // 0x40 FM list ([1] == 1): every whole 12-byte entry has its PS at +3.
+    uint8_t lst[2 + 24 + 7];
+    memset(lst, ' ', sizeof(lst));
+    lst[0] = 0x40; lst[1] = 0x01;
+    memcpy(lst + 2 + 3, " SWR3   ", 8);
+    memcpy(lst + 14 + 3, "  NDR 2 ", 8);
+    CHECK(DecodeAmfmMsg(lst, sizeof(lst), 0, out, &n)); CHECK_EQ(n, 1 + 24);
+    CHECK_EQ(out[0], 1);
+    CHECK(memcmp(out + 1 + 3, "SWR3\0\0\0\0", 8) == 0);
+    CHECK(memcmp(out + 13 + 3, "NDR 2\0\0\0", 8) == 0);
+    CHECK_EQ(out[1 + 11], ' ');  // byte after the PS untouched
+    // AM list ([1] != 1): whole entries copied, PS untouched.
+    lst[1] = 0x02;
+    CHECK(DecodeAmfmMsg(lst, sizeof(lst), 0, out, &n)); CHECK_EQ(n, 1 + 24);
+    CHECK(memcmp(out + 1 + 3, " SWR3   ", 8) == 0);
+}
+
+static void test_amfm_status_drop_rule() {
+    uint8_t out[kAmfmListMaxLen]; uint16_t n = 0;
+    // payload [12] (raw [13]) is the incoming tuner state.
+    uint8_t st[15] = {0x3d, 0x2e, 0x22, 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 0, 1, 0x0d, 0};
+    // proxy_state 0x0c, [12] = 0x0d -> dropped; [12] = 0x0e -> kept; proxy_state 0 -> kept.
+    CHECK(!DecodeAmfmMsg(st, sizeof(st), 0x0c, out, &n));
+    st[13] = 0x0e;
+    CHECK(DecodeAmfmMsg(st, sizeof(st), 0x0c, out, &n));
+    st[13] = 0x0d;
+    CHECK(DecodeAmfmMsg(st, sizeof(st), 0, out, &n));
+    // proxy_state 0x0d behaves like 0x0c; the compare is unsigned (0x0b kept).
+    st[13] = 0x0c;
+    CHECK(!DecodeAmfmMsg(st, sizeof(st), 0x0d, out, &n));
+    st[13] = 0x0b;
+    CHECK(DecodeAmfmMsg(st, sizeof(st), 0x0d, out, &n));
+    // The rule is 0x3d only.
+    st[0] = 0x3e; st[13] = 0x0d;
+    CHECK(DecodeAmfmMsg(st, sizeof(st), 0x0c, out, &n));
+}
+
 int main() {
     RUN_TEST(test_power_decoders);
     RUN_TEST(test_appconnect_pss_decoder);
@@ -347,5 +459,9 @@ int main() {
     RUN_TEST(test_setup_newblk_language_decision);
     RUN_TEST(test_setup_read_retry_on_not_ready);
     RUN_TEST(test_setup_read_retry_state_resets);
+    RUN_TEST(test_tuner_ps_normalize);
+    RUN_TEST(test_amfm_decoders_short_input);
+    RUN_TEST(test_amfm_ps_fields);
+    RUN_TEST(test_amfm_status_drop_rule);
     return test_summary();
 }

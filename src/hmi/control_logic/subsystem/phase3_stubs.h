@@ -42,6 +42,7 @@ class VCarPlayProxy : public VBaseProxy {
 public:
     static VCarPlayProxy* Instance();
     void Init();
+    void SendVersionInfo();
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 private:
     VCarPlayProxy() : m_logged(false) {}

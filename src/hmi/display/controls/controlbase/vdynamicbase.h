@@ -15,7 +15,8 @@ class VDynamicBase {
 public:
     enum DynType { DYN_NONE = 0, DYN_BRANCH = 1, DYN_STATE = 2 };
 
-    VDynamicBase(uint32_t dyn_id, int dyn_type);
+    // Defaults: the (0, DYN_NONE) form controls holding several bases use.
+    explicit VDynamicBase(uint32_t dyn_id = 0, int dyn_type = DYN_NONE);
     virtual ~VDynamicBase();
 
     void SetDynId(uint32_t id);

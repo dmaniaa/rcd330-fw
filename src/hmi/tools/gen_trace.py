@@ -5,6 +5,11 @@ Scans src/hmi/**/*.{cpp,h} for origin tags at the start of a line (after
 indentation): `// 0x<8 lowercase hex> <name>`. Helper comments that merely
 derive from a stock function carry no tag in that form and are ignored.
 
+<name> must be a C++ name (`Class::Name`, `operator...` or an identifier),
+optionally followed by ` (note)` or `: note`. A comment line that starts with
+a VA followed by anything else (e.g. prose wrapped onto the next line, or
+`0x... / 0x...: ...`) is an error: reword it so the VA does not start the line.
+
 Each tagged VA must be either
   * a decompiled stock function (docs/decompiled/5624/hmi/functions/0x<va>.c), or
   * a data address: inside a non-code section of the 5624 binary according to
@@ -31,6 +36,8 @@ DEFAULT_OUT = ROOT / "src/hmi/TRACE.json"
 DECOMPILED = ROOT / "docs/decompiled/5624/hmi"
 SYMBOLS = DECOMPILED / "hmi_symbols_5624.json"
 TAG_RE = re.compile(r"^\s*//\s(0x[0-9a-f]{8})\s(\S.*)$")
+_IDENT = r"(?:operator\S+|~?[A-Za-z_]\w*)"
+NAME_RE = re.compile(r"^" + _IDENT + r"(?:::" + _IDENT + r")*(?:\s*\(.*|:\s.*)?$")
 CODE_SECTIONS = {".init", ".plt", ".text", ".fini"}
 EXTENSIONS = {".cpp", ".h"}
 # Generated/vendored trees carry no origin tags of ours.
@@ -94,6 +101,10 @@ def build_index(src):
     total = len(func_vas)
     funcs, data, errors = {}, {}, []
     for va, name, rel, line in scan(src):
+        if not NAME_RE.match(name):
+            errors.append(f"{rel}:{line}: {va} {name}: not an origin tag (name is not a C++ name); "
+                          "reword so the VA does not start the comment line")
+            continue
         value = int(va, 16)
         target = funcs if value in func_vas else None
         if target is None:

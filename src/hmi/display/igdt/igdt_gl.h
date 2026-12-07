@@ -16,7 +16,7 @@
 
 typedef unsigned int GLuint;
 
-// 0x00a0f908 draw state (current origin, alpha, tint, transform and clip
+// 0x00a0f908 IgdtDrawState: draw state (current origin, alpha, tint, transform and clip
 // that the scene walk accumulates and the device layer draws with). Field
 // offsets are stock's.
 struct IgdtDrawState {
@@ -78,7 +78,7 @@ struct IgdtTextCoverage {
     size_t fg_escape_count;        // (pw[1], pw[2]) pairs (0x00325c84), in order
 };
 
-// 0x003278e0 (GL part of the FreeType branch): with the current draw state
+// Stock 0x003278e0 (GL part of the FreeType branch): with the current draw state
 // (origin already placed by IgdtDrawText) sets scissor and MVP, fills the
 // background box with state.bg_color when state.text_align bits 2-3 are 0,
 // then draws c.alpha as a GL_ALPHA texture with the font program

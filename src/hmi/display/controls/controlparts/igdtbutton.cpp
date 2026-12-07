@@ -1,6 +1,7 @@
 // Stock source: display/controls/controlparts/igdtbutton.cpp
 #include "display/controls/controlparts/igdtbutton.h"
 
+#include "display/controls/controlbase/vcursorlogic.h"
 #include "display/controls/controlparts/compositebackground.h"
 #include "display/controls/controlparts/igdttextitem.h"
 #include "service/osal/osal_api.h"
@@ -31,6 +32,30 @@ IgdtButton::IgdtButton(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t tag,
     for (TextItemContainer::iterator it = m_texts.begin(); it != m_texts.end(); ++it) {
         if (*it) (*it)->SetParent(this);
     }
+    Init(w, h);
+}
+
+// 0x002ce240 IgdtButton::IgdtButton
+IgdtButton::IgdtButton(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t tag, uint32_t visibility_id,
+                       uint32_t touch_id, uint32_t dyn_id, ButtonBackground* background, IgdtTextItem* text,
+                       ItemBase* cursor, uint32_t move_id)
+    : IgdtButtonBase(x, y, w, h, 0, 0, touch_id),
+      m_tag(tag),
+      m_background(background),
+      m_cursor(cursor),
+      m_dynamic(dyn_id, VDynamicBase::DYN_NONE) {
+    Visibility().SetVisibilityId(visibility_id);
+    SetMoveId(move_id);
+    if (text) m_texts.push_back(text);
+    if (m_background && m_background->GetItem()) m_background->GetItem()->SetParent(this);
+    for (TextItemContainer::iterator it = m_texts.begin(); it != m_texts.end(); ++it) {
+        if (*it) (*it)->SetParent(this);
+    }
+    Init(w, h);
+}
+
+// No origin tag: ours, the common tail of 0x002ce510 / 0x002ce240.
+void IgdtButton::Init(int32_t w, int32_t h) {
     SetSize(w, h);
     ButtonBase::SetState(STATE_NORMAL);
     if (m_background) m_background->SetState(STATE_NORMAL);
@@ -52,11 +77,15 @@ void IgdtButton::SetSize(int32_t w, int32_t h) {
     if (IsSelected()) SetSelected(true);
 }
 
-// TODO(phase3): stock also tells the VCursorLogic singleton (0x009704d4,
-// slot +0x1c) when a selected button becomes disabled.
+// No origin tag: stock slot 0x54 (0x002cd3e8) is not exported.
+bool IgdtButton::IsSelectable() const {
+    return m_cursor != 0 && IsVisible() && !IsDisabled();
+}
+
 // 0x002cd50c IgdtButton::SetState
 void IgdtButton::SetState(int state) {
     ButtonBase::SetState(state);
+    if (IsSelected() && state == STATE_DISABLED) VCursorLogic::Instance()->ClearCursor(true);
     if (m_background) m_background->SetState(state);
     for (TextItemContainer::iterator it = m_texts.begin(); it != m_texts.end(); ++it) {
         if (!*it) {
@@ -70,12 +99,22 @@ void IgdtButton::SetState(int state) {
     if (state == STATE_DISABLED && IsSelected()) SetSelected(false);
 }
 
-// TODO(phase3): with a cursor item stock moves it onto the button (selected)
-// or to x = -10000; CreateButton passes no cursor, so ours skips that.
+// STOCK-QUIRK: the cursor's x is corrected by the parent's displacement,
+// its y is not. DEVIATION: stock logs "m_Cursor == NULL" for every button
+// built without a cursor (all of CreateButton's); ours stays silent.
 // 0x002cd8fc IgdtButton::SetSelected
 void IgdtButton::SetSelected(bool selected) {
     ButtonBase::SetSelected(selected);
-    if (m_cursor && !selected) m_cursor->SetRelX(-10000);
+    if (m_cursor) {
+        if (!selected) {
+            m_cursor->SetRelX(-10000);
+        } else {
+            const ItemBase* parent = GetParentItem();
+            m_cursor->SetX(GetAbsX() - (parent ? parent->GetDisplacementX() : 0));
+            m_cursor->SetY(GetAbsY());
+            m_cursor->SetSize(GetWidth(), GetHeight());
+        }
+    }
     emit SigFocus(this, selected);
 }
 

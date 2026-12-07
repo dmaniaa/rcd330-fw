@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 QEMU_BIN="$ROOT_DIR/qemu/build/qemu-system-arm"
+QEMU_RH850_BIN="$ROOT_DIR/qemu/build/qemu-system-rh850"
 GUI_BIN="$ROOT_DIR/build/gui/rcd330_gui"
 VIP_PORT="${QEMU_VIP_PORT:-4444}"
 VNC_PORT="${QEMU_VNC_PORT:-5900}"
@@ -22,6 +23,9 @@ MONITOR_SOCK=""
 QMP_SOCK=""
 HMI_SRC=""
 PROFILE_ENV=()
+VIP_IMAGE=""
+VIP_DFLASH=""
+VIP_GDB=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -133,9 +137,45 @@ while [[ $# -gt 0 ]]; do
             PROFILE_ENV+=("${1#*=}")
             shift
             ;;
+        --vip-image)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --vip-image requires a path argument" >&2
+                exit 1
+            fi
+            VIP_IMAGE="$2"
+            shift 2
+            ;;
+        --vip-image=*)
+            VIP_IMAGE="${1#*=}"
+            shift
+            ;;
+        --vip-dflash)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --vip-dflash requires a path argument" >&2
+                exit 1
+            fi
+            VIP_DFLASH="$2"
+            shift 2
+            ;;
+        --vip-dflash=*)
+            VIP_DFLASH="${1#*=}"
+            shift
+            ;;
+        --vip-gdb)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --vip-gdb requires a TCP port argument" >&2
+                exit 1
+            fi
+            VIP_GDB="$2"
+            shift 2
+            ;;
+        --vip-gdb=*)
+            VIP_GDB="${1#*=}"
+            shift
+            ;;
         -*)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--usb <usb_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--hmi <path>] [--profile-env KEY=VAL]..." >&2
+            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--usb <usb_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--hmi <path>] [--profile-env KEY=VAL]... [--vip-image <path>] [--vip-dflash <path>] [--vip-gdb <port>]" >&2
             exit 1
             ;;
         *)
@@ -171,6 +211,7 @@ fi
 CACHE_DIR="$ROOT_DIR/build/cache/$FW_ID"
 ZIMAGE="$CACHE_DIR/zImage"
 STOCK_ROOTFS="$CACHE_DIR/rootfs.cpio.gz"
+CACHE_VIP_IMAGE="$CACHE_DIR/vipImage.bin"
 ROOTFS="$STOCK_ROOTFS"
 VARIANT_ARGS=()
 if [[ -n "$HMI_SRC" ]]; then
@@ -187,14 +228,24 @@ if [[ -z "$CODING_FILE" ]]; then
     CODING_FILE="$ROOT_DIR/build/coding/${FW_ID}.json"
 fi
 
-if [[ "$DRY_RUN" -eq 0 ]]; then
-    if [[ ! -x "$QEMU_BIN" ]] || ! "$QEMU_BIN" --version >/dev/null 2>&1; then
-        echo "Building QEMU (qemu-system-arm)..."
-        "$ROOT_DIR/tools/build_qemu.sh"
-    fi
+tar_has_vip() {
+    tar -tf "$1" 2>/dev/null | grep -Eq '^(\./)?vipImage\.bin$'
+}
 
+if [[ -n "$VIP_IMAGE" && ! -f "$VIP_IMAGE" ]]; then
+    echo "Error: --vip-image must be an existing file (got: $VIP_IMAGE)" >&2
+    exit 1
+fi
+if [[ -n "$VIP_GDB" ]] && ( ! [[ "$VIP_GDB" =~ ^[0-9]+$ ]] || (( VIP_GDB < 1 || VIP_GDB > 65535 )) ); then
+    echo "Error: --vip-gdb must be an integer port 1..65535 (got: $VIP_GDB)" >&2
+    exit 1
+fi
+
+if [[ "$DRY_RUN" -eq 0 ]]; then
     NEED_STAGE=0
     if [[ "$REBUILD" -eq 1 ]] || [[ ! -f "$ZIMAGE" ]] || [[ ! -f "$STOCK_ROOTFS" ]]; then
+        NEED_STAGE=1
+    elif [[ -z "$VIP_IMAGE" && ! -f "$CACHE_VIP_IMAGE" ]] && tar_has_vip "$FW_SRC"; then
         NEED_STAGE=1
     else
         for dep in \
@@ -225,6 +276,27 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
         "$ROOT_DIR/tools/build_rootfs.sh" "${BUILD_ARGS[@]}"
     fi
 
+    if [[ -z "$VIP_IMAGE" && -f "$CACHE_VIP_IMAGE" ]]; then
+        VIP_IMAGE="$CACHE_VIP_IMAGE"
+    fi
+    if [[ -z "$VIP_IMAGE" ]]; then
+        echo "Error: RH850 vipImage.bin is required (not found in $FW_SRC and --vip-image not provided)" >&2
+        exit 1
+    fi
+    if [[ -z "$VIP_DFLASH" ]]; then
+        VIP_DFLASH="$CACHE_DIR/vip_dflash.bin"
+    fi
+
+    NEED_QEMU_BUILD=0
+    if [[ ! -x "$QEMU_BIN" ]] || ! "$QEMU_BIN" --version >/dev/null 2>&1 || \
+       [[ ! -x "$QEMU_RH850_BIN" ]] || ! "$QEMU_RH850_BIN" --version >/dev/null 2>&1; then
+        NEED_QEMU_BUILD=1
+    fi
+    if [[ "$NEED_QEMU_BUILD" -eq 1 ]]; then
+        echo "Building QEMU (qemu-system-arm + qemu-system-rh850)..."
+        "$ROOT_DIR/tools/build_qemu.sh"
+    fi
+
     if [[ ${#VARIANT_ARGS[@]} -gt 0 ]]; then
         "$ROOT_DIR/tools/build_rootfs.sh" --fw "$FW_SRC" --coding-file "$CODING_FILE" "${VARIANT_ARGS[@]}"
     fi
@@ -242,6 +314,19 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     if [[ "$NEED_GUI_BUILD" -eq 1 ]]; then
         echo "Building native RCD 330 Qt6 GUI ($GUI_BIN)..."
         "$ROOT_DIR/tools/build_gui.sh"
+    fi
+else
+    if [[ -z "$VIP_IMAGE" ]]; then
+        if [[ -f "$CACHE_VIP_IMAGE" ]] || tar_has_vip "$FW_SRC"; then
+            VIP_IMAGE="$CACHE_VIP_IMAGE"
+        fi
+    fi
+    if [[ -z "$VIP_IMAGE" ]]; then
+        echo "Error: RH850 vipImage.bin is required (not found in $FW_SRC and --vip-image not provided)" >&2
+        exit 1
+    fi
+    if [[ -z "$VIP_DFLASH" ]]; then
+        VIP_DFLASH="$CACHE_DIR/vip_dflash.bin"
     fi
 fi
 
@@ -310,6 +395,30 @@ if [[ -n "$QMP_SOCK" ]]; then
     QEMU_CMD+=(-qmp "unix:${QMP_SOCK},server,nowait")
 fi
 
+# Keep Unix socket path short (< 104B macOS sun_path limit)
+VIP_BRIDGE_SOCK="/tmp/rcd330_vip_$$.sock"
+QEMU_CMD+=(
+    -chardev "socket,id=vipbr,path=${VIP_BRIDGE_SOCK},server=on,wait=off"
+    -global rcd330-vip.bridge-chr=vipbr
+)
+VIP_MACHINE="rh850-f1l"
+if [[ -n "$VIP_DFLASH" ]]; then
+    VIP_MACHINE="${VIP_MACHINE},dflash-file=${VIP_DFLASH//,/,,}"
+fi
+VIP_QEMU_CMD=(
+    "$QEMU_RH850_BIN"
+    -M "$VIP_MACHINE"
+    -display none
+    -serial none
+    -monitor none
+    -chardev "socket,id=vipbr,path=${VIP_BRIDGE_SOCK},reconnect-ms=100"
+    -global rh850-f1l-csih-dmac.chardev=vipbr
+    -kernel "$VIP_IMAGE"
+)
+if [[ -n "$VIP_GDB" ]]; then
+    VIP_QEMU_CMD+=(-gdb "tcp::${VIP_GDB}" -S)
+fi
+
 GUI_CMD=(
     "$GUI_BIN"
     --vip-host 127.0.0.1
@@ -325,7 +434,10 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "FW_ID=$FW_ID"
     echo "ZIMAGE=$ZIMAGE"
     echo "ROOTFS=$ROOTFS"
+    echo "VIP_IMAGE=$VIP_IMAGE"
     printf '%q ' "${QEMU_CMD[@]}"
+    printf '\n'
+    printf '%q ' "${VIP_QEMU_CMD[@]}"
     printf '\n'
     if [[ "$HEADLESS" -eq 0 ]]; then
         printf '%q ' "${GUI_CMD[@]}"
@@ -334,23 +446,68 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
     exit 0
 fi
 
-if [[ "$HEADLESS" -eq 1 ]]; then
-    echo "Starting headless QEMU RCD 330 ($FW_ID, rootfs $(basename "$ROOTFS"), VIP 127.0.0.1:${VIP_PORT})..."
-    exec "${QEMU_CMD[@]}"
-fi
-
-echo "Starting QEMU RCD 330 ($FW_ID)..."
-echo "Launching native RCD 330 window (VNC 127.0.0.1:${VNC_PORT}, VIP 127.0.0.1:${VIP_PORT})..."
-echo "Serial TTY (ttymxc0 / UART1) will appear below once kernel switches from earlyprintk (~5s)..."
-
-"${QEMU_CMD[@]}" &
-QEMU_PID=$!
+QEMU_PID=""
+VIP_QEMU_PID=""
+CLEANED_UP=0
 cleanup() {
-    if kill -0 "$QEMU_PID" 2>/dev/null; then
+    if [[ "$CLEANED_UP" -eq 1 ]]; then
+        return 0
+    fi
+    CLEANED_UP=1
+    if [[ -n "$VIP_QEMU_PID" ]] && kill -0 "$VIP_QEMU_PID" 2>/dev/null; then
+        kill "$VIP_QEMU_PID" 2>/dev/null || true
+        wait "$VIP_QEMU_PID" 2>/dev/null || true
+    fi
+    if [[ -n "$QEMU_PID" ]] && kill -0 "$QEMU_PID" 2>/dev/null; then
         kill "$QEMU_PID" 2>/dev/null || true
         wait "$QEMU_PID" 2>/dev/null || true
     fi
+    if [[ -n "$VIP_BRIDGE_SOCK" && -e "$VIP_BRIDGE_SOCK" ]]; then
+        rm -f "$VIP_BRIDGE_SOCK"
+    fi
 }
+
+start_vip_qemu() {
+    local i=0
+    while [[ ! -S "$VIP_BRIDGE_SOCK" && $i -lt 60 ]]; do
+        if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+            echo "Error: qemu-system-arm exited before creating $VIP_BRIDGE_SOCK" >&2
+            return 1
+        fi
+        sleep 0.05
+        i=$((i + 1))
+    done
+    if [[ ! -S "$VIP_BRIDGE_SOCK" ]]; then
+        echo "Error: timed out waiting for $VIP_BRIDGE_SOCK" >&2
+        return 1
+    fi
+    "${VIP_QEMU_CMD[@]}" &
+    VIP_QEMU_PID=$!
+    sleep 0.15
+    if ! kill -0 "$VIP_QEMU_PID" 2>/dev/null; then
+        echo "Error: qemu-system-rh850 exited immediately on startup" >&2
+        return 1
+    fi
+}
+
+if [[ "$HEADLESS" -eq 1 ]]; then
+    echo "Starting headless dual-QEMU RCD 330 ($FW_ID + RH850 VIP $(basename "$VIP_IMAGE"), bridge ${VIP_BRIDGE_SOCK})..."
+    trap cleanup EXIT INT TERM
+    "${QEMU_CMD[@]}" &
+    QEMU_PID=$!
+    start_vip_qemu
+    wait "$QEMU_PID"
+    exit $?
+fi
+
+echo "Starting QEMU RCD 330 ($FW_ID)..."
+echo "Co-simulating RH850 VIP ($(basename "$VIP_IMAGE")) via ${VIP_BRIDGE_SOCK}..."
+echo "Launching native RCD 330 window (VNC 127.0.0.1:${VNC_PORT}, VIP 127.0.0.1:${VIP_PORT})..."
+echo "Serial TTY (ttymxc0 / UART1) will appear below once kernel switches from earlyprintk (~5s)..."
+
 trap cleanup EXIT INT TERM
+"${QEMU_CMD[@]}" &
+QEMU_PID=$!
+start_vip_qemu
 
 "${GUI_CMD[@]}" --qemu-pid "$QEMU_PID"

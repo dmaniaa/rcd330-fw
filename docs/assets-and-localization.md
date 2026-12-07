@@ -1,6 +1,6 @@
 # IGDT Assets (`_ovg.bin`) & Multi-Language String Specification
 
-Complete binary format documentation for all UI textures (`opt/gresfiles/`) and localized strings in `opt/hmi`, with extracted catalogs in [gresfiles_catalog_5624.json](decompiled/5624/hmi/gresfiles_catalog_5624.json) / [gresfiles_catalog_5606.json](decompiled/5624/hmi/gresfiles_catalog_5606.json), scene graphs in [resources/scenes/](../resources/scenes), and translation dictionaries in [resources/translations/](../resources/translations).
+Complete binary format documentation for all UI textures (`opt/gresfiles/`) and localized strings in `opt/hmi`, with extracted catalogs in [gresfiles_catalog_5624.json](decompiled/5624/hmi/gresfiles_catalog_5624.json) / [gresfiles_catalog_5606.json](decompiled/5624/hmi/gresfiles_catalog_5606.json), scene graphs in [resources/scenes/](../resources/scenes), translation dictionaries in [resources/translations/](../resources/translations), and official `SW5515` (`7.4.8.2`) HMI text-table / graphics / font release versions (`M10`, `CW45`, `FZHT_GB18030`, `VWThesis MQB`) in [r340-analysis/release-and-build-system.md](r340-analysis/release-and-build-system.md).
 
 ---
 

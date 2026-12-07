@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 
-// 0x0069b69c tex_table entry (24 B, <BBHhhIHHII>), docs/assets-and-localization.md section 1.
+// 0x0069b69c IgdtTexEntry: tex_table entry (24 B, <BBHhhIHHII>), docs/assets-and-localization.md section 1.
 struct IgdtTexEntry {
     uint8_t fmt, flags;
     uint16_t a0;
@@ -132,7 +132,7 @@ struct IgdtRectRecord {
     uint32_t color;
 };
 
-// 0x00454694 group flags (4 B per group eidx): bits 0-1 clip children,
+// 0x00454694 IgdtGrpFlags: group flags (4 B per group eidx): bits 0-1 clip children,
 // bits 2-3 == 3 plain child walk (else flow layout), flow spacing, clip_table index.
 struct IgdtGrpFlags {
     uint8_t flags;
@@ -148,7 +148,7 @@ struct IgdtTouchPath {
     uint16_t step_count;
 };
 
-// 0x004536a4 scr_table entry (16 B): +0 layer group, +2 root count, +3
+// 0x004536a4 IgdtScreen: scr_table entry (16 B): +0 layer group, +2 root count, +3
 // touch path count, +4 touch path list, +8 background colour, +0xc root
 // nodes (nodes[root_first .. root_first + root_count)).
 struct IgdtScreen {
@@ -162,7 +162,7 @@ struct IgdtScreen {
     uint32_t bg_color;
 };
 
-// 0x0046d6a0 text_layout entry (20 B).
+// 0x0046d6a0 IgdtTextLayout: text_layout entry (20 B).
 struct IgdtTextLayout {
     uint32_t off;       // +0x00 wchar offset (runtime buffer or engineering table)
     uint8_t max_chars;  // +0x06 wchars copied (wcsncpy limit)

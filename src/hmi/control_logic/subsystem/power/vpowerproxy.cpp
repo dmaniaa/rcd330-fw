@@ -8,6 +8,7 @@
 
 #include "control_logic/subsystem/pss/vpssproxy.h"
 
+#include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
@@ -30,6 +31,8 @@ const uint8_t kGrpPower0d = 0x0d;
 const uint8_t kGrpPower0e = 0x0e;
 const uint8_t kGrpHmiPowerIn = 0x6e;
 const uint8_t kGrpVipHmi = 0x74;
+const uint8_t kAudioModeFm = 1;  // tuner audio modes (0x0005c340)
+const uint8_t kAudioModeAm = 2;
 
 const uint8_t kPaOutModeChg = 0x01;
 const uint8_t kPaOutWakeUpReason = 0x02;
@@ -83,6 +86,7 @@ VPowerProxy::VPowerProxy()
       m_platform_sub(0),
       m_backlight_on(0),
       m_vrm_info(0x11),
+      m_coding_flag88(0),
       m_rvc_coded(1),
       m_temp_protect(0),
       m_remote_wake(0),
@@ -278,6 +282,26 @@ uint8_t VPowerProxy::GetTempProtect() const {
     return m_temp_protect;
 }
 
+// TODO(phase3h): VPSSProxy::RecieveVmfMsg (0x001c5a90) calls this with byte
+// +0x15 of its PSS coding block; that block is not decoded yet, so the flag
+// stays 0.
+// 0x000574cc VPowerProxy::SetCodingFlag88
+void VPowerProxy::SetCodingFlag88(const uint8_t* coding_byte) {
+    if (coding_byte) m_coding_flag88 = (uint8_t)((*coding_byte & 2) >> 1);
+}
+
+// 0x000574e4 VPowerProxy::GetCodingFlag88
+uint8_t VPowerProxy::GetCodingFlag88() const {
+    return m_coding_flag88;
+}
+
+// 0x000560f8 VPowerProxy::SendHeartbeatToPowerAgent
+// Name is ours.
+void VPowerProxy::SendHeartbeatToPowerAgent(uint8_t status, uint8_t reason) {
+    const uint8_t msg[7] = {0x0b, 0x02, 0x00, 0x03, 0x6e, status, reason};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
 // 0x000561ec VPowerProxy::GetPwrCurStateToPowerAgent
 void VPowerProxy::GetPwrCurStateToPowerAgent() {
     const uint8_t msg[7] = {0x0b, 0x03, 0x00, 0x03, 0x0c, 0x01, 0x02};
@@ -315,6 +339,14 @@ bool VPowerProxy::HandleRunMode(uint8_t mode) {
     // TODO(phase3): stock picks App-Connect / MirrorLink / Android Auto pages
     // (0x0005c300..0x0005c340) for main pages 5..10.
     RecoverSetupMainPage();
+    // TODO(phase3): stock refreshes popups 0x13 / 0x12 here (0x0004ffa4).
+    // With the tuner as source, the tuner status is queried again (0x0005c340).
+    if (audio_mode == kAudioModeFm || audio_mode == kAudioModeAm) {
+        VAMFMProxy* amfm = VAMFMProxy::Instance();
+        amfm->OnGetCurrentInfoOpera();
+        amfm->OnGetTunerListOpera();
+        amfm->OnGetSeekmodeOpera();
+    }
     VDisplayProxy::Instance()->UpdateBacklight();
     SetBacklightOnOFF(1);  // 0x00056ad4 is only this call
     // TODO(phase3): pending popup (VDisplayProxy +0xd4) and BAP 0x000b4ecc.
@@ -428,6 +460,9 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                     // Re-read the App-Connect coding: diag writes it to PSS
                     // during boot, possibly after the query from main().
                     VAppConnectProxy::Instance()->QueryPssCoding();
+                    // Tell the VIP that HMI is running (0x8f:0x27 item 6);
+                    // RH850 resets the headunit ~15 s later if this is missed.
+                    VAudioProxy::Instance()->OnSendHMIRunningStatusToVIP();
                     // The VIP's 0x81 answer re-runs the start-up handshake
                     // (VControlTask 0x00034630 -> GetPwrCurStateToPowerAgent),
                     // and its RUN reply sets hmi_run again. Without it a
@@ -436,11 +471,16 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                     VAudioProxy::Instance()->OnGetAudioModeFromVIP();
                 }
                 POWER_LOG("RecieveVmfMsg", 0x1b3, " ==== HMI ==== INFO: -------VPowerProxy::WS_RUNNING 6666666");
+                // TODO(phase3): 0x000ebb38 / 0x000ebd1c come first in stock.
+                VAMFMProxy::Instance()->OnBandQuery4fOpera();
+                // TODO(phase3): 0x0005b8a8 follows in stock.
             }
             m_hmi_run = flags.hmi_run;
             VDisplayProxy::Instance()->UpdateBacklight();
+        } else if (sub == 0xd9) {
+            SendHeartbeatToPowerAgent(1, 0);
         }
-        // TODO(phase3): sub 1 (clock), 2, 3, 4 (system time), 0xd9.
+        // TODO(phase3): sub 1 (clock), 2, 3, 4 (system time).
     } else if (grp == kGrpVipHmi) {
         if (sub == 1 && len >= 2) {
             uint8_t audio_mode = 0;

@@ -27,6 +27,20 @@ on the other one, the stock reference is re-booted up to STOCK_ATTEMPTS
 times until it matches; if it never does, the tests are skipped with the
 race and the languages seen. No text is excluded.
 
+Boot order. STOCK-QUIRK: pwr_agent's VIP startup handshake (IPCL 01:01
+reply: power state, audio mode 0x81, tuner status and presets) races the
+hmi's VMF subscriptions. Stock usually subscribes too late and misses it;
+its first audio mode is then the reply to OnGetAudioModeFromVIP, after the
+App-Connect region record (VMF 0x72 event 4), so the boot page (0xf9) is
+built with region 2 (red accent). A run that catches the handshake (the
+faster recreated hmi sometimes does; so could stock) can show the boot
+page before the region record and is built with the other accent; stock
+does the same when it wins the race, so this is not an hmi difference.
+Such a run is re-booted (either side, up to BOOT_ORDER_ATTEMPTS boots)
+until its serial log shows the region record before the first ShowPage
+249. The tuner part of the handshake (status, presets, station list) has
+the same race; the tuner scenario re-sends it (TUNER_RESYNC) instead.
+
 Negative controls keep the check from becoming vacuous: an all-black frame
 and our frame with the screen's text line boxes blacked out must both score
 below MIN_MATCH. (AppConnectInfo is about 90 % black, so the all-black
@@ -69,6 +83,9 @@ TOLERANCE = 4
 MIN_MATCH = 0.995
 KNOWN_LANGUAGES = ("en_US", "zh_CN")
 STOCK_ATTEMPTS = 3
+BOOT_ORDER_ATTEMPTS = 3
+REGION_RECORD = "VAppConnectProxy::RecieveVmfMsg: group_id = 114, event_id = 4"
+BOOT_PAGE_SHOWN = "VPageManager::ShowPage 249"
 # Language probe on AppNoConn: the centred second welcome line
 # ("Please connect a device using the USB." / zh_CN equivalent). Ink is any
 # pixel whose darkest channel is > LANG_PROBE_INK. Measured: en_US spans
@@ -186,23 +203,126 @@ def appnoconn_language(frame):
     return "unknown"
 
 
-def capture(qemu, prefix):
-    """Drives one boot to 0x04 and 0x03; writes <prefix>_<screen>.ppm."""
-    qemu.wait_hmi_ready(BOOT_TIMEOUT_S, FRAME_TIMEOUT_S)
-    time.sleep(SETTLE_S)
-    qemu.vip(CLOCK)
+class LanguageError(AssertionError):
+    """The recreated hmi rendered no known language: a failure, not a race."""
+
+
+class BootOrderRace(Exception):
+    """A side kept catching the VIP startup handshake (module docstring)."""
+
+
+def boot_order_ok(serial):
+    """True when the App-Connect region record precedes the first boot-page
+    show (stock's usual order; module docstring, "Boot order")."""
+    region = serial.find(REGION_RECORD)
+    shown = serial.find(BOOT_PAGE_SHOWN)
+    return region >= 0 and (shown < 0 or region < shown)
+
+
+def run_ordered(hmi, scenario, side, out_dir):
+    """run_scenario, re-booted while the boot order is the raced one."""
+    for attempt in range(1, BOOT_ORDER_ATTEMPTS + 1):
+        frames, trace = run_scenario(hmi, scenario, side, out_dir)
+        if boot_order_ok((out_dir / f"{side}_serial.txt").read_text(errors="replace")):
+            return frames, trace
+        print(f"{side} boot {attempt}/{BOOT_ORDER_ATTEMPTS}: boot page shown before the "
+              f"region record (caught the VIP startup handshake); re-booting")
+    raise BootOrderRace(f"{side} showed the boot page before the App-Connect region record "
+                        f"in {BOOT_ORDER_ATTEMPTS} boots")
+
+
+class LanguageRace(Exception):
+    """Stock never landed on ours' language in STOCK_ATTEMPTS boots."""
+
+
+def run_scenario(hmi, scenario, side, out_dir):
+    """Boots one hmi (None = stock) and runs scenario on it.
+
+    The tuner trace is switched on before wait_hmi_ready, the VIP clock is
+    set to CLOCK once the boot page is up, then each (name, action) step runs
+    and a stable frame is grabbed SETTLE_S after it (<side>_<name>.ppm in
+    out_dir). Returns ({name: rgb bytes}, [(step, EVT TUNERCMD payload)]);
+    the serial log goes to <side>_serial.txt. The first step's slice of the
+    trace also holds the commands sent during boot."""
+    frames, trace = {}, []
+    with Rcd330Qemu(hmi=hmi) as qemu:
+        try:
+            qemu.tuner_trace(True)
+            qemu.wait_hmi_ready(BOOT_TIMEOUT_S, FRAME_TIMEOUT_S)
+            time.sleep(SETTLE_S)
+            qemu.vip(CLOCK)
+            mark = 0
+            for name, action in scenario:
+                if action is not None:
+                    action(qemu)
+                time.sleep(SETTLE_S)
+                path = out_dir / f"{side}_{name}.ppm"
+                qemu.screendump_stable(path)
+                w, h, frames[name] = read_ppm(path)
+                if (w, h) != (W, H):
+                    raise AssertionError(f"{path}: {w}x{h}, expected {W}x{H}")
+                # The first step's slice also holds the boot commands.
+                events = qemu.tuner_events(mark)
+                mark += len(events)
+                trace += [(name, p) for kind, p in events if kind == "CMD"]
+        finally:
+            (out_dir / f"{side}_serial.txt").write_text(qemu.serial_text())
+    return frames, trace
+
+
+def boot_pair(scenario, language_of, out_dir=OUT_DIR):
+    """Runs scenario on the recreated hmi, then on stock.
+
+    language_of(frames) classifies a run's language from its frames (see
+    appnoconn_language). Ours must land on one of KNOWN_LANGUAGES, else
+    LanguageError. STOCK-QUIRK: the language is decided in a boot race
+    (module docstring), so stock is re-booted up to STOCK_ATTEMPTS times
+    until it matches ours; LanguageRace if it never does.
+
+    Returns ({name: (stock_frame, ours_frame)}, (stock_trace, ours_trace)),
+    each trace a list of (step, EVT TUNERCMD payload) over the whole run."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for side in ("ours", "stock"):
+        (out_dir / f"{side}_serial.txt").unlink(missing_ok=True)
+    ours, ours_trace = run_ordered(str(HMI), scenario, "ours", out_dir)
+    our_language = language_of(ours)
+    print(f"\nours: language {our_language}")
+    if our_language not in KNOWN_LANGUAGES:
+        raise LanguageError(f"the recreated hmi rendered no known language "
+                            f"({our_language}; probe expects one of {KNOWN_LANGUAGES})")
+    seen = []
+    for attempt in range(1, STOCK_ATTEMPTS + 1):
+        stock, stock_trace = run_ordered(None, scenario, "stock", out_dir)
+        seen.append(language_of(stock))
+        print(f"stock boot {attempt}/{STOCK_ATTEMPTS}: language {seen[-1]}")
+        if seen[-1] == our_language:
+            break
+    if seen[-1] != our_language:
+        raise LanguageRace(
+            f"stock never rendered ours' {our_language} in {STOCK_ATTEMPTS} boots "
+            f"(saw {', '.join(seen)}): stock's boot-time language race "
+            f"(VPSSProxy 0x001c5a90 NEWBLK read failure + App-Connect "
+            f"coding timing) picked another language; frames not comparable")
+    frames = {name: (stock[name], ours[name]) for name, _ in scenario}
+    return frames, (stock_trace, ours_trace)
+
+
+def open_appnoconn(qemu):
     since = qemu.mark()
-    qemu.vip("BTN APP 1")
-    time.sleep(0.3)
-    qemu.vip("BTN APP 0")
+    qemu.press("APP")
     qemu.wait_serial(r"VPageManager::ShowPage 4\b", STEP_TIMEOUT_S, since=since)
-    time.sleep(SETTLE_S)
-    qemu.screendump_stable(OUT_DIR / f"{prefix}_{SCREENS[SCREEN_APPNOCONN]}.ppm")
+
+
+def open_appconnectinfo(qemu):
     since = qemu.mark()
     qemu.touch(*INFO_XY)
     qemu.wait_serial(r"VPageManager::ShowPage 3\b", STEP_TIMEOUT_S, since=since)
-    time.sleep(SETTLE_S)
-    qemu.screendump_stable(OUT_DIR / f"{prefix}_{SCREENS[SCREEN_APPCONNECTINFO]}.ppm")
+
+
+SCENARIO_APPCONNECT = [
+    (SCREENS[SCREEN_APPNOCONN], open_appnoconn),
+    (SCREENS[SCREEN_APPCONNECTINFO], open_appconnectinfo),
+]
 
 
 @unittest.skipUnless(
@@ -216,57 +336,21 @@ class HmiParityTest(unittest.TestCase):
             raise AssertionError(f"{HMI} missing; run tools/build_hmi.sh")
         if not STOCK_HMI.is_file():
             raise AssertionError(f"{STOCK_HMI} missing; run tools/build_rootfs.sh")
-        OUT_DIR.mkdir(parents=True, exist_ok=True)
         cls.skip_reason = None
         cls.our_language_error = None
-        with Rcd330Qemu(hmi=str(HMI)) as qemu:
-            try:
-                capture(qemu, "ours")
-            finally:
-                cls.serial = qemu.serial_text()
-                (OUT_DIR / "ours_serial.txt").write_text(cls.serial)
-        _, _, ours_noconn = read_ppm(OUT_DIR / f"ours_{SCREENS[SCREEN_APPNOCONN]}.ppm")
-        our_language = appnoconn_language(ours_noconn)
-        print(f"\nours: language {our_language}")
-        if our_language not in KNOWN_LANGUAGES:
-            cls.our_language_error = (
-                f"the recreated hmi rendered AppNoConn in no known language "
-                f"({our_language}; probe expects one of {KNOWN_LANGUAGES})")
-            cls.failed = True
+        cls.failed = True
+        try:
+            frames, _ = boot_pair(SCENARIO_APPCONNECT,
+                                  lambda f: appnoconn_language(f[SCREENS[SCREEN_APPNOCONN]]))
+        except LanguageError as err:
+            cls.our_language_error = str(err)
             return
-
-        # STOCK-QUIRK: the language is decided in a boot race (VPSSProxy
-        # 0x001c5a90 NEWBLK read failure -> region from the App-Connect coding
-        # 0x00347498 -> 0x00050abc / 0x000509b0 / 0x000508f0). Ours ports the
-        # decision and so inherits the race; each boot can land on either
-        # language. Re-boot the stock reference until it matches ours.
-        seen = []
-        for attempt in range(1, STOCK_ATTEMPTS + 1):
-            with Rcd330Qemu() as qemu:
-                try:
-                    capture(qemu, "stock")
-                finally:
-                    (OUT_DIR / "stock_serial.txt").write_text(qemu.serial_text())
-            _, _, stock_noconn = read_ppm(OUT_DIR / f"stock_{SCREENS[SCREEN_APPNOCONN]}.ppm")
-            language = appnoconn_language(stock_noconn)
-            seen.append(language)
-            print(f"stock boot {attempt}/{STOCK_ATTEMPTS}: language {language}")
-            if language == our_language:
-                break
-        cls.stock_boots = len(seen)
-        if seen[-1] != our_language:
-            cls.skip_reason = (
-                f"stock never rendered ours' {our_language} in {STOCK_ATTEMPTS} boots "
-                f"(saw {', '.join(seen)}): stock's boot-time language race "
-                f"(VPSSProxy 0x001c5a90 NEWBLK read failure + App-Connect "
-                f"coding timing) picked another language; frames not comparable")
-            cls.failed = True
+        except LanguageRace as err:
+            cls.skip_reason = str(err)
             return
-        cls.frames = {}
-        for screen, name in SCREENS.items():
-            sw, sh, stock = read_ppm(OUT_DIR / f"stock_{name}.ppm")
-            ow, oh, ours = read_ppm(OUT_DIR / f"ours_{name}.ppm")
-            cls.frames[screen] = ((sw, sh, ow, oh), stock, ours)
+        finally:
+            cls.serial = (OUT_DIR / "ours_serial.txt").read_text() if (OUT_DIR / "ours_serial.txt").is_file() else ""
+        cls.frames = {screen: frames[name] for screen, name in SCREENS.items()}
         cls.failed = False
 
     @classmethod
@@ -285,9 +369,8 @@ class HmiParityTest(unittest.TestCase):
         if self.skip_reason:
             self.skipTest(self.skip_reason)
         name = SCREENS[screen]
-        sizes, stock, ours = self.frames[screen]
+        stock, ours = self.frames[screen]
         self.assertNotIn("Segmentation fault", self.serial)
-        self.assertEqual(sizes, (W, H, W, H))
         everything = build_mask([])
 
         # Negative control 1: an all-black frame must fail badly.
@@ -352,6 +435,21 @@ class LanguageProbeTest(unittest.TestCase):
 
     def test_empty_band_is_unknown(self):
         self.assertEqual(appnoconn_language(bytes(W * H * 3)), "unknown")
+
+
+class BootOrderTest(unittest.TestCase):
+    """boot_order_ok on minimal serial logs (module docstring, "Boot order")."""
+    REGION = REGION_RECORD + "\n"
+    SHOW = BOOT_PAGE_SHOWN + "\n"
+
+    def test_stock_order(self):
+        self.assertTrue(boot_order_ok(self.REGION + self.SHOW))
+
+    def test_page_before_region(self):
+        self.assertFalse(boot_order_ok(self.SHOW + self.REGION))
+
+    def test_no_region(self):
+        self.assertFalse(boot_order_ok(self.SHOW))
 
 
 if __name__ == "__main__":

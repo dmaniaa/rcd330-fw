@@ -4,6 +4,7 @@
 #include "coding_bridge.h"
 #include "coding_tab.h"
 #include "log_tab.h"
+#include "mqb_car_tab.h"
 #include "rfb_widget.h"
 #include "vehicle_tab.h"
 #include "vip_client.h"
@@ -59,6 +60,7 @@ private:
     VehicleTab *m_vehicleTab = nullptr;
     CodingTab *m_codingTab = nullptr;
     LogTab *m_logTab = nullptr;
+    MqbCarTab *m_mqbCarTab = nullptr;
     QVector<BezelButton *> m_bezelButtons;
     QTimer m_qemuWatchTimer;
     bool m_initialCodingSynced = false;

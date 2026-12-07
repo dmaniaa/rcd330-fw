@@ -648,284 +648,23 @@ int main(int argc, char **argv) {
             r_pass = subprocess.run([str(bin_path), "passthrough"], env=env_pass, capture_output=True, text=True)
             self.assertEqual(r_pass.returncode, 0, r_pass.stderr)
 
-    def test_vip_implements_phase3_dsp_aux_ecall_safecode_diag_and_pq_validation(self):
+    def test_vip_bridge_validates_pq_coding_and_forwards_phase3_controls(self):
         vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
         for tok in (
             "vip_validate_pq_coding",
             "ERR CODING_INVALID\\n",
+            "ERR RH850 bridge not attached\\n",
             'sscanf(line, "AUX %d"',
             'sscanf(line, "ECALL %d"',
             'sscanf(line, "SAFECODE %d"',
             'sscanf(line, "ODO %d"',
-            "BACKLIGHT ",
-            "REBOOT SYSUPDATE\\n",
-            "grp == 0x0b && sub == 0x02",
-            "case 0x07:",  # DSP bal
-            "case 0x08:",  # DSP fad
-            "case 0x0a:",  # DSP bass
-            "pl[3] == 0x09",  # Diag Ch 36
-            "pl[3] == 0x0a",  # Diag Ch 47
+            'sscanf(line, "MFA %d %d %d %d"',
+            "vip_bridge_send_gpio_in",
+            "vip_bridge_send_can_mfa",
+            "vip_bridge_send_can_odo_time",
         ):
             self.assertIn(tok, vip_c, f"Missing {tok} in rcd330_vip.c")
-
-    def test_vip_pq_coding_validation_0x1f48a_runtime(self):
-        self.assertTrue(QEMU_BIN.exists(), f"Missing {QEMU_BIN}")
-        with QemuVipHarness() as qemu:
-            qemu.drain_vip_ctl(wait=0.02)
-            qemu.drain_ipcl()
-
-            # Valid PQ codings from vipImage.bin 0x1f48a (docs/coding.md §3.1)
-            for hex_str in ("16020040010005", "16000440040005", "0E:00:02:42:02:00:14"):
-                with self.subTest(valid_coding=hex_str):
-                    self.assertEqual(qemu.send_vip_cmd(f"CODING {hex_str}"), "OK CODING\n")
-                    expected_raw = bytes.fromhex(hex_str.replace(":", ""))
-                    self.assertEqual(
-                        qemu.drain_ipcl(),
-                        [(0x07, 0x01, b"\x0a\x06\x00\x05" + expected_raw)],
-                    )
-
-            # Confirm valid 0E000242020014 updated vehicle=0x14 and speakers=2
-            qemu.send_ipcl(0x0E, 0x01, b"\x01")
-            vrm_frames = qemu.drain_ipcl()
-            self.assertEqual(vrm_frames[0][0:2], (0x0E, 0x02))
-            self.assertEqual(vrm_frames[0][2][3], 0x14)
-            qemu.send_ipcl(0x07, 0x00, b"\x03\x06\x00\x01")
-            self.assertEqual(qemu.drain_ipcl(), [(0x07, 0x01, b"\x04\x06\x00\x01\x02")])
-            qemu.drain_vip_ctl(wait=0.05)
-
-            # Invalid PQ codings rejected with ERR CODING_INVALID\n and zero side-effects
-            invalid_pq = [
-                ("all_zero", "00000000000000"),
-                ("b0_high_bits", "2E000440040013"),
-                ("b1_invalid_1", "0E010440040013"),
-                ("b1_2_b2_nonzero", "0E020440010013"),
-                ("b1_2_b4_gt_1", "0E020040020013"),
-                ("b1_0_b2_0", "0E000040010013"),
-                ("b1_0_b2_3", "0E000340010013"),
-                ("b1_0_b2_2_b4_3", "0E000240030013"),
-                ("b1_0_b2_4_b4_5", "0E000440050013"),
-                ("b3_bit0_rejected", "0E000441040013"),
-                ("b3_bit7_rejected", "0E000480040013"),
-                ("b5_nonzero", "0E000440040113"),
-                ("b6_ge_0x40", "0E000440040040"),
-            ]
-            for label, hex_str in invalid_pq:
-                with self.subTest(invalid_pq=label):
-                    self.assertEqual(qemu.send_vip_cmd(f"CODING {hex_str}"), "ERR CODING_INVALID\n")
-                    self.assertEqual(qemu.drain_ipcl(), [])
-
-            # Malformed hex / wrong byte length still returns ERR CODING\n
-            for bad_fmt in ("ZZZZZZZZZZZZZZ", "0E00044004001", "0E0004", "0E000440040013AA"):
-                with self.subTest(bad_fmt=bad_fmt):
-                    self.assertEqual(qemu.send_vip_cmd(f"CODING {bad_fmt}"), "ERR CODING\n")
-                    self.assertEqual(qemu.drain_ipcl(), [])
-
-            # Coding state remained untouched (vehicle=0x14, speakers=2)
-            qemu.send_ipcl(0x0E, 0x01, b"\x01")
-            self.assertEqual(qemu.drain_ipcl()[0][2][3], 0x14)
-            qemu.send_ipcl(0x07, 0x00, b"\x03\x06\x00\x01")
-            self.assertEqual(qemu.drain_ipcl(), [(0x07, 0x01, b"\x04\x06\x00\x01\x02")])
-            qemu.drain_vip_ctl(wait=0.05)
-
-            # CODING_SYNC remains compatible with initial sync
-            self.assertEqual(qemu.send_vip_cmd("CODING_SYNC 00000000000000"), "OK CODING_SYNC\n")
-            self.assertEqual(qemu.drain_ipcl(), [])
-
-            # Live CODING enforces the platform byte length: a 25-byte MQB
-            # string on PQ (platform == 1) is rejected without side effects.
-            mqb_hex = "027300000000000000000000000000002F0018100000000000"
-            qemu.send_ipcl(0x0E, 0x01, b"\x01")
-            vrm_before = qemu.drain_ipcl()
-            qemu.drain_vip_ctl(wait=0.05)
-            self.assertEqual(qemu.send_vip_cmd(f"CODING {mqb_hex}"), "ERR CODING_INVALID\n")
-            self.assertEqual(qemu.drain_ipcl(), [])
-            qemu.send_ipcl(0x0E, 0x01, b"\x01")
-            self.assertEqual(qemu.drain_ipcl(), vrm_before)
-            qemu.drain_vip_ctl(wait=0.05)
-
-            # MQB 25-byte live coding accepted when platform == 2
-            self.assertEqual(qemu.send_vip_cmd("VRM 2 2 56 1 5GD035187B"), "OK VRM\n")
-            qemu.drain_ipcl()
-            # ...and a 7-byte PQ string is rejected on MQB.
-            self.assertEqual(qemu.send_vip_cmd("CODING 16020040010005"), "ERR CODING_INVALID\n")
-            self.assertEqual(qemu.drain_ipcl(), [])
-            self.assertEqual(qemu.send_vip_cmd(f"CODING {mqb_hex}"), "OK CODING\n")
-            self.assertEqual(
-                qemu.drain_ipcl(),
-                [(0x07, 0x01, b"\x1c\x06\x00\x05" + bytes.fromhex(mqb_hex))],
-            )
-
-    def test_vip_phase3_dsp_0x03_runtime(self):
-        self.assertTrue(QEMU_BIN.exists(), f"Missing {QEMU_BIN}")
-        with QemuVipHarness() as qemu:
-            qemu.drain_vip_ctl(wait=0.02)
-            qemu.drain_ipcl()
-
-            # Mute + volume + bal/fad/EQ update host AUDIO notifications
-            qemu.send_ipcl(0x03, 0x00, b"\x01\x00\x01")
-            self.assertEqual(qemu.drain_ipcl(), [(0x03, 0x02, b"\x41\x00\x01\x00\x00")])
-            ctl = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("AUDIO VOL=10 MUTE=1 BAL=9 FAD=9", ctl)
-
-            qemu.send_ipcl(0x03, 0x00, b"\x02\x00\x12")
-            self.assertEqual(qemu.drain_ipcl(), [(0x03, 0x02, b"\x42\x00\x12\x00")])
-            ctl = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("AUDIO VOL=18 MUTE=1 BAL=9 FAD=9", ctl)
-
-            qemu.send_ipcl(0x03, 0x00, b"\x07\x00\x0c")
-            self.assertEqual(qemu.drain_ipcl(), [(0x03, 0x02, b"\x47\x00\x0c\x00")])
-            ctl = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("AUDIO VOL=18 MUTE=1 BAL=12 FAD=9", ctl)
-
-            qemu.send_ipcl(0x03, 0x00, b"\x08\x00\x06")
-            self.assertEqual(qemu.drain_ipcl(), [(0x03, 0x02, b"\x48\x00\x06\x00")])
-            ctl = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("AUDIO VOL=18 MUTE=1 BAL=12 FAD=6", ctl)
-
-            for cmd_id, expected_eq in (
-                (0x0A, "BASS=11 MID=9 TREB=9"),
-                (0x0B, "BASS=11 MID=7 TREB=9"),
-                (0x0C, "BASS=11 MID=7 TREB=14"),
-            ):
-                val = {"B": 11, "M": 7, "T": 14}[{0x0A: "B", 0x0B: "M", 0x0C: "T"}[cmd_id]]
-                qemu.send_ipcl(0x03, 0x00, bytes([cmd_id, 0x00, val]))
-                self.assertEqual(qemu.drain_ipcl(), [(0x03, 0x02, bytes([cmd_id | 0x40, 0x00, val, 0x00]))])
-                ctl = qemu.drain_vip_ctl(wait=0.1)
-                self.assertIn("AUDIO VOL=18 MUTE=1 BAL=12 FAD=6", ctl)
-                self.assertIn(expected_eq, ctl)
-
-            # GEQ preset (0x09): [0x09, ch, preset, bass, mid, treb]
-            qemu.send_ipcl(0x03, 0x00, b"\x09\x00\x02\x0a\x0b\x0c")
-            self.assertEqual(qemu.drain_ipcl(), [(0x03, 0x02, b"\x49\x00\x02\x00")])
-            ctl = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("BASS=10 MID=11 TREB=12", ctl)
-
-            # Generic ACKs for 0x03..0x06 and 0x0d..0x13 (including 2-byte short form)
-            for cmd_id in (0x03, 0x04, 0x05, 0x06, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13):
-                with self.subTest(dsp_cmd=f"0x{cmd_id:02x}"):
-                    qemu.send_ipcl(0x03, 0x00, bytes([cmd_id, 0x01, 0x05]))
-                    self.assertEqual(
-                        qemu.drain_ipcl(),
-                        [(0x03, 0x02, bytes([cmd_id | 0x40, 0x01, 0x05, 0x00]))],
-                    )
-            qemu.send_ipcl(0x03, 0x00, b"\x12\x01")
-            self.assertEqual(qemu.drain_ipcl(), [(0x03, 0x02, b"\x52\x01\x00\x00")])
-
-    def test_vip_aux_ecall_safecode_odo_mfa_diag_backlight_pwr_sysupdate_runtime(self):
-        self.assertTrue(QEMU_BIN.exists(), f"Missing {QEMU_BIN}")
-        with QemuVipHarness() as qemu:
-            qemu.drain_vip_ctl(wait=0.02)
-            qemu.drain_ipcl()
-
-            # 1. AUX 1/0 + IPCL 0x08:0x03 [0x03]
-            self.assertEqual(qemu.send_vip_cmd("AUX 1"), "OK AUX\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x82\x01")])
-            qemu.send_ipcl(0x08, 0x03, b"\x03")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x82\x01")])
-            qemu.drain_vip_ctl(wait=0.05)
-            self.assertEqual(qemu.send_vip_cmd("AUX 0"), "OK AUX\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x82\x00")])
-            qemu.send_ipcl(0x08, 0x03, b"\x03")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x82\x00")])
-            qemu.drain_vip_ctl(wait=0.05)
-
-            # 2. ECALL 1/0 + IPCL 0x08:0x03 [0x19]
-            self.assertEqual(qemu.send_vip_cmd("ECALL 1"), "OK ECALL\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x90\x01")])
-            qemu.send_ipcl(0x08, 0x03, b"\x19")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x90\x01")])
-            qemu.drain_vip_ctl(wait=0.05)
-            self.assertEqual(qemu.send_vip_cmd("ECALL 0"), "OK ECALL\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x90\x00")])
-            qemu.send_ipcl(0x08, 0x03, b"\x19")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x90\x00")])
-            qemu.drain_vip_ctl(wait=0.05)
-
-            # 3. SAFECODE / DELIVERY / ODO / MFA
-            self.assertEqual(qemu.send_vip_cmd("SAFECODE 1"), "OK SAFECODE\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x0C, b"\x01\x01")])
-            self.assertEqual(qemu.send_vip_cmd("DELIVERY 1"), "OK DELIVERY\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x0C, b"\x02\x01")])
-            # BAP startup reflects live safe_code_locked and delivery_mode
-            qemu.send_ipcl(0x0C, 0x01, b"\x57")
-            bap_frames = qemu.drain_ipcl()
-            bap_net2hmi = [pl for grp, sub, pl in bap_frames if (grp, sub) == (0x06, 0x0C)]
-            self.assertIn(b"\x01\x01", bap_net2hmi)
-            self.assertIn(b"\x02\x01", bap_net2hmi)
-            qemu.drain_vip_ctl(wait=0.05)
-
-            self.assertEqual(qemu.send_vip_cmd("SAFECODE 0"), "OK SAFECODE\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x0C, b"\x01\x00")])
-            self.assertEqual(qemu.send_vip_cmd("DELIVERY 0"), "OK DELIVERY\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x0C, b"\x02\x00")])
-
-            self.assertEqual(qemu.send_vip_cmd("ODO 123456"), "OK ODO\n")
-            self.assertEqual(qemu.drain_ipcl(), [(0x06, 0x0C, b"\x03\x01\xe2\x40")])
-
-            self.assertEqual(qemu.send_vip_cmd("MFA 60 7 450 120"), "OK MFA\n")
-            mfa_frames = qemu.drain_ipcl()
-            self.assertEqual(len(mfa_frames), 2)
-            self.assertEqual(mfa_frames[0], (0x0C, 0x02, struct.pack(">BHHBB", 0x53, 450, 0xFFFF, 0, 0)))
-            self.assertEqual(
-                mfa_frames[1],
-                (0x0C, 0x02, struct.pack(">BHHBBIIHBB", 0x56, 70, 0, 0, 0, 1200, 120, 600, 0, 0)),
-            )
-
-            # 4. Backlight 0x08:0x03 [0x04]/[0x05] notifies host without resetting power state
-            qemu.drain_vip_ctl(wait=0.05)
-            qemu.send_ipcl(0x08, 0x03, b"\x05")
-            self.assertEqual(qemu.drain_ipcl(), [])
-            ctl0 = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("BACKLIGHT 0\n", ctl0)
-
-            qemu.send_ipcl(0x08, 0x03, b"\x04")
-            self.assertEqual(qemu.drain_ipcl(), [])
-            ctl1 = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("BACKLIGHT 1\n", ctl1)
-
-            # 5. Diag Ch 36 (actionId=9) & Ch 47 (actionId=10)
-            qemu.send_ipcl(0x07, 0x00, b"\x03\x06\x00\x09")
-            self.assertEqual(qemu.drain_ipcl(), [(0x07, 0x01, b"\x04\x06\x00\x09\x05")])
-            qemu.send_ipcl(0x07, 0x00, b"\x03\x06\x00\x0a")
-            self.assertEqual(qemu.drain_ipcl(), [(0x07, 0x01, b"\x04\x06\x00\x0a\x00")])
-
-            # 6. IPCL 0x01:0x0C logs USB_PWR / DISP_PWR cleanly without ERR
-            qemu.drain_vip_ctl(wait=0.05)
-            qemu.send_ipcl(0x01, 0x0C, b"\x02")
-            usb_ctl = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("USB_PWR", usb_ctl)
-            self.assertNotIn("ERR", usb_ctl)
-
-            qemu.send_ipcl(0x01, 0x0C, b"\x04\x00")
-            disp_ctl = qemu.drain_vip_ctl(wait=0.1)
-            self.assertIn("DISP_PWR", disp_ctl)
-            self.assertNotIn("ERR", disp_ctl)
-
-            # 7. IPCL 0x0B:0x02 [0x01] emits REBOOT SYSUPDATE\n and triggers system_reset
-            self.assertEqual(qemu.send_vip_cmd("AUX 1"), "OK AUX\n")
-            self.assertEqual(qemu.send_vip_cmd("ECALL 1"), "OK ECALL\n")
-            qemu.drain_ipcl()
-            qemu.drain_vip_ctl(wait=0.05)
-
-            qemu.send_ipcl(0x0B, 0x02, b"\x01")
-            reboot_ctl = qemu.drain_vip_ctl(wait=0.2)
-            self.assertIn("REBOOT SYSUPDATE\n", reboot_ctl)
-
-            # Wait briefly for QEMU main loop to execute reset and emit QMP RESET event
-            reset_events = []
-            deadline = time.monotonic() + 2.0
-            while time.monotonic() < deadline:
-                msg = qemu._read_qmp_json(timeout=0.3)
-                if msg.get("event") == "RESET":
-                    reset_events.append(msg)
-                    break
-            self.assertTrue(reset_events, "Expected QMP RESET event from IPCL 0x0B:0x02 [0x01]")
-            # Verify vip_reset_hold cleared non-NV Phase 3 fields
-            qemu.drain_ipcl()
-            qemu.send_ipcl(0x08, 0x03, b"\x03")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x82\x00")])
-            qemu.send_ipcl(0x08, 0x03, b"\x19")
-            self.assertEqual(qemu.drain_ipcl(), [(0x08, 0x02, b"\x90\x00")])
+        self.assertNotIn("vip_handle_host_frame", vip_c)
 
     def test_rvc_gpio44_wiring_and_ipu_fg_overlay_channel27(self):
         rcd330_c = (ROOT / "qemu/hw/arm/rcd330.c").read_text()
@@ -942,28 +681,44 @@ int main(int argc, char **argv) {
         self.assertTrue(QEMU_BIN.exists(), f"Missing {QEMU_BIN}")
         gpio2_psr = 0x020A0008
         vip_status_mmio = 0x021FC018
-        with QemuVipHarness() as qemu:
-            # At boot/reset: idle/forward -> gpio44 = HIGH (1)
-            self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 4)
-            self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 1 << 12)
+        with tempfile.TemporaryDirectory(prefix="rcd_rev_", dir="/tmp") as td:
+            br_fifo = os.path.join(td, "bridge")
+            os.mkfifo(br_fifo + ".in")
+            os.mkfifo(br_fifo + ".out")
+            extra_args = [
+                "-chardev", f"pipe,id=vipbr,path={br_fifo}",
+                "-global", "rcd330-vip.bridge-chr=vipbr",
+                "-global", "rcd330-vip.platform=2",
+            ]
+            # Open the pipe ends non-blocking so QEMU pipe chardev realizes without stalling
+            fd_w = os.open(br_fifo + ".in", os.O_RDWR | os.O_NONBLOCK)
+            fd_r = os.open(br_fifo + ".out", os.O_RDWR | os.O_NONBLOCK)
+            try:
+                with QemuVipHarness(extra_args=extra_args) as qemu:
+                    # At boot/reset: idle/forward -> gpio44 = HIGH (1)
+                    self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 4)
+                    self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 1 << 12)
 
-            # REV 1 -> reverse engaged -> gpio44 = LOW (0)
-            self.assertEqual(qemu.send_vip_cmd("REV 1"), "OK REV\n")
-            self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 0)
-            self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 0)
+                    # REV 1 -> reverse engaged -> gpio44 = LOW (0)
+                    self.assertEqual(qemu.send_vip_cmd("REV 1"), "OK REV\n")
+                    self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 0)
+                    self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 0)
 
-            # REV 0 -> idle -> gpio44 = HIGH (1)
-            self.assertEqual(qemu.send_vip_cmd("REV 0"), "OK REV\n")
-            self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 4)
-            self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 1 << 12)
+                    # REV 0 -> idle -> gpio44 = HIGH (1)
+                    self.assertEqual(qemu.send_vip_cmd("REV 0"), "OK REV\n")
+                    self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 4)
+                    self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 1 << 12)
 
-            # Assert REV 1, then QMP system_reset -> gpio44 restored HIGH in exit phase
-            self.assertEqual(qemu.send_vip_cmd("REV 1"), "OK REV\n")
-            self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 0)
-            reset_resp = qemu.qmp_cmd("system_reset")
-            self.assertIn("return", reset_resp)
-            self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 4)
-            self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 1 << 12)
+                    # Assert REV 1, then QMP system_reset -> gpio44 restored HIGH in exit phase
+                    self.assertEqual(qemu.send_vip_cmd("REV 1"), "OK REV\n")
+                    self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 0)
+                    reset_resp = qemu.qmp_cmd("system_reset")
+                    self.assertIn("return", reset_resp)
+                    self.assertEqual(qemu.read_u32(vip_status_mmio) & 4, 4)
+                    self.assertEqual(qemu.read_u32(gpio2_psr) & (1 << 12), 1 << 12)
+            finally:
+                os.close(fd_w)
+                os.close(fd_r)
 
         # 2. Host C compile + runtime check for hal_gpio_shim.c open_gpio_emu live sync
         harness = r"""
@@ -1198,7 +953,9 @@ int main(void) {
             [str(ROOT / "tools/run_rcd330.sh"), "--headless", "--dry-run", "--usb", "/tmp/music.img"],
             text=True,
         )
-        tokens = shlex.split(out.strip().splitlines()[-1])
+        arm_lines = [ln for ln in out.splitlines() if "-M rcd330" in ln]
+        self.assertEqual(len(arm_lines), 1, out)
+        tokens = shlex.split(arm_lines[0])
         self.assertIn("if=none,id=usbstick,file=/tmp/music.img,format=raw", tokens)
         self.assertIn("usb-storage,drive=usbstick,bus=usb-bus.0", tokens)
         self.assertEqual(tokens[tokens.index("-serial") + 1], "stdio")
@@ -1208,7 +965,9 @@ int main(void) {
             [str(ROOT / "tools/run_rcd330.sh"), "--headless", "--dry-run", "--usb=/tmp/usb2.img"],
             text=True,
         )
-        tokens_eq = shlex.split(out_eq.strip().splitlines()[-1])
+        arm_lines_eq = [ln for ln in out_eq.splitlines() if "-M rcd330" in ln]
+        self.assertEqual(len(arm_lines_eq), 1, out_eq)
+        tokens_eq = shlex.split(arm_lines_eq[0])
         self.assertIn("if=none,id=usbstick,file=/tmp/usb2.img,format=raw", tokens_eq)
         self.assertIn("usb-storage,drive=usbstick,bus=usb-bus.0", tokens_eq)
 

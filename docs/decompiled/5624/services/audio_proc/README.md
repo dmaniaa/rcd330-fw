@@ -4,15 +4,15 @@
 
 - **Target binary**: `opt/audio_proc` (`168,636` bytes, ARMv7-A Linux ELF, SHA-256 `8d94e46c43806d68d5372fd5c8b6d6c3d429194eaa992b36a1b54fe0b93d872e`)
 - **Decompiled**: `693` written / `833` total / `140` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [architecture.md](../../../../architecture.md) · [Android Auto ECNR Echo Bug](../../../../bugs/android-auto-echo-ecnr.md)
+- **Deep specs**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [architecture.md](../../../../architecture.md) · [Android Auto ECNR Echo Bug](../../../../bugs/android-auto-echo-ecnr.md) · [VIP DSP & Audio Architecture](../../../../r340-analysis/vip-architecture-and-memory-maps.md)
 
 ## Overview
 
-Central Linux Audio Manager (`audio_master`) and Connection Master (`connection_master`) daemon coordinating volume, mute, EQ/fader/balance, audio focus arbitration, MirrorLink ALSA playback, and SAF775x DSP control over the VIP MCU:
+Central Linux Audio Manager (`audio_master`) and Connection Master (`connection_master`) daemon coordinating volume, mute, EQ/fader/balance, audio focus arbitration, MirrorLink ALSA playback, and NXP `TEF663x` ("HERO") DSP control over the VIP MCU:
 - **VMF Interfaces**:
   - Receives audio requests from `opt/hmi` (`VAudioProxy`, `VMirrorLinkProxy`) and projection services on groups `0x3C`, `0x3E`, `0x47`.
   - Publishes primary volume (`0..30`, entertainment/phone/ring/SDS), mute state, and channel grants on `0x3D`, `0x3F`, `0x45` (e.g., `0x3F:0x01` `AUDIO_AM_PRIMARY_VOLUME_STATUS` & `AUDIO_AM_HMI_MUTE_STATUS`).
-  - Commands the RH850 VIP / SAF775x DSP via `VMF 0x8F:0x1F` → `IPCL(0x03, 0x00)` (source connect, mute, volume, EQ/dataset, PSS read/write) and receives ACKs on `VMF 0x50:0x02` ← `IPCL(0x03, 0x02)`.
+  - Commands the RH850 VIP / `TEF663x` DSP via `VMF 0x8F:0x1F` → `IPCL(0x03, 0x00)` (source connect, mute, volume, EQ/dataset, PSS read/write) and receives ACKs on `VMF 0x50:0x02` ← `IPCL(0x03, 0x02)`.
 - **Local Audio / Test Assets**: Plays local WAV ringtones (`/opt/ringtone/5.wav`) and EOL test tones (`/opt/eol_test.wav`), and manages MirrorLink VAF audio (`/tmp/vaf_comm_mirrorlink`, `ml_alsa.c`).
 
 ## Recovered Source Files

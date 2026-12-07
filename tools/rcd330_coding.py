@@ -187,7 +187,26 @@ def validate_pq_coding(raw: bytes) -> list[str]:
 
 
 def default_coding_config(fw_id: str = "") -> dict[str, Any]:
-    is_skoda = "SKODA" in fw_id.upper()
+    upper = fw_id.upper()
+    is_skoda = "SKODA" in upper
+    is_mqb = any(
+        tok in upper
+        for tok in ("MQB", "CR222", "280B", "280C", "5532", "5712", "5GD035")
+    )
+    if is_mqb:
+        is_280c = any(tok in upper for tok in ("280C", "CR222", "8.5.9", "5712"))
+        return {
+            "platform": "MQB",
+            "brand": "SKODA" if is_skoda else "VW",
+            "can_speed": "HS",
+            "part_number": "5GD035280C " if is_280c else "5GD035280B ",
+            "vehicle_mqb": 0x35 if is_skoda else 0x38,
+            "speakers": 4,
+            "ops_mode": "8K",
+            "eng_mode": False,
+            "language": "auto",
+            "coding_hex": DEFAULT_MQB_CODING,
+        }
     return {
         "platform": "PQ",
         "brand": "SKODA" if is_skoda else "VW",
@@ -543,6 +562,35 @@ def seed_rootfs_coding(stage_dir: str | pathlib.Path, cfg: dict[str, Any]) -> No
     fields = decode_coding_fields(norm)
     bt_byte = int(fields["bt_coding_byte"]) & 0xFF
     (pss2 / "app_data" / "bt_coding.config").write_bytes(bytes([bt_byte]))
+
+    # Pre-seed FEATURE_MANAGER_PSS_BLK.pss (block 0x54, 25 B data -> 33 B total):
+    # On MQB firmwares, /opt/feature_config.ini sets *_ATTR=FALSE so opt/pss
+    # defers to this block + 22AD adaptation (INVALID keys stay hard-disabled).
+    # Byte layout verified from opt/pss 0xdb34 / 0x9e18:
+    #   0=BT, 1=RVC, 2=CarPlay, 3=CarLife, 4=MirrorLink, 5=NewBAP,
+    #   6=EXLAP, 7=ETM, 8=OPS, 9=Climate, 10=AndroidAuto
+    feat_payload = bytearray(25)
+    feat_payload[0] = 1 if fields["bt_enabled"] else 0
+    feat_payload[1] = 1 if fields["rvc_enabled"] else 0
+    feat_payload[2] = 1 if fields["carplay_enabled"] else 0
+    feat_payload[3] = 1 if (norm["platform"] == "MQB" or fields["carlife_enabled"]) else 0
+    feat_payload[4] = 1 if fields["mirrorlink_enabled"] else 0
+    feat_payload[5] = 1
+    feat_payload[6] = 1
+    feat_payload[7] = 1
+    feat_payload[8] = 1 if norm.get("ops_mode", "8K") != "OFF" else 0
+    feat_payload[9] = 1
+    feat_payload[10] = 1 if fields["android_auto_enabled"] else 0
+    feat_blob = build_pss_block(bytes(feat_payload), data_len=25, client_tag=0, counter=1)
+    (pss1 / "FEATURE_MANAGER_PSS_BLK.pss").write_bytes(feat_blob)
+    (pss2 / "FEATURE_MANAGER_PSS_BLK.pss").write_bytes(feat_blob)
+
+    # Pre-seed HMI_SYSTEM_SAFECODE_LOCK_STATE_PSS_BLK.pss (block 0x5a, 1 B data -> 9 B total):
+    # Unlocked (0x00) so PQ/MQB HMI reads unlocked state natively from PSS on boot
+    # without any synthetic HLE IPCL frame.
+    safecode_blob = build_pss_block(b"\x00", data_len=1, client_tag=0, counter=1)
+    (pss1 / "HMI_SYSTEM_SAFECODE_LOCK_STATE_PSS_BLK.pss").write_bytes(safecode_blob)
+    (pss2 / "HMI_SYSTEM_SAFECODE_LOCK_STATE_PSS_BLK.pss").write_bytes(safecode_blob)
 
     lang_name = norm.get("language", "auto")
     pss1_setup = pss1 / "HMI_SYSTEM_SETUP_PSS_NEWBLK.pss"

@@ -30,6 +30,11 @@ public:
     IgdtButton(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t tag, uint32_t visibility_id, uint32_t touch_id,
                uint32_t dyn_id, ButtonBackground* background, const TextItemContainer& texts, ItemBase* cursor,
                uint32_t move_id);
+    // One text item (or none): the form pages build by hand (station list
+    // scrollbar 0x0016eef4, VSelectButtonCtrl 0x002e0394).
+    IgdtButton(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t tag, uint32_t visibility_id, uint32_t touch_id,
+               uint32_t dyn_id, ButtonBackground* background, IgdtTextItem* text, ItemBase* cursor,
+               uint32_t move_id);
     virtual ~IgdtButton();
 
     // Resizes the background and the touch area.
@@ -38,11 +43,16 @@ public:
     // and the dynamic branch/state all follow.
     virtual void SetState(int state);
     virtual void SetSelected(bool selected);
+    // Only a visible, enabled button with a cursor frame takes the RRE
+    // cursor.
+    virtual bool IsSelectable() const;
     void SetBgStatus(int state);
     void SetText(int idx, uint32_t str_id);
     void SetText(int idx, const char* utf8);
     void SetTextColor(uint32_t normal, uint32_t disabled);
     IgdtTextItem* GetTextItem(int idx) const;
+    // Stock slot 0x130 (0x002fdba8, not exported): the focus frame item.
+    void SetCursor(ItemBase* cursor) { m_cursor = cursor; }
     void AddTextItem(IgdtTextItem* item);
     int GetTextItemCount() const { return (int)m_texts.size(); }
     ButtonBackground* GetBackground() const { return m_background; }
@@ -50,6 +60,9 @@ public:
     uint32_t GetDynId() const { return m_dynamic.GetDynId(); }
 
 private:
+    // The shared tail of both constructors (from SetSize on).
+    void Init(int32_t w, int32_t h);
+
     uint32_t m_tag;
     ButtonBackground* m_background;   // +0x9c
     ItemBase* m_cursor;               // +0xa0

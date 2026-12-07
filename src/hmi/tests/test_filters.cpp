@@ -3,6 +3,8 @@
 // routing, VPowerNotifyFilter, VIPCLNotifyFilter with its VHMIKey state
 // machine, and VDisplayCmdFilter. Proxies, VPageManager and VControlTask are
 // replaced by MockActions (IFilterActions).
+#include "control_logic/mode/amfm/vamfmnotifyfilter.h"
+#include "control_logic/mode/amfm_filter_msg.h"
 #include "control_logic/mode/display/vdisplaycmdfilter.h"
 #include "control_logic/mode/ifilteractions.h"
 #include "control_logic/mode/ipcl/vhmikey.h"
@@ -12,20 +14,27 @@
 #include "control_logic/mode/vprehandlefilter.h"
 #include "tests/test_runner.h"
 
+#include <string.h>
+
 #include <vector>
 
 struct MockActions : public IFilterActions {
     std::vector<int> main_pages;
     std::vector<int> inserted_pages;
+    std::vector<int> shown_pops;
     std::vector<int> closed_pops;
+    std::vector<int> force_screens;
     std::vector<int> audio_modes;
     std::vector<int> key_events;  // (key << 8) | state
     std::vector<int> bap_keys;    // (key << 8) | state
     std::vector<int> key_timer;   // ms for start, -1 for stop
     int tuner_queries;
+    int scan_stops;
+    int beeps;
     int hmi_on_notifies;
     int backlight_updates;
     int cur_display_page;
+    int top_pop_page;
     bool igdt_shown;
     int cur_screen;
     int base_screen;
@@ -34,6 +43,7 @@ struct MockActions : public IFilterActions {
     int audio_mode;
     int tuner_band;
     int tuner_state;
+    int prev_tuner_state;
     bool hmi_on;
     bool temp_protect;
     int aux_mode;
@@ -45,9 +55,9 @@ struct MockActions : public IFilterActions {
     bool multi_permit;
 
     MockActions()
-        : tuner_queries(0), hmi_on_notifies(0), backlight_updates(0), cur_display_page(0),
-          igdt_shown(true), cur_screen(0xf9), base_screen(0xf9), audio_mode(1), tuner_band(1),
-          tuner_state(0), hmi_on(true), temp_protect(false), aux_mode(0), region_mode(2),
+        : tuner_queries(0), scan_stops(0), beeps(0), hmi_on_notifies(0), backlight_updates(0), cur_display_page(0),
+          top_pop_page(0xb4), igdt_shown(true), cur_screen(0xf9), base_screen(0xf9), audio_mode(1), tuner_band(1),
+          tuner_state(0), prev_tuner_state(0), hmi_on(true), temp_protect(false), aux_mode(0), region_mode(2),
           app_device_type(0), media_flags(0), mirrorlink_state(0), active_key(0xffff),
           multi_permit(true) {}
 
@@ -60,7 +70,16 @@ struct MockActions : public IFilterActions {
 
     void SetMainPage(int audio_src, int force) { main_pages.push_back((audio_src << 8) | force); }
     void InsertPage(int page_id) { inserted_pages.push_back(page_id); }
-    void ClosePopPage(uint8_t pop_id) { closed_pops.push_back(pop_id); }
+    void ShowPopPage(uint8_t pop_id) {
+        shown_pops.push_back(pop_id);
+        top_pop_page = pop_id;
+    }
+    void ClosePopPage(uint8_t pop_id) {
+        closed_pops.push_back(pop_id);
+        if (top_pop_page == pop_id) top_pop_page = 0xb4;
+    }
+    int GetTopPopPage() const { return top_pop_page; }
+    void ForceShowScreen(uint8_t scr_id) { force_screens.push_back(scr_id); }
     void NotifyHmiOn() { ++hmi_on_notifies; }
     int GetCurDisplayPage() const { return cur_display_page; }
     bool IsIgdtShown() const { return igdt_shown; }
@@ -74,6 +93,9 @@ struct MockActions : public IFilterActions {
     void QueryTunerInfo() { ++tuner_queries; }
     int GetTunerBand() const { return tuner_band; }
     int GetTunerState() const { return tuner_state; }
+    int GetPrevTunerState() const { return prev_tuner_state; }
+    void TunerScanStop() { ++scan_stops; }
+    void PlayKeyBeep() { ++beeps; }
     bool IsHMIOn() const { return hmi_on; }
     bool IsTempProtect() const { return temp_protect; }
     int GetAuxMode() const { return aux_mode; }
@@ -292,6 +314,22 @@ static void test_ipcl_app_and_radio_on_reposted_release() {
     CHECK_EQ(out.para[1], 2);
     CHECK_EQ(act.inserted_pages.size(), 3u);
 
+    // Tuner state 6 / 8 (scan): RADIO shows the tuner page and stops the
+    // scan (VAMFMProxy 0x000adbd0).
+    act.tuner_state = 6;
+    f.HandleMsg(MakeMsg(2, 4, 4, 1, 1, 4));
+    CHECK_EQ(act.inserted_pages.size(), 4u);
+    CHECK_EQ(act.inserted_pages[3], 1);
+    CHECK_EQ(act.scan_stops, 1);
+    act.cur_screen = 0xf9;
+    act.tuner_state = 8;
+    f.HandleMsg(MakeMsg(2, 4, 4, 1, 1, 4));
+    CHECK_EQ(act.inserted_pages.size(), 4u);
+    CHECK_EQ(act.scan_stops, 2);
+    act.cur_screen = 0x04;
+    act.tuner_state = 0;
+    act.inserted_pages.pop_back();
+
     // Mismatching active key: the handler is not called.
     act.audio_mode = 1;
     act.active_key = 10;
@@ -386,6 +424,123 @@ static void test_chain_power_to_prehandle_to_display() {
     CHECK_EQ(act.main_pages.size(), 1u);
 }
 
+// FILTER_MSG build of VControlTask::AMFMsubsystemNotifyMsg (0x0003098c).
+static void test_amfm_filter_msg_mapping() {
+    FILTER_MSG m;
+    // 0x3d -> kind 1, payload copied to para[2..]; type = len + 1.
+    const uint8_t st[4] = {0x3d, 0x2e, 0x22, 0x07};
+    CHECK_EQ(PackAmfmFilterMsg(st, sizeof(st), &m), 0x3d);
+    CHECK_EQ(m.valid, kFilterNotify);
+    CHECK_EQ(m.type, 5);
+    CHECK_EQ(m.para[0], kFilterSubAmfm);
+    CHECK_EQ(m.para[1], 1);
+    CHECK_EQ(m.para[2], 0x2e);
+    CHECK_EQ(m.para[4], 0x07);
+    CHECK_EQ(m.para[5], 0);
+    // 0x3f -> kind 2; a full 0x48-byte preset matrix fits.
+    uint8_t pre[1 + 0x48];
+    for (size_t i = 0; i < sizeof(pre); ++i) pre[i] = static_cast<uint8_t>(i);
+    pre[0] = 0x3f;
+    CHECK_EQ(PackAmfmFilterMsg(pre, sizeof(pre), &m), 0x3f);
+    CHECK_EQ(m.type, 0x4a);
+    CHECK_EQ(m.para[1], 2);
+    CHECK_EQ(m.para[2], 1);
+    CHECK_EQ(m.para[2 + 0x47], 0x48);
+    CHECK_EQ(m.para[2 + 0x48], 0);
+    // An oversized payload is capped at kFilterParaSize - 2 bytes.
+    uint8_t big[0x100];
+    memset(big, 0xab, sizeof(big));
+    big[0] = 0x3d;
+    PackAmfmFilterMsg(big, sizeof(big), &m);
+    CHECK_EQ(m.type, 0x101);
+    CHECK_EQ(m.para[kFilterParaSize - 1], 0xab);
+    // 0x40 -> kind 3, no payload; 0x3e and other items -> kind 0.
+    const uint8_t lst[3] = {0x40, 1, 2};
+    CHECK_EQ(PackAmfmFilterMsg(lst, sizeof(lst), &m), 0x40);
+    CHECK_EQ(m.para[1], 3);
+    CHECK_EQ(m.para[2], 0);
+    const uint8_t band[2] = {0x3e, 1};
+    CHECK_EQ(PackAmfmFilterMsg(band, sizeof(band), &m), 0x3e);
+    CHECK_EQ(m.para[1], 0);
+    CHECK_EQ(m.para[2], 0);
+    const uint8_t other[2] = {0x43, 1};
+    PackAmfmFilterMsg(other, sizeof(other), &m);
+    CHECK_EQ(m.para[1], 0);
+    // len 1: kind set, nothing copied; len 0: item 0, kind 0, type 1.
+    CHECK_EQ(PackAmfmFilterMsg(st, 1, &m), 0x3d);
+    CHECK_EQ(m.type, 2);
+    CHECK_EQ(m.para[1], 1);
+    CHECK_EQ(m.para[2], 0);
+    CHECK_EQ(PackAmfmFilterMsg(st, 0, &m), 0);
+    CHECK_EQ(m.type, 1);
+    CHECK_EQ(m.para[0], kFilterSubAmfm);
+    CHECK_EQ(m.para[1], 0);
+}
+
+static void test_radio_ultralong_beeps_then_init_auto_store() {
+    MockActions act;
+    VIPCLNotifyFilter f(&act);
+    // RADIO ultralong press (state 9) in tuner audio mode on the tuner page:
+    // stock 0x00042934 beeps (0x000490cc), then forwards {0x0c, 0x10}.
+    act.active_key = 1;
+    act.audio_mode = 1;
+    act.cur_display_page = 1;
+    FILTER_MSG out = f.HandleMsg(MakeMsg(2, 4, 4, 1, 1, 9));
+    CHECK_EQ(act.beeps, 1);
+    CHECK_EQ(out.valid, 1);
+    CHECK_EQ(out.para[0], 0x0c);
+    CHECK_EQ(out.para[1], 0x10);
+    // Another page: no beep, no command.
+    act.cur_display_page = 9;
+    out = f.HandleMsg(MakeMsg(2, 4, 4, 1, 1, 9));
+    CHECK_EQ(act.beeps, 1);
+    CHECK(out.para[0] != 0x0c);
+}
+
+static void test_amfm_notify_and_display_autostore_popup() {
+    MockActions act;
+    VAMFMNotifyFilter amfm(&act);
+    VPrehandleFilter pre(&act);
+    VDisplayCmdFilter disp(&act);
+    amfm.AddNextFilter(&pre);
+    pre.AddNextFilter(&disp);
+
+    // 1. VDisplayCmdFilter opens popup 0x78 on {0x0c, 0x10} (RADIO ultralong).
+    disp.HandleMsg(MakeMsg(kFilterCmd, 2, 0x0c, 0x10, 0, 0));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(act.shown_pops[0], 0x78);
+    // Already top popup: not re-shown.
+    disp.HandleMsg(MakeMsg(kFilterCmd, 2, 0x0c, 0x10, 0, 0));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+
+    // 2. VAMFMNotifyFilter transitions 0x0c -> 1: force-shows 0xf9 (when 0xdd
+    //    is shown on tuner page) and rewrites to ClosePopPage(0x78).
+    act.shown_screens.push_back(0xdd);
+    act.cur_display_page = 1;
+    act.prev_tuner_state = 0x0c;
+    act.tuner_state = 1;
+    FILTER_MSG m;
+    m.Reset();
+    m.valid = kFilterNotify;
+    m.type = 16;
+    m.para[0] = kFilterSubAmfm;
+    m.para[1] = 1;
+    m.para[14] = 1;
+    amfm.DispatchMsg(m);
+    CHECK_EQ(act.force_screens.size(), 1u);
+    CHECK_EQ(act.force_screens[0], 0xf9);
+    CHECK_EQ(act.closed_pops.size(), 1u);
+    CHECK_EQ(act.closed_pops[0], 0x78);
+
+    // 3. After a normal-state notify (para[14]=1), entering 0x0c opens 0x78.
+    act.prev_tuner_state = 1;
+    act.tuner_state = 0x0c;
+    m.para[14] = 0x0c;
+    amfm.DispatchMsg(m);
+    CHECK_EQ(act.shown_pops.size(), 2u);
+    CHECK_EQ(act.shown_pops[1], 0x78);
+}
+
 int main() {
     RUN_TEST(test_filter_chain_dedup);
     RUN_TEST(test_dispatch_stops_on_invalid_and_forwards_result);
@@ -395,7 +550,10 @@ int main() {
     RUN_TEST(test_ipcl_app_and_radio_on_reposted_release);
     RUN_TEST(test_ipcl_phase3_keys_are_safe);
     RUN_TEST(test_tune_down_long_release_requests_seek);
+    RUN_TEST(test_radio_ultralong_beeps_then_init_auto_store);
     RUN_TEST(test_display_cmd_filter);
     RUN_TEST(test_chain_power_to_prehandle_to_display);
+    RUN_TEST(test_amfm_filter_msg_mapping);
+    RUN_TEST(test_amfm_notify_and_display_autostore_popup);
     return test_summary();
 }

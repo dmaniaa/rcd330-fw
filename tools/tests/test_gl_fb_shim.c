@@ -890,6 +890,73 @@ static void test_prog_blur_glow(void) {
     assert(px[0 * 16 + 0] == 0x00000000u);
 }
 
+static void test_aabb_subpixel_rounding(void) {
+    /* Regression: IGDT's ortho MVP (2/800, -2/480) lands integer screen edges
+     * 1 ULP below an integer (e.g. x=473.99997, FBO y=142.99998 for y=334 h=3).
+     * draw_aabb_quad must apply pixel-center coverage (min <= p + 0.5 < max)
+     * symmetrically to both start and end bounds so it does not overdraw a
+     * duplicated column/row at x0-1 or y0-1. */
+    gl_fb_shim_test_reset();
+    uint32_t prog = make_program("uniform vec4 fillColor;");
+    int loc_mvp  = glGetUniformLocation(prog, "MVPMatrix");
+    int loc_fill = glGetUniformLocation(prog, "fillColor");
+    glUniform4f(loc_fill, 1.0f, 0.0f, 0.0f, 1.0f); /* solid RED */
+
+    /* Full 800x480 FBO, matching IGDT's offscreen layer render target. */
+    uint32_t fbo_tex = 0, fbo = 0;
+    glGenTextures(1, &fbo_tex);
+    glBindTexture(GL_TEXTURE_2D, fbo_tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, (int)GL_RGBA, FB_W, FB_H, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, fbo_tex, 0);
+
+    glViewport(0, 0, FB_W, FB_H);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    /* Exact IGDT base ortho matrix: x' = x*(2/800) - 1, y' = 1 - y*(2/480),
+     * translated by (474, 334) with a 10x3 quad (screen x=[474..484), y=[334..337)
+     * => bottom-up FBO y=[143..146)). */
+    float mvp[16];
+    memset(mvp, 0, sizeof(mvp));
+    float sx = 2.0f / (float)FB_W;
+    float sy = -(2.0f / (float)FB_H);
+    mvp[0]  = sx;
+    mvp[5]  = sy;
+    mvp[10] = 1.0f;
+    mvp[12] = 474.0f * sx - 1.0f;
+    mvp[13] = 334.0f * sy + 1.0f;
+    mvp[15] = 1.0f;
+    glUniformMatrix4fv(loc_mvp, 1, 0, mvp);
+
+    static const float pos[8] = {
+         0.0f, 0.0f,
+        10.0f, 0.0f,
+         0.0f, 3.0f,
+        10.0f, 3.0f,
+    };
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, pos);
+    glDisableVertexAttribArray(1);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    int tw = 0, th = 0;
+    const uint32_t *px = gl_fb_shim_test_tex_pixels(fbo_tex, &tw, &th);
+    assert(px != NULL && tw == FB_W && th == FB_H);
+
+    const uint32_t BLACK = 0xff000000u;
+    const uint32_t RED   = 0xff0000ffu;
+    for (int y = 141; y <= 147; y++) {
+        for (int x = 472; x <= 485; x++) {
+            uint32_t exp = (x >= 474 && x < 484 && y >= 143 && y < 146) ? RED : BLACK;
+            assert(px[y * FB_W + x] == exp);
+        }
+    }
+}
+
 int main(void) {
     test_baseline_clear();
     test_tex_wrap_repeat();
@@ -898,6 +965,7 @@ int main(void) {
     test_rotated_quad_and_degenerate();
     test_blend_func_separate();
     test_prog_blur_glow();
+    test_aabb_subpixel_rounding();
     puts("test_gl_fb_shim: all tests OK");
     return 0;
 }

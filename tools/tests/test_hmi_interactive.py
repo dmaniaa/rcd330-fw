@@ -116,13 +116,23 @@ class HmiInteractiveTest(unittest.TestCase):
                 qemu.screendump_stable(radio_ppm)
                 self.assert_same_frame(tuner_ppm, radio_ppm, "Tuner after boot vs after RADIO")
 
-                # Tune rotary encoder (+1 CW, -1 CCW) reaches VIPCLNotifyFilter.
+                # Tune rotary encoder on 0xf9: the page's IGDT key handler
+                # (0x00121884) takes it, so it never reaches VIPCLNotifyFilter.
+                # The first detent shows the tune bar (RREUpHandler
+                # 0x0011e84c), the next is one step down (37 03 01).
+                qemu.tuner_trace(True)
+                mark = qemu.tuner_mark()
                 since = qemu.mark()
                 qemu.knob(1)
-                qemu.wait_serial(r"HandleLPCLHardKeyTuneUp", STEP_TIMEOUT_S, since=since)
-                since = qemu.mark()
+                time.sleep(1)
                 qemu.knob(-1)
-                qemu.wait_serial(r"HandleLPCLHardKeyTuneDown", STEP_TIMEOUT_S, since=since)
+                deadline = time.monotonic() + STEP_TIMEOUT_S
+                while bytes.fromhex("37030100") not in [p for k, p in qemu.tuner_events(mark) if k == "CMD"]:
+                    if time.monotonic() > deadline:
+                        self.fail(f"knob: no step command; got {qemu.tuner_events(mark)}")
+                    time.sleep(0.2)
+                self.assertNotRegex(qemu.serial_text()[since:], r"HandleLPCLHardKeyTune(Up|Down)",
+                                    "the knob reached the filters although screen 0xf9 takes it")
 
                 # Review focus 5: Phase-3 hardkeys log once, never crash, and
                 # leave APP / touch responsive.

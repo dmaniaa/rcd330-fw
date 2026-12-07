@@ -1,0 +1,77 @@
+lsg_id	lsg_hex	lsg_name	fct_id	fct_hex	fct_name	enabled	fct_class	rx_can_msg	rx_can_id	rx_seg	rx_opcode	rx_type	rx_len	tx_can_msg	tx_can_id	tx_seg	tx_opcode	tx_type	tx_len
+40	0x28	Telephone	1	0x01	GetAll	no	Cache	BAP_ASG_03	0x6C7	unseg	GetAll	void		BAP_Telefon_01	0x6D2	seg	Error-StatusAll	byteSequence	222
+40	0x28	Telephone	2	0x02	BAP_Config	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Reset-Status	fixedByteSequence	6
+40	0x28	Telephone	3	0x03	FunctionList	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	seg	Error-Status	byteSequence	8
+40	0x28	Telephone	4	0x04	HeartBeat	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	14	0x0E	FSG_Setup	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Status	fixedByteSequence	4
+40	0x28	Telephone	15	0x0F	FSG_OperationState	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	16	0x10	MobileServiceSupport	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	seg	Error-Status	byteSequence	8
+40	0x28	Telephone	17	0x11	UserList	yes	Array	BAP_ASG_03	0x6C7	seg	Get	byteSequence	5	BAP_Telefon_01	0x6D2	seg	Changed-Error-Status	byteSequence	525
+40	0x28	Telephone	18	0x12	ActiveUser	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	seg	Error-Status	byteSequence	130
+40	0x28	Telephone	19	0x13	RegisterState	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	20	0x14	LockState	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	22	0x16	NetworkProvider	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	seg	Error-Status	byteSequence	40
+40	0x28	Telephone	23	0x17	SignalQuality	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	25	0x19	LineState	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	26	0x1A	CallState	yes	Property	BAP_ASG_03	0x6C7	unseg	Get	void		BAP_Telefon_01	0x6D2	seg	Error-Status	byteSequence	8
+40	0x28	Telephone	27	0x1B	CallInfo	yes	Array	BAP_ASG_03	0x6C7	seg	Get	byteSequence	5	BAP_Telefon_01	0x6D2	seg	Changed-Error-Status	byteSequence	985
+40	0x28	Telephone	28	0x1C	DialNumber	yes	Method	BAP_ASG_03	0x6C7	seg	AbortResult-StartResult	byteSequence	190	BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	29	0x1D	HangupCall	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	uint8		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	30	0x1E	AcceptCall	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	void		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	31	0x1F	CallHold	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	void		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	32	0x20	ResumeCall	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	void		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	33	0x21	HandsFreeOnOff	yes	Property	BAP_ASG_03	0x6C7	unseg	Get-SetGet	uint8		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	34	0x22	MicroMuteOnOff	yes	Property	BAP_ASG_03	0x6C7	unseg	Get-SetGet	uint8		BAP_Telefon_01	0x6D2	unseg	Error-Status	uint8	
+40	0x28	Telephone	36	0x24	SendDTMF	yes	Method	BAP_ASG_03	0x6C7	seg	Start	byteSequence	40	BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	38	0x26	MPReleaseActiveCallAcceptWaitingCall	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	void		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	39	0x27	MPSwap	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	void		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	40	0x28	MPCallHoldAcceptWaitingCall	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	void		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	43	0x2B	CCJoin	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	void		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+40	0x28	Telephone	48	0x30	RestoreFactorySettings	yes	Method	BAP_ASG_03	0x6C7	unseg	StartResult	uint8		BAP_Telefon_01	0x6D2	unseg	Error-Processing-Result	void	
+41	0x29	Phonebook	1	0x01	GetAll	no	Cache	BAP_ASG_06	0x6C6	unseg	GetAll	void		BAP_Telefon_03	0x63B	seg	Error-StatusAll	byteSequence	80
+41	0x29	Phonebook	2	0x02	BAP_Config	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_Telefon_03	0x63B	unseg	Error-Reset-Status	fixedByteSequence	6
+41	0x29	Phonebook	3	0x03	FunctionList	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_Telefon_03	0x63B	unseg	Error-Status	fixedByteSequence	8
+41	0x29	Phonebook	4	0x04	HeartBeat	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_Telefon_03	0x63B	unseg	Error-Status	uint8	
+41	0x29	Phonebook	14	0x0E	FSG_Setup	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_Telefon_03	0x63B	unseg	Error-Status	uint8	
+41	0x29	Phonebook	15	0x0F	FSG_OperationState	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_Telefon_03	0x63B	unseg	Error-Status	uint8	
+41	0x29	Phonebook	16	0x10	MobileServiceSupport	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_Telefon_03	0x63B	seg	Error-Status	byteSequence	8
+41	0x29	Phonebook	17	0x11	MissedCallIndication	yes	Property	BAP_ASG_06	0x6C6	unseg	Get-SetGet	fixedByteSequence	4	BAP_Telefon_03	0x63B	unseg	Error-Status	fixedByteSequence	4
+41	0x29	Phonebook	18	0x12	MissedCalls	yes	Array	BAP_ASG_06	0x6C6	seg	Get-SetGet	byteSequence	5	BAP_Telefon_03	0x63B	seg	Changed-Error-Status	byteSequence	738
+41	0x29	Phonebook	19	0x13	ReceivedCalls	yes	Array	BAP_ASG_06	0x6C6	seg	Get-SetGet	byteSequence	5	BAP_Telefon_03	0x63B	seg	Changed-Error-Status	byteSequence	738
+41	0x29	Phonebook	20	0x14	DialedNumbers	yes	Array	BAP_ASG_06	0x6C6	seg	Get-SetGet	byteSequence	5	BAP_Telefon_03	0x63B	seg	Changed-Error-Status	byteSequence	738
+41	0x29	Phonebook	22	0x16	PbState	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_Telefon_03	0x63B	unseg	Error-Status	fixedByteSequence	3
+41	0x29	Phonebook	23	0x17	Phonebook	yes	Array	BAP_ASG_06	0x6C6	seg	Get	byteSequence	5	BAP_Telefon_02	0x6D5	seg	Changed-Error-Status	byteSequence	1545
+41	0x29	Phonebook	24	0x18	PbSpeller	yes	Method	BAP_ASG_06	0x6C6	seg	StartResult	byteSequence	51	BAP_Telefon_03	0x63B	unseg	Error-Processing-Result	fixedByteSequence	4
+41	0x29	Phonebook	25	0x19	VoiceMailboxNumber	yes	Property	BAP_ASG_06	0x6C6	seg	Get-SetGet	byteSequence	40	BAP_Telefon_03	0x63B	seg	Error-Status	byteSequence	40
+41	0x29	Phonebook	26	0x1A	PbStartDownload	yes	Method	BAP_ASG_06	0x6C6	unseg	AbortResult-StartResult	void		BAP_Telefon_03	0x63B	unseg	Error-Processing-Result	void	
+41	0x29	Phonebook	27	0x1B	SMSState	yes	Property	BAP_ASG_06	0x6C6	unseg	Get-SetGet	fixedByteSequence	4	BAP_Telefon_03	0x63B	unseg	Error-Status	fixedByteSequence	4
+41	0x29	Phonebook	29	0x1D	SMSReceived	yes	Array	BAP_ASG_06	0x6C6	seg	Get-SetGet	byteSequence	8	BAP_Telefon_03	0x63B	seg	Changed-Error-Status	byteSequence	947
+41	0x29	Phonebook	32	0x20	SMSSend	yes	Method	BAP_ASG_06	0x6C6	seg	StartResult	byteSequence	841	BAP_Telefon_03	0x63B	unseg	Error-Processing-Result	void	
+43	0x2B	SD	1	0x01	GetAll	no	Cache	BAP_ASG_07	0x67C	unseg	GetAll	void		BAP_Telefon_04	0x66F	seg	Error-StatusAll	byteSequence	44
+43	0x2B	SD	2	0x02	BAP_Config	yes	Property	BAP_ASG_07	0x67C	unseg	Get	void		BAP_Telefon_04	0x66F	unseg	Error-Reset-Status	fixedByteSequence	6
+43	0x2B	SD	3	0x03	FunctionList	yes	Property	BAP_ASG_07	0x67C	unseg	Get	void		BAP_Telefon_04	0x66F	seg	Error-Status	byteSequence	8
+43	0x2B	SD	4	0x04	HeartBeat	yes	Property	BAP_ASG_07	0x67C	unseg	Get	void		BAP_Telefon_04	0x66F	unseg	Error-Status	uint8	
+43	0x2B	SD	15	0x0F	FSG_OperationState	yes	Property	BAP_ASG_07	0x67C	unseg	Get	void		BAP_Telefon_04	0x66F	unseg	Error-Status	uint8	
+43	0x2B	SD	16	0x10	ASG_Capabilities	yes	Property	BAP_ASG_07	0x67C	unseg	Get-SetGet	fixedByteSequence	2	BAP_Telefon_04	0x66F	unseg	Error-Status	fixedByteSequence	2
+43	0x2B	SD	17	0x11	ASG_Config	yes	Property	BAP_ASG_07	0x67C	unseg	Get-SetGet	fixedByteSequence	2	BAP_Telefon_04	0x66F	unseg	Error-Status	fixedByteSequence	2
+43	0x2B	SD	18	0x12	MFL_BlockDefinition	yes	Property	BAP_ASG_07	0x67C	seg	Get-SetGet	byteSequence	8	BAP_Telefon_04	0x66F	seg	Error-Status	byteSequence	8
+43	0x2B	SD	19	0x13	FrameStatus	yes	Property	BAP_ASG_07	0x67C	unseg	Get-SetGet	fixedByteSequence	6	BAP_Telefon_04	0x66F	unseg	Error-Status	fixedByteSequence	6
+43	0x2B	SD	20	0x14	FrameData	yes	Array	BAP_ASG_07	0x67C	seg	Get	byteSequence	4	BAP_Telefon_04	0x66F	seg	Error-Status	byteSequence	685
+43	0x2B	SD	21	0x15	FrameDataAck	yes	Property	BAP_ASG_07	0x67C	unseg	Set	uint8		BAP_Telefon_04	0x66F	unseg	Error-Status	uint8	
+43	0x2B	SD	22	0x16	ScrollBar	yes	Property	BAP_ASG_07	0x67C	unseg	Get	void		BAP_Telefon_04	0x66F	unseg	Error-Status	fixedByteSequence	4
+43	0x2B	SD	23	0x17	LsgStatus	yes	Property	BAP_ASG_07	0x67C	unseg	Set	uint8		BAP_Telefon_04	0x66F	unseg	Error-Status	uint8	
+48	0x30	MDI	1	0x01	GetAll	no	Cache	BAP_ASG_06	0x6C6	unseg	GetAll	void		BAP_MDI_02	0x62C	seg	Error-StatusAll	byteSequence	499
+48	0x30	MDI	2	0x02	BAP_Config	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	unseg	Error-Reset-Status	fixedByteSequence	6
+48	0x30	MDI	3	0x03	FunctionList	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	seg	Error-Status	byteSequence	8
+48	0x30	MDI	4	0x04	HeartBeat	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	unseg	Error-Status	uint8	
+48	0x30	MDI	14	0x0E	FSG_Setup	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	unseg	Error-Status	uint8	
+48	0x30	MDI	15	0x0F	FSG_OperationState	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	unseg	Error-Status	uint8	
+48	0x30	MDI	16	0x10	MDserviceSupport	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	seg	Error-Status	byteSequence	8
+48	0x30	MDI	17	0x11	MDactive	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	seg	Error-Status	byteSequence	32
+48	0x30	MDI	20	0x14	PlayStatus	yes	Property	BAP_ASG_06	0x6C6	unseg	Get-SetGet	uint8		BAP_MDI_02	0x62C	unseg	Error-Status	uint8	
+48	0x30	MDI	22	0x16	MediaEvent	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	unseg	Error-Status	uint8	
+48	0x30	MDI	23	0x17	TimePosition	yes	Property	BAP_ASG_06	0x6C6	unseg	Get-SetGet	fixedByteSequence	4	BAP_MDI_02	0x62C	unseg	Error-Status	fixedByteSequence	4
+48	0x30	MDI	25	0x19	SkipForward	yes	Method	BAP_ASG_06	0x6C6	unseg	AbortResult-StartResult	fixedByteSequence	2	BAP_MDI_02	0x62C	unseg	Error-Processing-Result	uint8	
+48	0x30	MDI	26	0x1A	SkipBackward	yes	Method	BAP_ASG_06	0x6C6	unseg	AbortResult-StartResult	fixedByteSequence	2	BAP_MDI_02	0x62C	unseg	Error-Processing-Result	uint8	
+48	0x30	MDI	30	0x1E	CurrentFileName	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	seg	Error-Status	byteSequence	151
+48	0x30	MDI	31	0x1F	CurrentFileInfo	yes	Property	BAP_ASG_06	0x6C6	unseg	Get	void		BAP_MDI_02	0x62C	seg	Error-Status	byteSequence	273

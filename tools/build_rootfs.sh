@@ -127,6 +127,7 @@ CACHE_DIR="$ROOT_DIR/build/cache/$FW_ID"
 STAGE_DIR="$CACHE_DIR/stage"
 CACHE_ZIMAGE="$CACHE_DIR/zImage"
 CACHE_CPIO="$CACHE_DIR/rootfs.cpio.gz"
+CACHE_VIP_IMAGE="$CACHE_DIR/vipImage.bin"
 FACTORY_BASE_STAGE="$ROOT_DIR/build/factory_base_stage"
 FACTORY_BASE_CPIO="$ROOT_DIR/build/factory_base.cpio.gz"
 # --hmi / --profile-env build this variant; the stock rootfs.cpio.gz and the
@@ -331,7 +332,7 @@ if [[ -d "$STAGE_DIR" ]]; then
     chmod -R u+rwX "$STAGE_DIR" 2>/dev/null || true
     rm -rf "$STAGE_DIR"
 fi
-rm -f "$CACHE_ZIMAGE" "$CACHE_CPIO"
+rm -f "$CACHE_ZIMAGE" "$CACHE_CPIO" "$CACHE_VIP_IMAGE"
 mkdir -p "$STAGE_DIR"/{bin,sbin,etc,usr/bin,usr/sbin,dev,proc,sys,tmp,pss1,pss2/app_data,sysupdate,mnt/rwfs,root}
 
 tar -xf "$FW_SRC" -C "$STAGE_DIR"
@@ -351,6 +352,11 @@ else
     cp -f "$STAGE_DIR/kernelImage" "$CACHE_ZIMAGE"
 fi
 rm -f "$STAGE_DIR/kernelImage"
+
+if [[ -f "$STAGE_DIR/vipImage.bin" ]]; then
+    echo "Extracting vipImage.bin -> $CACHE_VIP_IMAGE"
+    cp -f "$STAGE_DIR/vipImage.bin" "$CACHE_VIP_IMAGE"
+fi
 
 # Strip installer-only files not needed inside runtime initramfs
 rm -rf "$STAGE_DIR/u-boot.bin" "$STAGE_DIR/vipImage.bin" "$STAGE_DIR/config.txt" "$STAGE_DIR/script"

@@ -22,6 +22,7 @@
 #include <stdint.h>
 
 #include "control_logic/vcontroltask.h"
+#include "display/display_msg.h"
 #include "display/igdt/igdt_touch.h"
 
 class VBasePage;
@@ -47,6 +48,16 @@ public:
     bool InsertPage(uint8_t scr_id, int mode, uint8_t layer, VBasePage* page);
     bool RemovePage(uint8_t scr_id);
     VBasePage* FindPage(uint8_t scr_id) const;
+    // True when the first active layer above the top (the page being
+    // inserted, while its InsertPage pauses the old top) is a popup.
+    bool IsPopupAboveTop() const;
+    // True when any layer's entry (active or not) holds scr_id.
+    bool HasScreenEntry(uint8_t scr_id) const;
+    // Screen of `layer` (0..28) if its entry is active, else 0xff. Takes no
+    // lock: VAMFMProxy::RecieveVmfMsg calls it on the VMF thread, which must
+    // not take the page mutex. Like stock (which has no lock) it may read
+    // an entry mid-update; both fields are single bytes.
+    uint8_t GetLayerScreen(uint32_t layer) const;
 
     // Touch fan-out, top layer first: raw tslib events reach every active
     // page; an IGDT node touch stops at the first page that consumes it.
@@ -54,6 +65,9 @@ public:
     void OnIgdtTouchEvent(uint32_t tag, const IgdtTouchEvent& ev);
     // Display tick: UpdateHeadlineDisplay on every active page.
     void UpdateHeadline(int ticks);
+    // Subsystem message fan-out, top layer first: OnReceiveMsg on every
+    // active page. Nothing is delivered while a force-show is in progress.
+    void DispatchMsg(const DISPLAY_MSG& msg);
 
     // IPageQuery
     virtual int GetCurrentScreen() const;

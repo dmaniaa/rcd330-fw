@@ -1,6 +1,9 @@
 // File name is ours; stock name unknown.
 #include "control_logic/subsystem/phase3_stubs.h"
 
+#include <string.h>
+
+#include "control_logic/subsystem/power/vpowerproxy.h"
 #include "service/osal/osal_api.h"
 
 void ProxyLogUnhandledOnce(bool* logged, const char* proxy, uint8_t grp, uint8_t sub) {
@@ -103,9 +106,35 @@ void VCarPlayProxy::Init() {
     RegisterVmfGroup(kCarPlayProxyGroups, sizeof(kCarPlayProxyGroups));
 }
 
-// TODO(phase3): port the stock handler.
+// 0x0032e67c VCarPlayProxy::SendVersionInfo
+void VCarPlayProxy::SendVersionInfo() {
+    // carplay_App blocks on pthread_cond_wait after sending 0xc3:0x10 until it
+    // receives 0x81:0x0d, before entering the main loop that answers
+    // pwr_agent's 0xd7:0xd9 heartbeat (causing a VIP watchdog reset ~15 s into
+    // boot if dropped).
+    // TODO(phase3): populate SW/HW/serial/BT MAC/night-mode/RHD fields.
+    uint8_t msg[0x44];
+    memset(msg, 0, sizeof(msg));
+    msg[0] = 0x81;
+    msg[1] = 0x0d;
+    msg[2] = 0x00;
+    msg[3] = 0x40;
+    const bool mqb = VPowerProxy::Instance()->GetPlatformType() == 2;
+    const char* platform = mqb ? "VW MQB" : "VW PQ";
+    memcpy(msg + 4 + 0x2a, platform, mqb ? 7 : 6);
+    log_simple("INFO", " ==== HMI ==== INFO: VCarPlayProxy::SendVersionInfo");
+    printlog(3, "INFO", "control_logic/subsystem/carplay/vcarplayproxy.cpp", "SendVersionInfo", 0xa11,
+             " ==== HMI ==== INFO: VCarPlayProxy::SendVersionInfo");
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// TODO(phase3): port the rest of the stock handler.
 // 0x003302f8 VCarPlayProxy::RecieveVmfMsg
 void VCarPlayProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
+    if (grp == 0xc3 && sub == 0x10) {
+        SendVersionInfo();
+        return;
+    }
     ProxyLogUnhandledOnce(&m_logged, "VCarPlayProxy", grp, sub);
 }
 

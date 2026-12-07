@@ -135,25 +135,25 @@ const EGLenum EGL_OPENGL_ES_API = 0x30a0;
 // are overwritten by glGenFramebuffers / glGenTextures.
 const GLuint kNoFbo = 0x501;
 
-// 0x008d4988 eglChooseConfig attributes: RGB 888, any alpha, 16-bit depth,
+// 0x008d4988 kConfigAttribs: eglChooseConfig attributes: RGB 888, any alpha, 16-bit depth,
 // any stencil, window + pbuffer surfaces (EGL_SURFACE_TYPE 4), ES2.
 const EGLint kConfigAttribs[] = {
     0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, -1, 0x3025, 16, 0x3026, -1,
     0x3033, 4, 0x3040, 1, 0x3038};
-// 0x0096f170 eglCreateContext attributes: EGL_CONTEXT_CLIENT_VERSION 2.
+// 0x0096f170 kContextAttribs: eglCreateContext attributes: EGL_CONTEXT_CLIENT_VERSION 2.
 const EGLint kContextAttribs[] = {0x3098, 2, 0x3038, 0};
 
 // Stock GLSL, verbatim from .rodata (pointer table 0x008d49cc..0x008d49ec).
-// 0x008d59c4 (pointer at 0x008d49cc)
+// 0x008d59c4 kFillFs (pointer at 0x008d49cc)
 const char kFillFs[] =
     "uniform highp  vec4  fillColor;void main (void){  gl_FragColor = fillColor;}";
 
-// 0x008d5948 (pointer at 0x008d49d0)
+// 0x008d5948 kFillVs (pointer at 0x008d49d0)
 const char kFillVs[] =
     "attribute highp vec4    inVertex;uniform mediump mat4    MVPMatrix;void main(void){   gl_P"
     "osition = MVPMatrix * inVertex;}";
 
-// 0x008d5710 (pointer at 0x008d49d4)
+// 0x008d5710 kSkinFs (pointer at 0x008d49d4)
 const char kSkinFs[] =
     "precision mediump float;varying vec2      v_texCoord;uniform sampler2D s_texture;uniform h"
     "ighp  float Alpha;uniform mediump vec4 v_skin_color;\n"
@@ -161,13 +161,13 @@ const char kSkinFs[] =
     "= vec4(fragColor.r*v_skin_color.r,fragColor.g*v_skin_color.g,fragColor.b*v_skin_color.b,fr"
     "agColor.a * Alpha);}";
 
-// 0x008d5868 (pointer at 0x008d49d8)
+// 0x008d5868 kSkinVs (pointer at 0x008d49d8)
 const char kSkinVs[] =
     "attribute vec4 a_position;attribute vec4 tpos;varying   vec2 v_texCoord;uniform mediump ma"
     "t4 MVPMatrix;uniform mediump vec4 v_skin_color;\n"
     "void main(void){   gl_Position = MVPMatrix * a_position;   v_texCoord  = tpos.st;}";
 
-// 0x008d557c (pointer at 0x008d49dc)
+// 0x008d557c kSkinFsAlt (pointer at 0x008d49dc)
 const char kSkinFsAlt[] =
     "precision mediump float;varying vec2      v_texCoord;uniform sampler2D s_texture;uniform h"
     "ighp  float Alpha;uniform mediump vec4 v_skin_color;\n"
@@ -175,7 +175,7 @@ const char kSkinFsAlt[] =
     "olor.r * v_skin_color.r);gl_FragColor.g = (gl_FragColor.g * v_skin_color.g);gl_FragColor.b"
     " = (gl_FragColor.b * v_skin_color.b);gl_FragColor.a = (gl_FragColor.a * Alpha);}";
 
-// 0x008d536c (pointer at 0x008d49e0)
+// 0x008d536c kFontFs (pointer at 0x008d49e0)
 const char kFontFs[] =
     "precision mediump float;varying vec2      v_texCoord;uniform highp  vec4  fgColor;uniform "
     "sampler2D s_texture;uniform highp  float Alpha;void main(void){//gl_FragColor = fgColor * "
@@ -184,13 +184,13 @@ const char kFontFs[] =
     "gl_FragColor.a = texture2D(s_texture, v_texCoord).a;\n"
     "gl_FragColor.a = (gl_FragColor.a * Alpha);}";
 
-// 0x008d54c0 (pointer at 0x008d49e4)
+// 0x008d54c0 kFontVs (pointer at 0x008d49e4)
 const char kFontVs[] =
     "attribute vec4 a_position;attribute vec4 tpos;varying   vec2 v_texCoord;uniform mediump ma"
     "t4 MVPMatrix;void main(void){   gl_Position = MVPMatrix * a_position;   v_texCoord  = tpos"
     ".st;}";
 
-// 0x008d4bc0 (pointer at 0x008d49e8)
+// 0x008d4bc0 kBlurFs (pointer at 0x008d49e8)
 const char kBlurFs[] =
     "precision mediump float;uniform sampler2D texture;varying highp vec2 v_texCoord;uniform ve"
     "c2 textureSize;uniform mat4 kernel_data[30];uniform float kernel_radius;vec4 clampedSample"
@@ -214,7 +214,7 @@ const char kBlurFs[] =
     "Coord+samplecoord);            }        }    }\tgl_FragColor = vec4(fontcolor + glowvalue *"
     " intensity );}";
 
-// 0x008d52d8 (pointer at 0x008d49ec)
+// 0x008d52d8 kBlurVs (pointer at 0x008d49ec)
 const char kBlurVs[] =
     "attribute vec4 a_position;attribute vec2 a_texCoord;varying vec2 v_texCoord;void main(){  "
     " gl_Position = a_position;   v_texCoord = a_texCoord;}";
@@ -242,16 +242,16 @@ struct GlState {
 
 GlState g_gl = {0, 0, 0, 0, 0, 0, kNoFbo, kNoFbo, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
-// 0x0096f10c base 3x3 transform (column-major): pixels -> NDC with y down.
+// 0x0096f10c g_base: base 3x3 transform (column-major): pixels -> NDC with y down.
 // [0] = 2/w and [4] = -(2/h) are set by IgdtGlInit.
 float g_base[9] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 1.0f, 1.0f};
 // 0x0096f130 MVPMatrix (4x4, column-major).
 float g_mvp[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                    0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 1.0f, 0.0f, 1.0f};
-// 0x0096f17c FBO copy quad: 4 x (x, y, z, u, v); x/y set to w/h by IgdtGlInit.
+// 0x0096f17c g_copy_quad: FBO copy quad: 4 x (x, y, z, u, v); x/y set to w/h by IgdtGlInit.
 float g_copy_quad[20] = {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f,
                          0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 1.0f, -1.0f, 0.0f, 1.0f, 0.0f};
-// 0x0096f1d0 element quad: 4 x (x, y, z, u, v).
+// 0x0096f1d0 g_quad: element quad: 4 x (x, y, z, u, v).
 float g_quad[20] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
                     0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f};
 
@@ -493,7 +493,7 @@ TexSlot UploadTexture(const IgdtTexEntry& e) {
     glTexImage2D(GL_TEXTURE_2D, 0, (GLint)format, e.w, e.h, 0, format, type, &pixels[0]);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0x00326ee8 passes GL_CLAMP_TO_EDGE (0x00327698, tiled images, GL_REPEAT).
+    // Stock 0x00326ee8 passes GL_CLAMP_TO_EDGE (0x00327698, tiled images, GL_REPEAT).
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     return slot;
@@ -610,7 +610,7 @@ GLuint IgdtTexture(const IgdtSkinTables& t, int tex_index, GLuint* program) {
         return slot.name;
     }
     if (slot.name) {
-        // 0x00325d30 cache hit: bind as stock does
+        // Stock 0x00325d30 cache hit: bind as stock does
         glActiveTexture(GL_TEXTURE0);
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, slot.name);
@@ -706,7 +706,7 @@ void IgdtDrawTextCoverage(const IgdtTextCoverage& c) {
         glUniform4f(glGetUniformLocation(program, "fgColor"), Channel(rg, 8), Channel(rg, 0), Channel(ba, 8),
                     Channel(ba, 0));
     }
-    // 0x00325728 with the line as an in-memory fmt 0x0b (A8) entry.
+    // As stock 0x00325728, with the line as an in-memory fmt 0x0b (A8) entry.
     GLuint tex = 0;
     glActiveTexture(GL_TEXTURE0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

@@ -66,9 +66,11 @@ int MainPageForAudioSource(int audio_src);
 // (table 0x003f3850); 0 for a page past the table.
 uint8_t ScreenForPage(int page_id);
 // The IGDT screens VPageManager::ShowPage builds a page for in phase 2
-// (0xf9 Tuner, 0x04 App-Connect idle, 0x03 App-Connect info). ShowPage
-// gates its switch on this list; every other screen is phase 3.
-extern const uint8_t kPhase2PageScreens[3];
+// (0xf9 Tuner, 0x04 App-Connect idle, 0x03 App-Connect info) and the
+// ported phase-3 pages (0xfa Tuner setup, 0xfb Station list, 0xfc Station
+// update). ShowPage gates its switch on this list; every other screen is
+// not ported yet.
+extern const uint8_t kPhase2PageScreens[9];
 bool ScreenHasPhase2Page(uint8_t scr_id);
 // True when InsertPage can show the page in phase 2: its table screen is in
 // kPhase2PageScreens. False for MirrorLink (10), which stock handles in its
@@ -163,5 +165,37 @@ void ResetSetupReadRetry(SetupReadRetryState* state);
 SetupReadRetryStep OnSetupReadReply(SetupReadRetryState* state, uint8_t status);
 // VPSSProxy::OnSendPSSReadSystemSetupStatusRequest 0x001c3ce0.
 extern const uint8_t kPssReadSystemSetupMsg[10];
+
+// AM/FM tuner notifications (group 0x6f, sub 0), VAMFMProxy::RecieveVmfMsg
+// 0x000ae28c. data[0] is the item; `out` holds the payload after it, so out[i]
+// is stock param_4[i + 1]. Payload offsets below index `out`.
+//
+// The PS loop of 0x000ae28c: trailing spaces -> NUL, leading spaces dropped, NUL-padded to 8.
+void NormalizeTunerPs(uint8_t ps[8]);
+// Payload sizes: 0x3d status / 0x3e band changed, 0x3f preset matrix, 0x3b
+// tuner monitor, 0x42 parameter block.
+enum { kAmfmStatusLen = 0xe, kAmfmPresetsLen = 0x48, kAmfmInfoLen = 0x18, kAmfmExtLen = 0x20 };
+// 0x44 band limits (copied to proxy +0x40) and 0x43 seek mode (proxy +0x3a).
+enum { kAmfmBandLimitsLen = 10, kAmfmSeekModeLen = 1 };
+// 0x40 station list: [list_band (1 = FM, 2 = AM), n x 12-byte entries], PS at
+// entry +3. The stock VIP sends a 12-byte header record and up to 35
+// stations, 1 + 36 * 12 = 0x1b1 bytes, the largest payload; `out` must hold
+// kAmfmListMaxLen bytes.
+enum { kAmfmListEntryLen = 12, kAmfmListMaxEntries = 36, kAmfmListMaxLen = 1 + 36 * 12 };
+// Status layout: [0..1] freq (LE), [2..9] PS, [10] band (0..2 FM, 3..5 AM),
+// [11] active preset, [12] tuner state, [13] 0.
+enum { kAmfmStatusPs = 2, kAmfmStatusBand = 10, kAmfmStatusPreset = 11, kAmfmStatusState = 12 };
+// data[0] is the item. Copies min(len - 1, size(item)) payload bytes, zero-fills to size(item),
+// normalises PS fields (0x3d: ps at +2 when [10] < 3; 0x40: each entry +3, whole entries
+// only). The 0x3b PS (+2) is left as received: VAMFMProxy::RecieveVmfMsg trims it only
+// while the ETM tuner setup value (0x00207eb4) is 1. Returns false for NULL/empty input and for the 0x3d drop rule
+// (proxy_state 0x0c/0x0d and [12] - 0x0c < 2).
+// proxy_state is the tuner state of the last kept status (VAMFMProxy +0x14).
+// 0x40 keeps only whole entries (at most kAmfmListMaxEntries) and normalises
+// them only for an FM list ([0] == 1); 0x3c / 0x41, which stock forwards
+// unread, are copied up to kAmfmListMaxLen. Items stock does not handle
+// (outside 0x3b..0x44) return false: stock neither stores nor forwards them.
+// `out` is unspecified when false is returned.
+bool DecodeAmfmMsg(const uint8_t* data, uint16_t len, uint8_t proxy_state, uint8_t* out, uint16_t* out_len);
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PROXY_DECODERS_H

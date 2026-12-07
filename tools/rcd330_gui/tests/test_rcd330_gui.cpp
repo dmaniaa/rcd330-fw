@@ -9,6 +9,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSlider>
+#include <QSpinBox>
 #include <QSignalSpy>
 #include <QStatusBar>
 #include <QTcpServer>
@@ -20,6 +21,7 @@
 #include "bezel_button.h"
 #include "coding_bridge.h"
 #include "main_window.h"
+#include "mqb_car_tab.h"
 #include "rfb_protocol.h"
 #include "rfb_widget.h"
 #include "rotary_knob_widget.h"
@@ -713,6 +715,133 @@ private slots:
         QVERIFY2(vehTab->minimumSizeHint().height() <= 362,
                  qPrintable(QString("VehicleTab min height too tall: %1")
                                 .arg(vehTab->minimumSizeHint().height())));
+    }
+
+    void testMqbCarTabCommandsAndRebootReset() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        GuiConfig cfg;
+        cfg.fwName = "5532_MQB";
+        cfg.codingFile = dir.filePath("mqb_car_coding.json");
+        cfg.codingScript = QDir(QStringLiteral(RCD330_REPO_ROOT)).filePath("tools/rcd330_coding.py");
+        cfg.autoConnect = false;
+
+        MainWindow win(cfg);
+        auto *dock = win.findChild<QTabWidget *>();
+        QVERIFY(dock != nullptr);
+        QCOMPARE(dock->count(), 4);
+        QCOMPARE(dock->tabText(3), QString("MQB Car (BAP)"));
+
+        MqbCarTab tab;
+        QVERIFY2(tab.minimumSizeHint().height() <= 362,
+                 qPrintable(QString("MqbCarTab min height too tall: %1")
+                                .arg(tab.minimumSizeHint().height())));
+
+        QStringList cmds;
+        connect(&tab, &MqbCarTab::commandRequested, &tab, [&](const QString &c) { cmds << c; });
+
+        // 1. Range slider
+        auto *rangeSlider = tab.findChild<QSlider *>("carRangeSlider");
+        QVERIFY(rangeSlider != nullptr);
+        rangeSlider->setValue(640);
+        QCOMPARE(cmds.last(), QString("CAR_RANGE 640"));
+
+        // 2. Trip Apply button
+        auto *bankCombo = tab.findChild<QComboBox *>("carTripBankCombo");
+        auto *distSpin = tab.findChild<QSpinBox *>("carTripDistSpin");
+        auto *timeSpin = tab.findChild<QSpinBox *>("carTripTimeSpin");
+        auto *spdSpin = tab.findChild<QSpinBox *>("carTripSpdSpin");
+        auto *consSlider = tab.findChild<QSlider *>("carConsSlider");
+        auto *applyBtn = tab.findChild<QPushButton *>("carTripApplyBtn");
+        QVERIFY(bankCombo && distSpin && timeSpin && spdSpin && consSlider && applyBtn);
+        bankCombo->setCurrentIndex(1);
+        distSpin->setValue(125);
+        timeSpin->setValue(95);
+        spdSpin->setValue(78);
+        consSlider->setValue(64);
+        cmds.clear();
+        applyBtn->click();
+        QCOMPARE(cmds, QStringList({"CAR_TRIP 1 1250 95 780 64"}));
+
+        // 3. Live Drive toggle
+        auto *liveBtn = tab.findChild<QPushButton *>("carLiveDriveBtn");
+        QVERIFY(liveBtn != nullptr);
+        cmds.clear();
+        liveBtn->click();
+        QCOMPARE(cmds.last(), QString("CAR_DRIVE 1"));
+        liveBtn->click();
+        QCOMPARE(cmds.last(), QString("CAR_DRIVE 0"));
+
+        // 4. Start-Stop combo (VW reason codes: 48=0x30 Climate/Temp, 52=0x34 Power high)
+        //    and status note explaining stock MQB RCD 330 has no fault-list UI.
+        auto *ssCombo = tab.findChild<QComboBox *>("carSsCombo");
+        auto *stNote = tab.findChild<QLabel *>("carStatusNoteLabel");
+        QVERIFY(ssCombo && stNote);
+        QVERIFY(tab.findChild<QPushButton *>("carWarnWasherBtn") == nullptr);
+        QVERIFY(tab.findChild<QComboBox *>("carTpmsCombo") == nullptr);
+        cmds.clear();
+        ssCombo->setCurrentIndex(2);
+        QCOMPARE(cmds.last(), QString("CAR_SS 4 48"));
+        ssCombo->setCurrentIndex(3);
+        QCOMPARE(cmds.last(), QString("CAR_SS 4 52"));
+
+        // 6. Service presets
+        cmds.clear();
+        auto *svcFresh = tab.findChild<QPushButton *>("carSvcFreshBtn");
+        auto *svcSoon = tab.findChild<QPushButton *>("carSvcSoonBtn");
+        auto *svcOver = tab.findChild<QPushButton *>("carSvcOverdueBtn");
+        QVERIFY(svcFresh && svcSoon && svcOver);
+        svcFresh->click();
+        svcSoon->click();
+        svcOver->click();
+        QCOMPARE(cmds, QStringList({"CAR_SVC 15000 365 30000 730",
+                                    "CAR_SVC 500 14 500 14",
+                                    "CAR_SVC 0 0 0 0"}));
+
+        // 7. Climate & seats
+        auto *flSlider = tab.findChild<QSlider *>("carClimFlSlider");
+        auto *frSlider = tab.findChild<QSlider *>("carClimFrSlider");
+        auto *fanSlider = tab.findChild<QSlider *>("carClimFanSlider");
+        auto *autoBtn = tab.findChild<QPushButton *>("carClimAutoBtn");
+        auto *acBtn = tab.findChild<QPushButton *>("carClimAcBtn");
+        auto *syncBtn = tab.findChild<QPushButton *>("carClimSyncBtn");
+        auto *auxBtn = tab.findChild<QPushButton *>("carClimAuxBtn");
+        auto *seatL = tab.findChild<QComboBox *>("carSeatLCombo");
+        auto *seatR = tab.findChild<QComboBox *>("carSeatRCombo");
+        QVERIFY(flSlider && frSlider && fanSlider && autoBtn && acBtn && syncBtn && auxBtn && seatL && seatR);
+        flSlider->setValue(44);
+        frSlider->setValue(42);
+        fanSlider->setValue(4);
+        syncBtn->click();
+        seatL->setCurrentIndex(2);
+        seatR->setCurrentIndex(1);
+        QCOMPARE(cmds.last(), QString("CAR_CLIM 44 42 4 7 2 1"));
+
+        // 8. FPA mode buttons (5532 HMI 0x29b514: 1=Comfort, 2=Normal, 3=Sport, 5=Eco, 7=Indiv)
+        cmds.clear();
+        for (const char *name : {"carFpaEcoBtn", "carFpaNormalBtn", "carFpaSportBtn",
+                                 "carFpaComfortBtn", "carFpaIndivBtn"}) {
+            auto *btn = tab.findChild<QPushButton *>(name);
+            QVERIFY2(btn != nullptr, name);
+            btn->click();
+        }
+        QCOMPARE(cmds, QStringList({"CAR_FPA 5", "CAR_FPA 2", "CAR_FPA 3",
+                                    "CAR_FPA 1", "CAR_FPA 7"}));
+
+        // 9. resetForReboot restores defaults while emitting ZERO signals
+        cmds.clear();
+        QSignalSpy spy(&tab, &MqbCarTab::commandRequested);
+        tab.resetForReboot();
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(cmds.size(), 0);
+        QCOMPARE(rangeSlider->value(), 520);
+        QCOMPARE(flSlider->value(), 43);
+        QCOMPARE(frSlider->value(), 43);
+        QCOMPARE(fanSlider->value(), 3);
+        QCOMPARE(seatL->currentIndex(), 0);
+        QCOMPARE(seatR->currentIndex(), 0);
+        QVERIFY(!liveBtn->isChecked());
+        QCOMPARE(ssCombo->currentIndex(), 0);
     }
 };
 

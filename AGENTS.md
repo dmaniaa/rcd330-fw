@@ -19,6 +19,8 @@ This repository contains:
 | `resources/scenes/` | Extracted declarative IGDT scene-graph JSONs ([scenes_5624_vw.json](resources/scenes/scenes_5624_vw.json), [scenes_5606_skoda.json](resources/scenes/scenes_5606_skoda.json)) |
 | `resources/translations/` | Extracted multi-language dictionaries (`en_US`, `de_DE`, `zh_CN`, `pt_BR`, `ru_RU`, `es_MX`) + full string table dumps (`strings_5624_vw.json`, `strings_5606_skoda.json`) |
 | `docs/decompiled/` | Complete Ghidra 12.2 decompilation archives indexed in [docs/decompiled/README.md](docs/decompiled/README.md): **`5624/`** (`32` core binaries / `27,422` `.c` files: `vipImage.bin` [vip/README.md](docs/decompiled/5624/vip/README.md), `opt/hmi` `9,580` functions + [hmi_symbols_5624.json](docs/decompiled/5624/hmi/hmi_symbols_5624.json) + `gresfiles_catalog_{5624,5606}.json`, `opt/vgw`, `libHAL`, `libOSAL`, `hal_init`, `opt/vmf`, `libvmf_*`, `vmf_{send,rcv}`, and 21 `services/*`), **`diff-5624vs5606/`** (`20` differing core `5606_skoda` binaries / `23,776` `.c` files, [diff-5624vs5606/README.md](docs/decompiled/diff-5624vs5606/README.md)), **`diff-5624vs780/`** (`12` differing core RCD 780 / `8.5.9.7` CR222 binaries / `21,042` `.c` files, [diff-5624vs780/README.md](docs/decompiled/diff-5624vs780/README.md)), **`diff-5624vs8599/`** (`2` newly unique `8.5.9.9` CR222 binaries — `opt/hmi` + MQB RH850 `vipImage.bin` — `13,501` `.c` files + `11` deduplicated vs. `diff-5624vs780/`, [diff-5624vs8599/README.md](docs/decompiled/diff-5624vs8599/README.md)), and **`diff-5624vs5532/`** (`13` differing core `5532` `280B` binaries / `21,183` `.c` files, [diff-5624vs5532/README.md](docs/decompiled/diff-5624vs5532/README.md)) |
+| `docs/r340-analysis/` | Official YanFeng Visteon `SW5515` (`7.4.8.2`) engineering knowledge base ([docs/r340-analysis/README.md](docs/r340-analysis/README.md)): release/build/toolchain specs, `SW5515` vs. `5624_vw` diff (`99.74%` identical), host & VIP architecture, UDS/FDIAG DIDs, QA behavioral specs, and **10 machine-readable TSV catalogs** (`catalogs/` — `18,323` Renesas VIP linker symbols, `1,881` host source files, `17,962` host functions, `619` VMF interfaces). Consult these catalogs first for exact stock symbol/file/interface names! |
+| `docs/uhv-nar-analysis/` | S1nn GmbH VW UHV-NAR / UHV High (`7P6 035 730 J/K/L`, SW `4000`, `code_composer_build`) engineering analysis ([docs/uhv-nar-analysis/README.md](docs/uhv-nar-analysis/README.md)): authoritative **PQ35/PQ46 Infotainment CAN DBC** (`235` messages, `2,084` signals, resolving `29/32` RX & `11/11` static TX IDs of `5624_vw` PQ VIP), BAP 1.4 (`LSG 0x28`/`0x29`/`0x2B`/`0x30`), KPB/APP_SD PQ white/color FIS menu protocol & UTF-8 icons, TMS470R1SF55BA + Parrot CK5050+ architecture (`63` modules), UDS/ODX/EEPROM/ADLATUS FBL, and **5 machine-readable TSV catalogs** (`catalogs/`) |
 | `docs/*.md` | Deep technical specs ([architecture.md](docs/architecture.md), [hmi-internals.md](docs/hmi-internals.md), [ipc-and-vgw.md](docs/ipc-and-vgw.md), [coding.md](docs/coding.md), [assets-and-localization.md](docs/assets-and-localization.md), [firmware-packaging-and-update.md](docs/firmware-packaging-and-update.md), [online-sources-summary.md](docs/online-sources-summary.md)) |
 | `original-fw/`, `extracted-fw/`, `build/` | Gitignored local firmware tarballs, extracted rootfs (`5624_vw`, `5606_skoda`), and generated kernel/initramfs/ext2 build artifacts |
 
@@ -42,7 +44,7 @@ This repository contains:
 ## 3. Build & Emulation Workflows
 
 ```sh
-# Build custom qemu-system-arm (-M rcd330):
+# Build custom qemu-system-arm (-M rcd330) and qemu-system-rh850 (-M rh850-f1l):
 ./tools/build_qemu.sh
 
 # Build (and optionally test) the native Qt6 unified display & control panel (build/gui/rcd330_gui):
@@ -51,11 +53,14 @@ This repository contains:
 # Build (or stage prebuilt) ARMv7 guest shims (libEGL/libGLESv2, libhal_gpio_shim, /sbin/init):
 ./tools/build_shims.sh
 
-# Stage a retail firmware .tar into build/cache/<fw_id>/{zImage,rootfs.cpio.gz}:
+# Stage a retail firmware .tar into build/cache/<fw_id>/{zImage,rootfs.cpio.gz,vipImage.bin}:
 ./tools/build_rootfs.sh [path/to/firmware.tar]
 
-# Launch QEMU (-M rcd330) + unified native Qt6 RCD 330 faceplate/display/CAN/coding window:
+# Launch dual-QEMU (-M rcd330 + RH850/F1L vipImage.bin auto-extracted from .tar) + native Qt6 GUI:
 ./tools/run_rcd330.sh [path/to/firmware.tar]
+
+# Override the RH850 VIP image (e.g., custom build) / attach GDB:
+./tools/run_rcd330.sh [--vip-image path/to/vipImage.bin] [--vip-dflash build/vip_dflash.bin] [--vip-gdb 1234]
 
 # Cross-build the recreated opt/hmi (build/hmi/hmi) + ABI gate; --host-tests runs the host unit tests instead:
 ./tools/build_hmi.sh [--force] [--host-tests [--no-assets]]

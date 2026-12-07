@@ -1,0 +1,222 @@
+obj_file	subsystem	component	usage	code_type	pq_ls_rom	pq_ls_ram	pq_hs_rom	pq_hs_ram	mqb_rom	mqb_ram
+BAP_SW_MIB-G	BAP	BAP	New	Manual	19276	6320	19276	6320	124626	52529
+CarInterface	BAP	BAP	New	Auto	613	1	613	1	613	1
+CarInterfaceInternal	BAP	BAP	New	Manual	2891	400	2887	348	2959	1824
+Illumination_mgr.obj	ILLUMINATION	ILLUMINATION	Reuse	Manual	4105	156	4105	156	4859	160
+Interrupt.obj	SERVICES	SERVICES	Reuse	Manual	2079	1	2079	1	2079	1
+Ipcl_mgr.obj	IPCL	IPCL	Base	Manual	3002	3107	3002	3107	3002	3107
+PduRTp.obj	NETWORK	NETWORK	New	Manual					62	0
+adc.obj	DRIVERS	DRIVERS	New	Manual	368	0	368	0	368	0
+addfd	SERVICES	SERVICES	Reuse	Manual	360	0	360	0	360	0
+addfs	SERVICES	SERVICES	Reuse	Manual					212	0
+addxfd	SERVICES	SERVICES	Reuse	Manual	340	0	340	0	340	0
+addxfs	SERVICES	SERVICES	Reuse	Manual					134	0
+amp_tdf8546_driver.obj	AUDIO	AUDIO	Reuse	Manual	11779	166	11779	166	13462	180
+applVersion.obj	SERVICES	SERVICES	Reuse	Manual	153	4	153	4	153	4
+audio_diag_mgr.obj	AUDIO	AUDIO	New	Manual	1916	21	1916	21	2802	21
+audio_eq_cal.obj	AUDIO	AUDIO	Reuse	Manual					4458	0
+audio_task.obj	AUDIO	AUDIO	New	Manual	6260	504	6260	504	8200	2584
+bap_array	BAP	BAP	New	Manual					390	0
+bap_array_data	BAP	BAP	New	Manual					2358	3440
+bap_array_req_handler	BAP	BAP	New	Manual					3406	0
+bap_bal	BAP	BAP	New	Manual	3959	17	3959	17	3961	17
+bap_balutil	BAP	BAP	New	Manual	4672	8	4672	8	4674	8
+bap_bcl	BAP	BAP	New	Manual	1638	2	1638	2	1640	2
+bap_bclcan	BAP	BAP	New	Manual	4717	143	4717	143	4764	168
+bap_bclcan_vector_struct	BAP	BAP	New	Manual	531	3	531	3	564	28
+bap_bclutil	BAP	BAP	New	Manual	530	1	530	1	534	1
+bap_bl	BAP	BAP	New	Manual	1014	0	1014	0	1014	0
+bap_bl_acc	BAP	BAP	New	Manual					826	0
+bap_bl_amplifier	BAP	BAP	New	Manual	3958	69			3958	69
+bap_bl_amplifier_sm	BAP	BAP	New	Manual	1985	89			1985	89
+bap_bl_asg	BAP	BAP	New	Manual	656	0	662	0	664	0
+bap_bl_asg_sm	BAP	BAP	New	Manual	1554	0	1554	0	1570	0
+bap_bl_asg_timer	BAP	BAP	New	Manual	44	0	44	0	44	0
+bap_bl_audio_sd	BAP	BAP	New	Manual	806	0	806	0		
+bap_bl_awv	BAP	BAP	New	Manual					2236	2
+bap_bl_bc_mfa	BAP	BAP	New	Manual					5251	15
+bap_bl_brake	BAP	BAP	New	Manual					842	4
+bap_bl_can_gtx	BAP	BAP	New	Manual	6564	0	5630	0	7130	0
+bap_bl_can_gtx_special_values	BAP	BAP	New	Manual	786	0			1104	0
+bap_bl_can_mux	BAP	BAP	New	Manual	352	2	352	2	2584	26
+bap_bl_charisma	BAP	BAP	New	Manual					1572	8
+bap_bl_charisma_sm	BAP	BAP	New	Manual					1902	34
+bap_bl_clock	BAP	BAP	New	Manual					950	0
+bap_bl_doorlocking	BAP	BAP	New	Manual					5505	28
+bap_bl_dtc	BAP	BAP	New	Manual	252	0	252	0	858	0
+bap_bl_exteriorlight	BAP	BAP	New	Manual					3866	0
+bap_bl_fsg	BAP	BAP	New	Manual	242	0	242	0	246	0
+bap_bl_integralsafety	BAP	BAP	New	Manual					756	0
+bap_bl_interiorlight	BAP	BAP	New	Manual					1734	4
+bap_bl_klima	BAP	BAP	New	Manual					5070	5
+bap_bl_klima2	BAP	BAP	New	Manual					376	0
+bap_bl_klima_sm	BAP	BAP	New	Manual					1275	39
+bap_bl_ldw_hca	BAP	BAP	New	Manual					1126	0
+bap_bl_lsg_common	BAP	BAP	New	Manual	322	0	322	0	324	0
+bap_bl_mirror	BAP	BAP	New	Manual					595	3
+bap_bl_mke	BAP	BAP	New	Manual					286	0
+bap_bl_parkheater	BAP	BAP	New	Manual					2150	0
+bap_bl_pdc	BAP	BAP	New	Manual	1146	2	1146	2	1496	2
+bap_bl_pdc_behaviour	BAP	BAP	New	Manual	2664	12	2662	12	2568	12
+bap_bl_pdc_df3	BAP	BAP	New	Manual	1724	0	1724	0		
+bap_bl_pdc_df3_sm	BAP	BAP	New	Manual	4713	37	4713	37		
+bap_bl_pdc_df4	BAP	BAP	New	Manual	1588	0	1588	0	2814	0
+bap_bl_pdc_df4_sm	BAP	BAP	New	Manual	4653	44	4653	44	4653	44
+bap_bl_pdc_vps_sm	BAP	BAP	New	Manual	1738	26	1738	26	1738	26
+bap_bl_pedestrianassist	BAP	BAP	New	Manual					828	0
+bap_bl_rdk	BAP	BAP	New	Manual					569	1
+bap_bl_seat	BAP	BAP	New	Manual					360	0
+bap_bl_sia	BAP	BAP	New	Manual					472	0
+bap_bl_startstopreasons	BAP	BAP	New	Manual					1240	0
+bap_bl_swa	BAP	BAP	New	Manual					1555	3
+bap_bl_telephone	BAP	BAP	New	Manual					4587	2
+bap_bl_unitmaster	BAP	BAP	New	Manual					1184	0
+bap_bl_viewoptions	BAP	BAP	New	Manual	1060	0	1060	0	1060	0
+bap_bl_wiper_comfort	BAP	BAP	New	Manual					428	0
+bap_bpl	BAP	BAP	New	Manual	2414	0	2414	0	2422	0
+bap_bplutil	BAP	BAP	New	Manual	310	0	310	0	310	0
+bap_controller	BAP	BAP	New	Manual	48	0	48	0	48	0
+bap_debug	BAP	BAP	New	Manual	1282	12	1282	12	1282	12
+bap_function	BAP	BAP	New	Manual	220	0	220	0	458	0
+bap_hmi_app.obj	BAP	BAP	New	Manual	5084	39	3948	39	26240	1574
+bap_mapping	BAP	BAP	New	Manual					528	0
+bap_popup	BAP	BAP	New	Manual	416	0	416	0	516	0
+bap_storage	System	Undefined	New	Default	5164	920	4024	720	18918	3788
+bap_storage_functions	System	Undefined	New	Default	1634	0	1634	0	1652	0
+bap_timer	BAP	BAP	New	Manual	798	184	786	172	1156	536
+bap_util	BAP	BAP	New	Manual	230	56	230	56	232	56
+can_bl	SERVICES	SERVICES	Reuse	Manual	1822	632	1728	596	2146	848
+can_drv.obj	NETWORK	NETWORK	Reuse	Auto	7710	121	7540	113	7870	173
+can_par.obj	NETWORK	NETWORK	Reuse	Auto	1453	0	1281	0	2485	0
+ccl.obj	NETWORK	NETWORK	New	Manual					72	0
+ccl_par.obj	NETWORK	NETWORK	New	Manual					166	0
+clock.obj	DRIVERS	DRIVERS	New	Manual	514	0	514	0	514	0
+com1d	SERVICES	SERVICES	Reuse	Manual	336	0	336	0	336	0
+com1f	SERVICES	SERVICES	Reuse	Manual					292	0
+com1xf	SERVICES	SERVICES	Reuse	Manual					62	0
+com2f	SERVICES	SERVICES	Reuse	Manual					64	0
+com3f	SERVICES	SERVICES	Reuse	Manual					174	0
+com4f	SERVICES	SERVICES	Reuse	Manual					72	0
+com5f	SERVICES	SERVICES	Reuse	Manual					134	0
+com7d	SERVICES	SERVICES	Reuse	Manual					8	4
+cosf	SERVICES	SERVICES	Reuse	Manual					52	0
+crc.obj	SYSTEM	SYSTEM	Reuse	Manual	574	0	574	0	574	0
+csih_spi.obj	DRIVERS	DRIVERS	New	Manual	396	0	396	0	396	0
+cstart.obj	OS/STACK	OS/STACK	New	Manual	388	4096	388	4096	388	4096
+cvtds	SERVICES	SERVICES	Reuse	Manual					160	0
+cvtsd	SERVICES	SERVICES	Reuse	Manual					72	0
+cvtuws	SERVICES	SERVICES	Reuse	Manual					124	0
+cvtwd	System	Undefined	New	Default	92	0	92	0		
+cvtws	SERVICES	SERVICES	Reuse	Manual					132	0
+cvtxws	SERVICES	SERVICES	Reuse	Manual					74	0
+dataflash_services.obj	NVM	NVM	Reuse	Manual	2212	4	2212	4	2212	4
+deh.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	9030	552	9030	552	11369	1418
+deh_cfg.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	1219	1	1219	1	4232	243
+diag_core_mgr.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual					14794	188
+diag_eol_com.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	6802	142	6802	142	6455	202
+diag_ipcl.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	474	0	474	0	522	0
+diag_kwp2k_di_core_mgr.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	5984	33	5984	33		
+divfd	SERVICES	SERVICES	Reuse	Manual	244	0	244	0	244	0
+divfs	SERVICES	SERVICES	Reuse	Manual					182	0
+dma.obj	DRIVERS	DRIVERS	Reuse	Manual	414	0	414	0	414	0
+drv_par.obj	NETWORK	NETWORK	Reuse	Auto	0	304	0	272	0	704
+dsp_tef663x_driver.obj	AUDIO	AUDIO	New	Manual	30266	1944	30266	1944	32512	2976
+eel_descriptor.obj	NVM	NVM	New	Auto	344	164	344	164	364	174
+eelapp_control.obj	NVM	NVM	New	Manual	520	24	520	24	520	24
+encoder.obj	DRIVERS	DRIVERS	New	Manual	900	1	900	1	900	1
+expxf	SERVICES	SERVICES	Reuse	Manual					270	0
+fcmpd	SERVICES	SERVICES	Reuse	Manual					72	0
+fcmpf	SERVICES	SERVICES	Reuse	Manual					52	0
+fdiag.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	7788	24	7752	24	14201	14
+fdl_descriptor.obj	NVM	NVM	New	Auto	8	0	8	0	8	0
+fdl_user.obj	NVM	NVM	New	Auto	62	4	62	4	62	4
+fdlapp_control.obj	NVM	NVM	New	Auto	246	0	246	0	246	0
+funord	SERVICES	SERVICES	Reuse	Manual					24	0
+hal_common.obj	DRIVERS	DRIVERS	New	Manual	48	0	48	0	48	0
+hal_gpio.obj	DRIVERS	DRIVERS	New	Manual	3062	0	3062	0	2934	0
+hal_iic.obj	DRIVERS	DRIVERS	New	Manual	749	11	749	11	749	11
+hal_pwm.obj	SERVICES	SERVICES	New	Manual	1822	0	1822	0	1822	0
+hal_spi.obj	DRIVERS	DRIVERS	New	Manual	645	11	645	11	645	11
+hal_uart.obj	DRIVERS	DRIVERS	New	Manual	440	0	440	0	440	0
+hmi_audio.obj	HMI	HMI	New	Manual	550	28	550	28	550	28
+hmi_btn_drv.obj	HMI	HMI	Base	Manual	3446	59	3446	59	4296	87
+hmi_mgr.obj	HMI	HMI	Base	Manual	2412	28	2412	28	2334	28
+i2c_queue.obj	DRIVERS	DRIVERS	New	Manual	1595	311	1595	311	1595	311
+i2s_Det.obj	NETWORK	NETWORK	New	Manual					2	0
+iic.obj	DRIVERS	DRIVERS	New	Manual	1796	32	1796	32	1796	32
+il.obj	NETWORK	NETWORK	Reuse	Auto	2009	44	2009	47	2313	96
+il_par.obj	NETWORK	NETWORK	Reuse	Auto	4048	4	4278	4	8245	4
+initsct_rh	SERVICES	SERVICES	Reuse	Manual	176	0	176	0	176	0
+io_mgr.obj	IOMGR	IOMGR	Base	Manual	10432	358	10468	358	10960	365
+kwp2k.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	1406	226	1406	226		
+logxf	SERVICES	SERVICES	Reuse	Manual					246	0
+main.obj	SYSTEM	SYSTEM	Reuse	Manual	78	8	78	8	78	8
+memcmp	SERVICES	SERVICES	Reuse	Manual	36	0	36	0	36	0
+memcpy	SERVICES	SERVICES	Reuse	Manual	24	0	24	0	24	0
+memset	SERVICES	SERVICES	Reuse	Manual	18	0	18	0	18	0
+mulfd	SERVICES	SERVICES	Reuse	Manual					230	0
+mulfs	SERVICES	SERVICES	Reuse	Manual					138	0
+mulxfd	SERVICES	SERVICES	Reuse	Manual	262	0	262	0	262	0
+mulxfs	SERVICES	SERVICES	Reuse	Manual					46	0
+n_vnm.obj	NETWORK	NETWORK	New	Manual	3857	25				
+network_task.obj	NETWORK	NETWORK	Base	Manual	2136	22	1958	19	574	11
+nmh.obj	NETWORK	NETWORK	Reuse	Manual					1293	36
+nmh_can.obj	NETWORK	NETWORK	Reuse	Manual					401	1
+nvmdef.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	464	136	464	136	1726	766
+onmxvag.obj	NETWORK	NETWORK	New	Manual	81	0				
+os.obj	OS/STACK	OS/STACK	Reuse	Manual	1718	600	1718	600	1718	600
+power_mgr.obj	POWER	POWER	New	Manual	4633	113	4633	113	5327	129
+power_mode.obj	POWER	POWER	New	Manual	5082	140	5082	140	5038	140
+power_volt_mgr.obj	POWER	POWER	New	Manual	746	14	746	14	1094	20
+powf	SERVICES	SERVICES	Reuse	Manual					280	0
+pss_vip_manager.obj	PSS	PSS	New	Manual	1732	606	1732	606	1732	606
+queue	SERVICES	SERVICES	Reuse	Manual	1182	0	1182	0	1182	0
+r_eel_basic_fct.obj	NVM	NVM	New	Auto	11416	0	11416	0	11416	0
+r_eel_user_if.obj	NVM	NVM	New	Auto	2095	504	2095	504	2095	504
+r_fdl_hw_access.obj	NVM	NVM	New	Auto	2410	0	2410	0	2410	0
+r_fdl_user_if.obj	NVM	NVM	New	Auto	3069	100	3069	100	3069	100
+r_fdl_user_if_init.obj	NVM	NVM	New	Auto	12	0	12	0	12	0
+rcpnxd	SERVICES	SERVICES	Reuse	Manual	102	0	102	0	102	0
+rcpnxf	SERVICES	SERVICES	Reuse	Manual					122	0
+rds_block_decoder.obj	TUNER	TUNER	Reuse	Manual	1059	49	1059	49	1059	49
+rdsproc.obj	TUNER	TUNER	New	Manual	1400	48	1400	48	1400	48
+reception_manager.obj	TUNER	TUNER	New	Manual	1162	96	1162	96	1162	96
+retd	SERVICES	SERVICES	Reuse	Manual	30	0	30	0	30	0
+retf	SERVICES	SERVICES	Reuse	Manual					26	0
+safecode.obj	System	Undefined	New	Default	1854	32	1854	32	1860	32
+sds.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	2255	46	2255	46	2978	29
+sds_appl.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	11657	154	11657	154	11619	51
+sinxf	SERVICES	SERVICES	Reuse	Manual					364	0
+sip_vers.obj	NETWORK	NETWORK	Reuse	Manual	3	0	3	0	3	0
+sm	SERVICES	SERVICES	Reuse	Manual	492	0	492	0	492	0
+standby.obj	DRIVERS	DRIVERS	New	Manual	1088	500	1088	500	1088	500
+strcmp	System	Undefined	New	Default	30	0	30	0		
+strlen	SERVICES	SERVICES	Reuse	Manual					16	0
+strncmp	SERVICES	SERVICES	Reuse	Manual					40	0
+subfd	SERVICES	SERVICES	Reuse	Manual					22	0
+subfs	SERVICES	SERVICES	Reuse	Manual					22	0
+system.obj	SYSTEM	SYSTEM	Reuse	Manual	536	20	536	20	548	20
+tanf	SERVICES	SERVICES	Reuse	Manual					134	0
+task_cfg.obj	OS/STACK	OS/STACK	New	Manual	80	0	80	0	80	0
+task_diagnostics.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual	320	3	320	3	422	3
+timer.obj	DRIVERS	DRIVERS	New	Manual	636	0	636	0	636	0
+tp.obj	NETWORK	NETWORK	Reuse	Manual					4362	80
+tp20_par.obj	NETWORK	NETWORK	Reuse	Manual	16	0	16	0		
+tp20scv.obj	NETWORK	NETWORK	Reuse	Manual	4915	67	4915	67		
+trncdw	SERVICES	SERVICES	Reuse	Manual	118	0	118	0	118	0
+tuner_controller.obj	TUNER	TUNER	New	Manual	28244	2242	28244	2242	28588	2258
+tuner_driver.obj	TUNER	TUNER	New	Manual	5403	181	5403	181	5403	181
+uart.obj	DRIVERS	DRIVERS	New	Manual	518	40	518	40	518	40
+uds.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual					3616	40
+uds_appl.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual					1705	1543
+uds_cfg.obj	DIAGNOSTIC	DIAGNOSTIC	New	Manual					220	0
+v_par.obj	NETWORK	NETWORK	Reuse	Manual	20	0	20	0	20	0
+variant_mgr.obj	SYSTEM	SYSTEM	Reuse	Manual	2800	86	2800	86	2567	31
+vecttbl.obj	OS/STACK	OS/STACK	New	Manual	1530	0	1530	0	1530	0
+vnim_app.obj	NETWORK	NETWORK	New	Manual	4283	144	4190	147	6090	238
+vnim_app_signals.obj	NETWORK	NETWORK	New	Manual	1813	13	1765	13	3034	47
+vnim_hw_loop_check.obj	NETWORK	NETWORK	Base	Manual	154	2	154	2	152	2
+vnim_necv850_hw.obj	NETWORK	NETWORK	Base	Manual	222	0	188	0	192	0
+vnim_nos.obj	NETWORK	NETWORK	New	Manual	1760	16	1336	18	1465	17
+vstdlib.obj	NETWORK	NETWORK	Base	Manual	287	8	287	8	287	8
+watchdog.obj	DRIVERS	DRIVERS	New	Manual	80	0	80	0	80	0

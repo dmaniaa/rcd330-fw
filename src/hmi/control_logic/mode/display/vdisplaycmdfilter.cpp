@@ -8,7 +8,11 @@ namespace {
 const char kFile[] = "control_logic/mode/display/vdisplaycmdfilter.cpp";
 
 const uint8_t kCmdDisplayOps = 0x07;
+const uint8_t kCmdAmfm = 0x0c;
+const uint8_t kAmfmInitAutoStore = 0x10;
+const uint8_t kPopAutoStore = 0x78;
 const uint8_t kOpInsertPage = 2;
+const uint8_t kOpShowPopPage = 5;
 const uint8_t kOpClosePage = 6;
 
 // Bytes each op takes, op byte included (0x00040e38).
@@ -31,15 +35,21 @@ int OpLength(uint8_t op) {
 VDisplayCmdFilter::VDisplayCmdFilter(IFilterActions* actions) : VBaseFilter(actions), m_logged_phase3_op(false) {}
 
 // 0x00040e38 VDisplayCmdFilter::HandleCmdMsg
-// TODO(phase3): para[0] 0x0c (popup 0x78), 0x0e, 0x10 (close popup 0x43) and
-// 1 (BT) commands; ops 1, 3, 4, 5 and 7 (page stack / popup show calls
-// 0x0004ff98, 0x0004ffa4, 0x0004ffd0, 0x00053d94, 0x0004ffec).
+// TODO(phase3d): para[0] 0x0e, 0x10 (close popup 0x43) and 1 (BT) commands;
+// ops 1, 3, 4 and 7 (page stack calls 0x0004ff98, 0x0004ffa4, 0x0004ffd0,
+// 0x0004ffec).
 // DEVIATION: stock walks para[1] ops over a 0x1004-byte para and loops on an
 // unknown op without advancing; here the walk stops at an unknown op or at
 // the end of para.
 FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
     FilterLog(kFile, "HandleCmdMsg", 0x4e, " ==== HMI ==== INFO: VDisplayCmdFilter::HandleCmdMsg %d %d", msg.para[0],
               msg.para[1]);
+    if (msg.para[0] == kCmdAmfm) {
+        if (msg.para[1] == kAmfmInitAutoStore && m_actions->GetTopPopPage() != kPopAutoStore) {
+            m_actions->ShowPopPage(kPopAutoStore);
+        }
+        return msg;
+    }
     if (msg.para[0] != kCmdDisplayOps || msg.para[1] == 0) {
         return msg;
     }
@@ -54,6 +64,8 @@ FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
         if (op == kOpInsertPage) {
             m_actions->InsertPage(msg.para[pos + 1]);
             page_changed = true;
+        } else if (op == kOpShowPopPage) {
+            m_actions->ShowPopPage(msg.para[pos + 1]);
         } else if (op == kOpClosePage) {
             m_actions->ClosePopPage(msg.para[pos + 1]);
         } else if (!m_logged_phase3_op) {
@@ -65,6 +77,6 @@ FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
     if (page_changed) {
         m_actions->NotifyHmiOn();
     }
-    // TODO(phase3): popup ops end with VDisplayProxy 0x000500b0.
+    // TODO(phase3d): popup ops end with VDisplayProxy 0x000500b0.
     return msg;
 }

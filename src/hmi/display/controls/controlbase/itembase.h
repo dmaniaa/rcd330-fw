@@ -18,6 +18,8 @@
 #include "display/controls/controlbase/vmoveablebase.h"
 #include "display/controls/controlbase/vvisibilitybase.h"
 
+struct IgdtTouchEvent;
+
 namespace STDPlusLogicalControlLibrary {
 
 class ItemBase;
@@ -40,8 +42,9 @@ public:
     // Absolute position; SetX/SetY move the control (and its move-id group).
     virtual void SetX(int32_t abs_x);
     virtual void SetY(int32_t abs_y);
-    int32_t GetAbsX() const;
-    int32_t GetAbsY() const;
+    // Stock vtable slots 0x40 / 0x44 (ListElem forwards them to its item).
+    virtual int32_t GetAbsX() const;
+    virtual int32_t GetAbsY() const;
     // Position relative to the parent. Default: VMoveableBase::SetX/SetY
     // (relative x + move-id group). Stock overrides those VMoveableBase
     // slots directly (IgdtImageItem 0x002cedcc / 0x002ceeb8); ours routes
@@ -50,8 +53,16 @@ public:
     virtual void SetRelY(int32_t rel_y);
     // Stores the size and emits SigSizeChanged.
     virtual void SetSize(int32_t w, int32_t h);
-    int32_t GetWidth() const;
-    int32_t GetHeight() const;
+    // Stock slots 0x4c / 0x50.
+    virtual int32_t GetWidth() const;
+    virtual int32_t GetHeight() const;
+
+    // Cursor selection (stock slots 0x54 / 0x58 / 0x5c): a plain item is
+    // never selectable and ignores SetSelected (0x002d0e4c / 0x002d0e5c /
+    // 0x002d0e68, not exported); buttons and lists override them.
+    virtual bool IsSelectable() const { return false; }
+    virtual void SetSelected(bool selected) { (void)selected; }
+    virtual bool IsSelected() const { return false; }
 
     // The rect the control was built with.
     int32_t GetOrigX() const { return m_orig_x; }
@@ -67,7 +78,8 @@ public:
     // Re-parents (QObject parent too) keeping the absolute position.
     // Returns the previous parent.
     virtual Item* SetParent(Item* parent);
-    ItemBase* GetParentItem() const { return m_parent; }
+    // Stock slot 0x64 (0x002d0fc4, not exported).
+    virtual ItemBase* GetParentItem() const { return m_parent; }
 
     virtual void SetVisibility(bool visible);
     bool IsVisible() const { return m_visibility.IsVisible(); }
@@ -78,6 +90,20 @@ public:
 
     // Connects this item's signals to receiver's On* slots (a ComplexControl).
     virtual void BindEventReceiver(QObject* receiver);
+    // Stock vtable slots 0x9c (OnStop) / 0xa0 (OnPause): page Stop / Pause hooks.
+    virtual void OnStop() {}
+    virtual void OnPause() {}
+
+    // DEVIATION: stock routes IGDT touches through a separate
+    // IgdtTouchable interface (slot +0x08) that buttons and complex
+    // controls implement; ours is this virtual. True when the touch group
+    // touch_id belongs to this item (the event is then handled). The
+    // default item has no touch group.
+    virtual bool IgdtTouchScreenHandler(uint32_t touch_id, IgdtTouchEvent* ev) {
+        (void)touch_id;
+        (void)ev;
+        return false;
+    }
 
     VMoveableBase& Moveable() { return m_moveable; }
     const VMoveableBase& Moveable() const { return m_moveable; }

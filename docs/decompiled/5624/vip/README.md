@@ -6,6 +6,7 @@ Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`R7F70
 
 - **Exported**: `2,824` functions (`2,824` decompiled, `0` failed) in [functions/](functions), indexed in [functions_index.json](functions_index.json) and [strings.json](strings.json).
 - **Reproducible scripts**: [tools/ghidra/vip_headless.sh](../../../../tools/ghidra/vip_headless.sh), [tools/ghidra/VipSetup.java](../../../../tools/ghidra/VipSetup.java), [tools/ghidra/VipExport.java](../../../../tools/ghidra/VipExport.java).
+- **Official Visteon Renesas linker maps & symbols (`SW5515` `7.4.8.2`)**: [vip-architecture-and-memory-maps.md](../../../r340-analysis/vip-architecture-and-memory-maps.md) · [vip_symbols_bootloader.tsv](../../../r340-analysis/catalogs/vip_symbols_bootloader.tsv) · [vip_symbols_pq_ls.tsv](../../../r340-analysis/catalogs/vip_symbols_pq_ls.tsv) · [vip_symbols_pq_hs.tsv](../../../r340-analysis/catalogs/vip_symbols_pq_hs.tsv) · [vip_symbols_mqb.tsv](../../../r340-analysis/catalogs/vip_symbols_mqb.tsv).
 
 ---
 
@@ -19,10 +20,10 @@ Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`R7F70
 | `0x54E68..0x5FB1B` | Application `.rodata` | Part-number/VRM tables (`0x55218`, `0x55318`, `0x553ba`), UDS WriteDID table (`0x56cb0`), DTC table (`0x5711e`, 63 entries), EQ profile table (`0x590d0`), CAN ID tables (`0x59376..`) |
 | `0x5FB1C..0x619AD` | Initialized `.data` image | Copied to RAM `0xFEDE8000` at reset via copy table `@0x10688`; `.bss` zeroed `0xFEDE9E94..0xFEDEC360` (`@0x10680`) |
 | `0x61AA0..0x66FFF` | DataFlash / EEL / FDL driver | Renesas Flash Data Library (`DH850T01xxxxxxV200` / `EH850T01xxxxxxV200`) |
-| `0xFEE00000..` | Retained RAM / DataFlash mirror | Adaptation mirror `0xFEE00014..` (block `0xCF`), PQ 7-byte Coding `0xFEE00410..0xFEE00416` (block `0xB7`), DTC state `0xFEE00424..` |
+| `0xFEE00000..` | Retained RAM (`_no_init`) / DataFlash mirror | In `5624_vw` ([`0x45690`](functions/0x45690.c)), `_no_init` starts at `0xFEE00010`: Adaptation mirror `0xFEE00014..` (block `0xCF`), PQ 7-byte Coding `0xFEE00410..0xFEE00416` (block `0xB7`), DTC state `0xFEE00424..`, CAN buffers `0xFEE010B4..`, Bootloader↔App `PUBLIC.bss` mailbox `0xFEE07FF0..0xFEE07FFF` *(note: in the Oct-2016 `SW5515` linker maps, `.ram_text` + 4 KiB `.stack.bss` sit at `0xFEE00000..0xFEE011F3`, shifting `_no_init` up by `+0x12F0` to `0xFEE01300`; see [vip-architecture-and-memory-maps.md](../../../r340-analysis/vip-architecture-and-memory-maps.md))* |
 | `0xFF000000..` | Peripheral MMIO | RH850 P-bus / H-bus registers |
 
-Both `gp` and `ep` are `0x0` in all stages (absolute addressing, Green Hills toolchain).
+Both `gp` and `ep` are `0x0` in all stages (absolute addressing; compiled with **Renesas `CS+` / `CC-RH V1.01.00`** and **`Renesas Optimizing Linker V1.01.01`** — confirmed by the official `SW5515` release notes and Renesas linker maps).
 
 ---
 
@@ -37,9 +38,9 @@ Both `gp` and `ep` are `0x0` in all stages (absolute addressing, Green Hills too
 - [`0x25e6a`](functions/0x25e6a.c) / [`0x261ba`](functions/0x261ba.c) / [`0x26404`](functions/0x26404.c) / [`0x25a68`](functions/0x25a68.c) — Factory / EOL diagnostic command handler
 
 ### Coding Byte Consumers
-- **Byte 1 (`0xFEE00411`) — External SoundSystem Amp (`== 0x02`)**: [`0x23388`](functions/0x23388.c) / [`0x412e8`](functions/0x412e8.c) → latched at boot in DSP/amp init [`0x3c362`](functions/0x3c362.c), DSP line-level attenuation [`0x3e942`](functions/0x3e942.c), BAP external amp flag `0x2D` in [`0x2e126`](functions/0x2e126.c), power amp diagnostics [`0x2189c`](functions/0x2189c.c) & [`0x4356a`](functions/0x4356a.c)
+- **Byte 1 (`0xFEE00411`) — External SoundSystem Amp (`== 0x02`)**: [`0x23388`](functions/0x23388.c) / [`0x412e8`](functions/0x412e8.c) → latched at boot in TEF663x DSP / TDF8546 amp init [`0x3c362`](functions/0x3c362.c), DSP line-level attenuation [`0x3e942`](functions/0x3e942.c), BAP external amp flag `0x2D` in [`0x2e126`](functions/0x2e126.c), NXP `TDF8546` power amp diagnostics [`0x2189c`](functions/0x2189c.c) & [`0x4356a`](functions/0x4356a.c)
 - **Byte 2 (`0xFEE00412`) — Speaker Channels (`0x00`/`0x02`/`0x04`)**: [`0x216d0`](functions/0x216d0.c) → forwarded to Linux in [`0x216da`](functions/0x216da.c), speaker channel monitor [`0x4356a`](functions/0x4356a.c), coding plausibility DTC `01044` [`0x2189c`](functions/0x2189c.c), actuator tests [`0x21b84`](functions/0x21b84.c) / [`0x22af8`](functions/0x22af8.c)
-- **Byte 3 Bit 1 (`0xFEE00413 & 0x02`) — External Microphone `R38`**: [`0x23398`](functions/0x23398.c) → SAF775x DSP mic input mux [`0x3f6d8`](functions/0x3f6d8.c) / [`0x3f7ba`](functions/0x3f7ba.c), gain init [`0x40e5a`](functions/0x40e5a.c), ADC6−ADC7 current monitor [`0x40e0c`](functions/0x40e0c.c) / [`0x4124e`](functions/0x4124e.c) → DTC `01523` [`0x40da4`](functions/0x40da4.c), MVB [`0x20458`](functions/0x20458.c)
+- **Byte 3 Bit 1 (`0xFEE00413 & 0x02`) — External Microphone `R38`**: [`0x23398`](functions/0x23398.c) → NXP `TEF663x` ("HERO") DSP mic input mux (`dsp_tef663x_driver.obj`) [`0x3f6d8`](functions/0x3f6d8.c) / [`0x3f7ba`](functions/0x3f7ba.c), gain init [`0x40e5a`](functions/0x40e5a.c), ADC6−ADC7 current monitor [`0x40e0c`](functions/0x40e0c.c) / [`0x4124e`](functions/0x4124e.c) → DTC `01523` [`0x40da4`](functions/0x40da4.c), MVB [`0x20458`](functions/0x20458.c)
 - **Byte 3 Bit 6 (`0xFEE00413 & 0x40`) — Rear View Camera (RVC)**: [`0x20dbc`](functions/0x20dbc.c) → [`0x2e06e`](functions/0x2e06e.c) → [`0x45900`](functions/0x45900.c) → [`0x48fac`](functions/0x48fac.c)
 - **Byte 4 (`0xFEE00414`) — Treble Speaker Monitoring (`0..4`)**: [`0x2170a`](functions/0x2170a.c) → channel monitor [`0x435b0`](functions/0x435b0.c), actuator tests [`0x21b84`](functions/0x21b84.c) / [`0x22af8`](functions/0x22af8.c), EQ profile lookup [`0x40560`](functions/0x40560.c)
 - **Byte 6 (`0xFEE00416 & 0x3F`) — Vehicle Model (`1..26`)**: [`0x136ac`](functions/0x136ac.c) → [`0x13b56`](functions/0x13b56.c) (table `@0x55218`; CAN fallback `@0x55318`), VRM broadcast [`0x13580`](functions/0x13580.c), EQ profile lookup [`0x40560`](functions/0x40560.c)

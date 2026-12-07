@@ -15,6 +15,10 @@
 //   the key to KeyDriverNotifySlot on this task's thread.
 // - KeySubsystemNotifyMsg (VDisplayTask re-posting a key no page consumed)
 //   may be called from any thread; the signal is queued.
+// - AMFMsubsystemNotifyMsg runs on the VMF thread inside VAMFMProxy::RecieveVmfMsg
+//   (listener mutex held), like PowersubsystemNotifyMsg: it only reads and
+//   updates VAudioProxy state and queues a FILTER_MSG to
+//   AMFMsubsystemNotifySlot.
 #ifndef RCD330_HMI_CONTROL_LOGIC_VCONTROLTASK_H
 #define RCD330_HMI_CONTROL_LOGIC_VCONTROLTASK_H
 
@@ -28,6 +32,8 @@
 class QTimer;
 class VAudioNotifyFilter;
 class VCameraNotifyFilter;
+class VAMFMCmdFilter;
+class VAMFMNotifyFilter;
 class VDisplayCmdFilter;
 class VIPCLNotifyFilter;
 class VMediaNotifyFilter;
@@ -74,10 +80,17 @@ public:
     // IPowerNotifySink (VMF thread).
     virtual void PowersubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 
+    // VMF thread (VAMFMProxy). Group 0x6f tuner notifications become
+    // {notify, len + 1, {5, kind, data[1..]}} for the filter chain.
+    void AMFMsubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+
     // IFilterActions (task thread).
     virtual void SetMainPage(int audio_src, int force);
     virtual void InsertPage(int page_id);
+    virtual void ShowPopPage(uint8_t pop_id);
     virtual void ClosePopPage(uint8_t pop_id);
+    virtual int GetTopPopPage() const;
+    virtual void ForceShowScreen(uint8_t scr_id);
     virtual void NotifyHmiOn();
     virtual int GetCurDisplayPage() const;
     virtual bool IsIgdtShown() const;
@@ -91,6 +104,9 @@ public:
     virtual void QueryTunerInfo();
     virtual int GetTunerBand() const;
     virtual int GetTunerState() const;
+    virtual int GetPrevTunerState() const;
+    virtual void TunerScanStop();
+    virtual void PlayKeyBeep();
     virtual bool IsHMIOn() const;
     virtual bool IsTempProtect() const;
     virtual int GetAuxMode() const;
@@ -106,6 +122,7 @@ public:
     virtual void NotifyBapKey(uint8_t key, uint8_t state);
 
 signals:
+    void SigAMFMsubsystemNotify(FILTER_MSG msg);
     void SigPowerSubsystemNotifyMsg(FILTER_MSG msg);
     void SigKeySubsystemNotifyMsg(FILTER_MSG msg);
     void SigRemoveHighestPage();
@@ -122,6 +139,7 @@ protected slots:
 private slots:
     void KeyDriverNotifySlot(unsigned short code, int value);
     void KeysubsystemNotifySlot(FILTER_MSG msg);
+    void AMFMsubsystemNotifySlot(FILTER_MSG msg);
     void PowersubsystemNotifySlot(FILTER_MSG msg);
     void HMIKeyTimeOutSlot();
     void OnIgdtRefreshNotify(unsigned char scr_id);
@@ -132,13 +150,15 @@ private:
 
     QTimer* m_key_timer;              // +0x14
     int m_key_tick_ms;                // +0x1c
-    VAudioNotifyFilter* m_audio_notify;   // +0x24
+    VAudioNotifyFilter* m_audio_notify;   // +0x24 (stock feeds it the AM/FM notifications)
     VIPCLNotifyFilter* m_ipcl_notify;     // +0x30
     VPrehandleFilter* m_prehandle;        // +0x34
     VPowerNotifyFilter* m_power_notify;   // +0x38
     VMediaNotifyFilter* m_media_notify;   // +0x44
     VCameraNotifyFilter* m_camera_notify; // +0x58
     VDisplayCmdFilter* m_display_cmd;     // +0x28
+    VAMFMNotifyFilter* m_amfm_notify;     // +0x4c
+    VAMFMCmdFilter* m_amfm_cmd;           // +0x50
     // VMF thread only: last 0x0c:0x04 device-status fields (+0xd1..+0xd4).
     uint8_t m_dev_sts_b45;  // +0xd1
     uint8_t m_dev_sts_b01;  // +0xd2

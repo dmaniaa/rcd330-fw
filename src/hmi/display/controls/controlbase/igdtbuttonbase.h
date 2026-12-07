@@ -35,7 +35,7 @@ public:
 
     virtual void TouchEventHandler(IgdtTouchEvent* ev);
     // True (and the event handled) when touch_id is this button's.
-    bool IgdtTouchScreenHandler(uint32_t touch_id, IgdtTouchEvent* ev);
+    virtual bool IgdtTouchScreenHandler(uint32_t touch_id, IgdtTouchEvent* ev);
 
 private:
     // Stock m_pImpl_ (+0x94): touch id, double-click QTimer, block interval.

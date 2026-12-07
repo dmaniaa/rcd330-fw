@@ -41,6 +41,12 @@ public:
     void InsertPage(int page_id);
     // Pushes an IGDT screen on top of the current page.
     void PushPage(uint8_t scr_id);
+    // Force-shows an IGDT screen directly (0x00053020).
+    void ForceShowScreen(uint8_t scr_id);
+    // Shows popup slot pop_id (0x00053d94).
+    void ShowPopPage(uint8_t pop_id);
+    // Top active popup slot, or kPopPageCount (0xb4) when none (0x00050ce0).
+    uint8_t GetTopPopPage() const;
     // Closes popup slot pop_id unless its auto-close timer is still running.
     void ClosePage(uint8_t pop_id);
     // Closes popup slot pop_id now.

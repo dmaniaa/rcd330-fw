@@ -47,11 +47,13 @@ def _short_tmpdir():
 
 
 class Rcd330Qemu:
-    def __init__(self, hmi=None, env=None, sd_img=None, usb_img=None):
+    def __init__(self, hmi=None, env=None, sd_img=None, usb_img=None, vip_dflash=None, coding_file=None):
         self.hmi = None if hmi is None else str((ROOT / hmi).resolve())
         self.env = dict(env or {})
         self.sd_img = None if sd_img is None or os.fspath(sd_img) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(sd_img)))
         self.usb_img = None if usb_img is None or os.fspath(usb_img) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(usb_img)))
+        self.vip_dflash = None if vip_dflash is None or os.fspath(vip_dflash) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(vip_dflash)))
+        self.coding_file = None if coding_file is None or os.fspath(coding_file) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(coding_file)))
         self._proc = None
         self._serial = bytearray()
         self._serial_lock = threading.Lock()
@@ -85,7 +87,20 @@ class Rcd330Qemu:
         self.qmp_path = os.path.join(self._tmpdir, "qmp.sock")
         self.vip_port = _free_tcp_port()
 
-        cmd = [str(RUN_SCRIPT), "--headless", "--monitor", self.monitor_path, "--qmp", self.qmp_path]
+        vip_dflash = self.vip_dflash if self.vip_dflash is not None else os.path.join(self._tmpdir, "vip_dflash.bin")
+        coding_file = self.coding_file
+        if coding_file is None:
+            profile = os.environ.get("RCD330_CODING_PROFILE", "").strip().lower()
+            if profile in ("mqb", "pq"):
+                import rcd330_coding
+                cfg = rcd330_coding.normalize_coding_config({"platform": profile.upper()}, "5624_vw")
+                coding_file = os.path.join(self._tmpdir, f"coding_{profile}.json")
+                with open(coding_file, "w", encoding="utf-8") as cf:
+                    json.dump(cfg, cf, indent=2)
+        cmd = [str(RUN_SCRIPT), "--headless", "--monitor", self.monitor_path, "--qmp", self.qmp_path,
+               "--vip-dflash", vip_dflash]
+        if coding_file is not None:
+            cmd += ["--coding-file", coding_file]
         if self.hmi is not None:
             cmd += ["--hmi", self.hmi]
         if self.sd_img is not None:
@@ -254,6 +269,16 @@ class Rcd330Qemu:
             with self._vip_reply_cond:
                 self._vip_closed = True
                 self._vip_reply_cond.notify_all()
+
+    def press(self, button, hold_s=0.3):
+        """Short press of a faceplate button (VIP BTN name: RADIO, APP, ...)."""
+        self.vip(f"BTN {button} 1")
+        time.sleep(hold_s)
+        self.vip(f"BTN {button} 0")
+
+    def tap(self, x, y):
+        """A short touch at (x, y); see touch()."""
+        self.touch(x, y)
 
     def knob(self, steps):
         """Rotate the TUNE rotary encoder by steps (+ clockwise, - counter-clockwise)."""

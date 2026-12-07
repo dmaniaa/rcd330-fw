@@ -5,10 +5,13 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 QEMU_DIR="$ROOT_DIR/qemu"
 BUILD_DIR="$QEMU_DIR/build"
 QEMU_BIN="$BUILD_DIR/qemu-system-arm"
+QEMU_RH850_BIN="$BUILD_DIR/qemu-system-rh850"
 
 CLEAN=0
 RECONFIGURE=0
 HEADLESS=0
+BUILD_ARM=1
+BUILD_RH850=1
 EXTRA_ARGS=()
 
 for arg in "$@"; do
@@ -16,16 +19,21 @@ for arg in "$@"; do
         --clean)       CLEAN=1; RECONFIGURE=1 ;;
         --reconfigure) RECONFIGURE=1 ;;
         --headless)    HEADLESS=1 ;;
+        --arm-only)    BUILD_ARM=1; BUILD_RH850=0 ;;
+        --rh850-only)  BUILD_ARM=0; BUILD_RH850=1 ;;
         -h|--help)
             cat << 'EOF'
 Usage: tools/build_qemu.sh [OPTIONS] [-- EXTRA_CONFIGURE_ARGS...]
 
-Configures and builds qemu/build/qemu-system-arm with the RCD 330 machine (-M rcd330).
+Configures and builds qemu/build/qemu-system-arm (-M rcd330) and
+qemu/build/qemu-system-rh850 (-M rh850-f1l).
 
 Options:
   --clean        Remove qemu/build and configure/build from scratch
   --reconfigure  Re-run ../configure even if qemu/build/build.ninja exists
   --headless     Disable GTK/SDL GUI backends (VNC / -display none only)
+  --arm-only     Build only qemu-system-arm (after dual-target configure)
+  --rh850-only   Build only qemu-system-rh850 (after dual-target configure)
   -h, --help     Show this help
 EOF
             exit 0
@@ -70,10 +78,10 @@ elif [[ -f "$QEMU_BIN" ]] && ! "$QEMU_BIN" --version >/dev/null 2>&1; then
 fi
 
 # 4. Configure if needed
-if [[ $RECONFIGURE -eq 1 ]] || [[ ! -f "$BUILD_DIR/build.ninja" ]]; then
+if [[ $RECONFIGURE -eq 1 ]] || [[ ! -f "$BUILD_DIR/build.ninja" ]] || [[ ! -f "$BUILD_DIR/rh850-softmmu-config-target.h" ]]; then
     mkdir -p "$BUILD_DIR"
     CFG_ARGS=(
-        --target-list=arm-softmmu
+        --target-list=arm-softmmu,rh850-softmmu
         --disable-werror
         --disable-docs
     )
@@ -91,7 +99,16 @@ if [[ $RECONFIGURE -eq 1 ]] || [[ ! -f "$BUILD_DIR/build.ninja" ]]; then
     (cd "$BUILD_DIR" && ../configure "${CFG_ARGS[@]}")
 fi
 
-# 5. Build qemu-system-arm (incremental if already built)
-echo "Building qemu-system-arm..."
-ninja -C "$BUILD_DIR" qemu-system-arm
-echo "Ready: $QEMU_BIN"
+# 5. Build requested QEMU target(s) (incremental if already built)
+TARGETS=()
+if [[ $BUILD_ARM -eq 1 ]]; then
+    TARGETS+=(qemu-system-arm)
+fi
+if [[ $BUILD_RH850 -eq 1 ]]; then
+    TARGETS+=(qemu-system-rh850)
+fi
+echo "Building ${TARGETS[*]}..."
+ninja -C "$BUILD_DIR" "${TARGETS[@]}"
+for t in "${TARGETS[@]}"; do
+    echo "Ready: $BUILD_DIR/$t"
+done

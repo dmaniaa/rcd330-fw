@@ -17,7 +17,10 @@ public:
     // VDisplayProxy
     virtual void SetMainPage(int audio_src, int force) = 0;  // 0x00054fcc
     virtual void InsertPage(int page_id) = 0;                // 0x00054314
+    virtual void ShowPopPage(uint8_t pop_id) = 0;            // 0x00053d94
     virtual void ClosePopPage(uint8_t pop_id) = 0;           // 0x00053b98 ClosePage
+    virtual int GetTopPopPage() const = 0;                   // 0x00050ce0
+    virtual void ForceShowScreen(uint8_t scr_id) = 0;        // 0x00053020
     virtual void NotifyHmiOn() = 0;                          // 0x000500b4
     virtual int GetCurDisplayPage() const = 0;               // 0x00050590
     // +0xc8, set by the first hmi_wrapper_igdt_show (0x00060f54).
@@ -32,6 +35,7 @@ public:
 
     // VAudioProxy
     virtual int GetAudioMode() const = 0;                    // 0x00046fb8
+    virtual void PlayKeyBeep() = 0;                          // 0x000490cc onSetBeepCmd
     virtual void SetAudioMode(int mode) = 0;                 // 0x0004875c InsertAudioMode
 
     // VAMFMProxy
@@ -40,6 +44,8 @@ public:
     virtual void QueryTunerInfo() = 0;
     virtual int GetTunerBand() const = 0;                    // 0x000af314 (+0x12)
     virtual int GetTunerState() const = 0;                   // 0x000af304 (+0x14)
+    virtual int GetPrevTunerState() const = 0;               // 0x000af30c (+0x1e)
+    virtual void TunerScanStop() = 0;                        // 0x000adbd0 OnScanStopOpera
 
     // VPowerProxy
     virtual bool IsHMIOn() const = 0;                        // 0x0005a0b8

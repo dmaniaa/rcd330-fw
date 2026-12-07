@@ -1071,6 +1071,16 @@ static inline int floor_to_int(float f) {
     return 0;
 }
 
+static inline int ceil_to_int(float f) {
+    if (f > -2147483648.0f && f < 2147483648.0f) {
+        int i = (int)f;
+        return (f > (float)i) ? (i + 1) : i;
+    }
+    if (f >= 2147483648.0f) return INT32_MAX;
+    if (f <= -2147483648.0f) return INT32_MIN;
+    return 0;
+}
+
 static inline int floor_fp16(int64_t fp) {
     if (fp >= 0) return (int)((uint64_t)fp >> 16);
     uint64_t neg = 0ull - (uint64_t)fp;
@@ -1460,7 +1470,13 @@ static void draw_aabb_quad(float minx, float maxx, float miny, float maxy,
                            float u_left, float u_right, float v_top, float v_bot) {
     int dw, dh;
     uint32_t *dst = current_target(&dw, &dh);
-    int x0 = (int)minx, y0 = (int)miny, x1 = (int)(maxx + 0.5f), y1 = (int)(maxy + 0.5f);
+    /* Pixel-center top-left rule: cover integer p iff min <= p + 0.5 < max,
+     * which holds for p in [ceil(min - 0.5), ceil(max - 0.5)). Avoids 1-px
+     * overdraw when MVP float rounding lands at k - 1e-5 (e.g. 473.99997). */
+    int x0 = ceil_to_int(minx - 0.5f);
+    int y0 = ceil_to_int(miny - 0.5f);
+    int x1 = ceil_to_int(maxx - 0.5f);
+    int y1 = ceil_to_int(maxy - 0.5f);
     clip_scissor(dw, dh, &x0, &y0, &x1, &y1);
     if (x1 <= x0 || y1 <= y0) return;
 

@@ -1,15 +1,20 @@
 // Stock source: control_logic/vcontroltask.cpp
 //
-// Phase 2 ports the power and hard-key paths. Every other stock slot
-// (audio, AMFM, media, BT, camera, source change, radio preset / MirrorLink
-// timers, navigation notifications) and its signal are TODO(phase3); their
-// notifications never reach this task yet.
+// Phase 2 ports the power and hard-key paths; Phase 3a adds the AM/FM
+// notifications (AMFMsubsystemNotifyMsg). Every other stock slot (audio, media,
+// BT, camera, source change, radio preset / MirrorLink timers, navigation
+// notifications) and its signal are TODO(phase3); their notifications never
+// reach this task yet.
 #include "control_logic/vcontroltask.h"
+
+#include <string.h>
 
 #include <QtCore/QMetaType>
 #include <QtCore/QTimer>
 
 #include "control_logic/input/vkeydriver.h"
+#include "control_logic/mode/amfm/vamfmcmdfilter.h"
+#include "control_logic/mode/amfm/vamfmnotifyfilter.h"
 #include "control_logic/mode/audio/vaudionotifyfilter.h"
 #include "control_logic/mode/camera/vcameranotifyfilter.h"
 #include "control_logic/mode/display/vdisplaycmdfilter.h"
@@ -19,6 +24,7 @@
 #include "control_logic/mode/vprehandlefilter.h"
 #include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
+#include "control_logic/mode/amfm_filter_msg.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/diag/vdiagproxy.h"
@@ -60,6 +66,11 @@ const uint8_t kAudioModePhone = 9;
 const uint8_t kPlatformLowline = 2;
 const int kRegionRow = 2;
 
+// Group 0x6f (VAMFMProxy) notifications (items in amfm_filter_msg.h).
+const uint8_t kGrpAmfm = 0x6f;
+const uint8_t kAudioModeFm = 1;
+const uint8_t kAudioModeAm = 2;
+
 }  // namespace
 
 // 0x0002fd18 VControlTask::VControlTask
@@ -77,6 +88,8 @@ VControlTask::VControlTask()
       m_media_notify(0),
       m_camera_notify(0),
       m_display_cmd(0),
+      m_amfm_notify(0),
+      m_amfm_cmd(0),
       m_dev_sts_b45(0),
       m_dev_sts_b01(0),
       m_dev_sts_b23(0),
@@ -86,6 +99,8 @@ VControlTask::VControlTask()
       m_logged_bap_key(false) {
     m_audio_notify = new VAudioNotifyFilter(this);
     m_display_cmd = new VDisplayCmdFilter(this);
+    m_amfm_notify = new VAMFMNotifyFilter(this);
+    m_amfm_cmd = new VAMFMCmdFilter(this);
     m_ipcl_notify = new VIPCLNotifyFilter(this);
     m_prehandle = new VPrehandleFilter(this);
     m_power_notify = new VPowerNotifyFilter(this);
@@ -93,7 +108,9 @@ VControlTask::VControlTask()
     m_camera_notify = new VCameraNotifyFilter(this);
 
     m_prehandle->AddNextFilter(m_display_cmd);
+    m_prehandle->AddNextFilter(m_amfm_cmd);
     m_audio_notify->AddNextFilter(m_prehandle);
+    m_amfm_notify->AddNextFilter(m_prehandle);
     m_ipcl_notify->AddNextFilter(m_prehandle);
     m_power_notify->AddNextFilter(m_prehandle);
     m_media_notify->AddNextFilter(m_prehandle);
@@ -111,6 +128,8 @@ VControlTask::~VControlTask() {
     delete m_power_notify;
     delete m_prehandle;
     delete m_ipcl_notify;
+    delete m_amfm_cmd;
+    delete m_amfm_notify;
     delete m_display_cmd;
     delete m_audio_notify;
     delete m_key_timer;
@@ -154,12 +173,13 @@ void VControlTask::Init() {
 }
 
 // 0x0003399c VControlTask::RegisterSignals
-// Name is ours. TODO(phase3): the other fourteen stock connections
-// (subsystem, audio, AMFM, media, display, camera, BT, source change,
+// Name is ours. TODO(phase3): the other thirteen stock connections
+// (subsystem, audio, media, display, camera, BT, source change,
 // backlight delay, BAP language, radio preset and MirrorLink timers, navi).
 void VControlTask::RegisterSignals() {
     qRegisterMetaType<FILTER_MSG>("FILTER_MSG");
     connect(this, SIGNAL(SigInitialize()), this, SLOT(InitializeSlot()));
+    connect(this, SIGNAL(SigAMFMsubsystemNotify(FILTER_MSG)), this, SLOT(AMFMsubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigPowerSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(PowersubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigKeySubsystemNotifyMsg(FILTER_MSG)), this, SLOT(KeysubsystemNotifySlot(FILTER_MSG)));
     // DEVIATION: stock key drivers call KeyDriverNotifySlot directly on their
@@ -325,6 +345,12 @@ void VControlTask::KeysubsystemNotifySlot(FILTER_MSG msg) {
     m_ipcl_notify->DispatchMsg(msg);
 }
 
+// Stock feeds the AM/FM notifications to the +0x4c filter (VAMFMNotifyFilter).
+// 0x000333e8 VControlTask::AMFMsubsystemNotifySlot
+void VControlTask::AMFMsubsystemNotifySlot(FILTER_MSG msg) {
+    m_amfm_notify->DispatchMsg(msg);
+}
+
 // 0x00033298 VControlTask::PowersubsystemNotifySlot
 void VControlTask::PowersubsystemNotifySlot(FILTER_MSG msg) {
     m_power_notify->DispatchMsg(msg);
@@ -332,6 +358,38 @@ void VControlTask::PowersubsystemNotifySlot(FILTER_MSG msg) {
 
 void VControlTask::EmitPowerMsg(const FILTER_MSG& msg) {
     emit SigPowerSubsystemNotifyMsg(msg);
+}
+
+// VMF thread, VmfThread listener mutex held: only VAudioProxy state is read /
+// updated and the message is queued.
+// DEVIATION: stock forwards other groups as {2, len + 1, {5, 0}}; its only
+// caller (VAMFMProxy::RecieveVmfMsg 0x000ae28c) passes group 0x6f alone, so
+// ours drops them as Phase 2 did.
+// 0x0003098c VControlTask::AMFMsubsystemNotifyMsg
+void VControlTask::AMFMsubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    (void)sub;
+    if (data == 0 || grp != kGrpAmfm) {
+        return;
+    }
+    // TODO(phase3d): stock also asks VAudioProxy::GetCurSecondaryAudioChannel
+    // (0x00047128, logged on every call) for the band-change branch below.
+    const uint8_t audio_mode = VAudioProxy::Instance()->GetAudioMode();
+    FILTER_MSG msg;
+    const uint8_t item = PackAmfmFilterMsg(data, len, &msg);
+    if (item == kAmfmNotifyBandChanged) {
+        const uint8_t band = len >= 2 ? data[1] : 0;
+        CONTROL_LOG("AMFMsubsystemNotifyMsg", 0x368,
+                    " ==== HMI ==== INFO: VControlTask::AMFMsubsystemNotifyMsg::MSG_TUNER_BAND_CHANGED: %d", band);
+        if (audio_mode == kAudioModeFm || audio_mode == kAudioModeAm) {
+            // Band 1 is FM; anything else switches the source to AM.
+            const uint8_t mode = band == 1 ? kAudioModeFm : kAudioModeAm;
+            VAudioProxy::Instance()->SetTargetPrimaryAudioChannel(mode);
+            VAudioProxy::Instance()->InsertAudioMode(mode);
+        }
+        // TODO(phase3d): otherwise, with the secondary channel FM or AM, stock
+        // re-queues it as the new band (0x00046e9c); needs the audio queue.
+    }
+    emit SigAMFMsubsystemNotify(msg);
 }
 
 // 0x00034630 VControlTask::PowersubsystemNotifyMsg
@@ -503,8 +561,20 @@ void VControlTask::InsertPage(int page_id) {
     VDisplayProxy::Instance()->InsertPage(page_id);
 }
 
+void VControlTask::ShowPopPage(uint8_t pop_id) {
+    VDisplayProxy::Instance()->ShowPopPage(pop_id);
+}
+
 void VControlTask::ClosePopPage(uint8_t pop_id) {
     VDisplayProxy::Instance()->ClosePage(pop_id);
+}
+
+int VControlTask::GetTopPopPage() const {
+    return VDisplayProxy::Instance()->GetTopPopPage();
+}
+
+void VControlTask::ForceShowScreen(uint8_t scr_id) {
+    VDisplayProxy::Instance()->ForceShowScreen(scr_id);
 }
 
 void VControlTask::NotifyHmiOn() {
@@ -554,14 +624,24 @@ void VControlTask::QueryTunerInfo() {
     amfm->OnGetSeekmodeOpera();
 }
 
-// TODO(phase3): VAMFMProxy 0x000af314 (band, +0x12); FM until then.
 int VControlTask::GetTunerBand() const {
-    return 1;
+    return VAMFMProxy::Instance()->GetTunerBand();
 }
 
-// TODO(phase3): VAMFMProxy 0x000af304 (tuner state, +0x14); idle until then.
 int VControlTask::GetTunerState() const {
-    return 0;
+    return VAMFMProxy::Instance()->GetTunerState();
+}
+
+int VControlTask::GetPrevTunerState() const {
+    return VAMFMProxy::Instance()->GetPrevTunerState();
+}
+
+void VControlTask::TunerScanStop() {
+    VAMFMProxy::Instance()->OnScanStopOpera();
+}
+
+void VControlTask::PlayKeyBeep() {
+    VAudioProxy::Instance()->onSetBeepCmd();
 }
 
 bool VControlTask::IsHMIOn() const {

@@ -7,6 +7,9 @@
 // queued from VMultiTouch (raw tslib) and from the igdtTask render thread
 // (IGDT node touches, SigIgdtTouchEvent). Hard keys VControlTask reports
 // (SigKeyEventNotify) go to the IGDT wrapper and back to VControlTask.
+// Proxy notifications arrive through PostSubsystemMsg (any thread), queued
+// as a DISPLAY_MSG to SubsystemNotifyMsgSlot, which hands them to the active
+// pages (VPageManager::DispatchMsg).
 //
 // Start-up (main 0x00010e58), after VControlTask::Init / Run:
 //   new VDisplayTask; Init(); Run();
@@ -20,6 +23,7 @@
 
 #include "control_logic/input/input_decoders.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
+#include "display/display_msg.h"
 #include "display/igdt/igdt_touch.h"
 #include "service/utility/vbasetask.h"
 
@@ -47,6 +51,11 @@ public:
     // Starts the touch reader and this task's thread.
     void Run();
 
+    // Any thread (proxies call it from RecieveVmfMsg on the VMF thread): packs
+    // a DISPLAY_MSG (type kDisplayMsgVmf) and queues it to the active pages.
+    // Never blocks and takes no page lock. data == NULL is ignored.
+    void PostSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+
 signals:
     // IDisplaySink: emitted from any thread, queued to the On* slots.
     void SigShowPage(unsigned char scr_id);
@@ -54,6 +63,8 @@ signals:
     void SigClosePage(unsigned char scr_id);
     void SigRemoveAllPage();
     void SigIgdtTouchEvent(uint tag, GFX_MGR02_TOUCH_QDATA data);
+    // Queued to SubsystemNotifyMsgSlot.
+    void SigSubsystemNotifyMsg(DISPLAY_MSG msg);
 
 private slots:
     virtual void InitializeSlot();
@@ -61,6 +72,7 @@ private slots:
     void OnForceShowPage(unsigned char scr_id);
     void OnClosePage(unsigned char scr_id);
     void OnRemoveAllPage();
+    void SubsystemNotifyMsgSlot(DISPLAY_MSG msg);
     void OnDisplayTimeOut();
     void OnTouchEvent(VMULTITOUCH_DATA data);
     void OnIgdtTouchEvent(uint tag, GFX_MGR02_TOUCH_QDATA data);

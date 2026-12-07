@@ -1,0 +1,620 @@
+module	interface_name	variant	group_id	event_id	sample_payload	description
+01 Media	MSG_MEDIA_PLAY	All	29	0	3	USB: Play
+01 Media	MSG_MEDIA_DIRECT_SEEK	All	29	0	1A 0 0 0 1 35	USB: Seek to 1 minute and 53 second to play
+01 Media	MSG_MEDIA_PAUSE	All	29	0	4	USB: Pause
+01 Media	MSG_MEDIA_FW	All	29	0	5	USB: Fast forward
+01 Media	MSG_MEDIA_RW	All	29	0	6	USB: Fast rewind
+01 Media	MSG_MEDIA_TRACK_PREV	All	29	0	7	USB: Skip to previous track
+01 Media	MSG_MEDIA_TRACK_NEXT	All	29	0	8	USB: Skip to next track
+01 Media	MSG_MEDIA_SHUFFLE	All	29	0	C 3	USB: Shuffle all
+01 Media	MSG_MEDIA_REPEAT	All	29	0	D 6	USB: Repeat folder
+01 Media	MSG_MEDIA_BROWSE_PLAY	All	29	0	E 1	In USB's browse mode, select first track in current list to play
+01 Media	MSG_MEDIA_BROWSE_SHUFFLE	All	29	0	F 1 4 1	Current USB list is not playing list,select first track in current list to play and start shuffle
+01 Media	MSG_MEDIA_BROWSE_REPEAT	All	29	0	10 1 6 1	Current USB list is not playing list,select first track in current list to play and start repeat
+01 Media	MSG_MEDIA_BROWSE_START	All	29	0	11 1 0	Start usb's browse mode from current playing song
+01 Media	MSG_MEDIA_BROWSE_IN	All	29	0	12 1 0 2	USB: Enter into the list N
+01 Media	MSG_MEDIA_BROWSE_LIST_UPDATE	All	29	0	13 1 0 3	USB Update list items start from the specified entry number
+01 Media	MSG_MEDIA_BROWSE_BACK	All	29	0	16 1 0	USB back to the root list
+01 Media	MSG_MEDIA_DIRECT_TRACK_PLAY	All	29	0	1F 0 2 25 0 3	USB: Play track3 at 2 minute 37 seconds
+01 Media	MSG_MEDIA_UMOUNT_DEVICE	All	29	0	19 1	Unmount USB
+01 Media	MSG_MEDIA_AUTO_MODE_SCOPE	All	29	0	20 0	Sub-folder support is off
+01 Media	MSG_GET_MEDIA_MESSAGE	All	28	0	17 63 1  1	get media message
+01 Media	MSG_REGISTER_MEDIA_MESSAGE	All	28	0	18  63  1  1	register media message
+01 Media	MSG_MEDIA_EAP_STATUS	All	29	0		request media to send the EAP status command to iPod side
+01 Media	MSG_MEDIA_SEND_EAP_DATA	All	29	0		request media to send EAP data to iPod side
+01 Media	MSG_MEDIA_SEND_IAP2_CONTROL_DATA	All	29	0		request media to send IAP2 control session data to iPod side
+01 Media	MSG_MEDIA_START_APP_LAUNCH	All	29	0	No data	
+01 Media	MSG_MEDIA_CARPLAY_COMMUNICATION_UPDATES	All	29	0		reqeust media to start play current source
+02 Tuner	MSG_TUNER_BAND_SELECT	All				HMI send band select to tuner
+02 Tuner	MSG_TUNER_BANK_SELECT	All				HMI send bank select to tuner
+02 Tuner	MSG_TUNER_PRESET_SET	All				HMI send preset set to tuner
+02 Tuner	MSG_TUNER_PRESET_RECALL	All				HMI send preset call to tuner
+02 Tuner	MSG_TUNER_INIT_AUTO_STORE	All				HMI send init auto store to tuner
+02 Tuner	MSG_TUNER_SCAN	All				HMI send scan to tuner
+02 Tuner	MSG_TUNER_SET_FREQ	All				HMI send set freq to tuner
+02 Tuner	MSG_TUNER_PRESET_DELETE	All				HMI send preset delete to tuner
+02 Tuner	MSG_TUNER_PRESET_DELETE_ALL	All				HMI send delete all preset to tuner
+02 Tuner	MSG_TUNER_SEEK_MODE_SET	All				HMI send seek mode to tuner
+02 Tuner	MSG_TUNER_UPDATE_STATION_LIST	All				HMI send station list update functionto tuner
+02 Tuner	MSG_TUNER_GET_PRESET_BANK_INFO	All				HMI send get preset info to tuner
+02 Tuner	MSG_TUNER_GET_STATION_LIST_INFO	All				HMI send get station list info to tuner
+02 Tuner	MSG_TUNER_SEEK_MAIN	All				HMI send get station list info to tuner
+02 Tuner	MSG_TUNER_STATIONLIST_CONFIRM	All				HMI send get station list info to tuner
+02 Tuner	MSG_FAST_TUNER_ACTIVATE_REQ	All				Audio send  tuner activate req to tuner
+02 Tuner	MSG_TUNER_GET_CURRENT_STATION_INFO	All				HMI send get current info to tuner
+02 Tuner	MSG_TUNER_AUTO_STORE	All				HMI send auto store to tuner
+02 Tuner	MSG_TUNER_SEEK_MANUAL_REPEAT	All				HMI send continue seek to tuner
+02 Tuner	MSG_TUNER_BROWSE_EXIT	All				HMI send browse exit store to tuner
+02 Tuner	MSG_TUNER_GET_SEEK_MODE	All				HMI send get seek mode to tuner
+02 Tuner	MSG_TUNER_GET_ENGINEER_INFO	All				HMI send get engineer info to tuner
+02 Tuner	MSG_TUNER_GET_ETM_INFO	All				HMI send get ETM info to tuner
+02 Tuner	MSG_TUNER_STATION_LIST_BACK	All				HMI send station list back to tuner
+02 Tuner	AUDIO_SOURCE_ACTIVITY_SET_REQUEST	All				Audio send  tuner activate req to tuner
+02 Tuner	AUDIO_SOURCE_AUDIO_MUTE_STATUS	All				Audio send  tuner activate req to tuner
+03 BT	TM_BT_ON_CMD_MSGID	All	22	1	1	Open Bluetooth by HMI(Min)
+03 BT	TM_BT_OFF_CMD_MSGID	All	22	2	0	Close Bluetooth by HMI(MIN)
+03 BT	TM_BT_SEARCH_CMD_MSGID	All	22	3		Search Device(Min)
+03 BT	TM_BT_CANCEL_SEARCH_CMD_MSGID	All	22	4		Cancel Searching(Min)
+03 BT	TM_BT_SEARCH_STATUS_CMD_MSGID	All	22	5		Get the search status
+03 BT	TM_BT_SEARCH_SELECT_CMD_MSGID	All	22	6	30	select one search item 1 (0,1,2…max 29)(Max)
+03 BT	TM_PAIR_DEVICE_CMD_MSGID	All	22	7	1	Pair device from host in search list
+03 BT	TM_HF_CONNECT_CMD_MSGID	All	22	8	F0 DB E2 89 E5 03	Connect device from host
+03 BT	TM_HF_DISCONNECT_CMD_MSGID	All	22	9	F0 DB E2 89 E5 03	Disconnect device from host
+03 BT	TM_BT_NUMBER_DIAL_CMD_MSGID	All	22	0A	5 31 30 30 38 30	Dial  10086(Unnormal)
+03 BT	TM_BT_REDIAL_CMD_MSGID	All	22	0B	1	Redial the last call
+03 BT	TM_BT_HANGUP_CALL_CMD_MSGID	All	22	0C	0	Hang up the call
+03 BT	TM_BT_ACCEPT_CALL_CMD_MSGID	All	22	0D	0	Answer the phone
+03 BT	TM_BT_REJECT_CALL_CMD_MSGID	All	22	0E	0	Reject the call
+03 BT	TM_BT_DISCOVERABLE_MODE_CMD_MSGID	All	22	0F	0	set discoverable mode(undiscovery)
+03 BT	TM_BT_DELETE_DEVICE_LIST_CMD_MSGID	All	22	10	0	Delete only one device in the list, 1 (2, 3, 4, or 5)(Min)
+03 BT	TM_BT_HF_AUDIO_TRANSFER_CMD_MSGID	All	22	11	0	Transfer the BT Audio between HF and AG
+03 BT	TM_BT_AUDIO_PLAY_CMD_MSGID	All	22	12		BT Audio Play
+03 BT	TM_BT_AUDIO_PAUSE_CMD_MSGID	All	22	13		BT Audio Pause
+03 BT	TM_BT_AUDIO_PRE_CMD_MSGID	All	22	14		BT Audio Previous Track
+03 BT	TM_BT_AUDIO_NEXT_CMD_MSGID	All	22	15		BT audio next track
+03 BT	TM_BT_AUDIO_FF_PRESS_CMD_MSGID	All	22	16		BT audio fast forward start
+03 BT	TM_BT_AUDIO_FR_PRESS_CMD_MSGID	All	22	17		BT audio fast rewind start
+03 BT	TM_BT_AUDIO_FF_REL_CMD_MSGID	All	22	18		BT audio fast forward end
+03 BT	TM_BT_AUDIO_FR_REL_CMD_MSGID	All	22	19		BT audio fast rewind end
+03 BT	TM_BT_SSP_CONFIRM_YES_CMD_MSGID	All	22	1A		accept the SSP confirm
+03 BT	TM_BT_SSP_CONFIRM_NO_CMD_MSGID	All	22	1B		reject the SSP confirm,Pair failed
+03 BT	TM_BT_DTMF_SEND_CMD_MSGID	All	22	1C	10	DTMF Select choice 1 (When is calling 10086, selcet 1 for Chinese service)
+03 BT	TM_BT_AUDIO_PLAYER_LIST_CMD_MSGID	All	22	1D	0 2	Get BT audio player list
+03 BT	TM_BT_AUDIO_ROOT_BRW_CMD_MSGID	All	22	1E	1 3	Get root folder browse result
+03 BT	TM_BT_AUDIO_BRW_ITEM_CMD_MSGID	All	22	1F	1 1	Get browse item result.
+03 BT	TM_BT_BTAM_SM_HANDLING_MSGID	All	22	20		not used
+03 BT	TM_BT_PIN_CODE_SEND_CMD_MSGID	All	22	21		send pair pin code.
+03 BT	TM_BT_AUDIO_SET_PLAYER_MODE_CMD_MSGID	All	22	22		Set repeat mode OFF
+03 BT	TM_BT_INTERNAL_RINGTONE_SEL_CMD_MSGID	All	22	23	1	select one internal ringtone
+03 BT	TM_BT_REQUEST_PAIRED_NUM_CMD_MSGID	All	22	24		Display request paired device number
+03 BT	TM_BT_VOICE_DIAL_CMD_MSGID	All	22	25	1	Transfer to Voice Dial mode
+03 BT	TM_BT_REQUEST_PAIRED_LIST_CMD_MSGID	All	22	26		Display request paired device list
+03 BT	TM_BT_GET_CALLHISTORY_CMD_MSGID	All	22	27	1 0 3	Get income call history from 1 to 3 in the list
+03 BT	TM_BT_GET_CONTACT_CMD_MSGID	All	22	28	5D	Get maximum of 4 contacts once time
+03 BT	TM_BT_SWAP_CALL_CMD_MSGID	All	22	29		Swap the active call and hold on call
+03 BT	TM_BT_HOLD_AND_ACCEPT_CALL_CMD_MSGID	All	22	2A		Hold active call and accept incoming call
+03 BT	TM_BT_REJECT_WAITING_CALL_CMD_MSGID	All	22	2B	1 0	Reject the Waiting Call
+03 BT	TM_BT_CLEAR_MISS_CALL_CMD_MSGID	All	22	2C		clear miss call when enter phone call page
+03 BT	TM_BT_MUTE_MICROPHONE_CMD_MSGID	All	22	2D	0	mute microphone operation when call active.
+03 BT	TM_BT_CONNECT_ABORT_CMD_MSGID	All	22	2E	1	to notify BT can start connection or not. Used for phone selection button
+03 BT	TM_BT_HANGUP_ACTIVE_OR_HELD_CALL_CMD_MSGID	All	22	2F		Hang up a held call
+03 BT	TM_BT_CONNECT_CANCEL_CMD_MSGID	All	22	30	F0 DB E2 89 E5 03	user cancel the connect request. Used for cancel button
+03 BT	TM_BT_AUDIO_BRW_ITEM_UPDATE_CMD_MSGID	All	22	31	1 3	when browser’s scroll rolled,send this message to update the date of the list
+03 BT	TM_BT_GET_SMS_SUBJECTS_CMD_MSGID	All	22	32	0 1	For HMI get subject of SMS received.
+03 BT	TM_BT_GET_SMS_CONTENT_CMD_MSGID	All	22	33	5	For HMI get content of one SMS
+03 BT	TM_BT_GET_UNREAD_SMS_NUM_CMD_MSGID	All	22	34		For HMI get number of unread message
+03 BT	TM_BT_PBDL_CMD_MSGID	All	22	35	1	Download phone book contacts
+03 BT	TM_BT_SET_SORT_METHOD_CMD_MSGID	All	22	36	3	For HMI set sort method as last name for current BT device
+03 BT	TM_BT_SET_RINGTONE_CMD_MSGID	All	22	37	5	For HMI set ring tone for current BT device 1 (2, 3, 4 or 5, default 5)
+03 BT	TM_BT_DELETE_ONE_FAVORITE_CMD_MSGID	All	22	38	1	Delete specified favorite,1 (2, 3 or 4)
+03 BT	TM_BT_DELETE_ALL_FAVORITES_CMD_MSGID	All	22	39		Delete all favorites of current BT device
+03 BT	TM_BT_DELETE_USER_PROFILE_CMD_MSGID	All	22	3A	1	Delete a user profile by device id Device id
+03 BT	TM_BT_DELETE_ALL_OTHER_USER_PROFILE_CMD_MSGID	All	22	3B		Delete all user profile
+03 BT	TM_BT_SET_AUDIO_ENABLE_CMD_MSGID	All	22	3C	0	set BT AUDIO support or not
+03 BT	TM_BT_GET_MODULE_SDP_CMD_MSGID	All	22	3D		get module support service
+03 BT	TM_BT_SET_FRIENDLY_NAME_CMD_MSGID	All	22	3E	08, 56, 57, 20, 52, 41, 44, 49, 4F	Set the local device name as VW RADIO
+03 BT	TM_BT_DIAG_GET_BT_ADDRESS_CMD_MSGID	All	23	3F		Get BT address.
+03 BT	TM_BT_DIAG_READ_SW_VERSION_CMD_MSGID	All	23	40		read software version
+03 BT	TM_BT_DIAG_CHECK_FUNCTION_CMD_MSGID	All	23	41		check BT funtion.
+03 BT	TM_BT_DIAG_GET_BT_STATUS_CMD_MSGID	All	23	42		Get BT status
+03 BT	TM_BT_ADD _FAVORITE_CMD_MSGID	All	22	43		Add a contact to favorite
+03 BT	TM_BT_ADD_NEW_FAVORITE_CMD_MSGID	All	22	44		Add a new favorite
+03 BT	TM_BT_SEARCH_CONTACTS_CMD_MSGID	All	22	45	9	search contact by input PINYIN or number PINYIN
+03 BT	TM_BT_GET_MATCHED_CONTACTS_CMD_MSGID	All	22	46	6	After HMI got TM_BT_SEARCH_CONTACTS_RESULT_STATUS_MSGID from BT; HMI can use this MSG to get specified matched contacts 
+03 BT	TM_BT_CANCEL_GET_REMOTE_SDP_CMD_MSGID	All	22	47	1 6 9	Cancel remote device connect
+03 BT	TM_BT_ETM_GET_PAGING_TIMEOUT_CMD_MSGID	All	22	48		Get the paging timeout, ETM will expect the TM_BT_ETM_GET_PAGING_TIMEOUT_STATUS_MSGID with the value
+03 BT	TM_BT_ETM_GET_ERROR_LOG _CMD_MSGID	All	22	49		Get the BT error log, TM_BT_ETM_GET_ERROR_LOG_STATUS_MSGID with the value
+03 BT	TM_BT_ETM_SWITCH_AUTH_BLOCK _CMD_MSGID	All	22	4A		Get the remote device info, ETM will expect the   TM_BT_ETM_SWITCH_AUTH_BLOCK_STATUS_MSGID / with the value. /
+03 BT	TM_BT_AUDIO_PLAY_ITEM_CMD_MSGID	All	22	4B	3	BT audio play
+03 BT	TM_BT_AUDIO_SOUCE_CHG_WHEN_CALLING_CMD_MSGID	All	22	4C	1	when in calling state, audio souce changed in|out the bt-audio, audio send this message to bt-audio
+03 BT	TM_BT_DEACTIVE_VOICE_DIAL_CMD_MSGID	All	22	4D		Deactivate Voice Dial
+03 BT	TM_BT_DIAG_SET_TESTMODE_ON_CMD_MSGID	All	23	4E		enable BT test mode by diagnostics
+03 BT	TM_BT_DIAG_SET_TESTMODE_OFF_CMD_MSGID	All	23	4F		disable BT test mode by diagnostics
+03 BT	TM_BT_DIAG _GET_DEVICE_NUM_CMD_MSGID	All	23	50		get search/paired/connected/ device number by diagnostics
+03 BT	TM_BT_DIAG _GET_PAIRED_DEVICES_CMD_MSGID	All	23	51	2	get paired devices detail by diagnostics.
+03 BT	TM_BT_DIAG _GET_CONNECTED_DEVICES_CMD_MSGID	All	23	52	2	get connected devices detail by diagnostics
+03 BT	TM_BT_DIAG _GET_PAIRED_DYNAMIC_CMD_MSGID	All	23	53		get last paired device detail by diagnostics
+03 BT	TM_BT_DIAG _GET_CONNECTED_DYNAMIC_CMD_MSGID	All	23	54		get last connected devices detail by diagnostics
+03 BT	TM_BT_DIAG_GET_ACTUATOR_STATUS_CMD_MSGID	All	23	55		get actuator status by diagnostics
+03 BT	TM_BT_DIAG_GET_STATUS_OF_ROUTINE_CMD_MSGID	All	23	56		get routine status by diagnostics
+03 BT	TM_BT_DIAG_DELETE_LINKKEYS_CMD_MSGID	All	23	57		delete linkkey by diagnostics
+03 BT	TM_BT_DIAG_CONNECT_LAST_DEVICE_CMD_MSGID	All	23	58		connect last device by diagnostics
+03 BT	TM_BT_ETM_GET_PHONE_SESSION_CMD_MSGID	All	22	64		
+03 BT	TM_BT_ETM_GET_MIRCOPHONE_NUM_CMD_MSGID	All	22	65		
+03 BT	TM_BT_ETM_CONNECTED_DEV_NAME_CMD_MSGID	All	22	66		
+03 BT	TM_BT_ETM_CONNECTED_DEV_PROFILE_CMD_MSGID	All	22	67		
+03 BT	TM_BT_ETM_GET_CONNECTED_EDV_BATTERY_STATE_CMD_MSGID	All	22	68		
+03 BT	TM_BT_ETM_GET_CONNECTED_DEV_OPERATOR_CMD_MSGID	All	22	69		
+03 BT	TM_BT_ETM_GET_CONNECTED_CALL_STATUS_CMD_MSGID	All	22	6A		
+03 BT	TM_BT_ETM_GET_BLUETOOTH_POWER_STATE_CMD_MSGID	All	22	6B		
+03 BT	TM_BT_ETM_GET_PAGING_DEV_IN_RANGE_CMD_MSGID	All	22	6C		
+03 BT	TM_BT_ETM_INQUIRE_DEVICE_CMD_MSGID	All	22	6E		
+03 BT	TM_BT_ETM_GET_REMOTE_DEVICE_INFO_CMD_MSGID	All	22	6F		
+03 BT	TM_BT_AUDIO_STATUS_REQ_CMD_MSGID	All	22	70	1 5	Request the status from Bt_Audio
+03 BT	TM_BT_GET_DIAG_DISABLE_FUNCTION	All	23	71		Get diag disabled function
+03 BT	TM_BT_CANCEL_PAIR_CMD_MSGID	All	22	72		Cancel pairing procedure
+03 BT	TM_BT_AUDIO_BRW_CHGPATH_TO_FOLLOWMODE_CMD_MSGID	All	22	73		if user don’t do any opration in a long time and radio are still stay in browser list page,Hmi could send this message t
+03 BT	TM_BT_AUDIO_BRW_REFRESH_SHOWPAGE_ACTIVE_CMD_MSGID	All	22	74	0	HMI could send this message to bt when BrowserList Page showing or hide
+03 BT	TM_BT_MIRROR_LINK_STATUS_CMD_MSGID	All	22	75	1	HMI could send this message to bt when BrowserList Page showing or hide
+03 BT	TM_EOL_BT_MIC_MUTE_TEST	All	22	76	0	HMI could send this message to bt for EOL mute mic test
+03 BT	DIAG_TM_PHONE_ACTIVE_STATUS_REQ	All	23	77		HMI could send this message to bt to get call state
+03 BT	TM_BT_PIM_DB_THREAD_CMD_COMP	All	1E	78		Send contact/callhistory sorting/search command between BT's two thread
+03 BT	TM_BT_PUT_INCOMING_CALL_ON_HOLD_CMD_MSGID	All	22	79		HMI could send this message to put a incoming to hold
+03 BT	TM_BT_ACCEPT_HELD_INCOMING_CMD_MSGID	All	22	7A		HMI could send this message to accept a held incoming call
+03 BT	TM_BT_REJECT_HELD_INCOMING_CMD_MSGID	All	22	7B		HMI could send this message to reject a held incoming call
+03 BT	TM_BT_HOLD_ACTIVE_CALL_CMD_MSGID	All	22	7C		HMI could send this message to hold an active call
+03 BT	TM_BT_ACCEPT_HELD_CALL_CMD_MSGID	All	22	7D		HMI could send this message to reject a held call
+03 BT	TM_BT_SMS_NOTIFICATION_MASK_CMD_MSGID	All	1E	7E	5	set SMS notification mask
+03 BT	TM_BT_SMS_NOTIFICATION_AUTO_ENABLE_MSGID	All	1E	7F	6	enable/disable SMS auto notification
+03 BT	TM_BT_SMS_SET_NEW_MESSAGE_EVENT_MSGID	All	22	80	9	set new message event type
+03 BT	TM_BT_GET_MIC_MUTE_STATUS_EVENT_MSGID	All	22	81		get mic mute state
+03 BT	TM_BT_AUDIO_BRW_ROOTITEM_CMD_MSGID	All	22	82		enter the root catalog and get the list
+03 BT	TM_BT_AUDIO_REQ_BRW_LIST_DATA_CMD_MSGID	All	22	84		HMI request browse list data to cache for drag list
+03 BT	TM_BT_AUDIO_BRW_POSITION_CHANGE_CMD_MSGID	All	22	85		screen changes of  browse list when drag list operation
+03 BT	TM_BT_GETCALLINFO_FOR_BAP_CMD_MSGID	All	23	86		get call info for bap
+03 BT	AV_APROVIDER_REQUEST_EV	All	44	0		audio active/deactive
+03 BT	AV_SOURCE_AUDIO_RESPONSE_EV	All	4A	0		Audio source change response info
+03 BT	PwrSetDesiredWakeState	All	21	c8		
+03 BT	PwrInspectHealthState	All	21	d9		Health monitor
+03 BT	PA_OUT_MODE_CHG	All	C	1		Power mode change notify
+03 BT	PA_OUT_DEV_STS	All	C	4		vehicle status notify
+03 BT	PA_OUT_VRM_INTO	All	C	6		Radio variant info
+03 BT	DiagBTOnOffNotify	All	A1	B		Switch the state of BT
+03 BT	DiagBTSniffModeNotify	All	A1	D		Switch the state of BT sniff mode
+03 BT	DiagPhonebookAccProNotify	All	A1	C		Switch the state of BT phonebook prority
+03 BT	Media_APP_Response	All	24	0		device paly status notify
+03 BT	HMI_OUT_NOTIFY_FACTORY_RESET_PHONE	All	71	7		Factory reset Phone
+03 BT	HMI_OUT_NOTIFY_FACTORY_RESET_BLUETOOTH	All	71	8		Factory reset BT
+03 BT	HMI_OUT_NOTIFY_PLAY_MODE_STATUS	All	71	1		Set play mode
+03 BT	TM_BT_HANGUP_ALL_CALL_CMD_MSGID	All	22	87		Hang up all calls
+03 BT	TM_BT_CARPLAY_SET_MODE	All	22	88		Set carplay mode
+03 BT	TM_BT_CARPLAY_CONNECT_STATUS_NOTIFY_MSGID	All	22	89		Notify carplay connect status
+04 Audio	AUDIO_AM_GET_STATUS_MSGID	All	62	0	23 63 3 0 1 2	get status msgid
+04 Audio	AUDIO_AM_REGISTER_MSGID	All	62	0	24 1 63	register msgid
+04 Audio	AUDIO_AM_GET_AUDIO_SETTING_REQUEST	All	62	0	25	get all audio seeting
+04 Audio	AUDIO_AM_LOUDNESS_REQUEST	All	62	0	17 63 2 1	Current LOUDNESS UP 1(normal)
+04 Audio	AUDIO_AM_APS_ATTENUATION_LEVEL_REQUEST	All	62	0	3 63 2 1	Current  APS LEVEL UP 1(normal)
+04 Audio	AUDIO_AM_MIC_GAIN_REQUEST	All	62	0	18 63 2 1	Current  MIC_GAIN UP 1(normal)
+04 Audio	AUDIO_SPEAKER_TEST_REQUEST	All	62	0	73 0	speaker start
+04 Audio	AUDIO_MICROPHONE_TEST_REQUEST	All	62	0	74 0	mic on
+04 Audio	AUDIO_AM_MIC_LEVEL_DETECT_REQUEST	All	62	0	20 63 0	send mic level detect request on
+04 Audio	AUDIO_AM_PRIMARY_VOLUME_REQUEST	All	62	0	0 63 2 0	Current Volume UP 0(MIN)
+04 Audio	AUDIO_AM_MAX_ON_VOLUME_REQUEST	All	62	0	2 63 2 1	MAX ON VOLUME  UP
+04 Audio	AUDIO_AM_HMI_MUTE_REQUEST	All	62	0	4 63 1	HMI MUTE
+04 Audio	AUDIO_AM_AVC_LEVEL_REQUEST	All	62	0	6 63 2 0	Current AVC LEVEL UP 0(MIN)
+04 Audio	AUDIO_AM_AUX_LEVEL_REQUEST	All	62	0	7 63 0	AUX LEVEL QUIET
+04 Audio	AUDIO_AM_BT_AUDIO_LEVEL_REQUEST	All	62	0	8 63 0	BT AUDIO LEVEL QUIET
+04 Audio	AUDIO_AM_IPOD_LEVEL_REQUEST	All	62	0	9 63 0	IPOD LEVEL QUIET
+04 Audio	AUDIO_AM_GEOMETRY_CONTROL_REQUEST	All	62	0	10 63 0	AUDIO_SOUND_POSTION_CENTER
+04 Audio	AUDIO_AM_GEOMETRY_CONTROL_REQUEST	All	62	8	10 63 8	AUDIO_SOUND_POSTION_out of range
+04 Audio	AUDIO_AM_BALANCE_REQUEST	All	62	0	11 63 2 0	Current BALANCE UP 0(MIN)
+04 Audio	AUDIO_AM_FADER_REQUEST	All	62	0	12 63 2 0	Current FADER UP 0(MIN)
+04 Audio	AUDIO_AM_PRESET_GEQ_REQUEST	All	62	0	13 63 0	GEQ ROCK
+04 Audio	AUDIO_AM_BASS_REQUEST	All	62	0	14 63 2 0	Current BASS UP 0(MIN)
+04 Audio	AUDIO_AM_MIDDLE_REQUEST	All	62	0	15 63 2 0	Current MIDDLE UP 0(MIN)
+04 Audio	AUDIO_AM_TREBLE_REQUEST	All	62	0	16 63 2 0	Current TREBLE UP 0(MIN)
+04 Audio	AUDIO_AM_MIC_MUTE_REQUEST	All	62	0	19 63 0	MIC_UNMUTE
+04 Audio	AUDIO_AM_SYSTEM_TONE_REQUEST	All	62	0	21 63 0	Click sound output
+04 Audio	AUDIO_AM_AUDIO_SETTING_RESET_REQUEST	All	62	0	22 63 0	ALL AUDIO SETTING RESET
+04 Audio	AUDIO_CM_BUILD_SOURCE_CONNECT_REQUEST	All	60	0	194 63 1	Change Sound to FM
+04 Audio	AUDIO_CM_REMOVE_SOURCE_CONNECT_REQUEST	All	60	0	195 63 3	disconnect source aux
+04 Audio	AUDIO_CM_AUDIO_USER_OFF_REQUEST	All	60	0	196 63 1	use off
+04 Audio	AUDIO_SOURCE_AUDIO_MUTE_SET_REQUEST	All	71	0	64 0 0	audiio mute
+04 Audio	AUDIO_SOURCE_ATTENUATION_REQEUST	All	71	0	65 0 10	set source gain
+04 Audio	AUDIO_SOURCE_AUDIO_STREAM_REQUEST	All	71	0	66 0 0 0 0	set stream
+05 MFL	VIP_NET_HMI_SWC	All	74	1	83 5B	Track up/Seek up
+06 Upgrade	HMI_REFLASH_TRIGGER_ROUND_CMD	All	bd	5	0	Start system download mode - Customer Mode
+06 Upgrade	HMI_REFLASH_ENTRY_ROUND_CMD	All	bd	6		Enter to release packages screen
+06 Upgrade	HMI_REFLASH_SELECT_ROUND_CMD	All	bd	7	0	Select release package 1 from the list
+06 Upgrade	HMI_REFLASH_START_CMD	All	bd	8		Start download
+06 Upgrade	HMI_REFLASH_EXIT_CMD	All	bd	9		Exit Update
+06 Upgrade	TM_BTUPDATE_ENTER_CMD_MSGID	All	25	1	1	BT Update Start
+06 Upgrade	TM_BTUPDATE_START_UPDATE_CMD_MSGID	All	25	3		Start Btupdate
+06 Upgrade	TM_BTUPDATE_SET_TIMEOUT_CMD_MSGID	All	25	4	1	1 Minute - Send timeout first with vmf and start upgrade manually
+06 Upgrade	TM_BTUPDATE_GET_PROGRESS_CMD_MSGID	All	25	5		Update progress display in screen
+06 Upgrade	TM_BTUPDATE_EXIT_CMD_MSGID	All	25	2		BT Upgrade Exit
+06 Upgrade	TM_BT_OFF_NOTIFY_MSGID	All	20	15		request BT init
+06 Upgrade	DTC_REFLASH_DTC_RESPONSE	All	bd	10		Via DTC request sysupdate continue upgrade from HMI
+06 Upgrade	PSSReadResponse	All	bd	c9		Notice sysupdate store language info from HMI
+08 Exlap	MSG_BAP_IPCL_DATE_TIME_FORMAT	GP_ROW_MQB	112	1	15 2 1	Date Time format
+08 Exlap	MSG_BAP_IPCL_DATE_TIME_FORMAT	GP_ROW_MQB	112	1	10 72 2 0	Date Time format
+08 Exlap	MSG_BAP_IPCL_ESC	GP_ROW_MQB	112	1	16 1	ESC
+08 Exlap	MSG_BAP_IPCL_ESC	GP_ROW_MQB	112	1	10 64 2 0	ESC
+08 Exlap	MSG_BAP_IPCL_LANGUAGE	GP_ROW_MQB	112	1	21 2	Language
+08 Exlap	MSG_BAP_IPCL_LANGUAGE	GP_ROW_MQB	112	1	10 78 2 0	Language
+08 Exlap	MSG_BAP_IPCL_TEMPERATURE_UNIT	GP_ROW_MQB	112	1	22 1	Temperature unit
+08 Exlap	MSG_BAP_IPCL_TEMPERATURE_UNIT	GP_ROW_MQB	112	1	10 77 2 0	Temperature unit
+08 Exlap	MSG_BAP_IPCL_DISTANCE_SPEEDUNIT	GP_ROW_MQB	112	1	23 1	Distance speed unit
+08 Exlap	MSG_BAP_IPCL_DISTANCE_SPEEDUNIT	GP_ROW_MQB	112	1	10 76 2 0	Distance speed unit
+08 Exlap	MSG_BAP_IPCL_PRESSURE_UNIT	GP_ROW_MQB	112	1	24 1	pressure unit
+08 Exlap	MSG_BAP_IPCL_PRESSURE_UNIT	GP_ROW_MQB	112	1	10 75 2 0	pressure unit
+08 Exlap	MSG_BAP_IPCL_VOLUME_UNIT	GP_ROW_MQB	112	1	25 1	volume unit
+08 Exlap	MSG_BAP_IPCL_VOLUME_UNIT	GP_ROW_MQB	112	1	10 74 2 0	volume unit
+08 Exlap	MSG_BAP_IPCL_CONSUMPTION_UNIT	GP_ROW_MQB	112	1	26 1	Consumption unit
+08 Exlap	MSG_BAP_IPCL_CONSUMPTION_UNIT	GP_ROW_MQB	112	1	10 73 2 0	Consumption unit
+08 Exlap	MSG_BAP_IPCL_WINDOWS_AUTO_CLOSE	GP_ROW_MQB	112	1	31 1	Windows auto close
+08 Exlap	MSG_BAP_IPCL_WINDOWS_AUTO_CLOSE	GP_ROW_MQB	112	1	10 15 2 0	Windows auto close
+08 Exlap	MSG_BAP_IPCL_DOOR_OPENING	GP_ROW_MQB	112	1	32 3 0	Door opening
+08 Exlap	MSG_BAP_IPCL_DOOR_OPENING	GP_ROW_MQB	112	1	10 20 2 0	Door opening
+08 Exlap	MSG_BAP_IPCL_AUTO_LOCK	GP_ROW_MQB	112	1	33 2	Auto Lock
+08 Exlap	MSG_BAP_IPCL_AUTO_LOCK	GP_ROW_MQB	112	1	10 19 2 0	Auto Lock
+08 Exlap	MSG_BAP_IPCL_AUTO_UNLOCK	GP_ROW_MQB	112	1	34 1	Auto Unlock
+08 Exlap	MSG_BAP_IPCL_AUTO_UNLOCK	GP_ROW_MQB	112	1	10 18 2 0	Auto Unlock
+08 Exlap	MSG_BAP_IPCL_ALARM_SYSTEM	GP_ROW_MQB	112	1	35 1	Alarm system
+08 Exlap	MSG_BAP_IPCL_ALARM_SYSTEM	GP_ROW_MQB	112	1	10 17 2 0	Alarm system
+08 Exlap	MSG_BAP_IPCL_INTERIOR_MONITOR	GP_ROW_MQB	112	1	36 1	Interior monitor
+08 Exlap	MSG_BAP_IPCL_INTERIOR_MONITOR	GP_ROW_MQB	112	1	10 16 2 0	Interior monitor
+08 Exlap	MSG_BAP_IPCL_MFA_SETUP	GP_ROW_MQB	112	1	69 1 1 1 1 1 1 1 1 1	MFA Setup
+08 Exlap	MSG_BAP_IPCL_MFA_SETUP	GP_ROW_MQB	112	1	10 29 2 0	MFA Setup
+08 Exlap	MSG_BAP_IPCL_MFA_SETUPEX	GP_ROW_MQB	112	1	70 1 1	MFA SetupEX
+08 Exlap	MSG_BAP_IPCL_MFA_SETUPEX	GP_ROW_MQB	112	1	10 28 2 0	MFA SetupEX
+08 Exlap	MSG_BAP_IPCL_RESET_DATA	GP_ROW_MQB	112	1	71 0 0 2	Reset data
+08 Exlap	MSG_BAP_IPCL_RESET_DATA	GP_ROW_MQB	112	1	10 27 2 0	Reset data
+08 Exlap	Health Monitor	GP_ROW_MQB				Health Monitor
+08 Exlap	MSG_BAP_IPCL_DIMMING	GP_ROW_MQB	112	1	17 1 0	Instrument panel lighting
+08 Exlap	MSG_BAP_IPCL_LIGHTING_FRONT	GP_ROW_MQB	112	1	18 0	cockpit(Front)
+08 Exlap	MSG_BAP_IPCL_LIGHTING_DOORS	GP_ROW_MQB	112	1	19 0	doors
+08 Exlap	MSG_BAP_IPCL_LIGHTING_FOOT_SPACE	GP_ROW_MQB	112	1	20 0	foot space
+08 Exlap	MSG_BAP_IPCL_INSPECTION_DUE_DISTANCE	GP_ROW_MQB	112	1	27 1 1 1 1	inspection due distance
+08 Exlap	MSG_BAP_IPCL_INSPECTION_DUE_DAYS	GP_ROW_MQB	112	1	28 1 1 1	inspection due days
+08 Exlap	MSG_BAP_IPCL_OIL_DUE_DISTANCE	GP_ROW_MQB	112	1	29 1 1 1 1	oil due distance
+08 Exlap	MSG_BAP_IPCL_OIL_DUE_DAYS	GP_ROW_MQB	112	1	30 1 1 1	oil due days
+08 Exlap	MSG_BAP_IPCL_MIRROR_SETTING	GP_ROW_MQB	112	1	44 0 0 0	MirrorAdjust off,lowerMirrorsReverse off,oldMirrorsParking off
+08 Exlap	MSG_BAP_IPCL_AUTO_WIPE	GP_ROW_MQB	112	1	45 0	automatic wiping
+08 Exlap	MSG_BAP_IPCL_WIPE_REVERSE	GP_ROW_MQB	112	1	46 0	automatic wiping in reverse
+08 Exlap	MSG_BAP_IPCL_FPA_SELECT	GP_ROW_MQB	112	1	73 0	FPA_SELECT
+08 Exlap	MSG_BAP_IPCL_TRAILER_CHECK	GP_ROW_MQB	112	1	74 0	trailer
+08 Exlap	MSG_BAP_IPCL_PDC_ACTIVE	GP_ROW_MQB	112	1	65 0	PDC active
+08 Exlap	MSG_BAP_IPCL_PDC_FRONT	GP_ROW_MQB	112	1	66 1 1	Park Assistants Front
+08 Exlap	MSG_BAP_IPCL_PDC_REAR	GP_ROW_MQB	112	1	67 1 1	Park Assistants rear
+08 Exlap	MSG_BAP_IPCL_AC_SETUP	GP_ROW_MQB	112	1	39 0	Ac setup
+08 Exlap	MSG_BAP_IPCL_AUTO_AIR_CIRCULATION	GP_ROW_MQB	112	1	40 0	Air Recirculation
+08 Exlap	MSG_BAP_IPCL_SUPPLEMENTARY_HEATER	GP_ROW_MQB	112	1	41 0	Supplementary Heater
+08 Exlap	MSG_BAP_IPCL_WINDOW_H	GP_ROW_MQB	112	1	63 0	WINDOW_Heater
+08 Exlap	MSG_BAP_IPCL_AUTO_WINDOW_HEATER	GP_ROW_MQB	112	1	42 0	AUTO_WINDOW_HEATER
+08 Exlap	MSG_BAP_IPCL_STEER_WHEEL_H	GP_ROW_MQB	112	1	43 0	STEER_WHEEL_H
+10 Carplay	CARPLAY_HMI_NOTIFY_DETECTED	GP_ROW_All	195	1		Carplay to hmi - Publish Car Play detected message
+10 Carplay	HMI_CARPLAY_REQ_START_CARPLAY	GP_ROW_All	129	1		hmi to carplay - Start carplay
+10 Carplay	HMI_CARPLAY_NOTIFY_CONNECTED	GP_ROW_All	129	14	0	hmi to carplay - Connect carplay
+10 Carplay	HMI_CARPLAY_REQ_ACQUIRE_SCREEN	GP_ROW_All	129	3		hmi to carplay - Aquire screen
+10 Carplay	CARPLAY_HMI_NOTIFY_DISCONNECT	GP_ROW_All	195	2		Carplay running - Carplay to HMI - Disconnect notification
+10 Carplay	CARPLAY_HMI_NOTIFY_EXIT	GP_ROW_All	195	3		Carplay running - Carplay to HMI - Carplay Exit notificatin
+10 Carplay	CARPLAY_HMI_REQ_ACQUIRE_AUDIO	GP_ROW_All	195	10	1	Carplay to hmi - Aquire Audio - Tuner to Carplay music
+10 Carplay	HMI_CARPLAY_REQ_ACQUIRE_AUDIO	GP_ROW_All	129	7	1	hmi to carplay - Aquire Audio - Carplay music to Radio
+10 Carplay	CARPLAY_HMI_REQ_RELEASE_AUDIO	GP_ROW_All	195	9	1	Carplay to hmi - Request audio release - carplay music
+10 Carplay	HMI_CARPLAY_REQ_RELEASE_AUDIO	GP_ROW_All	129	6	1	hmi to carplay - Request audio release - carplay music
+10 Carplay	CARPLAY_HMI_REQ_ACQUIRE_SCREEN	GP_ROW_All	195	6		Carplay to hmi - Request screen aquire
+10 Carplay	CARPLAY_HMI_REQ_RELEASE_SCREEN	GP_ROW_All	195	5		Carplay to hmi - Request screen release
+10 Carplay	HMI_CARPLAY_REQ_RELEASE_SCREEN	GP_ROW_All	129	2		hmi to carplay - Request screen release
+11 Android auto	HMI_AA_DEVICE_DETECTED	ROW_All	221	1		This message is sent when any Android phone which supports AAP is connected /  /
+11 Android auto	HMI_AA_DEVICE_DISCONNECTED	ROW_All	221	2		This message is sent when any Android phone which supports AAP is Disconnected
+11 Android auto	HMI_AA_SET_ATTRIBUTES	ROW_All	221	3		Use MACRO for hard coded values
+11 Android auto	HMI_AA_REQ_START_AA	ROW_All	221	4		This message is sent when user clicks Android auto button on HMI screen. /
+11 Android auto	HMI_AA_REQ_ACQUIRE_SCREEN	ROW_All	221	5		This message is sent when HMI needs screen while AAP is active.
+11 Android auto	HMI_AA_RES_RELEASE_SCREEN	ROW_All	221	6		"This is response sent for ""AA_HMI_REQ_ACQUIRE_SCREEN"" message from HMI"
+11 Android auto	HMI_AA_REQ_ACQUIRE_AUDIO	ROW_All	221	7		This message is sent when HMI needs audio while AAP is active. In this case AndroidAuto app will ask audio focus loss to
+11 Android auto	HMI_AA_RES_ACQUIRE_AUDIO	ROW_All	221	8		"This is response sent against ""AA_HMI_REQ_ACQUIRE_AUDIO"" message id from HMI"
+11 Android auto	HMI_AA_RES_AUDIO_SETUP	ROW_All	221	9		1. insert mirrorlink phone and connect. / 2.lauch music app. / 3.send  HMI_AA_RES_AUDIO_SETUP cmd
+11 Android auto	HMI_AA_NOTIFY_RESOURCE_NOT_AVAILABLE	ROW_All	221	10		This is sent when any request for audio/video from AAP cannot be processed /  /
+11 Android auto	HMI_AA_NOTIFY_RESOURCE_NOW_AVAILABLE	ROW_All	221	11		This is sent when any request for audio/video from AAP can be processed now. Should be sent only if not available has be
+11 Android auto	HMI_AA_NOTIFY_TOUCH_EVENT	ROW_All	221	12		when user clicks/touches the screen while AAP is active
+11 Android auto	HMI_AA_RES_NAVIGATION	ROW_All	221	13		1. insert mirrorlink phone and connect. / 2.lauch music app. / 3.send  HMI_AA_RES_NAVIGATION cmd
+11 Android auto	HMI_AA_NOTIFY_KEY_EVENT	ROW_All	221	14		/  / HMI sent MFL Key to AA, AA can response the key. /  /  /
+11 Android auto	HMI_AA_SENSOR_DATA	ROW_All	221	15		HMI needs to send car sensor data using this structure. Depending of type of sensor (i.e. GPS location, Odometer etc), n
+11 Android auto	HMI_AA_RES_BT_PAIR	ROW_All	221	16		Response to AA_HMI_REQ_BT_PAIR
+11 Android auto	HMI_AA_BT_AUTH_DATA	ROW_All	221	17		Authentication data to MD
+12 Mirrorlink	EOL_MLINK_START_SESSION	All	0x7b	7	1	1.insert one mirrorlink phone. / 2.send EOL_MLINK_START_SESSION cmd
+12 Mirrorlink	EOL_MLINK_LAUNCH_APP	All	0x7b	7	2	1.insert one mirrorlink phone. / 2.connect mirrorlink / 3.send EOL_MLINK_LAUNCH_APP cmd
+12 Mirrorlink	EOL_MLINK_CLOSE_APP	All	0x7b	7	3	1.insert one mirrorlink phone. / 2.connect mirrorlink / 3.send EOL_MLINK_CLOSE_APPcmd
+12 Mirrorlink	EOL_MLINK_OUT_OF_RANGE	All	0x7b	7	4	1.insert one mirrorlink phone. / 2.send EOL_MLINK_OUT_OF_RANGE cmd
+12 Mirrorlink	AUDIO_SOURCE_ACTIVITY_SET_REQUEST	All	0X45	0	D1 C 0	1. insert mirrorlink phone and connect. / 2.lauch music app. / 3. send AUDIO_SOURCE_ACTIVITY_SET_REQUEST cmd
+13 App Connect	HMI_CONNECT_MLINK_ACTIVATE	GP_ROW_All	130	1		Connect Carplay
+13 App Connect	HMI_CONNECT_CARLIFE_START	GP_All	130	4		Connect Carlife
+13 App Connect	HMI_CONNECT_ANDROID_AUTO_START	ROW_All	130	5		Connect AndroidAuto
+13 App Connect	PwrInspectHealthState	GP_ROW_All	214	217		Health monitor
+13 App Connect	HMI_CONNECT_GET_DEV_NAME	GP_ROW_All	130	2		HMI request to get device name
+13 App Connect	HMI_CONNECT_GET_DEV_SERIAL	GP_ROW_All	130	3		HMI request to get device serial number
+13 App Connect	HMI_CONNECT_GET_VID_PID	GP_ROW_All	130	6		HMI request to get device VID & PID
+13 App Connect	Media_APP_Notification	GP_ROW_All	202	0		Receive Apple identification and authentication result from Media
+13 App Connect	PSS_OUT_PROJ_INFO	GP_ROW_All	203	4		Receive project name infomation data
+13 App Connect	PwrSetDesiredWakeState	GP_ROW_All	214	200		Set Wake State
+14 Power	EVENT_POWER_LVI_LOW	All				task_power
+14 Power	HK_POWER	All				task_power
+14 Power	HK_EJECT	All				task_power
+14 Power	MSG_INSERT_DISC	All				task_power
+14 Power	MSG_ACC_STATE	All				task_power
+14 Power	MSG_IGN_STATE	All				task_power
+14 Power	MSG_BT_STATE	All				task_power
+14 Power	MSG_SYSTEM_OFF	All				task_power
+14 Power	MSG_CHANGE_STATE	All				task_power
+14 Power	EVENT_CYCLE	All				power_mode_state_handle
+15 Audio VIP	DSP_SOURCE_REQ	All				-
+15 Audio VIP	DSP_MUTE_REQ	All				-
+15 Audio VIP	DSP_VOLUME_REQ	All				-
+15 Audio VIP	DSP_AUX_LEVEL_REQ	All				-
+15 Audio VIP	DSP_BTA_LEVEL_REQ	All				-
+15 Audio VIP	DSP_IPOD_LEVEL_REQ	All				-
+15 Audio VIP	DSP_BALANCE_REQ	All				-
+15 Audio VIP	DSP_FADER_REQ	All				-
+15 Audio VIP	DSP_PRESET_GEQ_REQ	All				-
+15 Audio VIP	DSP_BASS_REQ	All				-
+15 Audio VIP	DSP_MIDDLE_REQ	All				-
+15 Audio VIP	DSP_TREBLE_REQ	All				-
+15 Audio VIP	DSP_MIC_MUTE_REQ	All				-
+15 Audio VIP	DSP_SYSTEM_TONE_REQ	All				-
+16 Diag	PwrHealthStatusReport	ALL	11	2	168, 1, 0	Report health status
+16 Diag	AV_AM_REQUEST_EV	ALL	62	0	0, 166, 04, 0 (volume)	Set audio volume
+16 Diag	DiagMMINotify	ALL	161	16	0	Set remote control
+16 Diag	DiagHMIStopDispTest	ALL	115	15	160, 5	HMI display test
+16 Diag	DiagHMIStartDispTest	ALL	115	15	160, 2	HMI display test
+16 Diag	DiagSourceSelect	ALL	115	17	160, 3, 1 (source)	Change source
+16 Diag	AV_AM_REQUEST_EV	ALL	112	4		Request source status
+16 Diag	DIAG_CAR_SPEAKER_TYPE_RES	ALL	62	0	73, 0	Set audio speaker test
+17 Network	vnim_can_check_sleep	ALL				-
+17 Network	network_emergency_shut_down	ALL				-
+17 Network	vnim_KL_S_inspect	ALL				-
+17 Network	vnim_ignition_inspect	ALL				-
+17 Network	vnim_dimming_inspect	ALL				-
+17 Network	vnim_lightsensor_inspect	ALL				-
+17 Network	vnim_swc_key_inspect	ALL				-
+17 Network	vnim_vehicle_speed_inspect	ALL				-
+17 Network	vnim_vehicle_type_inspect	ALL				-
+17 Network	vnim_acc_inspect	ALL				-
+17 Network	vnim_day_night_mode_inspect	ALL				-
+17 Network	vnim_nm_limphome_inspect	ALL				-
+17 Network	vnim_dimming_error_inspect	ALL				-
+17 Network	vnim_vehicle_transport_mode_inspect	ALL				-
+17 Network	vnim_KL50_inspect	ALL				-
+17 Network	vnim_cluster_connect_indicate	ALL				-
+17 Network	vnim_diag_std_ff	ALL				-
+17 Network	vnim_audio_raduce_flag_inspect	ALL				-
+17 Network	vnim_engine_speed_inspect	ALL				-
+17 Network	vnim_audio_reduce_volume_command	ALL				-
+17 Network	vnim_pdc_module_state	ALL				-
+17 Network	EVENT_SYSTEM_ON	ALL				-
+17 Network	EVENT_SYSTEM_OFF	ALL				-
+17 Network	EVENT_NW_TIMEOUT	ALL				-
+17 Network	EVENT_MSG_READY	ALL				-
+18 BAP	MSG_AP2VIP_BAP_AMBIENT_LIGHTING_ROOF	MQB_ALL	143	36	123 0	Adjust ambient light/roof value to 0
+18 BAP	MSG_AP2VIP_BAP_AUTO_AIR_CIRCULATION	MQB_ALL	143	36	124 0	AUTO_AIR_CIRCULATION active
+18 BAP	MSG_AP2VIP_BAP_PURE_AIR	MQB_ALL	143	36	125 10 1	Pure air active
+18 BAP	MSG_AP2VIP_BAP_EASY_OPEN	MQB_ALL	143	36	126 1	Easy open active
+18 BAP	MSG_AP2VIP_BAP_COMFORT_OPEN	MQB_ALL	143	36	127 0	Off selected in DD_Comfort_Open
+18 BAP	MSG_AP2VIP_BAP_RAIN_CLOSING	MQB_ALL	143	36	128 1	BTN_Rain_Protection active.
+18 BAP	MSG_AP2VIP_BAP_DRIVE_PROFILE_CONFIG	MQB_ALL	143	36	129	
+18 BAP	MSG_AP2VIP_BAP_AUTOMATIC_DISTANCE	MQB_ALL	143	36	130 0	Very close selected in DD_Automatic_Distance
+18 BAP	MSG_AP2VIP_BAP_LAST_DISTANCE	MQB_ALL	143	36	131 1	BTN_Last_Distance actived.
+18 BAP	MSG_AP2VIP_BAP_DRIVING_PROGRAM	MQB_ALL	143	36	132 0	Comfort selected in DD_Driving_Program
+18 BAP	MSG_AP2VIP_BAP_FRONT_ASSIST	MQB_ALL	143	36	133 1	BTN_Operation_AWV active.
+18 BAP	MSG_AP2VIP_BAP_PREWARNING	MQB_ALL	143	36	134 1	BTN_Prewarning active.
+18 BAP	MSG_AP2VIP_BAP_PREWARNING_SETUP	MQB_ALL	143	36	135 0	Off selected in DD_Prewarning_Option
+18 BAP	MSG_AP2VIP_BAP_LOW_DISTANCE_WARNING	MQB_ALL	143	36	136 1	BTN_Distance_Warning active.
+18 BAP	MSG_AP2VIP_BAP_SIDE_ASSIST	MQB_ALL	143	36	137 1	BTN_Operation_SWA active.
+18 BAP	MSG_AP2VIP_BAP_SIDE_ASSIST_BRIGHTNESS	MQB_ALL	143	36	138 0	Adjust BTN_Brightness_SWA value to 1
+18 BAP	MSG_AP2VIP_BAP_BLINDSPORT_WARNING_SOUND	MQB_ALL	143	36	139 1	BTN_BSD_Tone actived.
+18 BAP	MSG_AP2VIP_BAP_LANE_ASSIST	MQB_ALL	143	36	140 1	BTN_Operation_Lane active.
+18 BAP	MSG_AP2VIP_BAP_MIDDLE_GUIDANCE	MQB_ALL	143	36	141 0	BTN_Warning_Time active.
+18 BAP	MSG_AP2VIP_BAP_WARNING_STRENGTH	MQB_ALL	143	36	142 0	Weak selected in DD_Warning_Strength.
+18 BAP	MSG_AP2VIP_BAP_PRECRASH_SYSTEM	MQB_ALL	143	36	143 1	BTN_Operation_PreCrash active.
+18 BAP	MSG_AP2VIP_BAP_BELT_PRETENSIONER	MQB_ALL	143	36	144 1 1	BTN_Left_Pretensioner and BTN_Right_Pretensioner both active.
+18 BAP	MSG_AP2VIP_BAP_FATIGUE_DETECTION	MQB_ALL	143	36	145 1	BTN_Operation_MKE active.
+18 BAP	MSG_AP2VIP_BAP_PED_ASSIST_SYSTEM_ACTIVE	MQB_ALL	143	36	146 1	BTN_Operation_Pedestrian active.
+18 BAP	MSG_AP2VIP_BAP_PED_ASSIST_CONFIG	MQB_ALL	143	36	147 1	BTN_Pedestrian_Warning active.
+18 BAP	MSG_AP2VIP_BAP_PED_ASSIST_PREWARNING_CONFIG	MQB_ALL	143	36	148 0	Off selected in DD_Prewarning_Option
+18 BAP	MSG_AP2VIP_BAP_DYNAMIC_LIGHT_ASSIST	MQB_ALL	143	36	149 1	BTN_MDF active.
+18 BAP	MSG_AP2VIP_BAP_LIGHT_ASSIST	MQB_ALL	143	36	150 1	BTN_Light_Assistant active.
+18 BAP	MSG_AP2VIP_BAP_ADVANCED_FRONT_LIGHTNING	MQB_ALL	143	36	151 1	BTN_AFS active.
+18 BAP	MSG_AP2VIP_BAP_LIGHT_SENSITIVITY	MQB_ALL	143	36	152 0	Early selected in DD_Sensitivity.
+18 BAP	MSG_AP2VIP_BAP_AUTO_MATIC_LIGHT	MQB_ALL	143	36	153 1	BTN_Rain_Light active.
+18 BAP	MSG_AP2VIP_BAP_DAY_TIME_RUNING_LIGHT	MQB_ALL	143	36	154 1	BTN_Day_driving_Light active.
+18 BAP	MSG_AP2VIP_BAP_MOTORWAY_BLINKING	MQB_ALL	143	36	155 1	BTN_Motorway_Blinking active.
+18 BAP	MSG_AP2VIP_BAP_TOURIST_LIGHT	MQB_ALL	143	36	156 1	Left selected in DD_Tourist_Light
+18 BAP	MSG_AP2VIP_BAP_HEADLIGH_RANGE	MQB_ALL	143	36	157 0	Adjust BTN_Headlight_range value to 0
+18 BAP	MSG_AP2VIP_BAP_COMING_HOME	MQB_ALL	143	36	158 0	Adjust BTN_Coming_Home value to 0
+18 BAP	MSG_AP2VIP_BAP_LEAVING_HOME	MQB_ALL	143	36	159 0	Adjust BTN_Leaving_Home value to 0
+18 BAP	MSG_AP2VIP_BAP_USER_LIST	MQB_ALL	143	36		
+18 BAP	MSG_AP2VIP_BAP_CITY_EMERGENCY_BRAKE	MQB_ALL	143	36	161 1	BTN_City_Braking_Operation active
+18 BAP	MSG_AP2VIP_BAP_BLIND_SPOT_DETECTION	MQB_ALL	143	36	162 1	BTN_BSD_System active.
+18 BAP	MSG_AP2VIP_BAP_SEAT_MEMORY	MQB_ALL	143	36	163 1	BTN_Seat_Memory active.
+18 BAP	MSG_AP2VIP_BAP_RESET_DRIVING_ASSISTANCE	MQB_ALL	143	36	164	
+18 BAP	MSG_AP2VIP_BAP_RESET_AMBIANCE_LIGHT	MQB_ALL	143	36	165	
+18 BAP	MSG_AP2VIP_BAP_RESET_SEATS	MQB_ALL	143	36	166	
+18 BAP	MSG_AP2VIP_BAP_RESET_PERSONALIZATION	MQB_ALL	143	36	167	
+18 BAP	MSG_AP2VIP_BAP_CLIMATE_SYNC	MQB_ALL	143	36	168	BTN_SYNC should active.
+18 BAP	MSG_AP2VIP_BAP_REAR_TEMPERATURE	MQB_ALL	143	36	169	
+18 BAP	MSG_AP2VIP_BAP_AUTO_ACTIVATION	MQB_ALL	143	36	170 1	BTN_Auto activation in park assistance active.
+18 BAP	MSG_AP2VIP_BAP_VIBRATION	MQB_ALL	143	36	171 1	BTN_Vibration active.
+18 BAP	MSG_AP2VIP_BAP_STOP_VETO_REASON	MQB_ALL	143	36	172	
+18 BAP	MSG_AP2VIP_BAP_RESTART_REASON	MQB_ALL	143	36	173	
+18 BAP	MSG_AP2VIP_BAP_RESTART_VETO_REASON	MQB_ALL	143	36	174	
+18 BAP	MSG_AP2VIP_BAP_CLIMATE_CLIMATRONIC	MQB_ALL	143	36	175 1	Climatronic OFF
+18 BAP	MSG_AP2VIP_BAP_REAR_LOCK	MQB_ALL	143	36	176 0	Rear lock active.
+18 BAP	MSG_AP2VIP_BAP_MANEUVER_ASSIST_CONFIG	MQB_ALL	143	36	177 1	
+18 BAP	MSG_AP2VIP_BAP_MANEUVER_ASSIST	MQB_ALL	143	36	178 1	BTN_System_Active active.
+18 BAP	MSG_AP2VIP_BAP_AUTOMATIC_BOOT_COVER	MQB_ALL	143	36	179 1	BTN_Auto_Boot_Cover active.
+18 BAP	MSG_AP2VIP_BAP_DOORLOCKING_ACTIVE_USER	MQB_ALL	143	36	180 0	
+18 BAP	MSG_AP2VIP_BAP_DRIVER_MANAGEMENT	MQB_ALL	143	36	181 1 1	MultiDriverManagement on,keyAssignment = automatic
+18 BAP	MSG_AP2VIP_BAP_USER_PROFILE_ACTION	MQB_ALL	143	36	182	
+18 BAP	MSG_AP2VIP_BAP_RESET_FPA	MQB_ALL	143	36	183	Reset FPA.
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	74	84	0 0	Adjust brightness - Brightness - 00, AUTO - OFF
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	74	84	32 0	Adjust brightness - Brightness - 50, , AUTO - OFF
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	74	84	64 0	Adjust brightness - Brightness - 100, , AUTO - OFF
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	74	84	65 0	Adjust brightness - Brightness - Invalid, , AUTO - OFF
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3f	0	4 1 1 1 1	User Mute Active status
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	99	15	1	Mutepin Active Status
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	99	15	0	Mutepin inctive status
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	99	15	3	Mutepin Invalid
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	0	00 00 00 00	Speed received by Gala Display - 00
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	0	27 10 00 00	Speed received by Gala Display - 100
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	0	4E 20 00 00	Speed received by Gala Display - 200
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	0	75 30 00 00	Speed received by Gala Display - 300
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	0	18 63 C0 00	Speed received by Gala Display - 999
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	2	1	APS active - Yes
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	2	0	APS active - No
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	A2	2	3	APS active - Out of range
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	15	1E 24 00 00	Mic Level Display
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	15	2E 24 00 00	Mic Level Display
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	15	3E 24 00 00	Mic Level Display
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	17	1	Loudness - ON
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	17	0	Loudness - Of
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	17	3	Loudness - Out of range
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	0	0 3F 0 15	Source volume display - 15
+19 ETM	AUDIO_AM_HMI_MUTE_STATUS	All	3E	2	0 3F 0 10	Bt Volume Display - 10
+19 ETM	AUDIO_AM_BASS_STATUS	All	3D	0	E 00	Sound settings Bass - -9
+19 ETM	AUDIO_AM_MIDDLE_STATUS	All	3D	0	F 00	Sound settings Middle - -9
+19 ETM	AUDIO_AM_TREBLE_STATUS	All	3D	0	10 00	Sound settings Treble - -9
+19 ETM	AUDIO_AM_FADER_STATUS	All	3D	0	B 00	Sound settings Fader - -9
+19 ETM	AUDIO_AM_BALANCE_STATUS	All	3D	0	A 00	Sound settings Balance - -9
+19 ETM	AUDIO_AM_AVC_GAIN_STATUS	All	3D	0	11 00	Sound settings Gala Gain - 0
+19 ETM	VIP_NET_SPEED	All	A2	0	00 00 XX XX	Software - Vehicle Speed 00
+19 ETM	VIP_NET_SPEED	All	A2	0	88 13 XX XX	Software - Vehicle Speed 50
+19 ETM	VIP_NET_SPEED	All	A2	0	10 27 XX XX	Software - Vehicle Speed 100
+19 ETM	VIP_NET_SPEED	All	A2	0	30 75 XX XX	Software - Vehicle Speed 300
+19 ETM	VIP_NET_SPEED	All	A2	0	FF FF XX XX	Software - Vehicle Speed 655
+19 ETM	VIP_NET_CLAMP	All	A2	3	FF XX XX	Clamp State - CL_S - ON
+19 ETM	VIP_NET_CLAMP	All	A2	3	00 XX XX	Clamp State - CL_S - OFF
+19 ETM	VIP_NET_CLAMP	All	A2	3	01 XX XX	Clamp State - CL_S - ON
+19 ETM	VIP_NET_CLAMP	All	A2	3	XX FF XX	Clamp State - CL_15 - ON
+19 ETM	HMI_VIP_HMI_IN_INFO	All	74	1	8B 00 00	Battery State Value Display - 0V
+19 ETM	HMI_VIP_HMI_IN_INFO	All	6F	0	3D  64 02	Radio Monitor AM - Frequency 1602
+19 ETM	HMI_VIP_HMI_IN_INFO	All	6F	0	37 00 01 01 02 03 04 05 07 08	RADIOMONITOR_SPECIAL_SETUP_MAIN - Display
+19 ETM	MEDIA_HMI_IN_GROUP	All	2A	2	20 xx xx 01 xx xx	Media Monitor - Media Type - CD
+19 ETM	MEDIA_HMI_IN_GROUP	All	2A	2	21 xx 00 xx xx xx xx xx	Media File Info - Codec - CDDA
+19 ETM	POWER_AGENT_OUT - PA_OUT_MEM_INFO	All	C	8	00 00 00 00	Memory State Used and Total
+19 ETM	POWER_AGENT_OUT - PA_OUT_MEM_INFO	All	C	8	FF 00 FF 00	Memory State Used and Total
+19 ETM	HMI_VIP_HMI_IN_INFO	All	74	1	00 00 xx xx	Automatic Resets value 00
+19 ETM	HMI_VIP_HMI_IN_INFO	All	74	1	04 D2 xx xx	Automatic Resets value 1234
+19 ETM	HMI_VIP_HMI_IN_INFO	All	74	1	FF FF xx xx	Automatic Resets value 65535
+19 ETM	HMI_VIP_HMI_IN_INFO	All	74	1	xx xx 00 00	Manual Resets value 00
+19 ETM	PA_OUT_DATE_TIME_STS	All	C	9	01 00	Gateway Time/Date - Date valid, Time invalid
+19 ETM	PA_OUT_DATE_TIME_STS	All	C	9	00 01	Gateway Time/Date - Date invalid, Time valid
+19 ETM	PA_OUT_DATE_TIME_STS	All	C	9	FF FF	Gateway Time/Date - Date Out of Range, Time Out of range
+19 ETM	AUDIO_AM_MIC_LEVEL_DETECT_STATUS	All	3F	0	15 00 00 00	Mic Level 00
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	88	0	Power Management - Hour mode timer 0
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	88	0F	Power Management - Hour mode timer 15
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	88	1E	Power Management - Hour mode timer 30
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	88	1F	Power Management - Hour mode timer Out of Range
+19 ETM	MSG_VIPHMI_APHMI_RESP_STANDBY_TIMER_VALUE	All	3F	86	0A	Power Management - Standby timer 10
+19 ETM	MSG_VIPHMI_APHMI_RESP_STANDBY_TIMER_VALUE	All	3F	86	1E	Power Management - Standby timer 30
+19 ETM	MSG_VIPHMI_APHMI_RESP_STANDBY_TIMER_VALUE	All	3F	86	3C	Power Management - Standby timer 60
+19 ETM	MSG_VIPHMI_APHMI_RESP_STANDBY_TIMER_VALUE	All	3F	86	3D	Power Management - Standby timer Out of Range
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	87	0	Power Management - OFF timer 00
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	87	3C	Power Management - OFF timer 60
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	87	78	Power Management - OFF timer 120
+19 ETM	MSG_VIPHMI_APHMI_RESP_POWER_DOWN_DELAY_TIMER_VALUE	All	3F	87	79	Power Management - OFF timer Out of Range
+20 STM	HMI_REFLASH_TRIGGER_ROUND_CMD	ALL	bd	5	1	System download mode
+20 STM	HMI_REFLASH_ENTRY_ROUND_CMD	ALL	bd	6		System download mode
+20 STM	HMI_REFLASH_START_CMD	ALL	bd	8		Start download
+20 STM	REFLASH_HMI_UPDATE_STATUS_NOTIFY	ALL	BE	3	0	Download Progress OK
+20 STM	HMI_TUNER_IN_VIP_MSG	ALL	6F	0	2B 00 00 [XX XX XX XX XX XX XX XX] xx xx xx xx xx xx xx xx xx xx xx xx	FM Monitor : Frequency - 00
+21 Infrastructure	PWR_VIP_OUT_PM2PA_ROUND_COMM	All	16	1	1	PMRC_RESP_COMM_READY
+21 Infrastructure	PWR_VIP_OUT_PM2PA_ROUND_COMM	All	16	1	2	PMRC_REQ_EMG_OFF
+21 Infrastructure	PWR_VIP_OUT_PM2PA_ROUND_COMM	All	16	1	4	PMRC_REQ_SYSTEM_OFF
+21 Infrastructure	PWR_VIP_OUT_PM2PA_ROUND_COMM	All	16	1	3	PMRC_REQ_PWR_MODE_CHG
+21 Infrastructure	PWR_VIP_OUT_PM2PA_ROUND_COMM	All	16	1	5	PMRC_REQ_SYSTEM_ON
+21 Infrastructure	PWR_VIP_OUT_PM2PA_VIP_COMMAND	All	16	2	1	PM_CMD_GENERAL
+21 Infrastructure	PWR_VIP_OUT_PM2PA_VIP_COMMAND	All	16	2	2	PM_CMD_TOGGLE
+21 Infrastructure	PWR_VIP_OUT_PM2PA_INFO_NOTIFY	All	16	3	0	PM_INFO_NONE
+21 Infrastructure	PWR_VIP_OUT_PM2PA_INFO_NOTIFY	All	16	3	2	PM_INFO_STARTUP
+21 Infrastructure	PWR_VIP_OUT_PM2PA_INFO_NOTIFY	All	16	3	4	PM_INFO_DEV_VOLTAGE
+21 Infrastructure	PWR_VIP_OUT_PM2PA_INFO_NOTIFY	All	16	3	5	PM_INFO_DEV_STATUS
+21 Infrastructure	PWR_VIP_OUT_PM2PA_INFO_NOTIFY	All	16	3	7	PM_INFO_DATA_FLASH_INFO
+21 Infrastructure	PWR_VIP_OUT_PM2PA_INFO_NOTIFY	All	16	3	8	PM_INFO_VIP_SETTING
+21 Infrastructure	PWR_VIP_OUT_SERVICE_DATA	All	16	4	81	MSG_SEV_VIP2HOST_DATA_TIME
+21 Infrastructure	PWR_VIP_OUT_SERVICE_DATA	All	16	4	82	MSG_SEV_VIP2HOST_TEMPETURE
+21 Infrastructure	PWR_VIP_OUT_VRM_DATA	All	16	5	2	VRM_VIP2HOST_DATA_RESPONSE
+21 Infrastructure	PWR_VIP_OUT_VRM_DATA	All	16	5	4	VRM_VIP2HOST_VER_INFO_RES
+21 Infrastructure	PWR_VIP_OUT_NETWORK_RTC	All	16	6	1	GET THE TIME
+21 Infrastructure	PWR_VIP_OUT_HMI_INFO	All	16	7	1	PA_VIP_HMI_LAST_SOURCE
+21 Infrastructure	PWR_VIP_OUT_AUDIO_INFO	All	16	8	1	PA_VIP_AUDIO_VERSION
+21 Infrastructure	VGW_IN_PA2PM_ROUND_COMMUNICATION	All	143	1	1	PARC_REQ_COMM_READY
+21 Infrastructure	/ VGW_IN_PA2PM_INFO_NOTIFY	All	143	3	3	PA_INFO_MECH_TEMPERATURE
+21 Infrastructure	/ VGW_IN_PA2PM_INFO_NOTIFY	All	143	3	4	PA_INFO_HOST_START_COMPLETE
+21 Infrastructure	/ VGW_IN_PA2PM_INFO_NOTIFY	All	143	3	5	PA_INFO_HOST_SHUTDOWN_COMPLETE
+21 Infrastructure	PwrSetDesiredWakeState	All	33	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	33	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	33	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	77	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	77	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	77	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	110	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	110	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	110	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	46	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	46	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	46	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	140	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	140	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	140	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	142	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	142	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	142	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	167	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	167	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	167	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	168	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	168	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	168	200	3	WS_HALTED
+21 Infrastructure	PwrSetDesiredWakeState	All	169	200	1	WS_IDLE
+21 Infrastructure	PwrSetDesiredWakeState	All	169	200	2	WS_RUNNING
+21 Infrastructure	PwrSetDesiredWakeState	All	169	200	3	WS_HALTED
+21 Infrastructure	POWER_HMI2PM_MSG	All	1	4	0	HMI2PM_NONE
+21 Infrastructure	POWER_HMI2PM_MSG	All	1	4	1	HMI2PM_REQUEST_LEFT_TIME
+21 Infrastructure	POWER_PM2HMI_MSG	All	1	4	0	PM2HMI_NONE
+21 Infrastructure	POWER_PM2HMI_MSG	All	1	4	1	PM2HMI_RESP_LEFT_TIME
+21 Infrastructure	POWER_PA2PM_ROUND_COMM	All	1	1	0	PARC_COMM_NONE
+21 Infrastructure	POWER_PA2PM_ROUND_COMM	All	1	1	1	PARC_REQ_COMM_READY
+21 Infrastructure	POWER_PA2PM_AP_COMMAND	All	1	2		Toggle status
+21 Infrastructure	POWER_PA2PM_INFO_NOTIFY	All	1	3	2	PA_INFO_HEART_BEAT
+21 Infrastructure	POWER_PA2PM_INFO_NOTIFY	All	1	3	3	PA_INFO_MECH_TEMPERATURE
+21 Infrastructure	POWER_PA2PM_INFO_NOTIFY	All	1	3	4	PA_INFO_HOST_START_COMPLETE
+21 Infrastructure	POWER_PA2PM_INFO_NOTIFY	All	1	3	5	PA_INFO_HOST_SHUTDOWN_COMPLETE
+21 Infrastructure	IPCL_PWRAGENT_TO_VRM	All	14	1	1	VRM_HOST2VIP_PA_REQUEST
+21 Infrastructure	IPCL_NET_IN_PWRAGENT	All	6	9		PA2NET_REQUEST_DATE_UPDATE
+21 Infrastructure	IPCL_SERVICE_HOST2VIP	All	9	2	0	PA2SRV_BT_PHONE_STS
+21 Infrastructure	IPCL_PWR_AGENT_TO_VIP_HMI	All	8	4	1	PA_REQUEST_VIP_HMI_LAST_SOURCE
+21 Infrastructure	PA_OUT_MODE_CHG	All	12	1		VIP power mode state
+21 Infrastructure	PA_OUT_WAKE_UP_REASON	All	12	2		wake up reason
+21 Infrastructure	PA_OUT_VERSION_NO	All	12	3		Bootloader version
+21 Infrastructure	PA_OUT_DEV_STS	All	12	4		Device status
+21 Infrastructure	PA_OUT_DEV_VOLTAGE	All	12	5		VIP voltage state
+21 Infrastructure	PA_OUT_VRM_INTO	All	12	6		Platform Type
+21 Infrastructure	PA_OUT_VIP_TEMPERATURE	All	12	7		RadioInsideTemperature
+21 Infrastructure	PA_OUT_MEM_INFO	All	12	8		RAM
+21 Infrastructure	PA_OUT_DATE_TIME_STS	All	12	9		Time
+21 Infrastructure	PA_OUT_ALL_VERSION	All	12	10		application version
+21 Infrastructure	PA_OUT_UPGRADE_INFO	All	12	11		Startup after upgrade flag
+21 Infrastructure	PA_OUT_VIP_SETTING	All	12	12		Temp on Max Time
+21 Infrastructure	PA_OUT_DIAG_CODING	All	12	13		BT coding flag
+21 Infrastructure	PA_OUT_STARTUP_INFO	All	12	14		Eject status in starup up process
+21 Infrastructure	PA_OUT_HOST_STATUS	All	12	15		ALLGO status
+21 Infrastructure	PA_OUT_NET_SYS_INFO	All	12	16		Vehicle_Class
+21 Infrastructure	PA_IN_EVT_REPORT_WAKE_STATE	All	11	1	0	VGW_PWR_IN
+21 Infrastructure	PA_IN_EVT_REPORT_HEALTH_STATUS	All	11	2	1	PSS_IN
+21 Infrastructure	PA_IN_EVT_INSPECT_DATA	All	11	3	0	The inspect data is sent to this VMF group
+21 Infrastructure	PA_IN_EVT_SUBSYSTEM_DATA	All	11	4		PWR_SUBSYS_MECH_TEMPERATURE
+21 Infrastructure	OPTION_SETTING	All	17	1	1	configure the health monitor
+21 Infrastructure	MSG_SCREENSHOT_REQ	All	1	1		ScreenShot Req
+21 Infrastructure	MSG_SCREENSHOT_RES	All	2	1	0	ScreenShot RES
+21 Infrastructure	MSG_SCREENSHOT_COM_REQ	All	193	1		MSG_SCREENSHOT_COM_REQ
+21 Infrastructure	MSG_SCREENSHOT_COM_RES	All	194	1	1	Screen shot result

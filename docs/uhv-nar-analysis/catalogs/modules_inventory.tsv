@@ -1,0 +1,64 @@
+module	subsystem	c_files	h_files	asm_files	loc_c	loc_h	lib_bytes	role
+CONFIG_PLATFORM	HAL/Config	0	11	0	0	6190	0	Platform compile-time configuration headers (ADC, SPI, UART, GIO, EEPROM, Watchdog, Trace)
+MOD_ADC	HAL	2	4	0	503	546	29890	TMS470 ADC1 driver (battery voltage, temperature, 3-button module, cradle, audio diag)
+MOD_APP_CAN	CAN	2	4	0	1791	643	224970	Application CAN RX/TX signal manager (clamps, language, speed, dimming, mTelefon_3)
+MOD_APP_COMMON	HMI/BAP	4	4	0	1676	524	214590	Shared application types and BAP array helper utilities
+MOD_APP_CSHDL	System	2	2	0	396	176	90102	Application-level central state handler coordinating CK5050+ and clamp states
+MOD_APP_DEVICE	HMI/BT	8	10	0	9608	1544	684062	Bluetooth device management, pairing, user profiles, and active device switching
+MOD_APP_DIAG	Diag/UDS	1	6	0	1863	1315	146944	Application diagnostic handler (DIDs, adaptations, IO tests, coding, factory reset)
+MOD_APP_DTC	Diag/UDS	1	4	0	1858	423	85118	Diagnostic Trouble Code monitoring (audio shorts, mic, 3BM, cradle, CAN timeouts)
+MOD_APP_MDI	HMI/Media	4	6	0	3747	732	272130	Bluetooth A2DP/AVRCP media player control and metadata state machine
+MOD_APP_MDI_BAP	HMI/Media	2	3	0	2424	512	149184	BAP LSG 0x30 (MDI) FSG adapter (BAP_MDI_02 0x62C)
+MOD_APP_PHONE	HMI/Phone	6	9	0	6980	1685	527900	Core HFP call control state machine (dial, answer, hold, swap, conference, DTMF)
+MOD_APP_PHONEBOOK	HMI/Phonebook	3	5	0	4433	1159	291008	PBAP/sync phonebook and call stack storage, sorting, and voice-tag management
+MOD_APP_PHONEBOOK_BAP	HMI/Phonebook	3	4	0	5274	885	356530	BAP LSG 0x29 (Phonebook) FSG adapter (lists, speller search, SMS hooks)
+MOD_APP_PHONE_BAP	HMI/Phone	3	6	0	5093	972	373760	BAP LSG 0x28 (Telephone) FSG adapter bridging MOD_APP_PHONE to HU/cluster
+MOD_APP_SD	HMI/FIS	7	10	0	84097	3942	2789858	Screen Display UI engine (165 screens, 607 prompts x 16 languages, list/speller/icon rendering)
+MOD_APP_SMS	HMI/SMS	3	5	0	2652	901	245848	SMS list/read/send state machine (compile-time disabled in ucopts)
+MOD_ASR	Voice/Test	1	3	0	1100	291	115264	Automatic Speech Recognition CAN performance measurement interface (0x7A0..0x7A7)
+MOD_AT_Cmd_Handler	BT/Parrot	9	5	0	4933	1703	519558	Parrot CK5050+ AT command builder (122 AT* / AT+ commands across device/phone/PB/MDI/VCR)
+MOD_AT_Parser	BT/Parrot	2	5	0	10029	3953	367868	Parrot CK5050+ AT response and unsolicited event parser
+MOD_BAP	BAP	12	19	0	11438	7387	366698	VW BAP 1.4 protocol stack (BAL/BPL/BCL) + generated LSG 0x28/0x29/0x2B/0x30 config
+MOD_BAP_Dispatcher	BAP	3	5	0	2461	703	161682	Routes BAP indications/requests/ACKs between OsHostTask_10ms and OsAppTask
+MOD_CAN_DYN	CAN	1	3	0	442	2185	31540	Generated CAN driver tables from PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc
+MOD_CAN_ST	CAN	2	3	0	6773	2745	54322	Static Vector CANbedded driver for TMS470 HECC
+MOD_CONTEXT_MAN	HMI	1	3	0	1985	268	81880	HMI context arbiter between Phone, Voice Control (VCR), MDI, Cradle, and 3BM
+MOD_CRC	System	2	4	0	792	258	27374	CRC-32 (0x104C11DB7) calculation for Flash and EEPROM integrity checks
+MOD_CSHDL	System	1	4	0	1906	472	136794	Central State Handler (clamp S/15/30 lifecycle, sleep/wakeup state machine)
+MOD_DEH	Diag/UDS	1	2	0	1509	622	26730	Project configuration for VW Diagnostic Event Handler (40 DTCs)
+MOD_EEPROM	HAL	2	4	0	709	552	26860	External 2 KB SPI EEPROM page read/write driver
+MOD_EEPROM_LAYOUT	HAL/NVM	2	3	0	1006	275	51226	EEPROM logical field read/write and RAM shadow cache
+MOD_EEPROM_LAYOUT_CFG	HAL/NVM	1	7	0	605	1296	28408	Generated 2,048-byte EEPROM address map and default dataset layout
+MOD_ERM	BT/Parrot	6	9	0	18125	3256	988498	External Resource Manager supervising Parrot CK5050+ boot, UART bus, audio sets, BT updates
+MOD_FBL_DATA	Bootloader	1	3	0	183	191	9282	Shared Flash Bootloader interface data (FLASH_REQ handoff, logical block versions)
+MOD_GIO	HAL	1	2	0	383	247	12348	TMS470 General-Purpose I/O register initialization and pin access
+MOD_ISOTP	CAN/TP	1	1	0	40	167	2008	Project configuration for ISO 15765-2 transport protocol (0x76B/0x7D5/0x700)
+MOD_KPB	BAP/FIS	3	5	0	5023	999	327716	Kombi-Protokoll-Baustein (BAP LSG 0x2B Secondary Display protocol engine for PQ FIS)
+MOD_LOGI_BUT_MAN	HMI/Input	3	3	0	1013	415	109116	Logical button manager normalizing 3BM, Cradle, and MFL button events
+MOD_MFL_MGR	HMI/Input	2	3	0	879	335	83550	PQ Multifunction Steering Wheel (0x5C1/0x5BF) button & scroll-wheel decoder
+MOD_MONITOR_ADC	Diag/UDS	1	4	0	588	347	35700	ADC threshold monitoring for hardware DTC detection
+MOD_NM	CAN/NM	1	1	0	688	78	39184	Project configuration for VW Network Management (NWM_Telefon 0x43A)
+MOD_OSEK_DYN	OS	6	4	0	3572	1006	124758	Generated OSEK OS tables from UHV_NAR.oil (6 tasks, 6 ISRs, 39 alarms, 19 messages)
+MOD_OSEK_ST	OS	10	12	2	8482	4760	212068	Static Vector OSEK OS kernel for TI TMS470
+MOD_PHY_BUT_DRV	HAL	4	3	0	1238	357	136726	Physical 3-Button Module (3BM) and cradle voltage-ladder button driver
+MOD_POOL	System	3	5	0	904	874	30638	Static fixed-block dynamic memory pool allocator
+MOD_PORT	HAL	1	2	0	134	82	13458	Platform-independent port abstraction (CK5050+ reset/boot, mute, CAN_INH, cradle power)
+MOD_POWERMANAGER	System	1	3	0	502	239	98622	Battery voltage window supervision and under/overvoltage shutdown
+MOD_SDS_UDS	Diag/UDS	12	3	0	7721	854	467436	Service-specific UDS handlers (0x22, 0x2E, 0x2F, 0x31, Security Access, EEPROM R/W, Data Download)
+MOD_SPI	HAL	2	4	0	690	451	30308	TMS470 SPI driver (external 2 KB SPI EEPROM interface)
+MOD_SYS_INIT	System	1	2	0	313	603	23862	Hardware and module boot-time initialization sequence
+MOD_TEMPERATURE	System	1	3	0	185	380	7938	Board/ECU thermal monitoring and overtemperature protection
+MOD_TRACE	System	2	5	0	648	283	27604	Trace-ID binary logging over UART2
+MOD_UART	HAL	2	4	0	1518	490	52230	TMS470 SCI1/SCI2 UART driver (Parrot CK5050+ AT bus and debug trace output)
+MOD_UDS	Diag/UDS	1	2	0	416	343	6778	Project UDS session/service table configuration
+MOD_VCR	Voice	9	7	0	19242	1410	878366	Voice Control / SDS dialog manager driving Parrot CK5050+ recognition & prompts
+MOD_WD	System	1	3	0	140	245	3892	External/internal hardware watchdog trigger and supervision
+STD_DEH	Diag/UDS	2	4	0	5910	1393	82678	Standard VW Diagnostic Event Handler library
+STD_ISOTP	CAN/TP	1	3	0	1276	333	22434	Standard VW ISO-TP transport layer library
+STD_NM	CAN/NM	3	2	0	8078	1014	41090	Standard VW Network Management library (NWM)
+STD_SDS_UDS	Diag/UDS	1	3	0	844	519	8818	Standard VW System Diagnostic Services UDS core
+STD_UDS	Diag/UDS	2	4	0	993	547	22086	Standard VW UDS protocol layer library
+SYS_CALLBACK	OS/System	2	6	0	601	653	25128	CAN, ISR, and Network Management system callbacks
+SYS_MAIN	OS/System	2	5	2	321	1549	0	Startup assembly, ARM vectors, main(), and TMS470 register definitions
+SYS_OSEK_INTERFACE	OS/System	10	9	0	2116	914	174788	OSEK task body dispatchers (Host, App, System, Driver, Monitor, Database)
+SYS_VERSION	OS/System	1	1	0	20	72	1986	Software version (4000), ODX version (002720), and copyright constants

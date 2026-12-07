@@ -22,6 +22,7 @@ enum {
     IGDT_LAYER_COUNT = 29,
     IGDT_SCREEN_NONE = 0xff,
     IGDT_BRANCH_DYN_COUNT = 0x2f0,      // position/tint/alpha slots of kinds 1, 3, 9
+    IGDT_TEXT_WIDTH_DELTA_COUNT = 0xe3f, // 0x00c55af0: per-text-id width delta (int16)
     IGDT_ERR_BRANCH_RANGE = 0x1003,     // 0x00322860: branch index >= 0x10f0
     IGDT_ERR_BAD_TAG = 0x1004,
     IGDT_ERR_STATE_RANGE = 0x1005,      // 0x00322900: state index >= 0x1b11
@@ -77,6 +78,7 @@ struct IgdtRuntime {
     IgdtDynGrpState dyn_grp[IGDT_DYN_GRP_COUNT];
     IgdtDynImgState dyn_img[IGDT_DYN_IMG_COUNT];
     IgdtDynTxtState dyn_txt[IGDT_DYN_TXT_COUNT];
+    int16_t text_width_delta[IGDT_TEXT_WIDTH_DELTA_COUNT]; // 0x00c55af0
     bool dirty;                                 // a value changed since IgdtConsumeDirty
 };
 
@@ -91,22 +93,24 @@ void IgdtRuntimeInit(IgdtRuntime& rt, const IgdtSkinTables& t);
 // Setters return IGDT_OK, also when the value does not change (dirty is set
 // only on a change), or a stock error code; on an error nothing is written.
 
-// 0x00322860 / 0x00322900: select child `child` of a branch (kind 1) / state
+// Stock 0x00322860 / 0x00322900: select child `child` of a branch (kind 1) / state
 // (kind 3) slot.
 int IgdtSetBranch(IgdtRuntime& rt, uint32_t tag, uint16_t child);
 int IgdtSetState(IgdtRuntime& rt, uint32_t tag, uint16_t child);
 
 // 0x00322a50: tint of a dynamic group / image (or kind 1/3/9 slot).
 int IgdtSetColor(IgdtRuntime& rt, uint32_t tag, uint32_t argb);
+// 0x0032333c: foreground colour of a dynamic text (or image).
+int IgdtSetFgColor(IgdtRuntime& rt, uint32_t tag, uint32_t argb);
 // 0x00322bf8: alpha of a dynamic group / image / text (or kind 1/3/9 slot).
 int IgdtSetAlpha(IgdtRuntime& rt, uint32_t tag, uint8_t alpha);
 
-// 0x00322e18 / 0x00322ef4: touch area (and clip) of a dynamic group.
+// Stock 0x00322e18 / 0x00322ef4: touch area (and clip) of a dynamic group.
 // STOCK-QUIRK: both return IGDT_OK for any other tag and do nothing.
 int IgdtSetTouchArea(IgdtRuntime& rt, uint32_t tag, int16_t x, int16_t y, int16_t w, int16_t h);
 int IgdtGetTouchArea(const IgdtRuntime& rt, uint32_t tag, IgdtClipRect* out);
 
-// 0x00323494 / 0x003236f4 / 0x00323958 / 0x003239a0: position of a dynamic
+// Stock 0x00323494 / 0x003236f4 / 0x00323958 / 0x003239a0: position of a dynamic
 // group / image / text (or kind 1/3/9 slot).
 int IgdtSetPosX(IgdtRuntime& rt, uint32_t tag, int16_t x);
 int IgdtSetPosY(IgdtRuntime& rt, uint32_t tag, int16_t y);
@@ -115,8 +119,10 @@ int IgdtGetPosXY(const IgdtRuntime& rt, uint32_t tag, int16_t* x, int16_t* y);
 
 // 0x00322690: horizontal align, background mode and truncation of dynamic text.
 int IgdtSetTextAlign(IgdtRuntime& rt, uint32_t tag, uint8_t h_align, uint8_t bg_mode, uint8_t trunc_mode);
+// Stock 0x00322180 (no decompile export): per-text-id width delta read by 0x003220dc.
+int IgdtSetTextWidthDelta(IgdtRuntime& rt, unsigned text_id, int16_t delta);
 
-// 0x00324570 / 0x00324a24 / 0x0032499c: matrix of a dynamic group / image /
+// Stock 0x00324570 / 0x00324a24 / 0x0032499c: matrix of a dynamic group / image /
 // text whose tag has a matrix sub-kind (bits 20..23 = 1, 3 or 4).
 int IgdtSetMatrix(IgdtRuntime& rt, uint32_t tag, const float m[9]);
 int IgdtSetScale(IgdtRuntime& rt, uint32_t tag, float sx, float sy);

@@ -12,153 +12,42 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 
 class TestBugfixesAndCoding(unittest.TestCase):
-    # --- Bug 1: Ignition OFF flicker & CL_15 boot default ---
-    def test_vip_ignition_power_state_machine_prevents_standby_overwrite(self):
+    # --- RH850-only VIP bridge guarantees (HLE VIP completely retired) ---
+    def test_vip_uses_rh850_bridge_only_with_zero_hle_fallback(self):
         vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
-        self.assertIn("vip_current_pwr_mode", vip_c)
-        self.assertIn("vip_send_power_state", vip_c)
-        self.assertIn("vip_send_audio_mode", vip_c)
-        self.assertIn("startup_synced", vip_c)
-        # Must NOT hardcode PWR_STATE_RUN (0x03) inside vip_send_startup_handshake
-        self.assertNotIn("run_mode[] = { 0x03, 0x03", vip_c)
-        # DEV_STS (0x01, 0x03) must be sent BEFORE MODE_CHG (0x01, 0x01) in vip_send_power_state
-        pwr_fn = vip_c.split("vip_send_power_state(")[1].split("\n}")[0]
-        idx_dev = pwr_fn.find("vip_enqueue_ipcl(s, 0x01, 0x03")
-        idx_mode = pwr_fn.find("vip_enqueue_ipcl(s, 0x01, 0x01")
-        self.assertGreater(idx_dev, -1)
-        self.assertGreater(idx_mode, -1)
-        self.assertLess(idx_dev, idx_mode, "DEV_STS must be enqueued before MODE_CHG")
-        # grp == 0x08 && sub == 0x03 must dispatch on pl[0] and NOT trigger startup handshake
-        hmi_block = vip_c.split("grp == 0x08 && sub == 0x03")[1].split("if (grp ==")[0]
-        self.assertNotIn("vip_send_startup_handshake", hmi_block)
-        self.assertIn("pl[0] == 0x01", hmi_block)
-        self.assertIn("pl[0] == 0x02", hmi_block)
-        # Watchdog fallback must only trigger on pl[0] == 0x02 while !startup_synced
-        wd_block = vip_c.split("grp == 0x01 && sub == 0x03")[1].split("if (grp ==")[0]
-        self.assertIn("pl[0] == 0x02", wd_block)
-        self.assertIn("!s->startup_synced", wd_block)
-        # Boot default CL_15 (ign_state = 2, pwr_off = 0)
-        self.assertIn("s->ign_state = 2;", vip_c)
-        self.assertIn("s->pwr_off = 0;", vip_c)
+        shim_c = (ROOT / "tools/arm_hal_shim/hal_gpio_shim.c").read_text()
 
-    # --- Bug 2: VRM, Coding, RVC & OPS Activation ---
-    def test_vip_implements_vrm_hwinfo_coding_rvc_and_ops_popups(self):
-        vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
-        self.assertIn("vip_send_vrm", vip_c)
-        self.assertIn("vip_send_hw_info", vip_c)
-        self.assertIn("vip_send_ops_config", vip_c)
-        self.assertIn("vip_send_popup_ack", vip_c)
-        # VRM (IPCL 0x0E:0x02) & OPS sensor count (0x0C) & Popup Ack (0x4B, 0x02)
-        self.assertIn("vip_enqueue_ipcl(s, 0x0e, 0x02", vip_c)
-        self.assertIn("0x4b, 0x02", vip_c)
-        # Handle HMI popup control requests on IPCL(0x0C, 0x01) [0x49]
-        self.assertIn("grp == 0x0c && sub == 0x01", vip_c)
-        self.assertIn("pl[0] == 0x49", vip_c)
-        # Handle opt/diag queries on IPCL(0x07, 0x00) and VRM/HW queries on IPCL(0x0E, 0x01)
-        self.assertIn("grp == 0x07 && sub == 0x00", vip_c)
-        self.assertIn("grp == 0x0e && sub == 0x01", vip_c)
-        # Control socket commands for coding & vehicle setup
-        for cmd_tok in ("VRM ", "OPS_CFG ", "SPEAKERS ", "ENGMODE ", "CODING ", "CODING_SYNC "):
+        # No HLE VIP IPCL emulation or synthetic fallbacks remain
+        for removed in (
+            "vip_handle_host_frame",
+            "vip_send_power_state",
+            "vip_send_startup_handshake",
+            "vip_send_bap_startup",
+            "vip_send_car_status",
+            "vip_send_tuner_status",
+            "pss_warm_ram",
+            "vol_q",
+        ):
+            self.assertNotIn(removed, vip_c, f"Retired HLE VIP symbol still present: {removed}")
+
+        # All vehicle commands route through the RH850 bridge
+        self.assertIn("vip_require_bridge", vip_c)
+        self.assertIn("ERR RH850 bridge not attached\\n", vip_c)
+        for cmd_tok in (
+            '"CL58 %d"', '"CL58D %d"', '"CL58S %d"', '"LIGHT %d"', '"BATT %d"',
+            "VRM ", "OPS_CFG ", "SPEAKERS ", "ENGMODE ", "CODING ", "CODING_SYNC ",
+        ):
             self.assertIn(cmd_tok, vip_c)
 
-    # --- Bug 3: Exterior Temp (-50 fix) & ETM Vehicle Signals ---
-    def test_vip_exterior_temp_in_payload_byte1_and_sent_on_startup(self):
-        vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
-        car_fn = vip_c.split("vip_send_car_status(")[1].split("\n}")[0]
-        self.assertNotIn("{ temp_raw, 0,", car_fn)
-        self.assertIn("{ s->light_sensor, temp_raw,", car_fn)
-        hs_fn = vip_c.split("vip_send_startup_handshake(")[1].split("\n}")[0]
-        bap_fn = vip_c.split("vip_send_bap_startup(")[1].split("\n}")[0]
-        self.assertIn("vip_send_bap_startup(s);", hs_fn)
-        self.assertIn("vip_send_car_status(s);", bap_fn)
-        self.assertIn("vip_send_ops_config(s);", bap_fn)
-        self.assertIn("vip_send_vrm(s);", hs_fn)
-        self.assertIn("vip_send_hw_info(s);", hs_fn)
-
-    def test_vip_etm_clamps_cl58_light_sensor_and_battery_bem(self):
-        """Verify IPCL 0x06:0x04 ([CL_S, CL_15, CL_58]), IPCL 0x06:0x06 (light sensor,
-        MQB CL_58d/CL_58s, night mode), IPCL 0x08:0x03[0x13]->0x08:0x02[0x8b] (battery
-        voltage), and IPCL 0x06:0x08 (BEM low-battery warning & shutdown popups)."""
-        vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
-
-        # 1. CL_S / CL_15 / CL_58 sent over IPCL(0x06, 0x04) -> VMF(0xA2, 0x03)
-        self.assertIn("vip_send_clamp_state", vip_c)
-        clamp_fn = vip_c.split("vip_send_clamp_state(")[1].split("\n}")[0]
-        self.assertIn("vip_enqueue_ipcl(s, 0x06, 0x04", clamp_fn)
-        self.assertIn("s->ign_state >= 1", clamp_fn)
-        self.assertIn("s->ign_state >= 2", clamp_fn)
-        self.assertIn("s->cl_58", clamp_fn)
-
-        # Power state updates & BAP startup must both push clamp state so ETM CL_15 tracks IGN
-        pwr_fn = vip_c.split("vip_send_power_state(")[1].split("\n}")[0]
-        bap_fn = vip_c.split("vip_send_bap_startup(")[1].split("\n}")[0]
-        self.assertIn("vip_send_clamp_state(s);", pwr_fn)
-        self.assertIn("vip_send_clamp_state(s);", bap_fn)
-        self.assertIn("vip_send_bem_car_info(s);", bap_fn)
-        self.assertIn("vip_send_battery_voltage(s);", bap_fn)
-
-        # FUEL command must NOT enqueue any IPCL frame (IPCL 0x06:0x04 is [CL_S, CL_15, CL_58])
-        fuel_block = vip_c.split('sscanf(line, "FUEL %d"')[1].split("} else if")[0]
-        self.assertNotIn("vip_enqueue_ipcl", fuel_block)
-
-        # 2. IPCL(0x06, 0x06) carries PQ light_sensor, MQB CL_58d/CL_58s, and night_mode
-        car_fn = vip_c.split("vip_send_car_status(")[1].split("\n}")[0]
-        self.assertIn("s->light_sensor", car_fn)
-        self.assertIn("s->cl_58d", car_fn)
-        self.assertIn("s->cl_58s", car_fn)
-
-        # 3. Battery voltage query IPCL(0x08, 0x03) [0x13] -> IPCL(0x08, 0x02) [0x8b, state, hi, lo]
-        self.assertIn("vip_send_battery_voltage", vip_c)
-        batt_fn = vip_c.split("vip_send_battery_voltage(")[1].split("\n}")[0]
-        self.assertIn("0x8b", batt_fn)
-        self.assertIn("s->batt_dv", batt_fn)
-        self.assertIn("vip_enqueue_ipcl(s, 0x08, 0x02", batt_fn)
-        hmi_block = vip_c.split("grp == 0x08 && sub == 0x03")[1].split("if (grp ==")[0]
-        self.assertIn("pl[0] == 0x13", hmi_block)
-        self.assertIn("vip_send_battery_voltage(s);", hmi_block)
-
-        # 4. BEM low-battery warning/shutdown on IPCL(0x06, 0x08) -> VMF(0xA2, 0x06)
-        self.assertIn("vip_send_bem_car_info", vip_c)
-        bem_fn = vip_c.split("vip_send_bem_car_info(")[1].split("\n}")[0]
-        self.assertIn("vip_enqueue_ipcl(s, 0x06, 0x08", bem_fn)
-        self.assertIn("V03.70.03", bem_fn)
-        self.assertIn("V03.05.01", bem_fn)
-        self.assertIn("115", bem_fn)
-        self.assertIn("105", bem_fn)
-
-        # 5. Control socket commands & reset defaults
-        for cmd_tok in ('"CL58 %d"', '"CL58D %d"', '"CL58S %d"', '"LIGHT %d"', '"BATT %d"'):
-            self.assertIn(cmd_tok, vip_c)
+        # Boot defaults & reset state
         reset_fn = vip_c.split("static void vip_reset_hold(")[1].split("\n}")[0]
+        self.assertIn("s->ign_state = 2;", reset_fn)
+        self.assertIn("s->pwr_off = 0;", reset_fn)
         self.assertIn("s->cl_58 = 0;", reset_fn)
         self.assertIn("s->cl_58d = 0;", reset_fn)
         self.assertIn("s->cl_58s = 0;", reset_fn)
         self.assertIn("s->light_sensor = 128;", reset_fn)
         self.assertIn("s->batt_dv = 126;", reset_fn)
-
-    # --- Bug 4: Real Volume Overlay Bar & VIP DSP ---
-    def test_vip_volume_uses_real_ipcl_and_dsp_replies_and_tuner_idle_zero(self):
-        vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
-        shim_c = (ROOT / "tools/arm_hal_shim/hal_gpio_shim.c").read_text()
-        # Tuner idle state must be 0x00 (not 0x09 which freezes FM/AM volume in 0x4aed0)
-        self.assertNotIn("st[13] = 0x09;", vip_c)
-        self.assertNotIn("bc[13] = 0x09;", vip_c)
-        self.assertIn("st[13] = 0x00;", vip_c)
-        self.assertIn("bc[13] = 0x00;", vip_c)
-        # VIP DSP replies on IPCL(0x03, 0x00) -> IPCL(0x03, 0x02)
-        self.assertIn("grp == 0x03 && sub == 0x00", vip_c)
-        self.assertIn("vip_enqueue_ipcl(s, 0x03, 0x02", vip_c)
-        for opcode in ("0x58", "0x56", "0x40", "0x41", "0x42", "0x57"):
-            self.assertIn(opcode, vip_c)
-        # Real volume knob (0x8c, 0x15/0x16) and SWC/Mute (0x83, 0x57/0x58/0x5d)
-        self.assertIn("0x8c", vip_c)
-        self.assertIn("0x15", vip_c)
-        self.assertIn("0x16", vip_c)
-        self.assertIn("0x57", vip_c)
-        self.assertIn("0x58", vip_c)
-        self.assertIn("0x5d", vip_c)
-        # Obsolete vol_q / MMIO 0x24 shortcut removed
-        self.assertNotIn("vol_q", vip_c)
         self.assertNotIn("offset == 0x24", vip_c)
         self.assertNotIn("mmio[0x24 / 4]", shim_c)
 
@@ -275,38 +164,20 @@ class TestBugfixesAndCoding(unittest.TestCase):
         self.assertNotIn("return false;", gfx_fn)
         self.assertIn("return true;", gfx_fn)
 
-        # 2. Safe Code / IMMO unlocked (SC_STATE=0) sent at startup and on VBAPProxy OnSetBAPHMIStartUp (0x57)
-        self.assertIn("vip_send_bap_startup", vip_c)
-        self.assertIn("sc_unlocked[2] = { 0x01, 0x00 }", vip_c)
-        self.assertIn("pl[0] == 0x57", vip_c)
-
-        # 3. GetMutePinState (0x19 -> 0x90) is hardware eCall pin and must always reply 0x00 (inactive)
-        self.assertIn("mute_pin_inactive[2] = { 0x90, 0x00 }", vip_c)
-        self.assertNotIn("{ 0x90, s->muted }", vip_c)
-
-        # 4. PQ vs MQB faceplate key mapping (VKeyDriver 0xaa71c) and RVC mode=4 direct popup
+        # 2. PQ vs MQB faceplate key mapping (VKeyDriver 0xaa71c) and passive BAP startup sync
         self.assertIn("vip_button_code(const Rcd330VipState *s", vip_c)
-        self.assertIn("vip_send_popup_ack(s, 4, 1)", vip_c)
+        self.assertIn("cmd == 0x57", vip_c)
 
-        # 5. Early-boot opt/camera gpio44_value defaults to "1\n" (no reverse gear at boot, no read EOF spam)
+        # 3. Early-boot opt/camera gpio44_value defaults to "1\n" (no reverse gear at boot, no read EOF spam)
         self.assertIn("gpio44_value", hal_c)
 
-    # --- Native Panel Support: POWER 10s Reboot, Disconnect Safety, EEPROM & Blank-on-Reset ---
-    def test_vip_power_long_press_reboot_and_eeprom_persistence(self):
+    # --- Native Panel Support: Disconnect Safety, EEPROM & Blank-on-Reset ---
+    def test_vip_disconnect_safety_and_eeprom_persistence(self):
         vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
         ipu_c = (ROOT / "qemu/hw/display/imx6_ipu.c").read_text()
 
-        # POWER 10s hold timer + cold reboot via qemu_system_reset_request
-        self.assertIn('#include "system/runstate.h"', vip_c)
-        self.assertIn("pwr_hold_timer", vip_c)
-        self.assertIn("vip_pwr_hold_timer_cb", vip_c)
-        self.assertIn("QEMU_CLOCK_REALTIME", vip_c)
-        self.assertIn("qemu_system_reset_request(SHUTDOWN_CAUSE_GUEST_RESET)", vip_c)
-        self.assertIn("REBOOT POWER_10S", vip_c)
+        # Stuck-key cleanup on TCP disconnect + power button GPIO forwarding
         self.assertIn("pwr_btn_down", vip_c)
-        self.assertIn("pwr_reboot_fired", vip_c)
-
-        # Stuck-key & power-timer cleanup on TCP disconnect
         self.assertIn("held_keys_mask", vip_c)
         self.assertIn("vip_chr_event", vip_c)
         self.assertIn("CHR_EVENT_CLOSED", vip_c)
@@ -318,10 +189,9 @@ class TestBugfixesAndCoding(unittest.TestCase):
         self.assertIn("s->platform = 1;", realize_fn)
         self.assertNotIn("default_pq_coding", reset_fn)
         self.assertNotIn("s->coding_len =", reset_fn)
-        self.assertIn("timer_del(s->pwr_hold_timer);", reset_fn)
         self.assertIn("s->held_keys_mask = 0;", reset_fn)
 
-        # IPU blanks display surface on reset so 10s POWER reboot shows immediate black screen
+        # IPU blanks display surface on reset so cold reboot shows immediate black screen
         ipu_reset = ipu_c.split("static void imx6_ipu_reset(")[1].split("\n}")[0]
         self.assertIn("qemu_console_surface", ipu_reset)
         self.assertIn("qemu_console_update", ipu_reset)
@@ -409,13 +279,8 @@ class TestBugfixesAndCoding(unittest.TestCase):
         self.assertIn("limit = (long long)timeout - (long long)count;", gpt_c)
         self.assertIn("imx_gpt_anchor_frr(s, 0);", gpt_c)
         self.assertIn("imx_gpt_compute_next_timeout_with_count(s, false, cur);", gpt_c)
-        # VIP ACKs VBAPProxy startup (0x57 -> 0x69) and exit (0x72 -> 0x6b) to stop 200ms BapAckTimer storm
-        vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
-        self.assertIn("bap_start_ack", vip_c)
-        self.assertIn("0x69", vip_c)
-        self.assertIn("bap_exit_ack", vip_c)
-        self.assertIn("0x6b", vip_c)
         # Volatile telemetry cleared on vip_reset_hold
+        vip_c = (ROOT / "qemu/hw/misc/rcd330_vip.c").read_text()
         reset_fn = vip_c.split("static void vip_reset_hold(")[1].split("\n}")[0]
         self.assertIn("s->speed_kmh = 0;", reset_fn)
         self.assertIn("s->rpm = 0;", reset_fn)
