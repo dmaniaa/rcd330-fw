@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT_DIR/tools/guest_codecs.sh"
 FW_SRC=""
 FORCE=0
 USER_OUT_CPIO=""
@@ -128,8 +129,6 @@ STAGE_DIR="$CACHE_DIR/stage"
 CACHE_ZIMAGE="$CACHE_DIR/zImage"
 CACHE_CPIO="$CACHE_DIR/rootfs.cpio.gz"
 CACHE_VIP_IMAGE="$CACHE_DIR/vipImage.bin"
-FACTORY_BASE_STAGE="$ROOT_DIR/build/factory_base_stage"
-FACTORY_BASE_CPIO="$ROOT_DIR/build/factory_base.cpio.gz"
 # --hmi / --profile-env build this variant; the stock rootfs.cpio.gz and the
 # stage (also the link sysroot for src/hmi) are never modified.
 VARIANT_CPIO="$CACHE_DIR/rootfs_hmi.cpio.gz"
@@ -198,9 +197,10 @@ build_variant_cpio() {
     fi
 }
 
-# A variant only needs the staged stock rootfs; reuse it unless --force.
+# Reuse the staged stock rootfs for variants when the codec layer is current.
 if [[ "$WANT_VARIANT" -eq 1 ]] && [[ "$FORCE" -eq 0 ]] && [[ -f "$CACHE_CPIO" ]] && \
-   [[ -f "$CACHE_ZIMAGE" ]] && [[ -f "$STAGE_DIR/etc/profile" ]]; then
+   [[ -f "$CACHE_ZIMAGE" ]] && [[ -f "$STAGE_DIR/etc/profile" ]] && \
+   [[ ! "$FACTORY_BASE_CPIO" -nt "$CACHE_CPIO" ]] && ! guest_codecs_changed; then
     build_variant_cpio
     exit 0
 fi
@@ -224,11 +224,13 @@ fi
 "$ROOT_DIR/tools/build_shims.sh"
 
 NEED_FACTORY_BASE=0
-if [[ "$FORCE" -eq 1 ]] || [[ ! -f "$FACTORY_BASE_CPIO" ]] || [[ ! -d "$FACTORY_BASE_STAGE/bin" ]]; then
+if [[ "$FORCE" -eq 1 || ! -f "$FACTORY_BASE_CPIO" || ! -d "$FACTORY_BASE_STAGE/bin" ]] ||
+   guest_codecs_changed; then
     NEED_FACTORY_BASE=1
 else
     for dep in \
         "$ROOT_DIR/tools/build_rootfs.sh" \
+        "$ROOT_DIR/tools/guest_codecs.sh" \
         "$ROOT_DIR/tools/build_shims.sh" \
         "$BUSYBOX_BIN" \
         "$ROOT_DIR/build/arm_init/init" \
@@ -323,6 +325,12 @@ EOF
         ln -sf /usr/lib/libQtCore.so.4 "$FACTORY_BASE_STAGE/usr/local/qte4.7.4/lib/libQtCore.so.4"
     fi
 
+    for codec in "${GUEST_CODECS[@]}"; do
+        if [[ -f "$GUEST_CODEC_DIR/$codec" ]]; then
+            cp -L "$GUEST_CODEC_DIR/$codec" "$FACTORY_BASE_STAGE/usr/lib/$codec"
+        fi
+    done
+
     rm -f "$FACTORY_BASE_CPIO"
     (cd "$FACTORY_BASE_STAGE" && find . -print0 | cpio -0 -o -H newc 2>/dev/null | gzip -1 > "$FACTORY_BASE_CPIO")
 fi
@@ -361,8 +369,14 @@ fi
 # Strip installer-only files not needed inside runtime initramfs
 rm -rf "$STAGE_DIR/u-boot.bin" "$STAGE_DIR/vipImage.bin" "$STAGE_DIR/config.txt" "$STAGE_DIR/script"
 
-# Overlay Factory Base Layer without writing through destination symlinks
-(cd "$FACTORY_BASE_STAGE" && tar -cf - .) | (cd "$STAGE_DIR" && tar -Uxf -)
+# Overlay the Factory Base Layer without replacing codecs supplied by the firmware.
+FACTORY_TAR_ARGS=(-cf -)
+for codec in "${GUEST_CODECS[@]}"; do
+    if [[ -e "$STAGE_DIR/usr/lib/$codec" || -L "$STAGE_DIR/usr/lib/$codec" ]]; then
+        FACTORY_TAR_ARGS+=(--exclude="./usr/lib/$codec")
+    fi
+done
+(cd "$FACTORY_BASE_STAGE" && tar "${FACTORY_TAR_ARGS[@]}" .) | (cd "$STAGE_DIR" && tar -Uxf -)
 
 # Base-rootfs ALSA config. Retail update .tars are partial overlays without
 # /usr/share/alsa (only full NAND dumps carry it); without alsa.conf every

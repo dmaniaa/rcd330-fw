@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT_DIR/tools/guest_codecs.sh"
 QEMU_BIN="$ROOT_DIR/qemu/build/qemu-system-arm"
 QEMU_RH850_BIN="$ROOT_DIR/qemu/build/qemu-system-rh850"
 GUI_BIN="$ROOT_DIR/build/gui/rcd330_gui"
@@ -243,7 +244,7 @@ fi
 
 if [[ "$DRY_RUN" -eq 0 ]]; then
     NEED_STAGE=0
-    if [[ "$REBUILD" -eq 1 ]] || [[ ! -f "$ZIMAGE" ]] || [[ ! -f "$STOCK_ROOTFS" ]]; then
+    if [[ "$REBUILD" -eq 1 || ! -f "$ZIMAGE" || ! -f "$STOCK_ROOTFS" ]] || guest_codecs_changed; then
         NEED_STAGE=1
     elif [[ -z "$VIP_IMAGE" && ! -f "$CACHE_VIP_IMAGE" ]] && tar_has_vip "$FW_SRC"; then
         NEED_STAGE=1
@@ -253,6 +254,8 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
             "$CODING_FILE" \
             "$ROOT_DIR/tools/rcd330_coding.py" \
             "$ROOT_DIR/tools/build_rootfs.sh" \
+            "$ROOT_DIR/tools/guest_codecs.sh" \
+            "$FACTORY_BASE_CPIO" \
             "$ROOT_DIR/tools/build_shims.sh" \
             "$ROOT_DIR/tools/arm_gl/gl_fb_shim.c" \
             "$ROOT_DIR/tools/arm_hal_shim/hal_gpio_shim.c" \

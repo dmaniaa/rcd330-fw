@@ -106,6 +106,7 @@ RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.te
 - [Vehicle Profiles, Sister-Car Cross-Checks & DSP Frequency Response (EQ)](docs/vehicle-profiles-and-eq.md)
 - [IGDT Assets (`_ovg.bin`), Scene Graphs & Multi-Language Strings](docs/assets-and-localization.md)
 - [Firmware Packaging (`opt/sysupdate`) & QEMU Rootfs Staging](docs/firmware-packaging-and-update.md)
+- [PQ CFW development rootfs, firmware selections and QEMU verification](docs/cfw-rootfs.md)
 - [Community & Online Sources Synthesis](docs/online-sources-summary.md)
 - [Known Firmware Bugs: Android Auto BT Call Echo (ALPS ECNR State Machine)](docs/bugs/android-auto-echo-ecnr.md)
 - [Official YanFeng Visteon `SW5515` (`7.4.8.2`) Engineering Knowledge Base & Symbol Catalogs (`docs/r340-analysis/`)](docs/r340-analysis/README.md)

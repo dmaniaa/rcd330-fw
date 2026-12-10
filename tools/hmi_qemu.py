@@ -7,7 +7,9 @@
         qemu.screendump("/tmp/screen.ppm")
 
 Boots through tools/run_rcd330.sh --headless (stock firmware tar, cached
-rootfs). hmi=None boots the stock /opt/hmi; otherwise the given binary is
+rootfs). RCD330_TEST_FW selects a local firmware tar for a test run.
+RCD330_TEST_CODING selects its coding file when there is no explicit coding
+or profile. hmi=None boots the stock /opt/hmi; otherwise the given binary is
 staged over /opt/hmi in a separate cpio. env entries are appended to the
 staged /etc/profile as exports, which the variant /opt/launch.sh sources so
 pwr_agent and the hmi it spawns inherit them. hmi's log_simple(" ==== HMI ==== ...") lines
@@ -99,6 +101,11 @@ class Rcd330Qemu:
                     json.dump(cfg, cf, indent=2)
         cmd = [str(RUN_SCRIPT), "--headless", "--monitor", self.monitor_path, "--qmp", self.qmp_path,
                "--vip-dflash", vip_dflash]
+        firmware = os.environ.get("RCD330_TEST_FW")
+        if firmware:
+            cmd += ["--fw", firmware]
+        if coding_file is None:
+            coding_file = os.environ.get("RCD330_TEST_CODING")
         vip_image = os.environ.get("RCD330_VIP_IMAGE")
         # The PQ RH850 firmware reports PQ even with an MQB coding file.
         if not vip_image and profile == "mqb":
