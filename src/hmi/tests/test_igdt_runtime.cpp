@@ -70,7 +70,6 @@ static void test_out_of_range_rejected() {
     CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0xff), IGDT_ERR_SCREEN);
     CHECK(!IgdtConsumeDirty(rt));
 }
-
 static void test_init_values_and_reset() {
     IgdtRuntime rt;
     IgdtRuntimeInit(rt, g_igdtTablesVw);

@@ -58,18 +58,38 @@ if(RCD330_GEN_DIR AND EXISTS "${RCD330_GEN_DIR}/igdt_tables_vw.cpp")
     target_compile_definitions(test_igdt_touch PRIVATE HMI_HAVE_IGDT_TABLES)
 endif()
 
+# Text metrics (IGDT_MeasureText 0x00322304, glyph metrics 0x003224b0) and
+# IGDT_SetGroupWidth over the stock fonts: needs the generated tables, the
+# gresfiles (HMI_GRESFILES) and a host FreeType, so only with the real assets.
+if(RCD330_GEN_DIR AND EXISTS "${RCD330_GEN_DIR}/igdt_tables_vw.cpp")
+    find_package(Freetype REQUIRED)
+    hmi_add_test(test_igdt_text "${HMI_SRC}/display/igdt/igdt_text.cpp" "${HMI_SRC}/display/igdt/igdt_textbuf.cpp"
+        "${HMI_SRC}/display/igdt/igdt_strings.cpp" "${HMI_SRC}/display/igdt/igdt_runtime.cpp"
+        "${RCD330_GEN_DIR}/igdt_tables_vw.cpp" "${RCD330_GEN_DIR}/strings_vw.cpp")
+    target_compile_definitions(test_igdt_text PRIVATE HMI_HAVE_IGDT_TABLES)
+    target_link_libraries(test_igdt_text PRIVATE Freetype::Freetype)
+endif()
+
 # VMF framing (VBaseProxy::PackMsg 0x0005fe68) and listener routing (VmfThread).
 hmi_add_test(test_vmf_core "${HMI_SRC}/service/vmf/vmf_frame.cpp")
 
-# Subsystem proxy VMF payload decoders and display page tables.
-hmi_add_test(test_proxies "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp")
+# Subsystem proxy VMF payload decoders, display page tables and the media
+# popup texts / key sets.
+hmi_add_test(test_proxies "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp"
+    "${HMI_SRC}/control_logic/subsystem/media/media_proxy_state.cpp"
+    "${HMI_SRC}/control_logic/subsystem/display/pop_page_table.cpp"
+    "${HMI_SRC}/display/page/media/media_popup_text.cpp")
 
 # Notify filter chain (control_logic/mode) against a mock IFilterActions.
 set(HMI_MODE "${HMI_SRC}/control_logic/mode")
 hmi_add_test(test_filters "${HMI_MODE}/vbasefilter.cpp" "${HMI_MODE}/amfm_filter_msg.cpp" "${HMI_MODE}/vprehandlefilter.cpp"
+    "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp"
     "${HMI_MODE}/amfm/vamfmnotifyfilter.cpp"
     "${HMI_MODE}/ipcl/vhmikey.cpp" "${HMI_MODE}/ipcl/vipclnotifyfilter.cpp"
-    "${HMI_MODE}/power/vpowernotifyfilter.cpp" "${HMI_MODE}/display/vdisplaycmdfilter.cpp")
+    "${HMI_MODE}/power/vpowernotifyfilter.cpp" "${HMI_MODE}/display/vdisplaycmdfilter.cpp"
+    "${HMI_MODE}/media/vmedianotifyfilter.cpp" "${HMI_MODE}/audio/vaudiocmdfilter.cpp"
+    "${HMI_SRC}/control_logic/subsystem/media/media_proxy_state.cpp"
+    "${HMI_SRC}/control_logic/subsystem/display/pop_page_table.cpp")
 target_compile_definitions(test_filters PRIVATE HMI_HOST_TEST)
 
 # Input driver decoders (VKeyDriver / VKnobDriver / VMultiTouch).
@@ -80,7 +100,7 @@ hmi_add_test(test_input_drivers "${HMI_SRC}/control_logic/input/input_decoders.c
 # checks need the generated tables, like test_igdt_touch.
 set(HMI_CONTROLS_SOURCES "${HMI_SRC}/display/base/control_layout.cpp" "${HMI_SRC}/display/igdt/igdt_runtime.cpp"
     "${HMI_SRC}/display/controls/list_math.cpp" "${HMI_SRC}/display/controls/controlbase/sliderengine_core.cpp"
-    "${HMI_SRC}/display/igdt/extend/ui_auto_add_line.cpp")
+    "${HMI_SRC}/display/igdt/extend/ui_auto_add_line.cpp" "${HMI_SRC}/display/igdt/extend/text_glow.cpp")
 if(RCD330_GEN_DIR AND EXISTS "${RCD330_GEN_DIR}/igdt_tables_vw.cpp")
     list(APPEND HMI_CONTROLS_SOURCES "${RCD330_GEN_DIR}/igdt_tables_vw.cpp")
 endif()
@@ -92,6 +112,9 @@ endif()
 
 # AM/FM tuner command byte table (pinned to the stock VAMFMProxy senders).
 hmi_add_test(test_amfm_cmd "${HMI_SRC}/control_logic/subsystem/amfm/amfm_cmd.cpp")
+hmi_add_test(test_media_cmd "${HMI_SRC}/control_logic/subsystem/media/media_cmd.cpp")
+hmi_add_test(test_media_cache "${HMI_SRC}/display/cache/vmediabrowsecache.cpp" "${HMI_SRC}/display/page/media/media_format.cpp"
+    "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp")
 
 # Tuner data store and the tuner page frequency / preset / PS text.
 hmi_add_test(test_tuner_data "${HMI_SRC}/display/page/tuner/vtunerdata.cpp"

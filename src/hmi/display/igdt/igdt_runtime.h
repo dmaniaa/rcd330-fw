@@ -109,6 +109,11 @@ int IgdtSetAlpha(IgdtRuntime& rt, uint32_t tag, uint8_t alpha);
 // STOCK-QUIRK: both return IGDT_OK for any other tag and do nothing.
 int IgdtSetTouchArea(IgdtRuntime& rt, uint32_t tag, int16_t x, int16_t y, int16_t w, int16_t h);
 int IgdtGetTouchArea(const IgdtRuntime& rt, uint32_t tag, IgdtClipRect* out);
+// 0x003231c8 IGDT_SetGroupWidth: only the width of that clip / touch area
+// (the media progress bar foreground). IGDT_ERR_BAD_TAG unless the tag's top
+// nibble is 4 (dynamic); IGDT_ERR_BAD_KIND for another kind or an index
+// >= 0x30ba.
+int IgdtSetGroupWidth(IgdtRuntime& rt, uint32_t tag, int16_t width);
 
 // Stock 0x00323494 / 0x003236f4 / 0x00323958 / 0x003239a0: position of a dynamic
 // group / image / text (or kind 1/3/9 slot).

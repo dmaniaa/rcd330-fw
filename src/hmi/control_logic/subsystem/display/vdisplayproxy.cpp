@@ -10,9 +10,11 @@
 
 #include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
+#include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "control_logic/subsystem/proxy_decoders.h"
+#include "control_logic/vcontroltask.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "service/osal/osal_api.h"
 
@@ -59,7 +61,8 @@ bool InsertAllowedWhileOff(int page_id) {
 
 // 0x00051e8c VDisplayProxy::VDisplayProxy
 VDisplayProxy::VDisplayProxy()
-    : m_sink(0),
+    : QObject(0),
+      m_sink(0),
       m_state(1),
       m_cur_display_page(0),
       m_main_page(0),
@@ -69,16 +72,19 @@ VDisplayProxy::VDisplayProxy()
       m_language(0),
       m_backlight_timer(0),
       m_pending_popup(0),
+      m_media_play_context(0),
       m_igdt_shown(0),
       m_logged_phase3_page(false),
       m_logged_page_fallback(false) {
-    // TODO(phase3): popup timer queue (+0x08), popup table copy from
-    // 0x00967a74, the 10-entry popup stack (+0x64) and the page history.
+    // TODO(phase3): popup timer queue (+0x08), the 10-entry popup stack
+    // (+0x64) and the page history. The popup table (0x00967a68) is
+    // pop_page_table.cpp.
     for (int i = 0; i < kPopPageCount; ++i) {
         m_pop_state[i] = 0;
-        m_pop_timer[i] = 0;
+        m_pop_timer[i].auto_ms = 0;
+        m_pop_timer[i].hold_ms = 0;
+        m_pop_timer[i].pending = 0;
     }
-    memset(m_pop_pending, 0, sizeof(m_pop_pending));
 }
 
 // 0x00052174 VDisplayProxy::Instance
@@ -98,6 +104,11 @@ void VDisplayProxy::Init() {
     m_language = 1;
     m_pending_popup = kPopPageCount;
     m_igdt_shown = 0;
+    // DEVIATION: stock VControlTask::PopupTimeOutSlot (timer +0x5c, 1000 ms,
+    // 0x00033db4) calls the tick 0x00054c50; ours runs it on this object's
+    // own 1 s timer.
+    connect(&m_popup_tick, SIGNAL(timeout()), this, SLOT(PopupTimeOutTick()));
+    m_popup_tick.start(1000);
 }
 
 void VDisplayProxy::SetDisplaySink(IDisplaySink* sink) {
@@ -255,29 +266,51 @@ void VDisplayProxy::ShowPopPage(uint8_t pop_id) {
         m_pending_popup = pop_id;
         return;
     }
+    PopTimerStart(pop_id, &m_pop_timer[pop_id]);
     m_pop_state[pop_id] = kPopShown;
-    m_pop_timer[pop_id] = 0;
-    m_pop_pending[pop_id] = 0;
     if (m_sink == 0) {
         log_simple("INFO", " ==== HMI ==== INFO: VDisplayProxy: no display sink, popup %u not shown\n", pop_id);
         return;
     }
-    const uint8_t scr = kPopPageScreen[pop_id];
-    if (scr != 0) {
-        m_sink->SigShowPage(scr);
+    // Screen 0x00 is VPopupCom (the shared message popup), shown like any
+    // other popup screen.
+    m_sink->SigShowPage(kPopPageScreen[pop_id]);
+}
+
+// 0x00054c50 VDisplayProxy::PopupTimeOutTick
+// Name is ours. TODO(phase3d): the backlight-delay countdown (+0x50) that
+// follows the popup loop.
+void VDisplayProxy::PopupTimeOutTick() {
+    for (int i = 0; i < kPopPageCount; ++i) {
+        if (m_pop_state[i] != kPopShown) continue;
+        if (PopTimerTick(static_cast<uint32_t>(i), &m_pop_timer[i])) {
+            ClosePage(static_cast<uint8_t>(i));
+        }
     }
+}
+
+// 0x00050c64 VDisplayProxy::ResetPopTimer
+void VDisplayProxy::ResetPopTimer(uint8_t pop_id) {
+    if (pop_id >= kPopPageCount) return;
+    m_pop_timer[pop_id].auto_ms = PopPageAutoCloseMs(pop_id);
 }
 
 void VDisplayProxy::ClosePopSlot(uint8_t pop_id) {
     m_pop_state[pop_id] = kPopClosed;
-    m_pop_timer[pop_id] = 0;
-    m_pop_pending[pop_id] = 0;
+    m_pop_timer[pop_id].auto_ms = 0;
+    m_pop_timer[pop_id].hold_ms = 0;
+    m_pop_timer[pop_id].pending = 0;
     // TODO(phase3): pop the 10-entry popup stack and re-show the popup under
     // it (0x00051828, 0x00053454), and dim the display when the HMI is off
     // and no popup is left (0x000512d0, 0x00056a00).
     if (m_sink == 0) {
         log_simple("INFO", " ==== HMI ==== INFO: VDisplayProxy: no display sink, popup %u not closed\n", pop_id);
         return;
+    }
+    // Multiple pop IDs share VPopupCom (screen 0). Its timeout can show the
+    // successor before closing the original ID (0x00142f08).
+    for (int i = 0; i < kPopPageCount; ++i) {
+        if (m_pop_state[i] == kPopShown && kPopPageScreen[i] == kPopPageScreen[pop_id]) return;
     }
     m_sink->SigClosePage(kPopPageScreen[pop_id]);
 }
@@ -287,8 +320,8 @@ void VDisplayProxy::ClosePage(uint8_t pop_id) {
     if (pop_id >= kPopPageCount || m_pop_state[pop_id] != kPopShown) {
         return;
     }
-    if (m_pop_timer[pop_id] != 0) {
-        m_pop_pending[pop_id] = 1;  // closed when its timer fires
+    if (m_pop_timer[pop_id].hold_ms != 0) {
+        m_pop_timer[pop_id].pending = 1;  // closed when the hold ends
         return;
     }
     // TODO(phase3): RVC popup 0x0e resets the camera (0x0004cfe4).
@@ -304,6 +337,29 @@ void VDisplayProxy::ForceClosePage(uint8_t pop_id) {
     ClosePopSlot(pop_id);
 }
 
+// 0x000506d0 VDisplayProxy::RemoveMainPage
+// With 0x000505fc inlined: the main page of the removed source falls back to
+// the previous main page (CarPlay / Android Auto pages fall back to the
+// tuner), or the previous main page is forgotten.
+// TODO(phase3d): stock keeps the media page when the queued secondary source
+// (VAudioProxy 0x00047128) is still a media source, and finishes with
+// VAudioProxy 0x00047810; both need the audio priority queue.
+void VDisplayProxy::RemoveMainPage(int audio_src) {
+    DISPLAY_LOG("RemoveMainPage", 0x502, " ==== HMI ==== INFO: VDisplayProxy::RemoveMainPage %d", audio_src);
+    // Table 0x003f3a14 (audio source 1..13 -> main page, 0 = none).
+    static const int kMainPageOfSource[13] = {1, 1, 2, 2, 2, 2, 2, 2, 0, 5, 6, 7, 10};
+    if (audio_src < 1 || audio_src > 13 || kMainPageOfSource[audio_src - 1] == 0) return;
+    const int page = kMainPageOfSource[audio_src - 1];
+    if (m_main_page == page) {
+        int next = m_prev_main_page;
+        if (next == 3 || next == 4) next = 1;
+        m_main_page = next;
+        m_prev_main_page = 1;
+    } else if (page == m_prev_main_page) {
+        m_prev_main_page = 1;
+    }
+}
+
 // 0x000515f8 VDisplayProxy::RemovePage
 void VDisplayProxy::RemovePage(uint8_t scr_id) {
     if (m_sink == 0) {
@@ -311,6 +367,18 @@ void VDisplayProxy::RemovePage(uint8_t scr_id) {
         return;
     }
     m_sink->SigClosePage(scr_id);
+}
+
+// 0x00050d74 VDisplayProxy::GetMediaPlayContext
+// Name is ours.
+int VDisplayProxy::GetMediaPlayContext() const {
+    return m_media_play_context;
+}
+
+// 0x00050d6c VDisplayProxy::SetMediaPlayContext
+// Name is ours.
+void VDisplayProxy::SetMediaPlayContext(int context) {
+    m_media_play_context = context;
 }
 
 // 0x00050ad0 VDisplayProxy::GetLanguage
@@ -459,4 +527,58 @@ bool VDisplayProxy::IsPopupScreen(uint8_t scr_id) const {
 // transparent; the stack is not ported, so it is always clear.
 bool VDisplayProxy::IsPopupStackClear() const {
     return true;
+}
+
+// 0x00052360 VDisplayProxy::AddPopupRect
+// Name is ours.
+void VDisplayProxy::AddPopupRect(int32_t x, int32_t y, int32_t w, int32_t h) {
+    PopupRect r = {x, y, w, h};
+    m_popup_rects.push_back(r);
+}
+
+// 0x00055328 VDisplayProxy::ClearPopupRects
+// Name is ours.
+void VDisplayProxy::ClearPopupRects() {
+    m_popup_rects.clear();
+}
+
+// 0x00055434 VDisplayProxy::IsInPopupRect
+// Name is ours.
+bool VDisplayProxy::IsInPopupRect(int32_t x, int32_t y) const {
+    for (size_t i = 0; i < m_popup_rects.size(); ++i) {
+        const PopupRect& r = m_popup_rects[i];
+        if (r.x < x && x < r.x + r.w && r.y < y && y < r.y + r.h) return true;
+    }
+    return false;
+}
+
+// 0x000518b0 VDisplayProxy::ReleasePopupHardKey
+// Name is ours. DEVIATION: stock's 0x00051728 walks the 10-entry popup
+// stack (+0x64) for a shown entry with the key-block flag; the stack is not
+// ported, so ours looks at the shown popup slots.
+unsigned VDisplayProxy::ReleasePopupHardKey(int key, const IPageQuery& pages) {
+    PopupKeyPassInput in;
+    in.key = key;
+    in.platform = VPowerProxy::Instance()->GetPlatformType();
+    // 0x001afa10: a MirrorLink screen (0x54..0x57) is shown.
+    bool mirrorlink = false;
+    for (uint8_t scr = 0x54; scr <= 0x57; ++scr) {
+        if (pages.IsScreenShown(scr)) mirrorlink = true;
+    }
+    in.group = PopupKeyGroup(m_cur_display_page, mirrorlink);
+    in.audio_mode = VAudioProxy::Instance()->GetAudioMode();
+    in.popup_blocks = false;
+    for (int i = 0; i < kPopPageCount; ++i) {
+        if (m_pop_state[i] == kPopShown && PopPageBlocksKeys(static_cast<uint32_t>(i)) && (i < 10 || i > 14)) {
+            in.popup_blocks = true;
+        }
+    }
+    // 0x000517a8; stock also tests VAMFMProxy +0x3c, which stays 0.
+    VAMFMProxy* amfm = VAMFMProxy::Instance();
+    in.tuner_blocks = key == 1 && (amfm->GetTunerPageActive() == 0 || amfm->GetFlag3d() != 0);
+    in.page_1f_shown = pages.IsScreenShown(0x1f);
+    in.phone_page_shown = pages.IsScreenShown(0x7c) || pages.IsScreenShown(4) || pages.IsScreenShown(2);
+    in.page_67_shown = pages.IsScreenShown(0x67);
+    if (!PopupKeyPasses(in)) return 0;
+    return hmi_wrapper_igdt_release_key(static_cast<uint8_t>(key)) ? 1u : 0u;
 }

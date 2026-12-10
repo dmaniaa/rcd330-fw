@@ -209,3 +209,85 @@ int DropdownScrollOffset(int index, int row_h, int item_y, int page_h, int rows_
     if (max < off) off = max;
     return off;
 }
+
+namespace {
+
+// The icon moves of updatelistbtndisplay: the first or second icon set at x
+// (pressed icon 0x1e higher: y -14 instead of 0x10) with its index, or parked.
+void PlaceIcons(MediaBrwListBtnLayout* l, int first, int32_t x, int index) {
+    for (int i = 0; i < 3; ++i) {
+        MediaBrwIconMove& m = l->icons[first + i];
+        m.move = true;
+        m.x = x;
+        m.y = (first + i == kMediaFirstIconPressed) ? -14 : 0x10;
+        m.set_index = true;
+        m.index = index;
+    }
+}
+
+void ParkIcons(MediaBrwListBtnLayout* l, int first) {
+    for (int i = 0; i < 3; ++i) {
+        MediaBrwIconMove& m = l->icons[first + i];
+        m.move = true;
+        m.x = 1000;
+        m.y = 0;
+        m.set_index = false;
+        m.index = 0;
+    }
+}
+
+} // namespace
+
+// No origin tag: the decisions of VMediaBrwListBtnCtrl::updatelistbtndisplay
+// (0x003026cc), which applies them.
+MediaBrwListBtnLayout MediaBrwListBtnLayoutFor(int type, int sub_type, int first_index, int second_index) {
+    MediaBrwListBtnLayout l;
+    l.valid = false;
+    for (int i = 0; i < kMediaIconCount; ++i) {
+        l.icons[i].move = false;
+        l.icons[i].x = l.icons[i].y = 0;
+        l.icons[i].set_index = false;
+        l.icons[i].index = 0;
+    }
+    l.move_text = false;
+    l.text_x = 0;
+    l.bg = 0;
+    l.width_offset = 0;
+    switch (type) {
+    case 0:
+        l.valid = true;
+        l.width_offset = -55;   // 0xffc9
+        if (sub_type == 0) {
+            PlaceIcons(&l, kMediaFirstIconNormal, 0x10, first_index);
+            ParkIcons(&l, kMediaSecondIconNormal);
+        } else if (sub_type == 1 || sub_type == 2) {
+            ParkIcons(&l, kMediaFirstIconNormal);
+            PlaceIcons(&l, kMediaSecondIconNormal, 0x10, second_index);
+            l.bg = sub_type == 1 ? 1 : 0;
+        } else {
+            return l;
+        }
+        l.move_text = true;
+        l.text_x = 0x47;
+        return l;
+    case 1:
+    case 2:
+        l.valid = true;
+        PlaceIcons(&l, kMediaFirstIconNormal, 0x47, first_index);
+        PlaceIcons(&l, kMediaSecondIconNormal, 0x10, second_index);
+        l.move_text = true;
+        l.text_x = 0x7e;
+        l.bg = type == 1 ? 1 : 0;
+        l.width_offset = -110;  // 0xff92
+        return l;
+    case 3:
+        l.valid = true;
+        ParkIcons(&l, kMediaFirstIconNormal);
+        ParkIcons(&l, kMediaSecondIconNormal);
+        l.move_text = true;
+        l.text_x = 0x18;
+        return l;
+    default:
+        return l;
+    }
+}

@@ -187,7 +187,7 @@ unsigned VTunerStationUpdatePage::IgdtKeyHandler(const IgdtKeyEvent* ev) {
         VTunerStationUpdatePage* page =
             dynamic_cast<VTunerStationUpdatePage*>(VPageManager::Instance()->FindPage(kScreen));
         if (page && (state == 4 || state == 6 || state == 8 || state == 10)) {
-            // TODO(phase3b): stock gates on media-available (0x002018e4 == 0).
+            // TODO(phase3g): honor the popup-consumed MEDIA flag (0x002018e4).
             page->SetCancelOnStop(1);
         }
     } else if (key == kKeySetup) {

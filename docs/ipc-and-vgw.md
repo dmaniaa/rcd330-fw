@@ -166,3 +166,90 @@ Verified directly against `5624_vw` `opt/hmi` `VAMFMProxy` ([`0xae28c`](decompil
 ---
 
 Full route tables and raw SPI reader/writer implementations are preserved in [`docs/decompiled/5624/vgw/pseudocode/functions/`](decompiled/5624/vgw/pseudocode/functions) and [`docs/decompiled/5624/hal_osal/libHAL/functions/0x1439c.c`](decompiled/5624/hal_osal/libHAL/functions/0x1439c.c). For the official `SW5515` (`7.4.8.2`) VMF group/event catalog (`619` documented interfaces, including additional service groups `0x23`, `0x25`, `0xC1`, `0xCA`, `0xCB`) and `vmf_send` integration-test payloads, see [r340-analysis/ipc-vmf-and-interfaces.md](r340-analysis/ipc-vmf-and-interfaces.md) and [r340-analysis/catalogs/vmf_interfaces.tsv](r340-analysis/catalogs/vmf_interfaces.tsv).
+
+## 6. Media protocol between `opt/media` and `VMediaProxy`
+
+The tables list payload bytes after the VMF header in §1. Numbers with a
+`0x` prefix are hexadecimal. Each named byte is one octet unless shown as
+a range. Daemon device IDs are CD (0), USB (1), SD (2), and iPod (3).
+The corresponding device availability bits are `0x01`, `0x02`, `0x04`,
+and `0x08`. `VAudioProxy::IsCurrentMediaSource` (`0x4ae04`) pairs devices
+0, 1, 2, and 3 with audio channels 3 (CD), 5 (USB), 7 (SD), and 6 (iPod).
+Stock evidence: `OnBtnDropdownSourceSDClicked` (`0x3013ec`) unmounts device
+2; `OnBtnDropdownSourceUSBiPodClicked` (`0x3014a4`) and
+`VMediaSetup::OnBtnDropdownUsbClicked` (`0xa7000`) unmount device 1, or
+device 3 while bit `0x08` is set; the receive handler logs the device 2 name
+record as `m_sd_device_name` and shares one name record between the USB
+stick and the iPod on the same port; device 3, channel 6, and bit `0x08`
+carry the iAP state.
+
+### HMI to media daemon
+
+| Group:sub | Payload | Command |
+|---|---|---|
+| `0x28:0x00` | `0x17 0x2a 1 item` | Request a media status item |
+| `0x29:0x00` | `0x01 0 0` | Eject |
+| `0x29:0x00` | `0x02 0 0` | Force eject |
+| `0x29:0x00` | `0x03 index context flag` | Play |
+| `0x29:0x00` | `0x04 index context` | Pause |
+| `0x29:0x00` | `0x04 index context release` | iPod long-release pause |
+| `0x29:0x00` | `0x05 0 0` / `0x06 0 0` | Fast forward / rewind |
+| `0x29:0x00` | `0x07 index 0` / `0x08 index 0` | Previous / next |
+| `0x29:0x00` | `0x0b 0 0` | Load or eject |
+| `0x29:0x00` | `0x0c mode index` / `0x0d mode index` | Shuffle / repeat |
+| `0x29:0x00` | `0x0e device index` | Play browse selection |
+| `0x29:0x00` | `0x0f a b c index` / `0x10 a b c index` | Browse shuffle / repeat |
+| `0x29:0x00` | `0x11 device a b` / `0x16 device a b` | Start browse / browse back |
+| `0x29:0x00` | `0x12 device row_hi row_lo type index flag` | Enter browse item |
+| `0x29:0x00` | `0x13 device start_hi start_lo count` | Request a browse window, up to 20 entries |
+| `0x29:0x00` | `0x19 device 0` | Unmount |
+| `0x29:0x00` | `0x1a hours_hi hours_lo minutes_hi minutes_lo seconds index` | Seek |
+| `0x29:0x00` | `0x20 scope` | Set whether mix and repeat include subfolders |
+| `0x29:0x00` | `0x23 language` | Notify language |
+| `0x29:0x00` | `0x2a 0 0 0` | USB reset |
+| `0x2a:0x02` | `0x16 0x03` | iPod loading popup closed |
+| `0x71:0x01` | `mode` | HMI play-mode status |
+| `0x71:0x0a` | `audio_source` | Current HMI audio channel, sent after the connection request |
+| `0x71:0x0d` | `status` | App connection status |
+
+The `index` field above is the play-time sequence byte (`m_ballacheIndex`).
+The daemon's Previous handler selects the previous track only when elapsed
+time is below three seconds. At three seconds or later it restarts the
+current track. [Daemon skip handler](decompiled/5624/services/media/functions/0x2bee4.c)
+The [wire vector tests](../src/hmi/tests/test_media_cmd.cpp) cover the
+[command builders](../src/hmi/control_logic/subsystem/media/media_cmd.cpp).
+
+### Media daemon to HMI
+
+Notifications on `0x2a:0x02` start with an item byte. Offsets below count
+from that byte.
+
+| Item | Fields |
+|---|---|
+| `0x00` | Device availability mask at byte 1 |
+| `0x05` | Big-endian track number at bytes 1–2 and device at byte 3 |
+| `0x0b` | Big-endian elapsed (position) minutes at 1–2 and seconds at 3. Big-endian total minutes at 4–5 and seconds at 6 (written by the daemon's [`media_spt_analyze_total_time`](decompiled/5624/services/media/functions/0x12c7c.c)). Playing flag, device ID, and sequence byte at 7–9. The HMI drops a reply whose total is non-zero and whose sequence byte differs from a pending `m_ballacheIndex`. |
+| `0x0d` / `0x0e` | Play mode / auto mode at byte 1 and device at byte 2 |
+| `0x0f` | Device at byte 1. Four big-endian lengths at 2–9 for title, album, artist, and genre. Text starts at byte 14. |
+| `0x10` | Device at byte 1. Big-endian file and folder lengths at 2–5. The file name starts at byte 8 and the folder name follows it. |
+| `0x11` | Browse path record of `0xa8` bytes starting at byte 1 |
+| `0x12` | Little-endian device ID at 1–4, total entry count at 5–6, window start at 7–8, and entry count at 17. Records of `0xa8` bytes start at `0x29`. |
+| `0x16` / `0x17` | Ready to activate / removed. Device ID at byte 1. |
+| `0x1a` / `0x1b` | Error type / mount mode. Device ID and status at bytes 1–2. |
+| `0x1f` | Subfolder scope at byte 1 |
+| `0x23` | SD mount path (device 2). Byte 2 counts path bytes from offset 3. |
+| `0x24` | Device name. Device ID at byte 1, big-endian byte count at 2–3 and name at offset 5 (up to 127 bytes). |
+| `0x31` | iPod browse and seek locks at bytes 1–2 |
+| `0x36` | iPod same-file flag at byte 1 |
+
+The archive includes the [daemon reply builder](decompiled/5624/services/media/functions/0x16248.c)
+and the [stock HMI receive handler](decompiled/5624/hmi/functions/0xd9360.c).
+The recreated decoder bounds text reads and limits browse windows to whole
+records present in the reply. Media page dispatch uses `DISPLAY_MSG` type 8.
+
+On safe removal, a device-mask notification that clears the requested
+device completes the wait with popup `0x1d`. Timeout shows `0x21`. Both
+use common screen `0x00`. Toggling the subfolder checkbox sends
+`AUTO_MODE_SCOPE`, then the stock PSS write to block `0x4f` (group `0x8c`,
+sub `0x01`, length 8, payload `72 4f 00 00 00 00 01 v` with boolean `v`).
+On `WS_RUNNING` the HMI reads block `0x4f` to restore the saved scope.

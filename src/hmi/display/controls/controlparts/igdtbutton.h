@@ -58,6 +58,17 @@ public:
     ButtonBackground* GetBackground() const { return m_background; }
     uint32_t GetTag() const { return m_tag; }
     uint32_t GetDynId() const { return m_dynamic.GetDynId(); }
+    // Width delta of text idx's layout (logged when idx is out of range).
+    void SetTextMaxWidthOffset(int idx, int16_t offset);
+
+protected:
+    // Swaps the background SetBgStatus drives (the old one is kept by
+    // whoever built it). Logs and keeps none when the button had none.
+    void ChangBg(ButtonBackground* background);
+    // Stock 0x002cdbb8 (no decompile export): the button's dynamic node
+    // becomes dyn's (stock shares dyn's impl block; ours copies its id,
+    // type and index).
+    void ShareDynamic(const VDynamicBase& dyn);
 
 private:
     // The shared tail of both constructors (from SetSize on).

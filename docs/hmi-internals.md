@@ -250,3 +250,26 @@ Phase 3a recreates the complete AM/FM tuner UI and control path in `src/hmi/`:
   - `IgdtTextItem::ShowGlow` uses scene-x fallback until Phase 3b implements IGDT text metrics (`0x00061984` -> `0x00322304`).
   - Stock `VAMFMProxy` stores `m_prev_state` (`+0x06`) on the VMF thread while `VAMFMNotifyFilter` reads it asynchronously on `VControlTask`; if VIP sends two `0x3d state=1` frames back-to-back before `VControlTask` dequeues the first, `m_prev_state` can already be `1` (observed as an occasional stock-only race when closing `0xdd`).
   - In `tools/tests/test_hmi_tuner.py`, independent QEMU boots can observe slightly different live RDS PS bytes on rows of `0x40`; when stock and recreated `0x40` packets differ on a row's PS string, only that row's PS text box is masked during pixel parity comparison.
+
+### Media Area (Phase 3b)
+
+| Screen | Page behavior |
+|---|---|
+| `0x52` Media overview | Transport, track text, seek slider and source picker. When the page already exists, `ShowPage(0x52)` compares its saved channel against the actual audio channel. A mismatch removes the pages above the overview and rebuilds it for the new source. |
+| `0x4f` Browser | `VMediaBrowseCache` supplies windows of up to 20 rows for the list. Rotary focus, drag and folder navigation update the window. |
+| `0x53` Media setup | Changes subfolder scope, requests safe removal, and opens Bluetooth or sound setup. |
+| `0x50` Bluetooth audio device selection | Shows paired audio devices. The Phase 3b proxy supplies the disconnected, empty-list state. |
+| `0x00` Common popup | Several popup IDs share this screen, including safe-removal outcomes. Zero is a valid screen ID. |
+| `0x51`, `0xc8`, `0xcb`, `0xcc` Media errors | Shared error layout with device-specific CD, SD and USB variants. |
+| `0x77`, `0x7f` | Remote-control error/no-files confirmation and Bluetooth active-call popup. |
+| `0xb5` Subfolder confirmation | Activate sets the scope and replays the pending mix or repeat command. The stock daemon leaves the triggering browse-header flag clear in the fixture, so the replay mapping is host-tested. |
+| `0xc9`, `0xca` | Mount/loading and no-playable-files popups. An empty FAT32 SD volume exercises the latter with the retail daemon. |
+
+Media notifications reach pages as type 8 `DISPLAY_MSG` records. Transport commands carry the sequence byte `m_ballacheIndex`. While it is pending, a play-time reply for a different sequence with nonzero total duration is stale. Ignoring it keeps the progress bar from jumping back after seek or skip. The matching echo clears the pending index. `IGDT_MeasureText` (0x322304) measures the truncated text run. `IGDT_SetGroupWidth` (0x3231c8) clips the progress foreground as elapsed time changes.
+
+The port bounds tag lengths and zero-pads partial browse windows. The VMF receiver reads the browser's selected device through an atomic copy to avoid taking the page mutex. The proxy retains decoded records and pages format the display strings. Safe removal queues the timer operation to its owning thread and atomically claims the pending code so completion and timeout cannot both show a popup. The subfolder checkbox sends the same PSS block write as stock at the same user action. See the [media wire protocol](ipc-and-vgw.md#6-media-protocol-between-optmedia-and-vmediaproxy).
+
+MQB Bluetooth availability also depends on the diagnostic coding in PSS block
+`0x50`. `VPowerProxy` requests it at `WS_RUNNING`. When the VIP Bluetooth
+flag is set, the Media sources and Setup offer Bluetooth on MQB if the three
+flags in reply byte `0x17` are all set (mask `0x0b`).

@@ -8,8 +8,14 @@
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_DISPLAY_VDISPLAYPROXY_H
 
 #include <stdint.h>
+#include <vector>
+#include <QtCore/QObject>
+#include <QtCore/QTimer>
 
+#include "control_logic/subsystem/display/pop_page_table.h"
 #include "service/utility/vbaseproxy.h"
+
+class IPageQuery;
 
 // The three VDisplayTask signals stock VDisplayProxy emits directly
 // (moc metaobject 0x008e3ed8): index 13 SigShowPage (0x003afa64), 14
@@ -23,7 +29,8 @@ public:
     virtual void SigClosePage(uint8_t scr_id) = 0;
 };
 
-class VDisplayProxy : public VBaseProxy {
+class VDisplayProxy : public QObject, public VBaseProxy {
+    Q_OBJECT
 public:
     enum { kPopPageCount = 0xb4 };
     // Popup slot states (+0x14 array); 1 = shown, 2 = closed.
@@ -47,8 +54,13 @@ public:
     void ShowPopPage(uint8_t pop_id);
     // Top active popup slot, or kPopPageCount (0xb4) when none (0x00050ce0).
     uint8_t GetTopPopPage() const;
-    // Closes popup slot pop_id unless its auto-close timer is still running.
+    // Closes popup slot pop_id unless its minimum hold time still runs (then
+    // it closes when the hold ends).
     void ClosePage(uint8_t pop_id);
+    // Restarts the auto-close time of popup slot pop_id (0x00050c64).
+    void ResetPopTimer(uint8_t pop_id);
+    // Removes the main page of an audio source (0x000506d0).
+    void RemoveMainPage(int audio_src);
     // Closes popup slot pop_id now.
     void ForceClosePage(uint8_t pop_id);
     // Removes an IGDT screen.
@@ -81,12 +93,38 @@ public:
     // False while an entry of the popup stack is up (pages ignore touches
     // under a popup then).
     bool IsPopupStackClear() const;
+    // +0xd8: context byte of the media play / pause commands
+    // (VMediaProxy::OnPlayOpera pData[2]); OnPauseOpera resets it. Names are
+    // ours.
+    int GetMediaPlayContext() const;
+    void SetMediaPlayContext(int context);
+
+    // The touch rects of the popup on screen (+0xf0, a vector of x, y, w,
+    // h): 0x00052360 adds one, 0x00055328 clears them, 0x00055434 tells
+    // whether (x, y) is strictly inside one. Stock reads them only in the
+    // CarPlay / Android Auto touch forwarders (not ported).
+    void AddPopupRect(int32_t x, int32_t y, int32_t w, int32_t h);
+    void ClearPopupRects();
+    bool IsInPopupRect(int32_t x, int32_t y) const;
+    // 0x000518b0: a popup page hands back a hard key it closed itself on;
+    // the key goes on to IGDT (hmi_wrapper_igdt_release_key) when
+    // PopupKeyPasses allows it. Returns the release result, else 0.
+    unsigned ReleasePopupHardKey(int key, const IPageQuery& pages);
 
 private:
+    struct PopupRect {
+        int32_t x, y, w, h;
+    };
+
     VDisplayProxy();
     void ClosePopSlot(uint8_t pop_id);
     void EmitForceShow(uint8_t scr_id);
 
+private slots:
+    // 1 s popup tick (0x00054c50).
+    void PopupTimeOutTick();
+
+private:
     IDisplaySink* m_sink;
     int m_state;              // +0x04: 1 = constructed, 2 = Init done
     int m_cur_display_page;   // +0x0c
@@ -97,12 +135,14 @@ private:
     int m_language;           // +0x48
     int m_backlight_timer;    // +0x50
     int m_pending_popup;      // +0xd4
+    int m_media_play_context; // +0xd8
     volatile uint8_t m_igdt_shown;  // +0xc8 (written on the igdtTask thread)
     bool m_logged_phase3_page;  // ours: InsertPage log-once for phase-3 pages
     bool m_logged_page_fallback;  // ours: InsertPage log-once for the Tuner fallback
     int m_pop_state[kPopPageCount];    // +0x14 -> array
-    int m_pop_timer[kPopPageCount];    // +0x1c -> array
-    uint8_t m_pop_pending[kPopPageCount];  // +0x20 -> array
+    PopTimerSlot m_pop_timer[kPopPageCount];  // +0x18 / +0x1c / +0x20 arrays
+    QTimer m_popup_tick;  // ours, see PopupTimeOutTick
+    std::vector<PopupRect> m_popup_rects;  // +0xf0
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_DISPLAY_VDISPLAYPROXY_H

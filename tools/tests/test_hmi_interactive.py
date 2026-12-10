@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end interactive QEMU test for the Phase 2 recreated opt/hmi.
+"""End-to-end interactive QEMU test for the recreated opt/hmi.
 
 One boot of build/hmi/hmi, then real input only:
 
@@ -11,10 +11,9 @@ One boot of build/hmi/hmi, then real input only:
   BTN RADIO     -> VDisplayProxy::InsertPage 1: ForceShowPage keeps the
                    tuner page on layer 0 and removes 0x04 (no ShowPage log,
                    as stock 0x0002fc28), so the frame must match the boot one
-  ENC TUNE +1/-1 -> VIPCLNotifyFilter HandleLPCLHardKeyTuneUp / ...Down
-  BTN MEDIA, BTN PHONE, BTN SETUP (twice each, Phase 3) -> one
-                   "not implemented" warning each, no crash, no permit
-                   corruption
+  ENC TUNE +1/-1 -> tuner consumes the detents and emits a tune command
+  BTN MEDIA     -> Media Overview (0x52)
+  BTN PHONE and BTN SETUP (twice each) -> one stub warning per key
   BTN APP + touch Info again -> still responsive (review focus 5)
 
 Every expectation is searched only in serial output produced after the
@@ -134,13 +133,13 @@ class HmiInteractiveTest(unittest.TestCase):
                 self.assertNotRegex(qemu.serial_text()[since:], r"HandleLPCLHardKeyTune(Up|Down)",
                                     "the knob reached the filters although screen 0xf9 takes it")
 
-                # Review focus 5: Phase-3 hardkeys log once, never crash, and
-                # leave APP / touch responsive.
-                phase3_since = qemu.mark()
-                for name in ("MEDIA", "PHONE", "SETUP", "MEDIA", "PHONE", "SETUP"):
+                # Media now opens its overview. The remaining hardkey stubs
+                # still log once and leave APP and touch responsive.
+                phase3_since = self.press(qemu, "MEDIA")
+                qemu.wait_serial(r"VPageManager::ShowPage 82\b", STEP_TIMEOUT_S, since=phase3_since)
+                for name in ("PHONE", "SETUP", "MEDIA", "PHONE", "SETUP"):
                     self.press(qemu, name)
                     time.sleep(0.5)
-                qemu.wait_serial(PHASE3_WARN % "Media", STEP_TIMEOUT_S, since=phase3_since)
                 qemu.wait_serial(PHASE3_WARN % "Phone", STEP_TIMEOUT_S, since=phase3_since)
                 qemu.wait_serial(PHASE3_WARN % "Set", STEP_TIMEOUT_S, since=phase3_since)
 
@@ -157,7 +156,7 @@ class HmiInteractiveTest(unittest.TestCase):
                 raise
 
         phase3 = text[phase3_since:]
-        for name in ("Media", "Phone", "Set"):
+        for name in ("Phone", "Set"):
             self.assertEqual(len(re.findall(PHASE3_WARN % name, phase3)), 1,
                              f"{name} key warning not logged exactly once")
         self.assertEqual(text.count("[HMI_START]HMI main start"), 1,

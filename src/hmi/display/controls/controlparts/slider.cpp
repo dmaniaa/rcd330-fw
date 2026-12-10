@@ -162,8 +162,12 @@ void Slider::SetMoveCount(int32_t count) {
     m_move_count = count;
 }
 
+// 0x002e10a4 Slider::SetLocked
+void Slider::SetLocked(bool locked) {
+    m_locked = locked;
+}
+
 // TODO(phase3e): PushBack (0x002e10ac), the offset setter (0x002e0a00),
-// GetAxisValue (0x002e0d8c) and the lock setter (0x002e10a4) have no tuner
-// caller (the lock is used by the media pages).
+// and GetAxisValue (0x002e0d8c) have no tuner caller.
 
 } // namespace STDPlusLogicalControlLibrary

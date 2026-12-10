@@ -13,6 +13,7 @@
 #include "display/base/control_layout.h"
 #include "display/controls/controlbase/sliderengine_core.h"
 #include "display/controls/list_math.h"
+#include "display/igdt/extend/text_glow.h"
 #include "display/igdt/extend/ui_auto_add_line.h"
 #include "display/igdt/igdt_runtime.h"
 #include "display/igdt/igdt_touch.h"
@@ -366,6 +367,17 @@ static void test_status_line_comes_from_the_page_screens() {
     CHECK_EQ(y, 0);
     CHECK_EQ(w, 800);
     CHECK_EQ(h, 480);
+}
+
+// VPopupLoading (0x00337110) on screen 0xed: its background composite
+// (node 0x40102777) has image parts, and its text's move group (node
+// 0x40102778) exists.
+static void test_popup_loading() {
+    const IgdtNode* bg = IgdtFindNodeByTag(g_igdtTablesVw, 0xed, 0x40102777u);
+    CHECK(bg != 0);
+    IgdtImagePart parts[16];
+    CHECK(IgdtCollectCompositeParts(g_igdtTablesVw, bg, parts, 16) > 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0xed, 0x40102778u) != 0);
 }
 #endif
 
@@ -1231,6 +1243,120 @@ static void test_slider_jump_follows_the_scrollbar() {
     }
 }
 
+// VMediaBrwListBtnCtrl::updatelistbtndisplay (0x003026cc): icon positions and
+// state indices, text x, background (ChangBg 0x00302628) and the text width
+// offset per row type (+0xbc) and folder sub type (+0xc0).
+static void test_media_brw_list_btn_ctrl() {
+    const int first = 0x11, second = 2;   // the ctor defaults (+0xc8 / +0xc4)
+    // Type 0, sub 0: first icon at the left edge, second icon parked.
+    MediaBrwListBtnLayout l = MediaBrwListBtnLayoutFor(0, 0, first, second);
+    CHECK(l.valid);
+    CHECK(l.icons[kMediaFirstIconNormal].move);
+    CHECK_EQ(l.icons[kMediaFirstIconNormal].x, 0x10);
+    CHECK_EQ(l.icons[kMediaFirstIconNormal].y, 0x10);
+    CHECK(l.icons[kMediaFirstIconNormal].set_index);
+    CHECK_EQ(l.icons[kMediaFirstIconNormal].index, first);
+    CHECK_EQ(l.icons[kMediaFirstIconPressed].x, 0x10);
+    CHECK_EQ(l.icons[kMediaFirstIconPressed].y, -14);
+    CHECK_EQ(l.icons[kMediaFirstIconDisabled].y, 0x10);
+    for (int i = kMediaSecondIconNormal; i <= kMediaSecondIconDisabled; ++i) {
+        CHECK(l.icons[i].move);
+        CHECK_EQ(l.icons[i].x, 1000);
+        CHECK_EQ(l.icons[i].y, 0);
+        CHECK(!l.icons[i].set_index);
+    }
+    CHECK(l.move_text);
+    CHECK_EQ(l.text_x, 0x47);
+    CHECK_EQ(l.bg, 0);
+    CHECK_EQ(l.width_offset, -55);
+    // Type 0, sub 1 / 2: second icon instead; sub 1 takes the narrow background.
+    l = MediaBrwListBtnLayoutFor(0, 1, first, second);
+    CHECK_EQ(l.icons[kMediaFirstIconNormal].x, 1000);
+    CHECK(!l.icons[kMediaFirstIconNormal].set_index);
+    CHECK_EQ(l.icons[kMediaSecondIconPressed].x, 0x10);
+    CHECK_EQ(l.icons[kMediaSecondIconPressed].y, 0x10);
+    CHECK_EQ(l.icons[kMediaSecondIconPressed].index, second);
+    CHECK_EQ(l.text_x, 0x47);
+    CHECK_EQ(l.bg, 1);
+    CHECK_EQ(l.width_offset, -55);
+    l = MediaBrwListBtnLayoutFor(0, 2, first, second);
+    CHECK_EQ(l.icons[kMediaSecondIconDisabled].x, 0x10);
+    CHECK_EQ(l.bg, 0);
+    // Type 0, any other sub: only the background and the offset change.
+    l = MediaBrwListBtnLayoutFor(0, 7, first, second);
+    CHECK(l.valid);
+    for (int i = 0; i < kMediaIconCount; ++i) CHECK(!l.icons[i].move);
+    CHECK(!l.move_text);
+    CHECK_EQ(l.bg, 0);
+    CHECK_EQ(l.width_offset, -55);
+    // Types 1 / 2: both icons, the first one shifted right; background 1 / 0.
+    l = MediaBrwListBtnLayoutFor(1, 0, first, second);
+    CHECK_EQ(l.icons[kMediaFirstIconNormal].x, 0x47);
+    CHECK_EQ(l.icons[kMediaFirstIconPressed].y, -14);
+    CHECK_EQ(l.icons[kMediaSecondIconNormal].x, 0x10);
+    CHECK_EQ(l.icons[kMediaSecondIconNormal].index, second);
+    CHECK_EQ(l.text_x, 0x7e);
+    CHECK_EQ(l.bg, 1);
+    CHECK_EQ(l.width_offset, -110);
+    l = MediaBrwListBtnLayoutFor(2, 0, first, second);
+    CHECK_EQ(l.icons[kMediaFirstIconDisabled].x, 0x47);
+    CHECK_EQ(l.text_x, 0x7e);
+    CHECK_EQ(l.bg, 0);
+    CHECK_EQ(l.width_offset, -110);
+    // Type 3: no icons, text at the left edge.
+    l = MediaBrwListBtnLayoutFor(3, 0, first, second);
+    for (int i = 0; i < kMediaIconCount; ++i) {
+        CHECK_EQ(l.icons[i].x, 1000);
+        CHECK(!l.icons[i].set_index);
+    }
+    CHECK_EQ(l.text_x, 0x18);
+    CHECK_EQ(l.bg, 0);
+    CHECK_EQ(l.width_offset, 0);
+    // Any other type: nothing.
+    CHECK(!MediaBrwListBtnLayoutFor(4, 0, first, second).valid);
+    CHECK(!MediaBrwListBtnLayoutFor(-1, 0, first, second).valid);
+}
+
+// IgdtTextItem::ShowGlow(true) layout: the text box of 0x001cb6f4 and the
+// glow placement of 0x001cbb70 / 0x001cb82c over the 0x0096a2d4 table.
+static void test_text_glow_layout() {
+    // Text x: the layout's slack is added for right (1) / centre (2)
+    // alignment, then the first glyph's left bearing.
+    CHECK(GlowTextX(200, 0x01, 100, 10, true, 2) == 112.0f);
+    CHECK(GlowTextX(200, 0x02, 100, 10, true, -1) == 59.0f);
+    CHECK(GlowTextX(200, 0xc0, 100, 10, true, 3) == 13.0f);
+    CHECK(GlowTextX(200, 0x02, 250, 10, true, 0) == 10.0f);   // wider: no slack
+    // STOCK-QUIRK: without glyph metrics the x stays 0.
+    CHECK(GlowTextX(200, 0x02, 100, 10, false, 5) == 0.0f);
+
+    // Style 2: left 34, centre 6, right 34, raised 9, inset 24.
+    const GlowStyle* st = GlowStyleFor(2);
+    CHECK(st != 0);
+    CHECK_EQ(st->left_w, 34);
+    CHECK_EQ(st->centre_w, 6);
+    CHECK_EQ(st->right_w, 34);
+    CHECK_EQ(st->raise, 9);
+    CHECK_EQ(st->inset, 24);
+    CHECK_EQ(GlowStyleFor(3)->raise, 16);
+    CHECK_EQ(GlowStyleFor(23)->raise, 10);
+    // Narrow text (<= 34 + 34 - 2 * 24): the caps centred, no stretch.
+    GlowPlace g = GlowLayout(2, 100.0f, 50.0f, 11.0f);
+    CHECK(g.shown);
+    CHECK_EQ(g.left_x, 100 - 29);    // (68 - 11 + 1) / 2
+    CHECK_EQ(g.centre_x, 100 - 29 + 34);
+    CHECK_EQ(g.right_x, 100 - 29 + 34);
+    CHECK_EQ(g.y, 41);
+    CHECK(g.centre_scale == 0.0f);
+    // Wide text: caps inset by 24, the centre stretched over the rest.
+    g = GlowLayout(2, 100.0f, 50.0f, 100.0f);
+    CHECK_EQ(g.left_x, 76);
+    CHECK_EQ(g.centre_x, 110);
+    CHECK_EQ(g.right_x, 190);
+    CHECK(g.centre_scale == 80.0f / 6.0f);
+    // No text: everything scaled to 0.
+    CHECK(!GlowLayout(2, 100.0f, 50.0f, 0.0f).shown);
+}
+
 int main() {
 #ifdef HMI_HAVE_IGDT_TABLES
     RUN_TEST(test_control_creator_finds_appnoconn_and_info_nodes);
@@ -1248,6 +1374,7 @@ int main() {
     RUN_TEST(test_elastic_page_nodes);
     RUN_TEST(test_composite_text_nodes);
     RUN_TEST(test_presets_bar_tags);
+    RUN_TEST(test_popup_loading);
 #endif
     RUN_TEST(test_button_touch_state_machine);
     RUN_TEST(test_auto_add_line_wraps_at_spaces);
@@ -1283,5 +1410,7 @@ int main() {
     RUN_TEST(test_slider_window_fling_restarts_from_the_jump_target);
     RUN_TEST(test_slider_window_fling_zero_hold_saturates);
     RUN_TEST(test_slider_jump_follows_the_scrollbar);
+    RUN_TEST(test_media_brw_list_btn_ctrl);
+    RUN_TEST(test_text_glow_layout);
     return test_summary();
 }

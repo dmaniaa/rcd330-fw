@@ -3,6 +3,7 @@
 
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
+#include "control_logic/subsystem/media/vmediaproxy.h"
 #include "control_logic/subsystem/phase3_stubs.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "control_logic/subsystem/proxy_decoders.h"
@@ -18,17 +19,18 @@ VPSSProxy* g_pSSProxy = 0;
 
 const char kFile[] = "control_logic/subsystem/pss/vpssproxy.cpp";
 
-#define PSS_LOG(func, line, fmt)            \
-    do {                                    \
-        log_simple("INFO", fmt);            \
-        printlog(3, "INFO", kFile, func, line, fmt); \
+#define PSS_LOG(func, line, ...)                         \
+    do {                                                 \
+        log_simple("INFO", __VA_ARGS__);                 \
+        printlog(3, "INFO", kFile, func, line, __VA_ARGS__); \
     } while (0)
 
 } // namespace
 
 // TODO(phase3): stock member state.
 // 0x001c3338 VPSSProxy::VPSSProxy
-VPSSProxy::VPSSProxy() : m_logged(false), m_retry(0), m_logged_no_retry_timer(false) {
+VPSSProxy::VPSSProxy()
+    : m_bt_configured_for_mqb(0), m_logged(false), m_retry(0), m_logged_no_retry_timer(false) {
     ResetSetupReadRetry(&m_setup_retry);
 }
 
@@ -62,9 +64,37 @@ void VPSSProxy::OnSendPSSReadSystemSetupStatusRequest() {
     SendSystemSetupReadMsg();
 }
 
+// 0x001c35a4 VPSSProxy::OnSendPSSReadDiagcodingRequest
+void VPSSProxy::OnSendPSSReadDiagcodingRequest() {
+    static const uint8_t request[] = {0x8c, 0, 0, 6, 0x72, 0x50, 0, 0, 0, 0x19};
+    SendVmfMsg(request, sizeof(request));
+}
+
+// Combines the two flags derived from the same byte by 0x001c5a90 and
+// 0x000c8954. The VMF receiver publishes the result to the display thread.
+bool VPSSProxy::IsBtConfiguredForMqb() const {
+    return __sync_fetch_and_add(&m_bt_configured_for_mqb, 0) != 0;
+}
+
+// 0x001c412c VPSSProxy::OnSendPSSSendMediaSubfolderincRequest
+void VPSSProxy::OnSendPSSSendMediaSubfolderincRequest() {
+    PSS_LOG("OnSendPSSSendMediaSubfolderincRequest", 0x6de,
+            " ==== HMI ==== INFO: [142750]VPSSProxy::OnSendPSSSendMediaSubfolderincRequest %d %d", 10, 0);
+    SendVmfMsg(kPssReadMediaSubfolderMsg, sizeof(kPssReadMediaSubfolderMsg));
+}
+
 // Ours; see the header.
 void VPSSProxy::ResendSystemSetupStatusRequest() {
     SendSystemSetupReadMsg();
+}
+
+// Stock 0x001c4048 (no decompile export).
+void VPSSProxy::OnSendPSSWriteMediaSubfolderincRequest(uint8_t value) {
+    uint8_t msg[12];
+    BuildPssWriteMediaSubfolderincMsg(value, msg);
+    PSS_LOG("OnSendPSSWriteMediaSubfolderincRequest", 0x6bf,
+            " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteMediaSubfolderincRequest %d %d", 12, value);
+    SendVmfMsg(msg, sizeof(msg));
 }
 
 // No origin tag: the stock body of 0x001c3ce0, shared by the fresh request
@@ -76,16 +106,30 @@ void VPSSProxy::SendSystemSetupReadMsg() {
 }
 
 // 0x001c5a90 VPSSProxy::RecieveVmfMsg
-// Phase 2 ports only the system setup block (0x4b) read reply: it decides
+// The system setup block (0x4b) read reply decides
 // region and language. STOCK-QUIRK: when the read fails (always under QEMU),
 // the region follows the App-Connect coding as decoded at that moment, so
 // stock and ours land on en_US or zh_CN depending on whether diag's coding
 // reached PSS first.
+// TODO(phase3e): block 0x60 restores the Exlap setting and writes its normalized
+// value via 0x001c4204.
 // TODO(phase3): the other blocks, the rest of the 0x4b replies (setup
 // fields, the setup object 0x001ffc10), and the post to VDisplayTask
 // (0x000633a4 -> 0x00064278) every reply ends with.
 void VPSSProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     if (data == 0) {
+        return;
+    }
+    if (grp == kGroups[0] && sub == kPssReadReplySub && len >= 2 && data[0] == 0x50) {
+        if (data[1] == 0 && len > 0x17) {
+            __sync_lock_test_and_set(&m_bt_configured_for_mqb, (data[0x17] & 0x0b) == 0x0b);
+        } else if (data[1] < 10 && ((1u << data[1]) & 0x3ec) != 0) {
+            __sync_lock_test_and_set(&m_bt_configured_for_mqb, 0);
+        }
+        return;
+    }
+    if (grp == kGroups[0] && sub == kPssReadReplySub && len >= 2 && data[0] == 0x4f) {
+        if (data[1] == 0 && len >= 8) VMediaProxy::Instance()->SetSubfolderScope(data[7]);
         return;
     }
     if (grp == kGroups[0] && sub == kPssReadReplySub && len >= 2 && data[0] == kPssBlkSystemSetupNew) {

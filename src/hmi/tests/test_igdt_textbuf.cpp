@@ -6,6 +6,8 @@
 
 #include <string.h>
 
+#include <string>
+
 #include "tests/test_runner.h"
 
 namespace {
@@ -199,12 +201,62 @@ void TestAnchor() {
     CHECK(wide.x_shift == 50 && wide.pivot_shift == 0);
 }
 
+// Stock UTF-8 decoder of the IGDT wrapper (0x00061d84 over the length class
+// of 0x00061d08), as hmi_wrapper_igdt_set_text_utf8 (0x00062004) uses it.
+void TestStockUtf8Decoder() {
+    IgdtWchar cp = 7;
+    CHECK_EQ(IgdtUtf8DecodeChar("A", &cp), 1);
+    CHECK_EQ(cp, 'A');
+    CHECK_EQ(IgdtUtf8DecodeChar("\xc3\xa9", &cp), 2);
+    CHECK_EQ(cp, 0xe9);
+    CHECK_EQ(IgdtUtf8DecodeChar("\xe6\xac\xa2", &cp), 3);
+    CHECK_EQ(cp, 0x6b22);
+    CHECK_EQ(IgdtUtf8DecodeChar("\xf0\x9f\x98\x80", &cp), 4);
+    CHECK_EQ(cp, 0x1f600);
+    // STOCK-QUIRK: no overlong check; C0 80 decodes to 0.
+    CHECK_EQ(IgdtUtf8DecodeChar("\xc0\x80", &cp), 2);
+    CHECK_EQ(cp, 0);
+    // Bad sequences: 0xff per byte of the sequence's class.
+    CHECK_EQ(IgdtUtf8DecodeChar("\x80", &cp), 1);
+    CHECK_EQ(cp, 0xff);
+    CHECK_EQ(IgdtUtf8DecodeChar("\xc3" "A", &cp), 2);
+    CHECK_EQ(cp, 0xffff);
+    CHECK_EQ(IgdtUtf8DecodeChar("\xe6" "AB", &cp), 3);
+    CHECK_EQ(cp, 0xffffff);
+    CHECK_EQ(IgdtUtf8DecodeChar("\xf0" "ABC", &cp), 4);
+    CHECK_EQ(cp, 0xffffffffu);
+    // 5- and 6-byte forms decode (> U+10000, replaced later by 3).
+    CHECK_EQ(IgdtUtf8DecodeChar("\xf8\x88\x80\x80\x80", &cp), 5);
+    CHECK_EQ(cp, 0x200000);
+    CHECK_EQ(IgdtUtf8DecodeChar("\xfe" "A", &cp), 6);
+    CHECK_EQ(cp, 0xffffffffu);
+
+    // The 0x00062004 loop: at most 99 code points, then 0.
+    IgdtWchar line[100];
+    CHECK_EQ(IgdtDecodeUtf8Line("\xd0\x94" "b", line), 2);
+    CHECK_EQ(line[0], 0x414);
+    CHECK_EQ(line[1], 'b');
+    CHECK_EQ(line[2], 0);
+    std::string many(150, 'x');
+    CHECK_EQ(IgdtDecodeUtf8Line(many.c_str(), line), 99);
+    CHECK_EQ(line[98], 'x');
+    CHECK_EQ(line[99], 0);
+    // DEVIATION: a sequence cut by the terminator stops there (stock steps
+    // over the NUL by the sequence length).
+    CHECK_EQ(IgdtDecodeUtf8Line("a\xe6", line), 2);
+    CHECK_EQ(line[1], 0xffffff);
+    CHECK_EQ(line[2], 0);
+    CHECK_EQ(IgdtDecodeUtf8Line(0, line), 0);
+    CHECK_EQ(line[0], 0);
+}
+
 } // namespace
 
 int main() {
     TestUtf8Valid();
     TestUtf8Invalid();
     TestUtf8OutputLimit();
+    TestStockUtf8Decoder();
     TestRuntimeText();
     TestRuntimeTextId();
     TestRuntimeTextEndOfBuffer();

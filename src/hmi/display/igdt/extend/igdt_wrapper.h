@@ -10,6 +10,7 @@
 #define RCD330_HMI_DISPLAY_IGDT_EXTEND_IGDT_WRAPPER_H
 
 #include <QtCore/QObject>
+#include <QtCore/QString>
 #include <QtCore/QThread>
 
 #include <stdint.h>
@@ -72,21 +73,52 @@ void hmi_wrapper_igdt_set_screen_key_handler(uint8_t screen, IgdtScreenKeyHandle
 // forget a recorded id.
 int hmi_wrapper_igdt_set_text_id(unsigned id, uint32_t str_id);       // 0x000615ec
 int hmi_wrapper_igdt_set_text_wstr(unsigned id, const IgdtWchar* wstr); // 0x00061510
-int hmi_wrapper_igdt_set_text_utf8(unsigned id, const char* utf8);      // name is ours
+// UTF-8 (at most 99 code points, stock decoder IgdtUtf8DecodeChar) / a
+// QString (at most 199 code points) into set_text_wstr; 1 when the text
+// was set, else 0.
+int hmi_wrapper_igdt_set_text_utf8(unsigned id, const char* utf8);      // 0x00062004
+int hmi_wrapper_igdt_set_text_qstring(unsigned id, const QString& text); // 0x00061b9c
 // Stock 0x001cc0dc (formatting via 0x001cbe2c): formats localized string str_id
 // by replacing %<x> placeholders with a1..a3 and writes the result to text id.
 int hmi_wrapper_igdt_set_text_arg(unsigned id, uint32_t str_id, const IgdtWchar* a1,
                                   const IgdtWchar* a2 = 0, const IgdtWchar* a3 = 0);
+// set_text_arg with string ids as the arguments (each decoded in the
+// current language); kIgdtNoArg (0xffffffff) leaves an argument out.
+const uint32_t kIgdtNoArg = 0xffffffffu;
+void hmi_wrapper_igdt_set_text_arg_ids(unsigned id, uint32_t str_id, uint32_t a1, uint32_t a2 = kIgdtNoArg,
+                                       uint32_t a3 = kIgdtNoArg);
 // set_text_wstr with the digits '0'..'9' mapped to U+F830..U+F839 (the
 // VWThesis tabular digit glyphs), e.g. the status-bar clock. Returns 1 when
 // the text was set, else 0.
 int hmi_wrapper_igdt_set_text_tabular(unsigned id, const IgdtWchar* wstr); // 0x000624f0, name is ours
+// The same for an ASCII / Latin-1 string (stock builds a QString with
+// fromAscii, at most 100 characters), e.g. the media play times.
+int hmi_wrapper_igdt_set_text_tabular_ascii(unsigned id, const char* text); // 0x000620a4, name is ours
 // IgdtFitText (igdt_text.h) under the IGDT lock: how much of fit->text fits
 // text id `id`'s width. STOCK-QUIRK: a successful fit also requests a
 // redraw, as stock 0x003210e0 does.
 int hmi_wrapper_igdt_fit_text(unsigned id, IgdtTextFit* fit);          // 0x00061958, name is ours
+// IgdtMeasureText (IGDT_MeasureText, igdt_text.h) under the lock, with the
+// id's width delta: m->text then points at the laid-out line ("..." when
+// cut, bit 7 of m->font). A successful measure requests a redraw (0x00321100).
+int hmi_wrapper_igdt_measure_text(unsigned id, IgdtTextFit* m);         // 0x00061984
+// IgdtGlyphMetrics under the lock (redraw request on success, 0x00321140).
+int hmi_wrapper_igdt_get_glyph_metrics(IgdtWchar c, unsigned font, IgdtGlyphInfo* out); // 0x000619dc
+// Lays the three glow images of a text (glow_l / glow_c / glow_r) around it
+// as IgdtTextItem::ShowGlow(true) does: the text (a wchar string, UTF-8, or
+// localized string str_id) is measured in text id text_id's layout, placed
+// at (x, y) by the layout's alignment, and the glow placed by the style
+// font row of the glow table (text_glow.h). Names are ours.
+void hmi_wrapper_igdt_layout_glow_wstr(const IgdtWchar* text, unsigned text_id, uint8_t font, uint32_t glow_l,
+                                       uint32_t glow_c, uint32_t glow_r, int16_t x, int16_t y); // 0x001cb82c
+void hmi_wrapper_igdt_layout_glow_utf8(const char* utf8, unsigned text_id, uint8_t font, uint32_t glow_l,
+                                       uint32_t glow_c, uint32_t glow_r, int16_t x, int16_t y); // 0x001cbabc
+void hmi_wrapper_igdt_layout_glow_id(uint32_t str_id, unsigned text_id, uint8_t font, uint32_t glow_l,
+                                     uint32_t glow_c, uint32_t glow_r, int16_t x, int16_t y);   // 0x001cbb70
 // Stock 0x00062088 (no decompile export): per-text-id width delta into 0x00322180.
 int hmi_wrapper_igdt_set_text_width_delta(unsigned id, int16_t delta);
+// IGDT_SetGroupWidth (igdt_runtime.h): width of a dynamic group's clip / touch area.
+int hmi_wrapper_igdt_set_group_width(uint32_t tag, int16_t width);      // 0x00061a8c
 // 0x0006125c: true when lang (< 5) differs from the current one and was set.
 bool hmi_wrapper_igdt_set_lang(int lang);
 int hmi_wrapper_igdt_get_lang();                                        // 0x000612cc

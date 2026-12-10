@@ -34,6 +34,10 @@ RCD330_QEMU_TESTS=1 python3 -m unittest discover -s tools/tests -p "test_hmi_*.p
 # Run the tuner parity suite under MQB coding (platform 2, blue accent):
 RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.test_hmi_tuner -v
 
+# Compare stock and recreated Media screens and command traces on PQ and MQB.
+RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_media -v
+RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.test_hmi_media -v
+
 # Run the recreated hmi in the emulator. --qmp adds a QMP socket, which
 # tools/hmi_qemu.py uses for touch input (input-send-event -> atmel_mxt).
 tools/run_rcd330.sh --hmi build/hmi/hmi [--headless] [--monitor <sock>] [--qmp <sock>]
@@ -47,6 +51,11 @@ Needs the staged firmware: `tools/build_rootfs.sh <5624 firmware .tar>` and
 path and the command that produces it. Generated tables go to `build/hmi/gen/`
 and are never committed.
 
+The MQB coding tests pair the 5624 host with
+`extracted-fw/5532_280b/vipImage.bin`. The RH850 firmware reports the
+platform to the host during boot. A different compatible MQB image can be
+selected with `RCD330_VIP_IMAGE`.
+
 ## Layout
 
 Source paths and class names follow the recovered stock paths
@@ -58,7 +67,8 @@ name is unknown starts with `// File name is ours; stock name unknown.`
 | `main.cpp` | `main` (0x10e58): stock startup order, then `QCoreApplication::exec()` |
 | `control_logic/` | `VControlTask` (control thread), notify filters (`mode/`), key / knob drivers (`input/`) |
 | `control_logic/subsystem/` | the `VBaseProxy` subsystem proxies (power, audio, display, AM/FM, media, BAP, PSS, App-Connect, diag, ...) and their portable decoders |
-| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/tuner/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
+| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/media/`, `page/tuner/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
+| `display/cache/` | `VMediaBrowseCache` paged media directory records |
 | `display/igdt/` | IGDT: tables, runtime state, string lookup, `_ovg.bin` decode, GLES2 renderer, scene walk, FreeType text, touch hit-test, `igdtTask` render thread |
 | `service/` | libOSAL logging, libvmf_client (`VmfThread`, `VBaseProxy`), tslib, `VBaseTask` |
 | `tools/` | `gen_igdt_tables.py`, `gen_strings.py` (tables from the stock binary), `gen_trace.py`, host Qt 4.7.4 `moc` build (`moc/`) |
@@ -142,7 +152,7 @@ lists the ones that affect behaviour.
 
 ## Status
 
-Phases 0-2 and **Phase 3a (Tuner)** are done:
+Phases 0–2, Phase 3a (Tuner) and Phase 3b (Media) are complete.
 
 - **Phase 0-1:** zig toolchain, ABI gate, IGDT tables, strings, `_ovg.bin`,
   the GLES2 / FreeType renderer.
@@ -158,6 +168,7 @@ Phases 0-2 and **Phase 3a (Tuner)** are done:
   - full `VAMFMProxy` (`amfm_cmd` TX table + `0x6f` RX decoders), `VAMFMNotifyFilter`, `VAMFMCmdFilter`, `VTunerData`, `VETMData`, and `DISPLAY_MSG` routing (`VDisplayTask::PostSubsystemMsg` -> `VPageManager::DispatchMsg`)
   - tuner controls (`VTunerPresetsBar`, `VStationListBtnCtrl`, `DynamicList`, `StaticList`, `ScrollbarControl`, `Slider`, `VLoadingCtrl`, `VDropdownCtrl`, `VSelectButtonCtrl`, `VCompositeTextCtrl`, `VSwitcherCtrl`, `VlpushupCtrl`, `VCursorLogic`)
   - all 7 tuner screens: Main (`0xf9`), Setup (`0xfa`), Station List (`0xfb`), Station Update (`0xfc`), Store Preset (`0xfd`), Delete Preset (`0xf8`), Auto-Store (`0xdd` / popup `0x78`), with IGDT key handlers and exact `EVT TUNERCMD` command trace parity under both PQ (red accent) and MQB (blue accent) coding profiles
+- **Phase 3b (Media)** covers the overview, browser, setup, BT audio picker and ten popup screens. The [Media Area](../../docs/hmi-internals.md#media-area-phase-3b) lists each screen and its coverage. Live tests use FAT32 fixtures and the retail media daemon.
 - **QEMU pixel parity** (full 800x480 frame compared against stock `opt/hmi`; at least 99.5 % of pixels must be within +-4 per channel):
 
   | Screen | PQ Parity | MQB Parity | Notes |
@@ -171,6 +182,17 @@ Phases 0-2 and **Phase 3a (Tuner)** are done:
   | Store Preset (`0xfd`) | 100.00 % | 100.00 % | Unmasked; formatted header + preset bar |
   | Delete Preset (`0xf8`) | 100.00 % | 100.00 % | Unmasked; single/all confirmation overlays |
   | Auto-Store (`0xdd`) | 99.91 % | 99.91 % | Unmasked; RADIO ultra-long press, full run + cancel |
+  | Media Overview (`0x52`) | 99.98–100.00 % | 99.97–100.00 % | Playing time and progress masked where the transport is running |
+  | Media Browser (`0x4f`) | 100.00 % | 100.00 % | Browser frames only |
+  | Media Setup (`0x53`) | 100.00 % | 100.00 % | Subfolder scope and safe removal |
+  | BT Audio Device Selection (`0x50`) | 100.00 % | 100.00 % | Empty paired-device list |
+  | No Playable Files (`0xca`) | 100.00 % | 100.00 % | Empty SD fixture |
+
+  The MQB Media tests mask the BAP driving-profile and temperature fields
+  on the status line. The first SD pause checks that each HMI sends the
+  pause command and settles on a stable frame. It masks the time and
+  progress fields, which depend on when each daemon receives the pause.
+  The browse pages and final pause retain their static-frame checks.
 
   STOCK-QUIRK: the language is picked by a boot-time race. If diag's
   App-Connect coding is decoded before the PSS setup-block (0x4b) read
@@ -187,10 +209,11 @@ Phases 0-2 and **Phase 3a (Tuner)** are done:
 - `tools/tests/test_hmi_interactive.py` covers:
   - boot, APP, touch Info, touch Back, RADIO
   - the tune knob
-  - the phase-3 keys MEDIA and SETUP: each logs once, crashes nothing, and
-    leaves APP and touch working
+  - MEDIA opens the overview. The PHONE and SETUP stubs log once each and
+    leave APP and touch working.
   - one hmi start (no `pwr_agent` restart)
 
-Next: Phase 3b (Media: USB/SD/AUX/BT audio), then remaining Phase 3 areas
-(phone/BT, sound, system setup, car, popups, service, projection, camera),
-Phase 4 Skoda overlay, Phase 5 device hardening.
+Phase 3c covers Phone and Bluetooth.
+Sound, system setup, car, popups, service, projection and camera follow
+before the Skoda overlay and device hardening.
+[Phase 3c plan](../../docs/superpowers/plans/2026-12-09-hmi-phase3c-phone-bt.md)

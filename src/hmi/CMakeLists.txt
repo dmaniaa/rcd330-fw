@@ -92,6 +92,7 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     service/utility/vbasetask.h
     control_logic/vcontroltask.h
     control_logic/subsystem/pss/vpssretrytimer.h
+    control_logic/subsystem/display/vdisplayproxy.h
     control_logic/input/vkeydriver.h
     control_logic/input/vknobdriver.h
     display/multitouch/vmultitouch.h
@@ -116,6 +117,12 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/controls/controlparts/vdropdownctrl.h
     display/controls/controlparts/vdynamicitem.h
     display/controls/controlparts/vloadingctrl.h
+    display/controls/controlparts/vmediabrwlistbtnctrl.h
+    display/controls/controlparts/vpopuploading.h
+    display/controls/controlparts/vmediabrwlistbtnctrl.h
+    display/controls/controlparts/vplaylistbuttonctrl.h
+    display/controls/controlparts/vstateiconchangbuttonctr.h
+    display/controls/controlparts/vpopuploading.h
     display/controls/controlparts/vmultitextctrl.h
     display/controls/controlparts/velasticctrl.h
     display/controls/controlparts/vmoveableitem.h
@@ -129,6 +136,18 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/page/base/pagemanager.h
     display/page/appconnect/vappnoconnection.h
     display/page/appconnect/vappconnectinfo.h
+    display/page/media/vmedia_main_overview.h
+    display/page/media/vmediabrwpage.h
+    display/page/media/vmedia_bt_setup_device_selection.h
+    display/page/media/vmedia_setup.h
+    display/page/media/media_popup_text.h
+    display/page/media/vmedia_btactivecall_pop.h
+    display/page/media/vpopup_com.h
+    display/page/popup/vconfirmmediarcperrornofiles.h
+    display/page/popup/vconfirmmixrepeatsubfolder.h
+    display/page/system_setup/vsystemmedia_error_popuppage.h
+    display/page/system_setup/vsystemmedialoadingpopuppage.h
+    display/page/system_setup/vsystemmedianoaudiofilespopuppage.h
     display/page/tuner/vtunerautostore.h
     display/page/tuner/vtunerdeletepreset.h
     display/page/tuner/vtunermainpage.h
@@ -148,10 +167,32 @@ add_executable(hmi
     control_logic/subsystem/phase3_stubs.cpp
     control_logic/subsystem/power/vpowerproxy.cpp
     control_logic/subsystem/display/vdisplayproxy.cpp
+    control_logic/subsystem/display/pop_page_table.cpp
     control_logic/subsystem/appconnect/vappconnectproxy.cpp
     control_logic/subsystem/audio/vaudioproxy.cpp
+    control_logic/subsystem/bt/vbtproxy.cpp
     control_logic/subsystem/bap/vbapproxy.cpp
     control_logic/subsystem/amfm/amfm_cmd.cpp
+    control_logic/subsystem/media/media_cmd.cpp
+    control_logic/subsystem/media/media_proxy_state.cpp
+    display/cache/vmediabrowsecache.cpp
+    display/page/media/media_format.cpp
+    display/page/media/vmedia_main_overview.cpp
+    display/page/media/vmediabrwpage.cpp
+    display/controls/controlparts/vmediabrwlistbtnctrl.cpp
+    display/controls/controlparts/vplaylistbuttonctrl.cpp
+    display/controls/controlparts/vstateiconchangbuttonctr.cpp
+    display/controls/controlparts/vpopuploading.cpp
+    display/page/media/vmedia_bt_setup_device_selection.cpp
+    display/page/media/vmedia_setup.cpp
+    display/page/media/media_popup_text.cpp
+    display/page/media/vmedia_btactivecall_pop.cpp
+    display/page/media/vpopup_com.cpp
+    display/page/popup/vconfirmmediarcperrornofiles.cpp
+    display/page/popup/vconfirmmixrepeatsubfolder.cpp
+    display/page/system_setup/vsystemmedia_error_popuppage.cpp
+    display/page/system_setup/vsystemmedialoadingpopuppage.cpp
+    display/page/system_setup/vsystemmedianoaudiofilespopuppage.cpp
     control_logic/subsystem/amfm/vamfmproxy.cpp
     control_logic/subsystem/media/vmediaproxy.cpp
     control_logic/subsystem/system_time_calendar/vsystemtimecalendarproxy.cpp
@@ -162,6 +203,7 @@ add_executable(hmi
     control_logic/mode/amfm_filter_msg.cpp
     control_logic/mode/vprehandlefilter.cpp
     control_logic/mode/audio/vaudionotifyfilter.cpp
+    control_logic/mode/audio/vaudiocmdfilter.cpp
     control_logic/mode/camera/vcameranotifyfilter.cpp
     control_logic/mode/display/vdisplaycmdfilter.cpp
     control_logic/mode/amfm/vamfmnotifyfilter.cpp
@@ -169,6 +211,7 @@ add_executable(hmi
     control_logic/mode/ipcl/vhmikey.cpp
     control_logic/mode/ipcl/vipclnotifyfilter.cpp
     control_logic/mode/media/vmedianotifyfilter.cpp
+    control_logic/mode/media/vmediacmdfilter.cpp
     control_logic/mode/power/vpowernotifyfilter.cpp
     control_logic/vcontroltask.cpp
     control_logic/input/input_decoders.cpp
@@ -204,6 +247,10 @@ add_executable(hmi
     display/controls/controlparts/vdropdownctrl.cpp
     display/controls/controlparts/vdynamicitem.cpp
     display/controls/controlparts/vloadingctrl.cpp
+    display/controls/controlparts/vmediabrwlistbtnctrl.cpp
+    display/controls/controlparts/vplaylistbuttonctrl.cpp
+    display/controls/controlparts/vstateiconchangbuttonctr.cpp
+    display/controls/controlparts/vpopuploading.cpp
     display/controls/controlparts/vmultitextctrl.cpp
     display/controls/controlparts/velasticctrl.cpp
     display/controls/controlparts/vmoveableitem.cpp
@@ -242,6 +289,7 @@ add_executable(hmi
     display/igdt/igdt_textbuf.cpp
     display/igdt/igdt_touch.cpp
     display/igdt/extend/igdt_wrapper.cpp
+    display/igdt/extend/text_glow.cpp
     display/igdt/extend/ui_auto_add_line.cpp
     "${RCD330_GEN_DIR}/igdt_tables_vw.cpp"
     "${RCD330_GEN_DIR}/strings_vw.cpp")

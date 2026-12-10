@@ -8,6 +8,31 @@
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PROXY_DECODERS_H
 
 #include <stdint.h>
+#include "control_logic/subsystem/media/vmedia_com_def.h"
+
+struct MediaDecodedEvent { uint8_t item; uint16_t len; uint8_t data[0xd49]; };
+struct MediaBrowseWindow {
+    uint8_t device;
+    unsigned total;
+    unsigned start;
+    unsigned count;
+};
+bool DecodeMediaBrowseWindow(const uint8_t* data, uint16_t len, MediaBrowseWindow* out);
+struct MediaPlayTime { uint32_t elapsed_seconds, total_seconds; uint8_t playing, device, ballache; };
+struct MediaTagInfo { uint16_t title_len, album_len, artist_len, genre_len; uint8_t title[256], album[256], artist[256], genre[256]; };
+struct MediaNameInfo { uint16_t folder_len, file_len; uint8_t folder[256], file[256]; };
+bool DecodeMediaMsg(uint8_t grp,uint8_t sub,const uint8_t* data,uint16_t len,MediaDecodedEvent* out);
+bool DecodeMediaPlayTime(const uint8_t* data,uint16_t len,MediaPlayTime* out);
+bool ShouldAcceptMediaPlayTime(uint8_t* ballache_index,const MediaPlayTime& pt);
+bool MediaEventMatchesAudioSource(uint8_t item,const uint8_t* data,uint16_t len,uint8_t audio_channel);
+bool DecodeMediaTagInfo(const uint8_t* data,uint16_t len,MediaTagInfo* out);
+bool DecodeMediaNameInfo(const uint8_t* data,uint16_t len,MediaNameInfo* out);
+struct MediaSubsystemEvent { uint8_t kind, arg1, arg2; };
+// VControlTask::MediasubsystemNotifyMsg (0x00033fc0): media items translated
+// to subsystem 7 notifications; false for items with no filter notification.
+bool DecodeMediaSubsystemEvent(const uint8_t* data,uint16_t len,MediaSubsystemEvent* out);
+bool AudioChannelMatchesMediaDevice(uint8_t audio_channel,uint8_t media_device);
+uint8_t NextActualMediaAudioChannel(uint8_t current_actual, uint8_t requested_channel);
 
 // PA_OUT_DEV_STS (0x0C:0x04), VPowerProxy::RecieveVmfMsg 0x0005bab4.
 struct PowerDevStatus {
@@ -59,6 +84,21 @@ struct AudioVolumeStatus {
 // Updates only the volume or the mute fields; false for any other pData[0].
 bool DecodeAudioVolumeOrMute(const uint8_t* data, uint16_t len, AudioVolumeStatus* state);
 
+// The media side of an AUDIO_AM_HMI_MUTE_STATUS (VAudioProxy::RecieveVmfMsg
+// 0x00049f24): set_play_mode is the VMediaProxy::SetHmiPlayMode argument
+// (-1 none), pause a ControlHMIPlayMode(0, 0, 0). prev_* are the stored
+// +0x32 / +0x33 before the message; volume is +0x16, ipod_status
+// VMediaProxy +0x10, pause_mute_flag +0x45. Name is ours.
+// TODO(phase3d): the app modes 9 / 0xe / 0x11 (0x00047128 == 8 keeps the
+// play mode) and the CarPlay / Android Auto / MirrorLink notifications.
+struct AudioMuteMediaReaction {
+    int set_play_mode;
+    bool pause;
+};
+AudioMuteMediaReaction DecideAudioMuteMediaReaction(bool prev_muted, uint8_t prev_mute_p2, uint8_t hmi_mute,
+                                                    uint8_t mute, uint8_t audio_mode, uint16_t volume,
+                                                    uint8_t ipod_status, bool pause_mute_flag);
+
 // VDisplayProxy::SetMainPage (0x00054fcc) audio source -> logical main page
 // (table 0x003f3ac4 for sources 3..16, Tuner page 1 otherwise).
 int MainPageForAudioSource(int audio_src);
@@ -70,7 +110,7 @@ uint8_t ScreenForPage(int page_id);
 // ported phase-3 pages (0xfa Tuner setup, 0xfb Station list, 0xfc Station
 // update). ShowPage gates its switch on this list; every other screen is
 // not ported yet.
-extern const uint8_t kPhase2PageScreens[9];
+extern const uint8_t kPhase2PageScreens[23];
 bool ScreenHasPhase2Page(uint8_t scr_id);
 // True when InsertPage can show the page in phase 2: its table screen is in
 // kPhase2PageScreens. False for MirrorLink (10), which stock handles in its
@@ -165,6 +205,10 @@ void ResetSetupReadRetry(SetupReadRetryState* state);
 SetupReadRetryStep OnSetupReadReply(SetupReadRetryState* state, uint8_t status);
 // VPSSProxy::OnSendPSSReadSystemSetupStatusRequest 0x001c3ce0.
 extern const uint8_t kPssReadSystemSetupMsg[10];
+extern const uint8_t kPssReadMediaSubfolderMsg[10];
+// VPSSProxy::OnSendPSSWriteMediaSubfolderincRequest 0x001c4048: writes the
+// media "including subfolders" flag (PSS block 0x4f) as {01, value}.
+void BuildPssWriteMediaSubfolderincMsg(uint8_t value, uint8_t out[12]);
 
 // AM/FM tuner notifications (group 0x6f, sub 0), VAMFMProxy::RecieveVmfMsg
 // 0x000ae28c. data[0] is the item; `out` holds the payload after it, so out[i]

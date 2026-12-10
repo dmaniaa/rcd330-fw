@@ -16,9 +16,14 @@ typedef char DisplayMsgSizeCheck[sizeof(DISPLAY_MSG) == 0x1008 ? 1 : -1];
 // Message build of 0x00063bd8 (VDisplayTask::PostSubsystemMsg), split out so
 // host tests can pin it.
 bool PackDisplayMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t n, DISPLAY_MSG* out) {
+    return PackDisplayMsgType(kDisplayMsgVmf, grp, sub, data, n, out);
+}
+
+bool PackDisplayMsgType(int32_t type, uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t n,
+                        DISPLAY_MSG* out) {
     if (data == 0 || out == 0) return false;
     memset(out, 0, sizeof(*out));
-    out->type = kDisplayMsgVmf;
+    out->type = type;
     out->len = static_cast<uint32_t>(n) + 2;
     if (out->len > kMaxLen) out->len = kMaxLen;
     out->grp = grp;

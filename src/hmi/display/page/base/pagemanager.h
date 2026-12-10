@@ -40,6 +40,9 @@ public:
     void ForceShowPage(uint8_t scr_id);
     // Stops the page of scr_id (its Stop removes it from the stack).
     void ClosePage(uint8_t scr_id);
+    // Stops every page above scr_id's layer, with the force-show flag set
+    // (stock 0x0002bcec; name ours).
+    void RemovePagesAboveScreen(uint8_t scr_id);
     // Stops every active page, top first.
     void RemoveAllPage();
 
@@ -51,13 +54,17 @@ public:
     // True when the first active layer above the top (the page being
     // inserted, while its InsertPage pauses the old top) is a popup.
     bool IsPopupAboveTop() const;
-    // True when any layer's entry (active or not) holds scr_id.
-    bool HasScreenEntry(uint8_t scr_id) const;
     // Screen of `layer` (0..28) if its entry is active, else 0xff. Takes no
     // lock: VAMFMProxy::RecieveVmfMsg calls it on the VMF thread, which must
     // not take the page mutex. Like stock (which has no lock) it may read
     // an entry mid-update; both fields are single bytes.
     uint8_t GetLayerScreen(uint32_t layer) const;
+    // +0xfc: message id for the next common popup. Stock callers store it
+    // inline before ShowPopPage (e.g. 0xe before popup 0x16 in
+    // VMediaMainOverview 0x0006d0bc); vpopup_com (0x00141a08) reads it.
+    // Names ours.
+    void SetPopupMessage(int32_t id) { m_popup_message = id; }
+    int32_t GetPopupMessage() const { return m_popup_message; }
 
     // Touch fan-out, top layer first: raw tslib events reach every active
     // page; an IGDT node touch stops at the first page that consumes it.
@@ -76,6 +83,11 @@ public:
     // True when scr_id is on the stack, every active page above it is a
     // popup, and the top page is a popup.
     virtual bool IsScreenInStack(uint8_t scr_id) const;
+    // True when any layer's entry (active or not) holds scr_id.
+    virtual bool HasScreenEntry(uint8_t scr_id) const;
+    // True when an active non-popup page sits on a layer above scr_id's
+    // IGDT layer.
+    virtual bool IsScreenCovered(uint8_t scr_id) const;
 
 private:
     struct Entry {
@@ -94,6 +106,7 @@ private:
     uint8_t m_top;                  // +0xf0
     uint8_t m_inserting;            // +0xf1: layer being inserted (0 = none)
     bool m_force_show;              // +0xf2
+    int32_t m_popup_message;        // +0xfc
     VBasePage* m_deferred_delete;   // +0x134
     Entry m_saved;                  // +0x138: replaced top entry, stopped after the insert
     mutable QMutex m_mutex;

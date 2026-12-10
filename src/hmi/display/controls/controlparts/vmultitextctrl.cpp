@@ -48,7 +48,7 @@ int32_t VMultiTextCtrl::GetFilledLineCount() const {
 
 // STOCK-QUIRK: the string becomes UTF-16 units (QString::fromUtf8), one per
 // wchar, so a character above U+FFFF becomes two surrogate wchars.
-// TODO(phase3b): stock first stores the text in TextItemBase (0x002f8cdc:
+// TODO(phase5): stock first stores the text in TextItemBase (0x002f8cdc:
 // +0x50, kind 2 at +0x6c); ours has no TextItemBase.
 // DEVIATION: stock reads ids[0] and ids[i] unchecked; ours returns when the
 // ids are fewer than the texts (the creators always pass one per text).

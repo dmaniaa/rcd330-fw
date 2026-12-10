@@ -44,11 +44,25 @@ public:
     void RecoverSetupMainPage();
 
     uint8_t GetPlatformType() const;
+    // +0x65: the VIP ACC status (0 off). Name is ours.
+    bool IsAccOn() const;
+    // +0x9c: group 0x0c sub 0x12 data[0]; bit 0 = Bluetooth coded. Name is
+    // ours.
+    uint8_t GetBtCodingFlags() const;
+    // +0x66, the VIP ignition status (0 off).
+    uint8_t GetIgnitionStatus() const;
     // Stock name; returns the backlight state SetBacklightOnOFF stored (+0x85).
     uint8_t IsHMIOn() const;
     void SetRvcCoded(uint8_t coded);
     void SetStartupDone(uint8_t state);
     uint8_t GetAuxMode() const;
+    // +0x14: group 0x0c sub 0x0f data[0] != 0 (gates the media eject flow).
+    // Name is ours.
+    uint8_t GetDiscStatus() const { return m_disc_status; }
+    // +0x17: PA_OUT_DEV_STS data[1] bits 4..5 (SD slot). Name is ours.
+    uint8_t GetSdSlotStatus() const { return m_sd_slot_status; }
+    // +0x0b: set by the MEDIA key while the HMI is off. Name is ours.
+    void SetKeyWakeFlag() { m_key_wake = 1; }
     uint8_t GetPowerState() const;
     void GetTimeDisplayFlags(uint8_t* f0, uint8_t* f1, uint8_t* f2) const;
     int GetRecoverPage() const;
@@ -88,6 +102,9 @@ private:
     uint8_t m_grp0d_0;            // +0x1c
     uint8_t m_grp0d_1;            // +0x1d
     uint8_t m_aux_mode;           // +0x1e
+    uint8_t m_key_wake;           // +0x0b
+    uint8_t m_disc_status;        // +0x14
+    uint8_t m_sd_slot_status;     // +0x17
     uint8_t m_running_init;       // +0x16: 1 after WS_RUNNING
     uint8_t m_audio_mode;         // +0x64: VIP audio mode (0x74:0x01 0x81)
     uint8_t m_acc_status;         // +0x65
@@ -103,6 +120,7 @@ private:
     uint8_t m_remote_wake;        // +0x8e
     uint8_t m_phone_wake;         // +0x8f
     uint8_t m_ign_mode_c;         // +0x9b: mode == 0x0c
+    uint8_t m_bt_coding;          // +0x9c
     int m_recover_page;           // +0xa0
     uint8_t m_first_wake_reason;  // +0xa7
     uint8_t m_wake_reason;        // +0xaf

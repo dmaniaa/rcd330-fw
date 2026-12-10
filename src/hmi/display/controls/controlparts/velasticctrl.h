@@ -51,7 +51,7 @@ public:
     // 0x9c (empty in ItemBase 0x002d13d8, forwarded to the children by
     // ComplexControl 0x002c7e94, also overridden by VTunerPresetsBar
     // 0x002fe758). Our ItemBase has no such hook yet and nothing calls it
-    // through an ItemBase*, so it is a plain member. TODO(phase3b): make it
+    // through an ItemBase*, so it is a plain member. TODO(phase5): make it
     // the slot-0x9c virtual when a caller of that slot is ported.
     void StopDragging();
 

@@ -1,0 +1,136 @@
+// Stock source: control_logic/mode/audio/vaudiocmdfilter.cpp
+#include "control_logic/mode/audio/vaudiocmdfilter.h"
+
+#include "control_logic/mode/ifilteractions.h"
+
+namespace {
+
+const int kRegionMode2 = 2;
+const uint8_t kScrMediaMain = 0x52;
+const uint8_t kScrMediaList = 0x53;
+const uint8_t kScrBtAudio = 0xb9;
+const int kPageMedia = 2;
+const uint8_t kChannelNoMedia = 0x10;
+
+enum {
+    kReqSourceBuild = 1,
+    kReqSourceSelect = 2,
+    kReqPrimary = 3,
+    kReqSourceRemove = 4
+};
+
+bool IsMediaOrNoMedia(int mode) {
+    return (mode >= 3 && mode <= 8) || mode == kChannelNoMedia;
+}
+
+}  // namespace
+
+uint8_t AudioCmdMediaChannel(uint8_t code) {
+    switch (code) {
+    case 3: return 3;
+    case 4: return 5;
+    case 5: return 7;
+    case 6: return 6;
+    case 0x0b: return 8;
+    case 0x0c: return 4;
+    case 0x11: return kChannelNoMedia;
+    default: return 0;
+    }
+}
+
+// 0x0003e550 VAudioCmdFilter::VAudioCmdFilter
+VAudioCmdFilter::VAudioCmdFilter(IFilterActions* actions) : VBaseFilter(actions) {}
+
+// 0x0003e68c VAudioCmdFilter::HandleCmdMsg
+// The message always passes on unchanged.
+// TODO(phase3d): the tuner-band refresh (0x000af394) for modes 1 / 2 and
+// the VAudioProxy +6 request flag stock sets around para[0] 2.
+FILTER_MSG VAudioCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
+    if (m_actions == 0) return msg;
+    const uint8_t code = msg.para[1];
+    const uint8_t channel = AudioCmdMediaChannel(code);
+    if (channel == 0) return msg;
+    const int old_mode = m_actions->GetAudioMode();
+    const int secondary = m_actions->GetSecondaryAudioChannel();
+    const int actual = m_actions->GetActualAudioChannel();
+    switch (msg.para[0]) {
+    case kReqSourceSelect:
+        SelectMediaSource(code, channel, actual);
+        break;
+    case kReqSourceBuild:
+        if (code >= 3 && code <= 6) BuildMediaSource(channel, old_mode);
+        // TODO(phase3d): BT (0x0b), AUX (0x0c) and No-Media (0x11) builds.
+        break;
+    case kReqPrimary:
+        if (code != 0x11) {
+            m_actions->SetTargetAudioChannel(channel);
+            m_actions->SetAudioMode(channel);
+        }
+        break;
+    case kReqSourceRemove:
+        if (code >= 3 && code <= 6) RemoveMediaSource(code, channel, old_mode, secondary);
+        // TODO(phase3c): BT (0x0b) and AUX (0x0c) removal (CarPlay checks).
+        break;
+    default:
+        break;
+    }
+    return msg;
+}
+
+// Name is ours: the para[0] 2 media cases of 0x0003e68c.
+void VAudioCmdFilter::SelectMediaSource(uint8_t code, uint8_t channel, int actual) {
+    if (code == 0x0c) {
+        if (m_actions->GetRegionMode() == kRegionMode2 && m_actions->GetPlatformType() == 2) return;
+        if (m_actions->GetAppConnectSubMode() == 1) return;
+    }
+    m_actions->SetTargetAudioChannel(channel);
+    m_actions->SetAudioMode(channel);
+    if (code != 0x11 && actual == channel && m_actions->GetBaseScreen() == kScrMediaMain &&
+        m_actions->GetCurrentScreen() == kScrMediaMain) {
+        return;
+    }
+    if (code != 0x0b) m_actions->ClearMediaData(0);
+    // TODO(phase3c): BT (0x0b) and No-Media (0x11) also call
+    // VBTProxy 0x000c8858 here.
+    m_actions->InsertPage(kPageMedia);
+    m_actions->NotifyHmiOn();
+}
+
+// Name is ours: the para[0] 1 media cases of 0x0003e68c.
+void VAudioCmdFilter::BuildMediaSource(uint8_t channel, int old_mode) {
+    m_actions->SetTargetAudioChannel(channel);
+    m_actions->ClearMediaData(0);
+    m_actions->SetAudioMode(channel);
+    if (!IsMediaOrNoMedia(old_mode) || !m_actions->HasScreenEntry(kScrMediaList)) {
+        m_actions->SetMainPage(m_actions->GetAudioMode(), 0);
+    }
+    // TODO(phase3d): 0x0003e570 (camera / screen 0xe0 handling).
+    m_actions->NotifyHmiOn();
+}
+
+// Name is ours: the para[0] 4 media cases of 0x0003e68c (the source of a
+// removed or failed device). old_mode / secondary are read before.
+void VAudioCmdFilter::RemoveMediaSource(uint8_t code, uint8_t channel, int old_mode, int secondary) {
+    // CD (3) has no region check.
+    if (code != 3 && m_actions->GetRegionMode() == kRegionMode2) {
+        m_actions->SwitchToNoMediaMode(channel);
+        return;
+    }
+    // TODO(phase3c): SD (5) while CarPlay is the secondary source
+    // (0x0032d154) removes CarPlay too and shows the tuner.
+    m_actions->RemoveAudioMode(channel);
+    m_actions->RemoveAudioMode(kChannelNoMedia);
+    m_actions->RemoveMainPage(channel);
+    const int mode = m_actions->GetAudioMode();
+    if (((mode >= 3 && mode <= 7) || mode == 8) && m_actions->HasScreenEntry(kScrMediaList)) return;
+    if (old_mode == channel) {
+        m_actions->SetMainPage(mode, 0);
+        m_actions->NotifyHmiOn();
+    } else if (secondary == channel) {
+        // TODO(phase3c): stock also continues while a BT call is up
+        // (VBTProxy 0x000c54ec).
+        if (!m_actions->IsScreenShown(kScrBtAudio)) return;
+        m_actions->SetMainPage(m_actions->GetSecondaryAudioChannel(), 0);
+        m_actions->NotifyHmiOn();
+    }
+}

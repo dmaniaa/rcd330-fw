@@ -14,6 +14,14 @@
                  " ==== HMI ==== ERROR: The result of %s is false !! (%s ->: %d)", what, func, line);   \
     } while (0)
 
+#define IGDTBUTTON_NULL_LOG(what, func, line)                                                        \
+    do {                                                                                              \
+        log_simple("ERROR", " ==== HMI ==== ERROR: The pointer: %s == NULL !! (%s ->: %d)", what, func, \
+                   line);                                                                             \
+        printlog(3, "ERROR", "display/controls/controlparts/igdtbutton.cpp", func, line,              \
+                 " ==== HMI ==== ERROR: The pointer: %s == NULL !! (%s ->: %d)", what, func, line);   \
+    } while (0)
+
 namespace STDPlusLogicalControlLibrary {
 
 // 0x002ce510 IgdtButton::IgdtButton
@@ -127,6 +135,32 @@ void IgdtButton::SetBgStatus(int state) {
     m_background->SetState(state);
 }
 
+// STOCK-QUIRK: the check is on the current background, not the new one, so
+// a button built without one never gets one.
+// Stock 0x002cdb28 (no decompile export).
+void IgdtButton::ChangBg(ButtonBackground* background) {
+    if (!m_background) {
+        IGDTBUTTON_NULL_LOG("m_Bg", "ChangBg", 0x1f2);
+        return;
+    }
+    m_background = background;
+}
+
+// Text idx's width delta (IgdtTextItem::SetWidthDelta, stock slot 0x100).
+// 0x002cde9c IgdtButton::SetTextMaxWidthOffset
+void IgdtButton::SetTextMaxWidthOffset(int idx, int16_t offset) {
+    if ((size_t)idx >= m_texts.size()) {
+        IGDTBUTTON_CHECK_LOG("(size_t)idx < m_TextItems.size()", "SetTextMaxWidthOffset", 0x265);
+        return;
+    }
+    IgdtTextItem* text = m_texts[idx];
+    if (!text) {
+        IGDTBUTTON_NULL_LOG("textitem", "SetTextMaxWidthOffset", 0x268);
+        return;
+    }
+    text->SetWidthDelta(offset);
+}
+
 // 0x002cdbcc IgdtButton::SetText
 void IgdtButton::SetText(int idx, uint32_t str_id) {
     IgdtTextItem* t = GetTextItem(idx);
@@ -161,6 +195,13 @@ IgdtTextItem* IgdtButton::GetTextItem(int idx) const {
 void IgdtButton::AddTextItem(IgdtTextItem* item) {
     m_texts.push_back(item);
     if (item) item->SetParent(this);
+}
+
+// Stock 0x002cdbb8 (no decompile export).
+void IgdtButton::ShareDynamic(const VDynamicBase& dyn) {
+    m_dynamic.SetDynType(dyn.GetDynType());
+    m_dynamic.SetDynId(dyn.GetDynId());
+    m_dynamic.SetDynIndex(dyn.GetDynIndex());
 }
 
 } // namespace STDPlusLogicalControlLibrary

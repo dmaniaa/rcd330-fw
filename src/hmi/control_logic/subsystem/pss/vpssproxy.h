@@ -28,11 +28,18 @@ public:
     // Ours (DEVIATION): the timed re-send of the 0x4b read (VPssRetryTimer,
     // VControlTask thread); keeps the retry budget.
     void ResendSystemSetupStatusRequest();
+    void OnSendPSSReadDiagcodingRequest();
+    bool IsBtConfiguredForMqb() const;
+    void OnSendPSSSendMediaSubfolderincRequest();
+    // Stores the media "Mix/Repeat including subfolders" flag (block 0x4f;
+    // VMediaSetup::OnBtnSubfoldersClicked).
+    void OnSendPSSWriteMediaSubfolderincRequest(uint8_t value);
 
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 
 private:
     VPSSProxy();
+    mutable int m_bt_configured_for_mqb;
 
     bool m_logged;
     void SendSystemSetupReadMsg();

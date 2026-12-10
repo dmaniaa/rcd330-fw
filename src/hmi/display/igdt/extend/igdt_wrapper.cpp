@@ -1,5 +1,6 @@
 #include "display/igdt/extend/igdt_wrapper.h"
 
+#include <QtCore/QString>
 #include <QtCore/QTimer>
 
 #include <pthread.h>
@@ -7,6 +8,7 @@
 
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/vcontroltask.h"
+#include "display/igdt/extend/text_glow.h"
 #include "display/igdt/igdt_gl.h"
 #include "display/igdt/igdt_runtime.h"
 #include "display/igdt/igdt_scene.h"
@@ -77,6 +79,12 @@ void LogInfo(const char* func, int line, const char* tag, const char* msg) {
 int MarkTextDirty(int ret) {
     if (ret == IGDT_OK) IgdtGetRuntime().dirty = true;
     return ret;
+}
+
+// Per-text-id width delta (0x00c55af0) that 0x003220dc adds to the layout
+// width; 0 for an id without one. Name is ours.
+int16_t WidthDelta(unsigned id) {
+    return id < IGDT_TEXT_WIDTH_DELTA_COUNT ? IgdtGetRuntime().text_width_delta[id] : 0;
 }
 
 // 0x00320ec8 SetTextFromId (under the lock)
@@ -319,10 +327,30 @@ int hmi_wrapper_igdt_set_text_wstr(unsigned id, const IgdtWchar* wstr) {
     return MarkTextDirty(IgdtSetRuntimeText(g_igdtTablesVw, id, buf));
 }
 
+// Stock decodes with its own UTF-8 decoder (IgdtDecodeUtf8Line: at most 99
+// code points) and returns 1 when the text was set, else 0.
+// 0x00062004 hmi_wrapper_igdt_set_text_utf8
 int hmi_wrapper_igdt_set_text_utf8(unsigned id, const char* utf8) {
-    IgdtWchar buf[256];
-    IgdtUtf8ToUtf32(utf8, buf, sizeof(buf) / sizeof(buf[0]));
-    return hmi_wrapper_igdt_set_text_wstr(id, buf);
+    IgdtWchar buf[101];
+    memset(buf, 0, sizeof(buf));
+    IgdtDecodeUtf8Line(utf8, buf);
+    const int ret = hmi_wrapper_igdt_set_text_wstr(id, buf);
+    return (unsigned)ret > 1u ? 0 : 1 - ret;
+}
+
+// Stock converts with QString::toWCharArray into a zeroed 800-byte buffer
+// (UCS-4 on the device). DEVIATION: stock overflows that buffer for a string
+// of more than 199 code points; ours sets the first 199.
+// 0x00061b9c hmi_wrapper_igdt_set_text_qstring
+int hmi_wrapper_igdt_set_text_qstring(unsigned id, const QString& text) {
+    const QString s = text.size() < 200 ? text : text.left(199);
+    wchar_t buf[200];
+    memset(buf, 0, sizeof(buf));
+    s.toWCharArray(buf);
+    IgdtWchar wstr[200];
+    for (int i = 0; i < 200; ++i) wstr[i] = (IgdtWchar)buf[i];
+    const int ret = hmi_wrapper_igdt_set_text_wstr(id, wstr);
+    return (unsigned)ret > 1u ? 0 : 1 - ret;
 }
 
 // 0x001cbe2c FormatLocalizedWstr
@@ -362,6 +390,106 @@ int hmi_wrapper_igdt_set_text_arg(unsigned id, uint32_t str_id, const IgdtWchar*
     return hmi_wrapper_igdt_set_text_wstr(id, buf);
 }
 
+// Stock decodes each argument id (current language, 0x0031d1bc) into 0x3b
+// wchars; ours converts the UTF-8 table text.
+// 0x001cc114 hmi_wrapper_igdt_set_text_arg_ids
+// Name is ours.
+void hmi_wrapper_igdt_set_text_arg_ids(unsigned id, uint32_t str_id, uint32_t a1, uint32_t a2, uint32_t a3) {
+    const uint32_t ids[3] = {a1, a2, a3};
+    IgdtWchar bufs[3][0x3b];
+    const IgdtWchar* args[3] = {0, 0, 0};
+    const int lang = hmi_wrapper_igdt_get_lang();
+    for (int i = 0; i < 3; ++i) {
+        memset(bufs[i], 0, sizeof(bufs[i]));
+        if (ids[i] == kIgdtNoArg) continue;
+        IgdtUtf8ToUtf32(IgdtGetString(ids[i], lang), bufs[i], 0x3b);
+        args[i] = bufs[i];
+    }
+    hmi_wrapper_igdt_set_text_arg(id, str_id, args[0], args[1], args[2]);
+}
+
+// The text box of a glowing text (stock 0x001cb6f4): the text measured in
+// its layout (style 0x30 = the layout's, ellipsis on, +8 = 4) gives the
+// width, the layout's alignment and the first glyph's left bearing the x;
+// y is passed through. The x stays 0 when the glyph metrics fail
+// (STOCK-QUIRK, see GlowTextX).
+// 0x001cb6f4 GlowTextBox
+static void GlowTextBox(const IgdtWchar* text, unsigned text_id, int16_t x, int16_t y, float* box_x, float* box_y,
+                        float* box_w) {
+    IgdtTextFit m;
+    m.text = text;
+    m.width = 0;
+    m.count = 0;
+    m.font = 0x30;
+    m.arg8 = 4;
+    hmi_wrapper_igdt_measure_text(text_id, &m);
+    *box_w = (float)m.width;
+    *box_y = (float)y;
+    // 0x003220dc: the layout block (read without the lock, as stock does).
+    uint16_t layout_w = 0;
+    uint8_t align = 0;
+    uint8_t font = 0;
+    if (text_id < kTextIdCount && text_id < g_igdtTablesVw.text_layout_count) {
+        const IgdtTextLayout& l = g_igdtTablesVw.text_layouts[text_id];
+        layout_w = (uint16_t)(l.width + IgdtGetRuntime().text_width_delta[text_id]);
+        align = l.align;
+        font = l.font;
+    }
+    IgdtGlyphInfo g;
+    const bool have = hmi_wrapper_igdt_get_glyph_metrics(text[0], font, &g) == IGDT_OK;
+    *box_x = GlowTextX(layout_w, align, m.width, x, have, have ? g.bearing_x : 0);
+}
+
+// Moves / scales the three glow images to a GlowLayout placement.
+// No origin tag: the IGDT half shared by 0x001cbb70 and 0x001cb82c.
+static void PlaceGlow(const GlowPlace& p, uint32_t glow_l, uint32_t glow_c, uint32_t glow_r) {
+    if (!p.shown) {
+        hmi_wrapper_igdt_set_scale(glow_l, 0.0f, 0.0f);
+        hmi_wrapper_igdt_set_scale(glow_c, 0.0f, 0.0f);
+        hmi_wrapper_igdt_set_scale(glow_r, 0.0f, 0.0f);
+        return;
+    }
+    hmi_wrapper_igdt_set_x(glow_l, p.left_x);
+    hmi_wrapper_igdt_set_y(glow_l, p.y);
+    hmi_wrapper_igdt_set_x(glow_r, p.right_x);
+    hmi_wrapper_igdt_set_y(glow_r, p.y);
+    hmi_wrapper_igdt_set_x(glow_c, p.centre_x);
+    hmi_wrapper_igdt_set_y(glow_c, p.y);
+    hmi_wrapper_igdt_set_scale(glow_l, 1.0f, 1.0f);
+    hmi_wrapper_igdt_set_scale(glow_r, 1.0f, 1.0f);
+    hmi_wrapper_igdt_set_scale(glow_c, p.centre_scale, 1.0f);
+}
+
+// Stock also passes the text's colour tag (+0x88) through to 0x001cb6f4,
+// which ignores it; ours drops it.
+// 0x001cb82c hmi_wrapper_igdt_layout_glow_wstr
+void hmi_wrapper_igdt_layout_glow_wstr(const IgdtWchar* text, unsigned text_id, uint8_t font, uint32_t glow_l,
+                                       uint32_t glow_c, uint32_t glow_r, int16_t x, int16_t y) {
+    float bx = 0.0f, by = 0.0f, bw = 0.0f;
+    GlowTextBox(text, text_id, x, y, &bx, &by, &bw);
+    PlaceGlow(GlowLayout(font, bx, by, bw), glow_l, glow_c, glow_r);
+}
+
+// 0x001cbabc hmi_wrapper_igdt_layout_glow_utf8
+void hmi_wrapper_igdt_layout_glow_utf8(const char* utf8, unsigned text_id, uint8_t font, uint32_t glow_l,
+                                       uint32_t glow_c, uint32_t glow_r, int16_t x, int16_t y) {
+    IgdtWchar buf[101];
+    memset(buf, 0, sizeof(buf));
+    IgdtDecodeUtf8Line(utf8, buf);
+    hmi_wrapper_igdt_layout_glow_wstr(buf, text_id, font, glow_l, glow_c, glow_r, x, y);
+}
+
+// Stock decodes string str_id (current language, 0x0031d1bc) into 0x3b
+// wchars; ours converts the UTF-8 table text.
+// 0x001cbb70 hmi_wrapper_igdt_layout_glow_id
+void hmi_wrapper_igdt_layout_glow_id(uint32_t str_id, unsigned text_id, uint8_t font, uint32_t glow_l,
+                                     uint32_t glow_c, uint32_t glow_r, int16_t x, int16_t y) {
+    IgdtWchar buf[0x3b];
+    memset(buf, 0, sizeof(buf));
+    IgdtUtf8ToUtf32(IgdtGetString(str_id, hmi_wrapper_igdt_get_lang()), buf, 0x3b);
+    hmi_wrapper_igdt_layout_glow_wstr(buf, text_id, font, glow_l, glow_c, glow_r, x, y);
+}
+
 // DEVIATION: stock copies 100 words whatever the string length (its loop
 // test is on the pointer, never NULL); ours stops at the terminator.
 // 0x000624f0 hmi_wrapper_igdt_set_text_tabular
@@ -377,12 +505,42 @@ int hmi_wrapper_igdt_set_text_tabular(unsigned id, const IgdtWchar* wstr) {
     return (unsigned)ret > 1u ? 0 : 1 - ret;
 }
 
+// STOCK-QUIRK: stock's 100-entry buffer has no room for a terminator when
+// the text has 100 or more characters; ours keeps one.
+// 0x000620a4 hmi_wrapper_igdt_set_text_tabular_ascii
+int hmi_wrapper_igdt_set_text_tabular_ascii(unsigned id, const char* text) {
+    if (!text) return 0;
+    IgdtWchar buf[101];
+    memset(buf, 0, sizeof(buf));
+    for (unsigned i = 0; i < 100 && text[i] != 0; ++i) {
+        const IgdtWchar c = static_cast<unsigned char>(text[i]);
+        buf[i] = (c - 0x30u < 10u) ? c + 0xf800u : c;
+    }
+    const int ret = hmi_wrapper_igdt_set_text_wstr(id, buf);
+    return (unsigned)ret > 1u ? 0 : 1 - ret;
+}
+
 // Stock goes through 0x003210e0, which takes the lock, calls 0x00322238 and
 // sets the redraw flag on success.
 // 0x00061958 hmi_wrapper_igdt_fit_text
 int hmi_wrapper_igdt_fit_text(unsigned id, IgdtTextFit* fit) {
     IgdtLock lock;
-    return MarkTextDirty(IgdtFitText(g_igdtTablesVw, id, fit));
+    return MarkTextDirty(IgdtFitText(g_igdtTablesVw, id, WidthDelta(id), fit));
+}
+
+// Stock goes through 0x00321100, which takes the lock, calls 0x00322304 and
+// sets the redraw flag on success.
+// 0x00061984 hmi_wrapper_igdt_measure_text
+int hmi_wrapper_igdt_measure_text(unsigned id, IgdtTextFit* m) {
+    IgdtLock lock;
+    return MarkTextDirty(IgdtMeasureText(g_igdtTablesVw, id, WidthDelta(id), m));
+}
+
+// Stock goes through 0x00321140 (lock, 0x003224b0, redraw flag on success).
+// 0x000619dc hmi_wrapper_igdt_get_glyph_metrics
+int hmi_wrapper_igdt_get_glyph_metrics(IgdtWchar c, unsigned font, IgdtGlyphInfo* out) {
+    IgdtLock lock;
+    return MarkTextDirty(IgdtGlyphMetrics(c, font, out));
 }
 
 // 0x0006125c hmi_wrapper_igdt_set_lang
@@ -412,6 +570,13 @@ int hmi_wrapper_igdt_set_branch(uint32_t tag, uint16_t idx) {
 int hmi_wrapper_igdt_set_state(uint32_t tag, uint16_t idx) {
     IgdtLock lock;
     return IgdtSetState(IgdtGetRuntime(), tag, idx);
+}
+
+// Stock goes through 0x003211e0 (lock, 0x003231c8, redraw flag on success).
+// 0x00061a8c hmi_wrapper_igdt_set_group_width
+int hmi_wrapper_igdt_set_group_width(uint32_t tag, int16_t width) {
+    IgdtLock lock;
+    return MarkTextDirty(IgdtSetGroupWidth(IgdtGetRuntime(), tag, width));
 }
 
 // 0x00061700 hmi_wrapper_igdt_set_touch_area

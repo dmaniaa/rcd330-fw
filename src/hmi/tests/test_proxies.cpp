@@ -1,5 +1,8 @@
 // File name is ours; stock name unknown.
 #include "control_logic/subsystem/proxy_decoders.h"
+#include "control_logic/subsystem/display/pop_page_table.h"
+#include "control_logic/subsystem/media/media_proxy_state.h"
+#include "display/page/media/media_popup_text.h"
 #include "tests/test_runner.h"
 
 static void test_power_decoders() {
@@ -92,6 +95,32 @@ static void test_bap_and_audio_decoders() {
     CHECK(!DecodeAudioVolumeOrMute(vol, 3, &av));
 }
 
+// VAudioProxy::RecieveVmfMsg 0x00049f24, AUDIO_AM_HMI_MUTE_STATUS: the
+// media play-mode side of a mute status (pData[1] HMI mute, pData[2] mute).
+static void test_audio_mute_media_reaction() {
+    // Pause tap: SetMuteCmd answers "1 1": play mode 0, then a second pause
+    // (USB, volume 10, pause-mute flag clear).
+    AudioMuteMediaReaction r = DecideAudioMuteMediaReaction(false, 0, 1, 1, 5, 10, 0, false);
+    CHECK_EQ(r.set_play_mode, 0);
+    CHECK(r.pause);
+    // Unmute "0 0" after being muted: play mode 1, no pause.
+    r = DecideAudioMuteMediaReaction(true, 1, 0, 0, 5, 10, 0, false);
+    CHECK_EQ(r.set_play_mode, 1);
+    CHECK(!r.pause);
+    // Repeated "1 1": no change, no second pause.
+    r = DecideAudioMuteMediaReaction(true, 1, 1, 1, 5, 10, 0, false);
+    CHECK_EQ(r.set_play_mode, -1);
+    CHECK(!r.pause);
+    // Volume 0, the pause-mute flag set, or a non-media source: no pause.
+    CHECK(!DecideAudioMuteMediaReaction(false, 0, 1, 1, 5, 0, 0, false).pause);
+    CHECK(!DecideAudioMuteMediaReaction(false, 0, 1, 1, 7, 10, 0, true).pause);
+    CHECK(!DecideAudioMuteMediaReaction(false, 0, 1, 1, 1, 10, 0, false).pause);
+    CHECK(DecideAudioMuteMediaReaction(false, 0, 1, 1, 8, 10, 0, false).pause);
+    // iPod pauses only in play status 0x50.
+    CHECK(!DecideAudioMuteMediaReaction(false, 0, 1, 1, 6, 10, 0x60, false).pause);
+    CHECK(DecideAudioMuteMediaReaction(false, 0, 1, 1, 6, 10, 0x50, false).pause);
+}
+
 static void test_display_page_tables() {
     // 0x003f3ac4: audio source 3..16 -> logical main page, else Tuner (1).
     CHECK_EQ(MainPageForAudioSource(0), 1);
@@ -115,7 +144,7 @@ static void test_display_page_tables() {
     // Only pages whose screen VPageManager builds in phase 2 count.
     CHECK(PageHasPhase2Screen(1));      // 0xf9 Tuner
     CHECK(PageHasPhase2Screen(9));      // 0x04 App-Connect idle
-    CHECK(!PageHasPhase2Screen(2));     // 0x52 Media: phase 3
+    CHECK(PageHasPhase2Screen(2));      // 0x52 Media overview
     CHECK(!PageHasPhase2Screen(8));     // 0x02 App-Connect menu: phase 3
     CHECK(!PageHasPhase2Screen(0x14));  // 0x59: phase 3
     CHECK(!PageHasPhase2Screen(10));    // MirrorLink, MainPageForAudioSource(13)
@@ -125,7 +154,7 @@ static void test_display_page_tables() {
     CHECK(!PageHasPhase2Screen(-1));
 }
 
-static void test_phase3_main_page_falls_back_to_tuner() {
+static void test_media_main_page_is_phase2_supported() {
     // The screens VPageManager::ShowPage builds in phase 2.
     CHECK(ScreenHasPhase2Page(0xf9));
     CHECK(ScreenHasPhase2Page(0x04));
@@ -136,19 +165,27 @@ static void test_phase3_main_page_falls_back_to_tuner() {
     CHECK(ScreenHasPhase2Page(0xfd));
     CHECK(ScreenHasPhase2Page(0xf8));
     CHECK(ScreenHasPhase2Page(0xdd));
-    CHECK(!ScreenHasPhase2Page(0x52));
+    CHECK(ScreenHasPhase2Page(0x52));
+    CHECK(ScreenHasPhase2Page(0x4f));
+    CHECK(ScreenHasPhase2Page(0x53));
+    CHECK(ScreenHasPhase2Page(0x50));
+    CHECK(ScreenHasPhase2Page(0x51));
+    CHECK(ScreenHasPhase2Page(0xb5));
+    CHECK(ScreenHasPhase2Page(0xca));
     CHECK(!ScreenHasPhase2Page(0x02));
-    CHECK(!ScreenHasPhase2Page(0x00));
+    // Screen 0x00 is VPopupCom (Task 9); page 0 still has no screen.
+    CHECK(ScreenHasPhase2Page(0x00));
+    CHECK(ScreenHasPhase2Page(0x77));
+    CHECK(ScreenHasPhase2Page(0x7f));
+    CHECK(ScreenHasPhase2Page(0xc9));
 
-    // Boot with media as the last source: the 0x81 audio mode makes page 2
-    // the main page, RecoverSetupMainPage asks for it with no main page up.
-    // DEVIATION: phase 2 shows the tuner shell instead of nothing.
+    // Boot with media as the last source: screen 0x52 is built directly.
     const int boot_page = MainPageForAudioSource(3);
     CHECK_EQ(boot_page, 2);
     int show = -1;
-    CHECK_EQ(ResolvePhase2Page(boot_page, 0, &show), kPhase2PageFallBack);
-    CHECK_EQ(show, 1);
-    CHECK_EQ(ScreenForPage(show), 0xf9);
+    CHECK_EQ(ResolvePhase2Page(boot_page, 0, &show), kPhase2PageShow);
+    CHECK_EQ(show, 2);
+    CHECK_EQ(ScreenForPage(show), 0x52);
     CHECK(PageHasPhase2Screen(show));
     // App-Connect menu (8) at boot: same fallback.
     show = -1;
@@ -158,8 +195,8 @@ static void test_phase3_main_page_falls_back_to_tuner() {
     // With a main page up (tuner shown, g_lastMainPage 1) the request is
     // dropped: no page change, no state change.
     show = -1;
-    CHECK_EQ(ResolvePhase2Page(2, 1, &show), kPhase2PageIgnore);
-    CHECK_EQ(show, -1);
+    CHECK_EQ(ResolvePhase2Page(2, 1, &show), kPhase2PageShow);
+    CHECK_EQ(show, 2);
     // Phase-2 pages show as asked.
     CHECK_EQ(ResolvePhase2Page(1, 0, &show), kPhase2PageShow);
     CHECK_EQ(show, 1);
@@ -283,6 +320,18 @@ static void test_setup_newblk_language_decision() {
     // length 6, read block 0x4b of PSS group 0x72.
     const uint8_t req[10] = {0x8c, 0x00, 0x00, 0x06, 0x72, 0x4b, 0x00, 0x00, 0x00, 0x14};
     for (int i = 0; i < 10; ++i) CHECK_EQ(kPssReadSystemSetupMsg[i], req[i]);
+    const uint8_t subfolder_read[10] = {0x8c, 0, 0, 6, 0x72, 0x4f, 0, 0, 0, 1};
+    for (int i = 0; i < 10; ++i) CHECK_EQ(kPssReadMediaSubfolderMsg[i], subfolder_read[i]);
+    // OnSendPSSWriteMediaSubfolderincRequest 0x001c4048: group 0x8c, sub 1,
+    // length 8, write block 0x4f of PSS group 0x72: {01, value}.
+    for (int v = 0; v < 2; ++v) {
+        const uint8_t expect_w[12] = {0x8c, 0x01, 0x00, 0x08, 0x72, 0x4f, 0x00, 0x00, 0x00, 0x00, 0x01,
+                                      static_cast<uint8_t>(v)};
+        uint8_t w[12];
+        memset(w, 0xee, sizeof(w));
+        BuildPssWriteMediaSubfolderincMsg(static_cast<uint8_t>(v), w);
+        for (int i = 0; i < 12; ++i) CHECK_EQ(w[i], expect_w[i]);
+    }
 }
 
 static void test_setup_read_retry_on_not_ready() {
@@ -448,12 +497,642 @@ static void test_amfm_status_drop_rule() {
     CHECK(DecodeAmfmMsg(st, sizeof(st), 0x0c, out, &n));
 }
 
+static void test_media_decode_bounds_and_ballache() {
+    uint8_t raw[0x30] = {0x12}; MediaDecodedEvent ev;
+    CHECK(DecodeMediaMsg(0x2a,2,raw,sizeof(raw),&ev)); CHECK_EQ(ev.item,0x12);
+    raw[0]=0x0b; MediaPlayTime pt; uint8_t pending=3;
+    CHECK(!DecodeMediaPlayTime(raw,9,&pt));
+    uint8_t tm[10]={0x0b,0,0,0,0,0,1,1,2,4};
+    const uint8_t long_track[] = {0x0b, 1, 2, 3, 0, 1, 4, 1, 1, 0};
+    CHECK(DecodeMediaPlayTime(long_track, sizeof(long_track), &pt));
+    // opt/media 0x00016248: position at +1..3, total (0x00012c7c) at +4..6.
+    CHECK_EQ(pt.elapsed_seconds, 258u * 60 + 3);
+    CHECK_EQ(pt.total_seconds, 64u);
+    CHECK(DecodeMediaPlayTime(tm,sizeof(tm),&pt)); CHECK(!ShouldAcceptMediaPlayTime(&pending,pt));
+    tm[9]=3; CHECK(DecodeMediaPlayTime(tm,sizeof(tm),&pt)); CHECK(ShouldAcceptMediaPlayTime(&pending,pt)); CHECK_EQ(pending,0);
+    uint8_t browse[0x29]={0x12}; browse[0x28]=0x7f;
+    CHECK(DecodeMediaMsg(0x2a,2,browse,sizeof(browse),&ev)); CHECK_EQ(ev.len,sizeof(browse));
+    CHECK_EQ(ev.data[0x28],0x7f); CHECK_EQ(ev.data[0x29],0); CHECK_EQ(ev.data[0xd48],0);
+    const uint8_t mount_path[] = {0x23, 2, 2, '/', 'm'};
+    CHECK(DecodeMediaMsg(0x2a, 2, mount_path, sizeof(mount_path), &ev));
+    CHECK(!DecodeMediaMsg(0x2a, 2, mount_path, sizeof(mount_path) - 1, &ev));
+    uint8_t window_reply[0x29 + 0xa8 + 1] = {0x12, 3, 0, 0, 0, 30, 0, 20, 0};
+    window_reply[17] = 2;
+    MediaBrowseWindow window;
+    CHECK(DecodeMediaBrowseWindow(window_reply, sizeof(window_reply), &window));
+    CHECK_EQ(window.device, 3);
+    CHECK_EQ(window.total, 30u);
+    CHECK_EQ(window.start, 20u);
+    CHECK_EQ(window.count, 1u);
+    window_reply[7] = 31;
+    CHECK(!DecodeMediaBrowseWindow(window_reply, sizeof(window_reply), &window));
+    uint8_t tag[16]={0x0f,1,0,1,0,1,0,1,0,1,0,0,0,0,'t','a'}; MediaTagInfo tags;
+    CHECK(!DecodeMediaTagInfo(tag,sizeof(tag),&tags));
+    uint8_t name[10]={0x10,1,0,1,0,1,0,0,'f','n'}; MediaNameInfo names;
+    CHECK(DecodeMediaNameInfo(name,sizeof(name),&names)); CHECK_EQ(names.file[0],'f'); CHECK_EQ(names.folder[0],'n');
+    const uint8_t items[]={0,1,2,3,4,5,6,7,8,0x0b,0x0d,0x0e,0x0f,0x10,0x11,0x12,0x15,0x16,0x17,0x19,0x1a,0x1b,0x1f,0x23,0x30,0x35};
+    for(unsigned i=0;i<sizeof(items);++i){uint8_t short_msg[1]={items[i]};CHECK(!DecodeMediaMsg(0x2a,2,short_msg,sizeof(short_msg),&ev));}
+}
+
+static void test_media_subsystem_event_translation() {
+    MediaSubsystemEvent event = {0, 0, 0};
+    const uint8_t mounted[3] = {0x1b, 1, 3};
+    CHECK(DecodeMediaSubsystemEvent(mounted, sizeof(mounted), &event));
+    CHECK_EQ(event.kind, 10);
+    CHECK_EQ(event.arg1, 1);
+    CHECK_EQ(event.arg2, 3);
+    const uint8_t ready[3] = {0x1a, 2, 0};
+    CHECK(DecodeMediaSubsystemEvent(ready, sizeof(ready), &event));
+    CHECK_EQ(event.kind, 7);
+    CHECK_EQ(event.arg1, 2);
+    CHECK_EQ(event.arg2, 0);
+    const uint8_t removed[2] = {0x17, 3};
+    CHECK(DecodeMediaSubsystemEvent(removed, sizeof(removed), &event));
+    CHECK_EQ(event.kind, 8);
+    CHECK_EQ(event.arg1, 3);
+    CHECK_EQ(event.arg2, 0);
+    const uint8_t ready_to_activate[2] = {0x16, 1};
+    CHECK(DecodeMediaSubsystemEvent(ready_to_activate, sizeof(ready_to_activate), &event));
+    CHECK_EQ(event.kind, 1);
+    CHECK_EQ(event.arg1, 1);
+    CHECK_EQ(event.arg2, 0);
+    CHECK(!DecodeMediaSubsystemEvent(mounted, 2, &event));
+    CHECK(!DecodeMediaSubsystemEvent(mounted, 0, &event));
+    CHECK(!DecodeMediaSubsystemEvent(removed, 1, &event));
+    CHECK(!DecodeMediaSubsystemEvent(ready, sizeof(ready), 0));
+}
+
+static void test_media_audio_channel_device_mapping() {
+    const uint8_t track[] = {5, 0, 2, 1};
+    CHECK(MediaEventMatchesAudioSource(5, track, sizeof(track), 5));
+    CHECK(!MediaEventMatchesAudioSource(5, track, sizeof(track), 6));
+    CHECK(!MediaEventMatchesAudioSource(5, track, sizeof(track) - 1, 5));
+    CHECK(AudioChannelMatchesMediaDevice(3, 0));
+    CHECK(!AudioChannelMatchesMediaDevice(3, 1));
+    CHECK(AudioChannelMatchesMediaDevice(5, 1));
+    CHECK(AudioChannelMatchesMediaDevice(6, 3));
+    CHECK(AudioChannelMatchesMediaDevice(7, 2));
+    CHECK(!AudioChannelMatchesMediaDevice(4, 1));
+    CHECK(!AudioChannelMatchesMediaDevice(8, 3));
+}
+
+static void test_actual_media_channel_bookkeeping() {
+    CHECK_EQ(NextActualMediaAudioChannel(1, 3), 3);
+    CHECK_EQ(NextActualMediaAudioChannel(5, 6), 6);
+    CHECK_EQ(NextActualMediaAudioChannel(6, 9), 6);  // non-media source leaves it intact
+    CHECK_EQ(NextActualMediaAudioChannel(6, 0x10), 0x10);
+    CHECK_EQ(NextActualMediaAudioChannel(0x10, 4), 4);  // AUX is a media source
+}
+
+static void test_media_events_follow_active_audio_source() {
+    const uint8_t playmode[] = {0x0d, 0x02, 1};
+    const uint8_t tags[] = {0x0f, 1};
+    const uint8_t names[] = {0x10, 3};
+    const uint8_t playtime[] = {0x0b, 0, 0, 0, 0, 0, 0, 1, 0, 0};
+    CHECK(MediaEventMatchesAudioSource(0x0d, playmode, sizeof(playmode), 5));
+    CHECK(!MediaEventMatchesAudioSource(0x0d, playmode, sizeof(playmode), 6));
+    CHECK(MediaEventMatchesAudioSource(0x0f, tags, sizeof(tags), 5));
+    CHECK(!MediaEventMatchesAudioSource(0x0f, tags, sizeof(tags), 6));
+    CHECK(MediaEventMatchesAudioSource(0x10, names, sizeof(names), 6));
+    CHECK(MediaEventMatchesAudioSource(0x0b, playtime, sizeof(playtime), 3));
+    CHECK(!MediaEventMatchesAudioSource(0x0b, playtime, sizeof(playtime), 5));
+}
+
+static MediaRxContext MediaCtx(uint8_t audio_mode, uint8_t actual, uint8_t browse) {
+    MediaRxContext ctx;
+    ctx.audio_mode = audio_mode;
+    ctx.actual_channel = actual;
+    ctx.browse_device = browse;
+    return ctx;
+}
+
+// Constructor (0x000d7f74) defaults and clearMediaData (0x000d7dd8) modes.
+static void test_media_proxy_state_init_and_clear() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    CHECK_EQ(s.hmi_play_mode, 1);
+    CHECK_EQ(s.subfolder_scope, 1);
+    CHECK_EQ(s.mount_device, 0xff);
+    CHECK_EQ(s.mount_status, 0xff);
+    CHECK_EQ(s.ballache, 0);
+    s.ballache = 4; s.play_started = 1; s.playing = 1; s.track_number = 9;
+    s.has_play_time = true; s.has_tags = true;
+    MediaProxyClearMediaData(&s, 3);
+    CHECK_EQ(s.ballache, 0);
+    CHECK_EQ(s.play_started, 1);
+    CHECK_EQ(s.playing, 1);
+    MediaProxyClearMediaData(&s, 1);
+    CHECK_EQ(s.playing, 0);
+    CHECK(!s.has_play_time);
+    CHECK(s.has_tags);
+    CHECK_EQ(s.track_number, 9u);
+    s.ballache = 2;
+    MediaProxyClearMediaData(&s, 2);
+    CHECK(!s.has_tags);
+    CHECK_EQ(s.track_number, 0u);
+    CHECK_EQ(s.ballache, 2);
+    CHECK_EQ(s.play_started, 1);
+    MediaProxyClearMediaData(&s, 0);
+    CHECK_EQ(s.ballache, 0);
+    CHECK_EQ(s.play_started, 0);
+    MediaProxySetDeviceState(&s, 0x06);
+    CHECK_EQ(s.device_state, 0x06);
+}
+
+// RecieveVmfMsg (0x000d9360) case 0x0b: current-source check, ballache rule, play_started.
+static void test_media_proxy_rx_playtime() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    // USB (device 1) plays on channel 5; elapsed 0:05, total 3:00, playing.
+    const uint8_t sd_time[10] = {0x0b, 0, 0, 5, 0, 3, 0, 1, 1, 0};
+    MediaRxResult r = MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, sd_time, sizeof(sd_time));
+    CHECK(r.forward_control);
+    CHECK(r.forward_display);
+    CHECK(s.has_play_time);
+    CHECK_EQ(s.play_time.elapsed_seconds, 5u);
+    CHECK_EQ(s.play_time.total_seconds, 180u);
+    CHECK_EQ(s.playing, 1);
+    CHECK_EQ(s.position_valid, 1);
+    CHECK_EQ(s.play_started, 1);
+    CHECK_EQ(s.playtime_seen, 1);
+    // SD (device 2) reply while USB is the source: control only, no state.
+    const uint8_t usb_time[10] = {0x0b, 0, 0, 9, 0, 4, 0, 1, 2, 0};
+    r = MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, usb_time, sizeof(usb_time));
+    CHECK(r.forward_control);
+    CHECK(!r.forward_display);
+    CHECK_EQ(s.play_time.elapsed_seconds, 5u);
+    // Pending seek index 3: stale replies drop, the matching one clears it.
+    s.ballache = 3;
+    const uint8_t stale[10] = {0x0b, 0, 0, 6, 0, 3, 0, 1, 1, 2};
+    r = MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, stale, sizeof(stale));
+    CHECK(!r.forward_control);
+    CHECK(!r.forward_display);
+    CHECK_EQ(s.play_time.elapsed_seconds, 5u);
+    const uint8_t fresh[10] = {0x0b, 0, 1, 0, 0, 3, 0, 0, 1, 3};
+    r = MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, fresh, sizeof(fresh));
+    CHECK(r.forward_display);
+    CHECK_EQ(s.ballache, 0);
+    CHECK_EQ(s.play_time.elapsed_seconds, 60u);
+    CHECK_EQ(s.playing, 0);
+    // iPod (channel 6) only counts as started once the total time is known.
+    MediaProxyStateInit(&s);
+    const uint8_t locks[] = {0x31, 1, 2};
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, locks, 3).forward_display);
+    CHECK_EQ(s.ipod_browse_lock, 1);
+    CHECK_EQ(s.ipod_seek_lock, 2);
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, locks, 2).forward_display);
+    const uint8_t ipod_zero[10] = {0x0b, 0, 0, 1, 0, 0, 0, 1, 3, 0};
+    MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, ipod_zero, sizeof(ipod_zero));
+    CHECK_EQ(s.play_started, 0);
+    const uint8_t ipod_run[10] = {0x0b, 0, 0, 1, 0, 3, 0, 1, 3, 0};
+    MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, ipod_run, sizeof(ipod_run));
+    CHECK_EQ(s.play_started, 1);
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, ipod_run, 9).forward_control);
+}
+
+// Cases 0x0d / 0x0e / 0x05 / 0x1f / 0x1a / 0x1b.
+static void test_media_proxy_rx_modes_and_mount() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    const uint8_t play[3] = {0x0d, 0x50, 1};
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, play, sizeof(play)).forward_display);
+    CHECK_EQ(s.play_mode, 0x50);
+    CHECK_EQ(s.play_started, 1);
+    // STOCK: stop (0x30) on USB / SD clears play_started, keeps the mode.
+    const uint8_t stop[3] = {0x0d, 0x30, 1};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, stop, sizeof(stop));
+    CHECK_EQ(s.play_mode, 0x50);
+    CHECK_EQ(s.play_started, 0);
+    const uint8_t pause[3] = {0x0d, 0x20, 1};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, pause, sizeof(pause));
+    CHECK_EQ(s.play_mode, 0x20);
+    CHECK_EQ(s.play_started, 0);
+    const uint8_t other_dev[3] = {0x0d, 0x50, 2};
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, other_dev, sizeof(other_dev)).forward_display);
+    CHECK_EQ(s.play_mode, 0x20);
+    const uint8_t automode[3] = {0x0e, 4, 1};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, automode, sizeof(automode));
+    CHECK_EQ(s.auto_mode, 4);
+    const uint8_t track[4] = {0x05, 0x01, 0x02, 1};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, track, sizeof(track));
+    CHECK_EQ(s.track_number, 0x102u);
+    const uint8_t scope[2] = {0x1f, 0};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, scope, sizeof(scope));
+    CHECK_EQ(s.subfolder_scope, 0);
+    const uint8_t error[3] = {0x1a, 2, 7};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, error, sizeof(error));
+    CHECK_EQ(s.error_type[2], 7);
+    const uint8_t mount[3] = {0x1b, 3, 1};
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, mount, sizeof(mount)).forward_control);
+    CHECK_EQ(s.mount_device, 3);
+    CHECK_EQ(s.mount_status, 1);
+    CHECK_EQ(s.device_mount_status[3], 1u);
+    const uint8_t mount_path[5] = {0x23, 2, 2, '/', 'm'};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, mount_path, sizeof(mount_path));
+    CHECK_EQ(s.mount_path_valid, 1);
+    CHECK_EQ(s.mount_path_len, 2);
+    CHECK_EQ(s.mount_path[1], 'm');
+}
+
+// Case 0x17: per-device cleanup and clearMediaData for the active medium.
+static void test_media_proxy_rx_device_removed() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    s.ballache = 2; s.play_started = 1; s.has_tags = true; s.playtime_seen = 1;
+    s.device_mount_status[1] = 1; s.device_mount_status[2] = 1; s.mount_status = 1;
+    s.mount_path_valid = 1;
+    // SD (device 2) leaves while USB (channel 5) plays: USB data stays.
+    const uint8_t usb_gone[2] = {0x17, 2};
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, usb_gone, sizeof(usb_gone)).forward_control);
+    CHECK_EQ(s.mount_status, 0);
+    CHECK_EQ(s.removed_after_playtime, 1);
+    CHECK_EQ(s.device_mount_status[2], 0u);
+    CHECK_EQ(s.mount_path_valid, 0);
+    CHECK(s.has_tags);
+    CHECK_EQ(s.ballache, 2);
+    // USB (device 1) leaves while active: media data cleared.
+    const uint8_t sd_gone[2] = {0x17, 1};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, sd_gone, sizeof(sd_gone));
+    CHECK_EQ(s.device_mount_status[1], 0u);
+    CHECK(!s.has_tags);
+    CHECK_EQ(s.ballache, 0);
+    CHECK_EQ(s.play_started, 0);
+    // iPod (device 3) also drops the iAP and same-file flags.
+    s.iap_active = 1; s.same_file_check = 1;
+    const uint8_t ipod_gone[2] = {0x17, 3};
+    MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, ipod_gone, sizeof(ipod_gone));
+    CHECK_EQ(s.iap_active, 0);
+    CHECK_EQ(s.same_file_check, 0);
+}
+
+static void test_media_proxy_rx_device_name() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    const MediaRxContext ctx = MediaCtx(7, 7, 0);
+    const uint8_t sd_name[] = {0x24, 2, 0, 3, 0, 'S', 'D', '1'};
+    CHECK(!MediaProxyApplyRx(&s, ctx, 0x2a, 2, sd_name, sizeof(sd_name) - 1).forward_display);
+    CHECK_EQ(s.device_names[2].length, 0);
+    CHECK(MediaProxyApplyRx(&s, ctx, 0x2a, 2, sd_name, sizeof(sd_name)).forward_display);
+    CHECK_EQ(s.device_names[2].length, 3);
+    CHECK(strcmp(s.device_names[2].bytes, "SD1") == 0);
+    const uint8_t removed[] = {0x17, 2};
+    MediaProxyApplyRx(&s, ctx, 0x2a, 2, removed, sizeof(removed));
+    CHECK_EQ(s.device_names[2].bytes[0], '\0');
+    CHECK_EQ(s.device_names[2].length, 0);
+}
+
+// Case 0x10 field order (file name first) and the iPod same-file tag reset.
+static void test_media_proxy_rx_names() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    const uint8_t names[11] = {0x10, 1, 0, 2, 0, 1, 0, 0, 'f', 'n', 'd'};
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, names, sizeof(names)).forward_display);
+    CHECK(s.has_names);
+    CHECK_EQ(s.names.file_len, 2);
+    CHECK_EQ(s.names.file[1], 'n');
+    CHECK_EQ(s.names.folder_len, 1);
+    CHECK_EQ(s.names.folder[0], 'd');
+    // Stock drops the message when len <= 7 + both lengths.
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, names, 10).forward_control);
+    // iPod: a new file name with item 0x36 set resets the cached tags.
+    MediaProxyStateInit(&s);
+    const uint8_t same_file[2] = {0x36, 1};
+    MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, same_file, sizeof(same_file));
+    CHECK_EQ(s.same_file_check, 1);
+    s.has_tags = true; s.tags.title_len = 5; s.tags.title[0] = 'x';
+    const uint8_t ipod_names[11] = {0x10, 3, 0, 2, 0, 1, 0, 0, 'f', 'n', 'd'};
+    MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, ipod_names, sizeof(ipod_names));
+    CHECK_EQ(s.tags.title_len, 1);
+    CHECK_EQ(s.tags.album_len, 1);
+    CHECK_EQ(s.tags.artist_len, 1);
+    CHECK_EQ(s.tags.title[0], 0);
+    s.tags.title_len = 5;
+    MediaProxyApplyRx(&s, MediaCtx(6, 6, 0), 0x2a, 2, ipod_names, sizeof(ipod_names));
+    CHECK_EQ(s.tags.title_len, 5);  // same file: tags kept
+}
+
+// Group routing, browse replies and the browse-device guard.
+static void test_media_proxy_rx_routing_and_browse() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    const uint8_t one[1] = {0};
+    MediaRxResult r = MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x70, 2, one, sizeof(one));
+    CHECK(r.notify_play_mode);
+    CHECK(r.forward_control);
+    CHECK(r.forward_display);
+    r = MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x70, 3, one, sizeof(one));
+    CHECK(!r.notify_play_mode);
+    CHECK(r.forward_display);
+    s.iap_active = 1;
+    r = MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x20, 8, one, sizeof(one));
+    CHECK(!r.forward_control);
+    CHECK_EQ(s.iap_active, 0);
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 1, one, 0).forward_control);
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 1, one, sizeof(one)).forward_control);
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, one, 0).forward_control);
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x41, 2, one, sizeof(one)).forward_control);
+    // Unknown items are forwarded untouched.
+    const uint8_t unknown[3] = {0x18, 0, 0x20};  // DEVICE_LOAD_MODE_RET
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, unknown, sizeof(unknown)).forward_display);
+
+    uint8_t path[0xa9];
+    memset(path, 0, sizeof(path));
+    path[0] = 0x11;
+    path[1] = 2;
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, path, sizeof(path)).forward_display);
+    CHECK(s.has_browse_path);
+    CHECK_EQ(s.browse_path[0], 2);
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(5, 5, 0), 0x2a, 2, path, sizeof(path) - 1).forward_control);
+
+    static uint8_t window[0x29 + 0xa8];
+    memset(window, 0, sizeof(window));
+    window[0] = 0x12;
+    window[1] = 1;  // device 1 (USB)
+    window[0x29] = 0xab;
+    // Browse screen device 3 shows device 0: device 1 replies are dropped.
+    CHECK(!MediaProxyApplyRx(&s, MediaCtx(5, 5, 3), 0x2a, 2, window, sizeof(window)).forward_display);
+    CHECK(!s.has_browse_entries);
+    CHECK(MediaProxyApplyRx(&s, MediaCtx(5, 5, 1), 0x2a, 2, window, sizeof(window)).forward_display);
+    CHECK(s.has_browse_entries);
+    CHECK_EQ(s.browse_header[0], 1);
+    CHECK_EQ(s.browse_entries[0], 0xab);
+    CHECK_EQ(s.browse_entries[0xa8], 0);  // zero-filled past the received entries
+}
+
+// TX arithmetic: ballache gating, shuffle / repeat modes, unmount device.
+static void test_media_proxy_tx_helpers() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    CHECK_EQ(MediaProxyNextBallache(&s), 0);
+    s.play_started = 1;
+    CHECK_EQ(MediaProxyNextBallache(&s), 1);
+    CHECK_EQ(MediaProxyNextBallache(&s), 2);
+    CHECK_EQ(MediaProxyNextModeBallache(&s), 2);  // hmi_play_mode 1 at boot
+    s.hmi_play_mode = 0;
+    CHECK_EQ(MediaProxyNextModeBallache(&s), 3);
+    CHECK_EQ(MediaShuffleMode(0, 5), 4);
+    CHECK_EQ(MediaShuffleMode(0, 6), 3);
+    CHECK_EQ(MediaShuffleMode(4, 5), 0);
+    CHECK_EQ(MediaShuffleMode(3, 6), 9);
+    CHECK_EQ(MediaShuffleMode(10, 7), 0);
+    CHECK_EQ(MediaShuffleMode(11, 7), 0);
+    CHECK_EQ(MediaRepeatMode(8, 5), 7);
+    CHECK_EQ(MediaRepeatMode(7, 5), 0);
+    CHECK_EQ(MediaRepeatMode(0, 5), 8);
+    CHECK_EQ(MediaRepeatMode(0, 6), 0);
+    CHECK_EQ(MediaUnmountDevice(1), 1);
+    CHECK_EQ(MediaUnmountDevice(2), 2);
+    CHECK_EQ(MediaUnmountDevice(4), 3);
+    CHECK_EQ(MediaUnmountDevice(3), 0);
+    // VControlTask::MediasubsystemNotifyMsg (0x00033fc0) device state: the
+    // unmount wait (2 SD, 3 USB, 4 iPod) ends with popup message 5 / 6 / 7
+    // once that device is gone; 0x11 (none) and a present device give 0.
+    CHECK_EQ(MediaUnmountDoneMessage(2, false, true, true), 5);
+    CHECK_EQ(MediaUnmountDoneMessage(2, true, false, false), 0);
+    CHECK_EQ(MediaUnmountDoneMessage(3, true, false, true), 6);
+    CHECK_EQ(MediaUnmountDoneMessage(3, false, true, false), 0);
+    CHECK_EQ(MediaUnmountDoneMessage(4, true, true, false), 7);
+    CHECK_EQ(MediaUnmountDoneMessage(4, false, false, true), 0);
+    CHECK_EQ(MediaUnmountDoneMessage(0x11, false, false, false), 0);
+    // OnPlayOpera (0x000d5b3c) and OnPauseOpera (0x000d5cf0) both reset the
+    // VDisplayProxy play context after sending.
+    int context = 5;
+    CHECK_EQ(MediaTakePlayContext(&context), 5);
+    CHECK_EQ(context, 0);
+}
+
+// VMediaProxy::GetMediaMountStatus (0x000d8a28): the page's device index
+// (0 CD, 1 iPod, 2 USB, 3 SD) -> mount status of that device, 7 while its
+// error type is 3, 0 while the device is absent.
+static void test_media_proxy_mount_status() {
+    MediaProxyState s;
+    MediaProxyStateInit(&s);
+    s.device_state = 0x02 | 0x04;
+    s.device_mount_status[1] = 8;  // USB
+    s.device_mount_status[2] = 6;  // SD
+    s.device_mount_status[3] = 9;  // iPod (absent)
+    CHECK_EQ(MediaProxyGetMountStatus(&s, 2), 8u);
+    CHECK_EQ(MediaProxyGetMountStatus(&s, 3), 6u);
+    CHECK_EQ(MediaProxyGetMountStatus(&s, 1), 0u);
+    CHECK_EQ(MediaProxyGetMountStatus(&s, 0), 0u);
+    CHECK_EQ(MediaProxyGetMountStatus(&s, 4), 0u);
+    s.error_type[2] = 3;
+    CHECK_EQ(MediaProxyGetMountStatus(&s, 3), 7u);
+}
+
+
+// The hard keys each media popup key handler closes its popup on.
+static void test_media_popup_key_sets() {
+    // Common set (0x00140358 / 0x0020540c / 0x002be87c / 0x00249c1c): RADIO, MEDIA,
+    // SETUP, PHONE released (state 4 / 5); VOICE only on platform 2.
+    const int keys[] = {1, 2, 4, 5};
+    for (int i = 0; i < 4; ++i) {
+        CHECK(MediaPopupKeyCloses(kPopupKeysCommon, keys[i], 4, 1));
+        CHECK(MediaPopupKeyCloses(kPopupKeysCommon, keys[i], 5, 1));
+        CHECK(!MediaPopupKeyCloses(kPopupKeysCommon, keys[i], 1, 1));  // pressed
+        CHECK(!MediaPopupKeyCloses(kPopupKeysCommon, keys[i], 6, 1));
+    }
+    CHECK(!MediaPopupKeyCloses(kPopupKeysCommon, 3, 4, 1));
+    CHECK(MediaPopupKeyCloses(kPopupKeysCommon, 3, 4, 2));
+    CHECK(!MediaPopupKeyCloses(kPopupKeysCommon, 10, 4, 2));
+    CHECK(!MediaPopupKeyCloses(kPopupKeysCommon, 6, 4, 2));  // TUNE_OK
+    // Screen 0xca (0x0015f920): VOICE on any platform, and APP.
+    CHECK(MediaPopupKeyCloses(kPopupKeysVoiceApp, 3, 5, 1));
+    CHECK(MediaPopupKeyCloses(kPopupKeysVoiceApp, 10, 4, 1));
+    CHECK(!MediaPopupKeyCloses(kPopupKeysVoiceApp, 7, 4, 1));
+    // Screen 0xc9 (0x0015ee2c): APP, VOICE on platform 2 only.
+    CHECK(MediaPopupKeyCloses(kPopupKeysApp, 10, 4, 1));
+    CHECK(!MediaPopupKeyCloses(kPopupKeysApp, 3, 4, 1));
+    CHECK(MediaPopupKeyCloses(kPopupKeysApp, 3, 4, 2));
+    // Screen 0xb5 (0x002bcce0): SETUP on the short release only.
+    CHECK(MediaPopupKeyCloses(kPopupKeysSetupShort, 4, 4, 1));
+    CHECK(!MediaPopupKeyCloses(kPopupKeysSetupShort, 4, 5, 1));
+    CHECK(MediaPopupKeyCloses(kPopupKeysSetupShort, 2, 5, 1));
+    CHECK(!MediaPopupKeyCloses(kPopupKeysSetupShort, 10, 4, 1));
+}
+
+// VPopupCom (screen 0x00): message texts, countdown and timeout actions.
+static void test_popup_com_messages() {
+    PopupComText t = PopupComMessageText(0xe, 0, false);
+    CHECK_EQ(t.line_id[0], 0xd4d8u);  // "Function is not available."
+    CHECK_EQ(t.count, 2);
+    CHECK_EQ(t.bg_height, 0x5a);
+    t = PopupComMessageText(0xe, 0, true);
+    CHECK_EQ(t.count, 100);
+    t = PopupComMessageText(5, 0, false);
+    CHECK_EQ(t.line_id[0], 0x16552u);  // SD card can be removed
+    CHECK_EQ(t.count, 5);
+    t = PopupComMessageText(8, 1, false);
+    CHECK_EQ(t.line_id[0], 0x165e0u);
+    CHECK_EQ(t.line_id[1], 0u);
+    CHECK_EQ(t.bg_height, 0x5a);
+    t = PopupComMessageText(8, 3, false);
+    CHECK_EQ(t.line_id[1], 0x1666du);
+    CHECK_EQ(t.bg_height, 0x82);
+    t = PopupComMessageText(0, 0, false);
+    CHECK_STREQ(t.utf8[0], "The media application is");
+    CHECK_STREQ(t.utf8[2], "Please wait...");
+    CHECK_EQ(t.bg_height, 0xaa);
+    t = PopupComMessageText(0xd, 0, true);
+    CHECK_STREQ(t.utf8[1], "not be searched or activated.");
+    CHECK_EQ(t.bg_height, 0x82);
+    CHECK_EQ(PopupComMessageText(2, 0, false).line_id[0], 0x167dbu);
+    // 0x10: the Start init shows the text, the countdown re-init does not.
+    CHECK_EQ(PopupComMessageText(0x10, 0, false).line_id[0], 0xd37bu);
+    CHECK_EQ(PopupComMessageText(0x10, 0, true).line_id[0], 0u);
+    CHECK_EQ(PopupComMessageText(0x10, 0, true).count, 5);
+
+    // 0x00142f08: unmount waits resolve by device availability.
+    PopupComTimeout r = PopupComOnTimeout(2, false, true, true);
+    CHECK_EQ(r.new_message, 5);
+    CHECK_EQ(r.show_pop, 0x1d);
+    CHECK_EQ(r.close_pop, 0x21);
+    r = PopupComOnTimeout(3, false, true, false);
+    CHECK_EQ(r.new_message, 9);
+    CHECK_EQ(r.show_pop, 0x1e);
+    r = PopupComOnTimeout(4, true, true, false);
+    CHECK_EQ(r.new_message, 7);
+    r = PopupComOnTimeout(0xe, false, false, false);
+    CHECK_EQ(r.new_message, 0);
+    CHECK_EQ(r.show_pop, 0);
+    CHECK_EQ(r.close_pop, 0x16);
+    CHECK_EQ(PopupComOnTimeout(0xb, false, false, false).close_pop, 0);
+    CHECK_EQ(PopupComPopForMessage(6), 0x1d);
+    CHECK_EQ(PopupComPopForMessage(10), 0x1e);
+    CHECK_EQ(PopupComPopForMessage(0xf), 0x15);
+    CHECK_EQ(PopupComPopForMessage(0x10), 0);
+}
+
+// Error-code texts of 0x51, 0xca, 0xc9 and 0x77.
+static void test_media_error_popup_texts() {
+    MediaErrorText t = MediaErrorPopupText(5, 0);
+    CHECK_EQ(t.fmt, 0xd4aau);  // "Error: %1"
+    CHECK_EQ(t.arg, 0xd9b8u);  // SD card
+    CHECK_EQ(t.bg_height, 0x5a);
+    t = MediaErrorPopupText(2, 0);
+    CHECK_EQ(t.fmt, 0xd0b4u);  // "%1: No playable files."
+    CHECK_EQ(t.arg, 0xd9afu);  // CD ...
+    CHECK_EQ(t.fmt2, 0xd0b4u);
+    CHECK_EQ(t.arg2, 0xe4u);   // ... overwritten with USB (stock quirk)
+    t = MediaErrorPopupText(6, 3);
+    CHECK_EQ(t.line2, 0xd142u);
+    CHECK_EQ(t.bg_height, 0x82);
+    CHECK_EQ(t.fmt2, 0u);
+    t = MediaErrorPopupText(8, 0);
+    CHECK(t.ok_layout);
+    CHECK(!t.tall_layout);
+    CHECK_EQ(t.fmt, 0xd8cfu);
+    t = MediaErrorPopupText(8, 4);
+    CHECK(t.tall_layout);
+    CHECK_EQ(t.line2, 0xd917u);
+    CHECK_EQ(MediaErrorPopupText(0xb, 0).plain, 0xd41fu);
+    CHECK_EQ(MediaErrorPopupText(0xd, 0).plain, 0x1d480u);
+    CHECK_EQ(MediaErrorPopupText(0xe, 0).plain, 0x1d51du);
+    CHECK_EQ(MediaErrorPopupText(0xe, 5).bg_height, 0);
+    CHECK_EQ(MediaErrorPopupText(0, 0).fmt, 0u);
+
+    CHECK_EQ(NoAudioFilesDeviceName(6), 0xd9b8u);
+    CHECK_EQ(NoAudioFilesDeviceName(4), 0xe4u);
+    CHECK_EQ(NoAudioFilesDeviceName(8), 0xdfu);
+    CHECK_EQ(NoAudioFilesDeviceName(5), 0u);
+    CHECK_EQ(LoadingPopupDeviceName(1), 0xe4u);
+    CHECK_EQ(LoadingPopupDeviceName(3), 0xd9b8u);
+    CHECK_EQ(LoadingPopupDeviceName(0), 0u);
+    CHECK_EQ(ConfirmNoFilesDeviceName(7), 0xdfu);
+    CHECK_EQ(ConfirmNoFilesDeviceName(2), 0u);
+}
+
+// Popup table key-block column and VDisplayProxy 0x000518b0.
+// The Mix / Repeat request popup 0xb5's Activate replays with subfolders.
+static void test_mix_repeat_subfolder_replay() {
+    const MixRepeatReplay mix = MixRepeatSubfolderReplay(2);
+    CHECK(mix.cmd == kReplayShuffle && mix.mode == 4);
+    const MixRepeatReplay repeat = MixRepeatSubfolderReplay(3);
+    CHECK(repeat.cmd == kReplayRepeat && repeat.mode == 7);
+    const uint32_t others[] = {0, 1, 4, 0xffffffffu};
+    for (unsigned i = 0; i < sizeof(others) / sizeof(others[0]); ++i) {
+        CHECK(MixRepeatSubfolderReplay(others[i]).cmd == kReplayNone);
+    }
+}
+
+static void test_popup_hard_key_pass_through() {
+    CHECK(PopPageBlocksKeys(0x00));
+    CHECK(PopPageBlocksKeys(0x6e));
+    CHECK(PopPageBlocksKeys(0x5f));
+    CHECK(!PopPageBlocksKeys(0x11));
+    CHECK(!PopPageBlocksKeys(0x1f));
+    CHECK(!PopPageBlocksKeys(0x21));
+    CHECK(PopPageBlocksKeys(0xb3));
+    CHECK(!PopPageBlocksKeys(0xb4));
+
+    CHECK_EQ(PopupKeyGroup(1, false), 0xd);
+    CHECK_EQ(PopupKeyGroup(2, false), 6);
+    CHECK_EQ(PopupKeyGroup(4, false), 7);
+    CHECK_EQ(PopupKeyGroup(4, true), 10);
+    CHECK_EQ(PopupKeyGroup(0xb, false), 2);
+    CHECK_EQ(PopupKeyGroup(0xc, false), 0);
+
+    PopupKeyPassInput in;
+    in.key = 2;
+    in.platform = 1;
+    in.group = 6;          // media page
+    in.audio_mode = 7;     // SD
+    in.popup_blocks = false;
+    in.tuner_blocks = false;
+    in.page_1f_shown = false;
+    in.phone_page_shown = false;
+    in.page_67_shown = false;
+    CHECK(PopupKeyPasses(in));
+    in.audio_mode = 0x10;  // No-Media
+    CHECK(PopupKeyPasses(in));
+    in.audio_mode = 9;
+    CHECK(!PopupKeyPasses(in));
+    in.audio_mode = 7;
+    in.group = 0xd;        // MEDIA on the tuner page: not its group
+    CHECK(!PopupKeyPasses(in));
+    in.group = 6;
+    in.popup_blocks = true;
+    CHECK(!PopupKeyPasses(in));
+    in.popup_blocks = false;
+    in.page_1f_shown = true;
+    CHECK(!PopupKeyPasses(in));
+    in.page_1f_shown = false;
+    in.page_67_shown = true;
+    CHECK(!PopupKeyPasses(in));
+    in.page_67_shown = false;
+    // RADIO: tuner group, audio modes 1 / 2, tuner page state.
+    in.key = 1;
+    in.group = 0xd;
+    in.audio_mode = 1;
+    CHECK(PopupKeyPasses(in));
+    in.tuner_blocks = true;
+    CHECK(!PopupKeyPasses(in));
+    in.tuner_blocks = false;
+    in.audio_mode = 3;
+    CHECK(!PopupKeyPasses(in));
+    // PHONE: blocked by the phone pages.
+    in.key = 5;
+    in.group = 7;
+    CHECK(PopupKeyPasses(in));
+    in.phone_page_shown = true;
+    CHECK(!PopupKeyPasses(in));
+    in.phone_page_shown = false;
+    // VOICE: platform 2 and group 1 only; other keys never.
+    in.key = 3;
+    in.group = 1;
+    CHECK(!PopupKeyPasses(in));
+    in.platform = 2;
+    CHECK(PopupKeyPasses(in));
+    in.key = 10;
+    CHECK(!PopupKeyPasses(in));
+}
+
 int main() {
     RUN_TEST(test_power_decoders);
     RUN_TEST(test_appconnect_pss_decoder);
     RUN_TEST(test_bap_and_audio_decoders);
     RUN_TEST(test_display_page_tables);
-    RUN_TEST(test_phase3_main_page_falls_back_to_tuner);
+    RUN_TEST(test_media_main_page_is_phase2_supported);
     RUN_TEST(test_power_run_boot_order);
     RUN_TEST(test_power_wake_state_cycle_recovers_run);
     RUN_TEST(test_setup_newblk_language_decision);
@@ -463,5 +1142,25 @@ int main() {
     RUN_TEST(test_amfm_decoders_short_input);
     RUN_TEST(test_amfm_ps_fields);
     RUN_TEST(test_amfm_status_drop_rule);
+    RUN_TEST(test_media_decode_bounds_and_ballache);
+    RUN_TEST(test_media_subsystem_event_translation);
+    RUN_TEST(test_media_audio_channel_device_mapping);
+    RUN_TEST(test_actual_media_channel_bookkeeping);
+    RUN_TEST(test_media_events_follow_active_audio_source);
+    RUN_TEST(test_media_proxy_state_init_and_clear);
+    RUN_TEST(test_media_proxy_rx_playtime);
+    RUN_TEST(test_media_proxy_rx_modes_and_mount);
+    RUN_TEST(test_media_proxy_rx_device_removed);
+    RUN_TEST(test_media_proxy_rx_device_name);
+    RUN_TEST(test_media_proxy_rx_names);
+    RUN_TEST(test_media_proxy_rx_routing_and_browse);
+    RUN_TEST(test_media_proxy_tx_helpers);
+    RUN_TEST(test_media_proxy_mount_status);
+    RUN_TEST(test_audio_mute_media_reaction);
+    RUN_TEST(test_media_popup_key_sets);
+    RUN_TEST(test_popup_com_messages);
+    RUN_TEST(test_media_error_popup_texts);
+    RUN_TEST(test_popup_hard_key_pass_through);
+    RUN_TEST(test_mix_repeat_subfolder_replay);
     return test_summary();
 }

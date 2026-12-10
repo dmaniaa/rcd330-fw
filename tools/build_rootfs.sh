@@ -364,6 +364,17 @@ rm -rf "$STAGE_DIR/u-boot.bin" "$STAGE_DIR/vipImage.bin" "$STAGE_DIR/config.txt"
 # Overlay Factory Base Layer without writing through destination symlinks
 (cd "$FACTORY_BASE_STAGE" && tar -cf - .) | (cd "$STAGE_DIR" && tar -Uxf -)
 
+# Base-rootfs ALSA config. Retail update .tars are partial overlays without
+# /usr/share/alsa (only full NAND dumps carry it); without alsa.conf every
+# snd_pcm_open() fails, so opt/media's gstreamer alsasink never opens hw:0,2
+# and tracks report 0 s / "Error: Device". tools/guest_alsa holds the stock
+# upstream alsa-lib 1.0.24.1 (the guest libasound version) alsa.conf,
+# cards/aliases.conf and pcm/*.conf; /etc/asound.conf stays stock.
+if [[ ! -f "$STAGE_DIR/usr/share/alsa/alsa.conf" ]]; then
+    mkdir -p "$STAGE_DIR/usr/share"
+    cp -R "$ROOT_DIR/tools/guest_alsa/usr/share/alsa" "$STAGE_DIR/usr/share/"
+fi
+
 # Ensure /lib/ld-linux.so.3 is a real file so Linux 3.0.35 execve always finds PT_INTERP
 if [[ -f "$STAGE_DIR/lib/ld-2.13.so" ]]; then
     rm -f "$STAGE_DIR/lib/ld-linux.so.3"

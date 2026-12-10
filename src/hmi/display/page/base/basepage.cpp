@@ -3,10 +3,14 @@
 
 #include <QtCore/QMetaType>
 
+#include <stdio.h>
+#include <string.h>
 #include <sys/types.h>
 
 #include "control_logic/subsystem/audio/vaudioproxy.h"
+#include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
+#include "control_logic/subsystem/power/vpowerproxy.h"
 #include "display/controls/controlbase/igdtbuttonbase.h"
 #include "display/controls/controlbase/vcursorlogic.h"
 #include "display/controls/controlparts/vmainpagestatusline.h"
@@ -62,6 +66,33 @@ void LogNull(const char* what, const char* func, int line) {
     log_simple("ERROR", " ==== HMI ==== ERROR: The pointer: %s == NULL !! (%s ->: %d)", what, func, line);
     printlog(3, "ERROR", kFile, func, line, " ==== HMI ==== ERROR: The pointer: %s == NULL !! (%s ->: %d)", what, func,
              line);
+}
+
+// Body of 0x0002ad60 (UpdateHeadlineDisplay): the outside temperature in
+// status text 8 off platform 2, from the raw VIP byte (C + 50) * 2 as
+// "%.1f" plus U+2103 (C) or U+2109 (F), with tabular digits.
+// TODO(phase3f): platform 2 shows BAP sensor icons (branch 0x1000005 1..3)
+// and the BAP temperature (+0x59e, 0x000b6cc8) instead.
+void RefreshHeadlineTemperature() {
+    hmi_wrapper_igdt_set_branch(kBranchTemperature, 0);
+    VPowerProxy* power = VPowerProxy::Instance();
+    if (power->GetPlatformType() == 2) return;
+    const BapExtTemp& env = VBAPProxy::Instance()->GetEnvStatus();
+    if (env.invalid || power->GetIgnitionStatus() == 0) {
+        hmi_wrapper_igdt_set_text_qstring(8, QString());
+        return;
+    }
+    float value = static_cast<float>(env.temp_half_c * 0.5);
+    if (env.unit_f) value = value * 9.0f / 5.0f + 32.0f;
+    char text[16];
+    snprintf(text, sizeof(text), "%.1f", static_cast<double>(value));
+    IgdtWchar wtext[8];
+    size_t n = strlen(text);
+    if (n > 6) n = 6;
+    for (size_t i = 0; i < n; ++i) wtext[i] = static_cast<unsigned char>(text[i]);
+    wtext[n] = env.unit_f ? 0x2109 : 0x2103;
+    wtext[n + 1] = 0;
+    hmi_wrapper_igdt_set_text_tabular(8, wtext);
 }
 
 } // namespace
@@ -191,9 +222,7 @@ void VBasePage::UpdateHeadlineDisplay() {
     }
     if (g_headlineTicks == 0) {
         g_headlineTicks = kHeadlineReload;
-        // TODO(phase3f): the BAP outside temperature in text 8 (getters
-        // BAP 0x000b6cc8 / 0x000b6d18, VPowerProxy +0x66 on platform 1).
-        hmi_wrapper_igdt_set_branch(kBranchTemperature, 0);
+        RefreshHeadlineTemperature();
         m_statusline->setTitleBarTime();
     }
     --g_headlineTicks;

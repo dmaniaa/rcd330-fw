@@ -3,7 +3,9 @@
 
 #include <QtCore/QMetaType>
 
+#include "display/controls/controlparts/compositebackground.h"
 #include "display/controls/controlparts/igdtbutton.h"
+#include "display/controls/controlparts/igdtimageitem.h"
 #include "display/controls/controlparts/slider.h"
 #include "display/controls/list_math.h"
 #include "display/page/base/basepage.h"
@@ -297,8 +299,26 @@ void Scrollbar::SetRange(int32_t count, int32_t visible) {
     CalcIndicatorPos();
 }
 
-// TODO(phase3e): the generic scrollbar factory (0x002e29fc, tag
-// 0x40100343) has no tuner caller; the station list builds its own
-// (0x0016eef4).
+// The same build as the station list's own (0x0016eef4) with the generic
+// scene ids.
+// 0x002e29fc Scrollbar::CreateDefault
+Scrollbar* Scrollbar::CreateDefault() {
+    IgdtTextItem* const no_text = 0;
+    IgdtButton* up = new IgdtButton(0x2d2, 0x44, 0x37, 0x37, 0x10000f8, 0, 0x10000f8, 0x10000f8, 0, no_text, 0, 0);
+    IgdtButton* down =
+        new IgdtButton(0x2d2, 0x19f, 0x37, 0x37, 0x10000f9, 0, 0x10000f9, 0x10000f9, 0, no_text, 0, 0);
+    IgdtButton* knob = new IgdtButton(0x2d2, 0x75, 0x37, 0x37, 0x4100001d, 0, 0x4100001d, 0x10000fa, 0, no_text,
+                                      0, 0x4100001d);
+    ItemContainer parts;
+    parts.push_back(new IgdtImageItem(0x2d2, 0x44, 0x37, 10, 0x421005e3, 0));
+    parts.push_back(new IgdtImageItem(0x2d2, 0x4e, 0x37, 0x17, 0x421005e4, 0));
+    parts.push_back(new IgdtImageItem(0x2d2, 0x1cc, 0x37, 10, 0x421005e5, 0));
+    CompositeBackground* track = new CompositeBackground(0x2d2, 0x44, 0x37, 0x192, 0, 0, 2, parts, 0);
+    IgdtButton* background = new IgdtButton(0x2d2, 0x44, 0x37, 0x192, 0, 0, 0x40100344, 0,
+                                            static_cast<ButtonBackground*>(track), no_text, 0, 0);
+    if (!knob) return 0;
+    Slider* indicator = new Slider(knob, knob->GetTouchId(), 0x2d2, 0x75, 0, 0xf9);
+    return new Scrollbar(0x40100343, 0x40100343, up, down, indicator, background, 0, 100, 6);
+}
 
 } // namespace STDPlusLogicalControlLibrary

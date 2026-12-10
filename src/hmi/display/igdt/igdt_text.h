@@ -42,11 +42,47 @@ struct IgdtTextFit {
                             //   (+0x12), which ours does not model
 };
 
+// The text layout block of 0x003220dc as the fit, the measure and the
+// glow text box (0x00322238 / 0x00322304 / 0x001cb6f4) read it: the box width is text_layouts[id].width plus the
+// per-id width delta (0x00c55af0, IgdtSetTextWidthDelta), which the caller
+// passes from the runtime.
+
 // 0x00322238: lays fit->text out in text id `id`'s layout width (line
 // layout 0x00329ea0 without an output buffer and without "...") and returns how
 // many wchars fit and their width. IGDT_ERR_PARAM for an id of 0xe3f or
 // more, an id without a layout, or a NULL fit. Needs IgdtTextInit; with no
 // font loaded nothing fits (count 0).
-int IgdtFitText(const IgdtSkinTables& t, unsigned id, IgdtTextFit* fit);
+int IgdtFitText(const IgdtSkinTables& t, unsigned id, int16_t width_delta, IgdtTextFit* fit);
+
+// 0x00322304 IGDT_MeasureText: the same layout with "..." allowed (when the
+// layout's truncation bits 6-7 have bit 1) and an output buffer: on return
+// m->text points at the laid-out line (at most 0x140 wchars + 0, with the
+// "..." when cut) in a static buffer that the next call overwrites (stock
+// 0x00e512ac), m->width / m->count are its width and length and m->font bit
+// 7 says whether it was cut. Same errors as IgdtFitText.
+int IgdtMeasureText(const IgdtSkinTables& t, unsigned id, int16_t width_delta, IgdtTextFit* m);
+
+// Glyph metrics of 0x003224b0, in its output byte order (signed bytes).
+struct IgdtGlyphInfo {
+    int8_t bearing_x;   // [0] horiBearingX
+    int8_t top;         // [1] line_h * descender / (ascender - descender) + line_h - horiBearingY
+    uint8_t w;          // [2] glyph width
+    uint8_t h;          // [3] glyph height
+    uint8_t advance;    // [4] horiAdvance
+    uint8_t line_h;     // [5] the style's line height
+};
+
+// 0x003224b0: metrics of character c in style font (FT_LOAD_FORCE_AUTOHINT,
+// not rendered) from the style's face, else its CJK fallback (font + 24).
+// IGDT_ERR_RANGE (0x10ff) for a style >= 48, a NULL out, an unloaded face or
+// a character neither face has... except that, as stock, a character missing
+// from a loaded fallback still reports glyph 0's metrics. DEVIATION: stock
+// reads past its face table for the fallback of a style >= 24; ours has no
+// fallback there.
+int IgdtGlyphMetrics(IgdtWchar c, unsigned font, IgdtGlyphInfo* out);
+
+// Line height (texture height) of style font (0x003cb25c +0xd); 0 for a
+// style >= 48. Name is ours.
+unsigned IgdtStyleLineHeight(unsigned font);
 
 #endif

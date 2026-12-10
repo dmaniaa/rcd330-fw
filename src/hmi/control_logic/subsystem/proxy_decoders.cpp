@@ -86,6 +86,167 @@ const uint8_t kScreenByPage[0x15] = {
 
 } // namespace
 
+bool DecodeMediaMsg(uint8_t grp,uint8_t sub,const uint8_t* data,uint16_t len,MediaDecodedEvent* out) {
+    if(grp!=0x2a||sub!=2||!data||!len||!out||len>sizeof(out->data))return false;
+    const uint8_t item=data[0];
+    unsigned minimum=0;
+    switch(item){
+    case 0:case 1:case 2:minimum=2;break;
+    case 3:case 0x0d:case 0x0e:case 0x1a:case 0x1b:minimum=3;break;
+    case 4:minimum=3;break;
+    case 5:case 6:case 7:case 8:case 9:case 10:minimum=4;break;
+    case 0x0b:minimum=10;break;
+    case 0x0f:minimum=14;break;
+    case 0x10:minimum=8;break;
+    case 0x11:minimum=0xa9;break;
+    case 0x12:minimum=0x29;break;
+    case 0x15:case 0x17:minimum=2;break;
+    case 0x16:minimum=2;break;
+    case 0x19:minimum=15;break;
+    case 0x1f:minimum=2;break;
+    case 0x20:case 0x24:minimum=6;break;
+    case 0x21:minimum=8;break;
+    case 0x22:case 0x31:minimum=3;break;
+    case 0x23:minimum=4;break;
+    case 0x30:minimum=0x215;break;
+    case 0x35:minimum=2;break;
+    default:break;
+    }
+    if(len<minimum || (item==0x15 && len>17))return false;
+    if(item==0x0f) { MediaTagInfo tags; if(!DecodeMediaTagInfo(data,len,&tags))return false; }
+    if(item==0x10) { MediaNameInfo names; if(!DecodeMediaNameInfo(data,len,&names))return false; }
+    // The path starts at byte 3 and the daemon sends exactly its byte count.
+    if (item == 0x23 && (len > 0x83 || data[2] > 0x80 || 3u + data[2] > len)) return false;
+    out->item=item; out->len=len; memcpy(out->data,data,len);
+    if(item==0x12&&len<0xd49)memset(out->data+len,0,sizeof(out->data)-len);
+    return true;
+}
+
+// opt/media 0x00016248 writes the header followed by up to 20 entries.
+bool DecodeMediaBrowseWindow(const uint8_t* data, uint16_t len, MediaBrowseWindow* out) {
+    if (!data || !out || len < 0x29 || data[0] != 0x12 ||
+        data[1] > 3 || data[2] || data[3] || data[4]) return false;
+    const unsigned total = data[5] | (data[6] << 8);
+    const unsigned start = data[7] | (data[8] << 8);
+    if (start > total) return false;
+    unsigned count = (len - 0x29) / 0xa8;
+    if (count > data[17]) count = data[17];
+    if (count > 20) count = 20;
+    if (count > total - start) count = total - start;
+    out->device = data[1];
+    out->total = total;
+    out->start = start;
+    out->count = count;
+    return true;
+}
+
+// opt/media media_app_spt_send_msg_build (0x00016248) writes the position at
+// +1..+3 and the total time (media_spt_analyze_total_time 0x00012c7c) at
+// +4..+6, each as 16-bit minutes and 8-bit seconds.
+bool DecodeMediaPlayTime(const uint8_t* d,uint16_t n,MediaPlayTime* o) {
+    if(!d||!o||n<10||d[0]!=0x0b)return false;
+    o->elapsed_seconds = ((d[1] << 8) | d[2]) * 60u + d[3];
+    o->total_seconds = ((d[4] << 8) | d[5]) * 60u + d[6];
+    o->playing=d[7];o->device=d[8];o->ballache=d[9];return true;
+}
+
+// RecieveVmfMsg (0x000d9360) case 0x0b: the index check applies when pData[4..6] (the total
+// time) is non-zero.
+bool ShouldAcceptMediaPlayTime(uint8_t* pending,const MediaPlayTime& pt) {
+    if(!pending)return false;
+    if(*pending&&pt.total_seconds) {
+        if(pt.ballache!=*pending)return false;
+        *pending=0;
+    }
+    return true;
+}
+
+bool DecodeMediaTagInfo(const uint8_t* d,uint16_t n,MediaTagInfo* o) {
+    if(!d||!o||n<14||d[0]!=0x0f)return false;
+    const unsigned lens[4]={(unsigned)(d[2]<<8|d[3]),(unsigned)(d[4]<<8|d[5]),(unsigned)(d[6]<<8|d[7]),(unsigned)(d[8]<<8|d[9])};
+    if(lens[0]>256||lens[1]>256||lens[2]>256||lens[3]>256||14u+lens[0]+lens[1]+lens[2]+lens[3]>n)return false;
+    memset(o,0,sizeof(*o));o->title_len=(uint16_t)lens[0];o->album_len=(uint16_t)lens[1];o->artist_len=(uint16_t)lens[2];o->genre_len=(uint16_t)lens[3];
+    const uint8_t* p=d+14;memcpy(o->title,p,lens[0]);p+=lens[0];memcpy(o->album,p,lens[1]);p+=lens[1];memcpy(o->artist,p,lens[2]);p+=lens[2];memcpy(o->genre,p,lens[3]);return true;
+}
+
+// RecieveVmfMsg (0x000d9360) case 0x10: pData[2..3] is the file name length, pData[4..5] the
+// folder name length; the file name starts at +8 and the folder name follows.
+bool DecodeMediaNameInfo(const uint8_t* d,uint16_t n,MediaNameInfo* o) {
+    if(!d||!o||n<8||d[0]!=0x10)return false;
+    const unsigned file=(unsigned)(d[2]<<8|d[3]),folder=(unsigned)(d[4]<<8|d[5]);
+    if(folder>256||file>256||8u+folder+file>n)return false;
+    memset(o,0,sizeof(*o));o->folder_len=(uint16_t)folder;o->file_len=(uint16_t)file;
+    memcpy(o->file,d+8,file);memcpy(o->folder,d+8+file,folder);return true;
+}
+
+// Name is ours: decodes stock VControlTask::MediasubsystemNotifyMsg events.
+bool DecodeMediaSubsystemEvent(const uint8_t* data,uint16_t len,MediaSubsystemEvent* out) {
+    if (!data || !len || !out) return false;
+    out->kind = out->arg1 = out->arg2 = 0;
+    switch (data[0]) {
+    case 0x16:
+        if (len < 2) return false;
+        out->kind = 1; out->arg1 = data[1]; return true;
+    case 0x17:
+        if (len < 2) return false;
+        out->kind = 8; out->arg1 = data[1]; return true;
+    case 0x1a:
+        if (len < 3) return false;
+        out->kind = 7; out->arg1 = data[1]; out->arg2 = data[2]; return true;
+    case 0x1b:
+        if (len < 3) return false;
+        out->kind = 10; out->arg1 = data[1]; out->arg2 = data[2]; return true;
+    default:
+        return false;
+    }
+}
+
+// Name is ours; maps stock VAudioProxy media-source comparisons.
+bool AudioChannelMatchesMediaDevice(uint8_t channel,uint8_t device) {
+    switch (channel) {
+    case 3: return device == 0;
+    case 5: return device == 1;
+    case 6: return device == 3;
+    case 7: return device == 2;
+    default: return false;
+    }
+}
+
+// VAudioProxy::SetCurPrimaryAudioChannel updates m_actual_channel only for
+// media sources, or No-Media.
+uint8_t NextActualMediaAudioChannel(uint8_t current_actual, uint8_t requested) {
+    if ((requested >= 3 && requested <= 8) || requested == 0x10) return requested;
+    return current_actual;
+}
+
+bool MediaEventMatchesAudioSource(uint8_t item,const uint8_t* data,uint16_t len,uint8_t channel) {
+    if (!data || len == 0 || data[0] != item) return false;
+    uint8_t device = 0xff;
+    switch (item) {
+    case 5:
+        if (len < 4) return false;
+        device = data[3];
+        break;
+    case 0x0b:
+        if (len < 10) return false;
+        device = data[8];
+        break;
+    case 0x0d:
+    case 0x0e:
+        if (len < 3) return false;
+        device = data[2];
+        break;
+    case 0x0f:
+    case 0x10:
+        if (len < 2) return false;
+        device = data[1];
+        break;
+    default:
+        return true;
+    }
+    return AudioChannelMatchesMediaDevice(channel, device);
+}
+
 bool DecodePowerDevStatus(const uint8_t* data, uint16_t len, PowerDevStatus* out) {
     if (data == 0 || out == 0 || len < 1) {
         return false;
@@ -146,6 +307,23 @@ bool DecodeBapEnvStatus(const uint8_t* data, uint16_t len, BapExtTemp* out) {
     return true;
 }
 
+// Body of 0x00049f24 (VAudioProxy::RecieveVmfMsg), case 4.
+AudioMuteMediaReaction DecideAudioMuteMediaReaction(bool prev_muted, uint8_t prev_mute_p2, uint8_t hmi_mute,
+                                                    uint8_t mute, uint8_t audio_mode, uint16_t volume,
+                                                    uint8_t ipod_status, bool pause_mute_flag) {
+    AudioMuteMediaReaction r = {-1, false};
+    if (hmi_mute == 0) {
+        if (prev_muted) r.set_play_mode = 1;
+    } else if (hmi_mute == 1 && !prev_muted) {
+        r.set_play_mode = 0;
+    }
+    if (prev_mute_p2 != mute && mute == 1 && volume != 0 && !pause_mute_flag) {
+        const bool media = audio_mode == 5 || audio_mode == 7 || audio_mode == 8;
+        r.pause = media || (audio_mode == 6 && ipod_status == 0x50);
+    }
+    return r;
+}
+
 bool DecodeAudioVolumeOrMute(const uint8_t* data, uint16_t len, AudioVolumeStatus* state) {
     if (data == 0 || state == 0 || len < 4) {
         return false;
@@ -180,7 +358,7 @@ uint8_t ScreenForPage(int page_id) {
     return kScreenByPage[page_id];
 }
 
-const uint8_t kPhase2PageScreens[9] = {0xf9, 0x04, 0x03, 0xfa, 0xfb, 0xfc, 0xfd, 0xf8, 0xdd};
+const uint8_t kPhase2PageScreens[23] = {0x00, 0xf9, 0x04, 0x03, 0xfa, 0xfb, 0xfc, 0xfd, 0xf8, 0xdd, 0x52, 0x4f, 0x53, 0x50, 0x51, 0x77, 0x7f, 0xb5, 0xc8, 0xc9, 0xca, 0xcb, 0xcc};
 
 bool ScreenHasPhase2Page(uint8_t scr_id) {
     for (unsigned i = 0; i < sizeof(kPhase2PageScreens); ++i) {
@@ -335,6 +513,14 @@ SetupReadRetryStep OnSetupReadReply(SetupReadRetryState* state, uint8_t status) 
 }
 
 const uint8_t kPssReadSystemSetupMsg[10] = {0x8c, 0x00, 0x00, 0x06, 0x72, 0x4b, 0x00, 0x00, 0x00, 0x14};
+
+const uint8_t kPssReadMediaSubfolderMsg[10] = {0x8c, 0x00, 0x00, 0x06, 0x72, 0x4f, 0x00, 0x00, 0x00, 0x01};
+
+void BuildPssWriteMediaSubfolderincMsg(uint8_t value, uint8_t out[12]) {
+    static const uint8_t kHead[11] = {0x8c, 0x01, 0x00, 0x08, 0x72, 0x4f, 0x00, 0x00, 0x00, 0x00, 0x01};
+    memcpy(out, kHead, sizeof(kHead));
+    out[11] = value;
+}
 
 // The loop body 0x000ae28c runs on each PS field (0x3b, 0x3d, 0x40).
 void NormalizeTunerPs(uint8_t ps[8]) {

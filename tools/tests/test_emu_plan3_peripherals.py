@@ -1024,6 +1024,74 @@ int main(void) {
         self.assertNotIn("--usb", cmd_default)
 
 
+GUEST_ALSA_DIR = ROOT / "tools/guest_alsa/usr/share/alsa"
+GUEST_ALSA_FILES = sorted(
+    ["alsa.conf", "cards/aliases.conf"]
+    + [f"pcm/{n}.conf" for n in (
+        "center_lfe", "default", "dmix", "dpl", "dsnoop", "front", "hdmi", "iec958",
+        "modem", "rear", "side", "surround40", "surround41", "surround50",
+        "surround51", "surround71")]
+)
+ASRC_BASE = 0x02034000
+ASRC_ASRCTR = ASRC_BASE + 0x00
+ASRC_ASRCFG = ASRC_BASE + 0x10
+ASRC_ASRSTR = ASRC_BASE + 0x20
+ASRC_ASRDOA = ASRC_BASE + 0x64
+
+
+class TestEmuStockAudioPath(unittest.TestCase):
+    """Regression guard for stock opt/media playback (alsa.conf + ASRC + SDMA p2p)."""
+
+    def test_guest_alsa_config_file_list(self):
+        files = sorted(str(p.relative_to(GUEST_ALSA_DIR)) for p in GUEST_ALSA_DIR.rglob("*") if p.is_file())
+        self.assertEqual(files, GUEST_ALSA_FILES)
+        conf = (GUEST_ALSA_DIR / "alsa.conf").read_text()
+        self.assertIn('"/etc/asound.conf"', conf)
+        self.assertIn("pcm.hw {", conf)
+        self.assertIn("ctl.hw {", conf)
+
+    def test_build_rootfs_stages_alsa_conf(self):
+        script = (ROOT / "tools/build_rootfs.sh").read_text()
+        self.assertIn('if [[ ! -f "$STAGE_DIR/usr/share/alsa/alsa.conf" ]]; then', script)
+        self.assertIn('cp -R "$ROOT_DIR/tools/guest_alsa/usr/share/alsa" "$STAGE_DIR/usr/share/"', script)
+        # Must run after the tar extraction, before the initramfs is packed.
+        self.assertLess(script.index('tar -xf "$FW_SRC" -C "$STAGE_DIR"'),
+                        script.index("tools/guest_alsa/usr/share/alsa"))
+        self.assertLess(script.index("tools/guest_alsa/usr/share/alsa"),
+                        script.index('echo "Creating initramfs $CACHE_CPIO..."'))
+        stage = ROOT / "build/cache/std_plus_pss-6.5inch_5624_VW_PQ_ROW/stage"
+        if stage.is_dir():
+            self.assertTrue((stage / "usr/share/alsa/alsa.conf").is_file(),
+                            f"{stage} predates the ALSA staging; rerun tools/build_rootfs.sh")
+
+    def test_asrc_and_sdma_p2p_are_wired(self):
+        machine = (ROOT / "qemu/hw/arm/rcd330.c").read_text()
+        self.assertIn("qdev_new(TYPE_IMX6_ASRC)", machine)
+        self.assertIn("FSL_IMX6_ASRC_ADDR", machine)
+        self.assertIn("select IMX6_ASRC", (ROOT / "qemu/hw/arm/Kconfig").read_text())
+        self.assertIn("imx6_asrc.c", (ROOT / "qemu/hw/audio/meson.build").read_text())
+        sdma = (ROOT / "qemu/hw/dma/imx_sdma.c").read_text()
+        self.assertIn("} else if (imx_sdma_is_p2p(c)) {", sdma)
+
+    def test_asrc_start_conv_handshake_mmio(self):
+        # 3.0.35 asrc_start_conv (0x802deba0) spins with IRQs masked until
+        # ASRCFG.INIRQx (bit 21+pair) follows ASRCTR.ASREx (bit 1+pair).
+        self.assertTrue(QEMU_BIN.exists(), f"Missing {QEMU_BIN}")
+        with QemuVipHarness() as qemu:
+            self.assertEqual(qemu.read_u32(ASRC_ASRCFG) & (7 << 21), 0)
+            qemu.write_u32(ASRC_ASRCTR, 0x1 | (1 << 1))
+            self.assertEqual(qemu.read_u32(ASRC_ASRCFG) & (7 << 21), 1 << 21)
+            qemu.write_u32(ASRC_ASRCTR, 0x1 | (1 << 1) | (1 << 3))
+            self.assertEqual(qemu.read_u32(ASRC_ASRCFG) & (7 << 21), (1 << 21) | (1 << 23))
+            # INIRQx is read-only; other ASRCFG bits are storage.
+            qemu.write_u32(ASRC_ASRCFG, 0x0000_00f0)
+            self.assertEqual(qemu.read_u32(ASRC_ASRCFG), 0xf0 | (1 << 21) | (1 << 23))
+            self.assertEqual(qemu.read_u32(ASRC_ASRSTR), 0x7)
+            self.assertEqual(qemu.read_u32(ASRC_ASRDOA), 0)
+            qemu.write_u32(ASRC_ASRCTR, 0x1)
+            self.assertEqual(qemu.read_u32(ASRC_ASRCFG) & (7 << 21), 0)
+
+
 @unittest.skipUnless(
     os.environ.get("RCD330_QEMU_TESTS") == "1",
     "set RCD330_QEMU_TESTS=1 to run the live 5624_vw BT/USB boot test",

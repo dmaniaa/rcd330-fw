@@ -46,6 +46,9 @@ public:
     // SigSliding). Names ours.
     int32_t GetMoveCount() const;
     void SetMoveCount(int32_t count);
+    // Stock 0x002e10a4 writes the lock byte at +0x68: true keeps touches
+    // from moving the slider (the media lists pass false).
+    void SetLocked(bool locked);
 
 signals:
     void SigStartSliding(Item* item, int32_t x, int32_t y);

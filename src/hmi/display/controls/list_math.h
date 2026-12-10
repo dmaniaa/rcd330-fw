@@ -21,6 +21,8 @@
 #ifndef RCD330_HMI_DISPLAY_CONTROLS_LIST_MATH_H
 #define RCD330_HMI_DISPLAY_CONTROLS_LIST_MATH_H
 
+#include <stdint.h>
+
 // First visible item for a request to show `index` first: index clamped to
 // [0, count - visible]; 0 when the list fits (count <= visible) or index < 0.
 int ListScrollTo(int index, int count, int visible);
@@ -118,4 +120,34 @@ bool PresetsBarSlotValid(int idx, int count);
 // - item_y (the cursor-start row's y), at least 0, then at most page_h -
 // rows_h (which may be negative). Name is ours.
 int DropdownScrollOffset(int index, int row_h, int item_y, int page_h, int rows_h);
+
+// VMediaBrwListBtnCtrl::updatelistbtndisplay (0x003026cc) as data: what it
+// does to the six icon items, the text item, the background and the text
+// width offset for a row type (+0xbc) and folder sub type (+0xc0). Icons in
+// stock's order: first icon normal / pressed / disabled, then the second's.
+enum {
+    kMediaFirstIconNormal = 0,
+    kMediaFirstIconPressed,
+    kMediaFirstIconDisabled,
+    kMediaSecondIconNormal,
+    kMediaSecondIconPressed,
+    kMediaSecondIconDisabled,
+    kMediaIconCount
+};
+struct MediaBrwIconMove {
+    bool move;        // SetPos(x, y) on the icon's VMoveableBase
+    int32_t x, y;     // 1000, 0 parks the icon off the row
+    bool set_index;   // SetDynIndex(index) after the move
+    int index;
+};
+struct MediaBrwListBtnLayout {
+    bool valid;       // row types 0..3; any other type does nothing
+    MediaBrwIconMove icons[kMediaIconCount];
+    bool move_text;   // GetTextItem(0) VMoveableBase::SetX(text_x)
+    int32_t text_x;
+    int bg;           // ChangBg (0x00302628): 0 the normal, 1 the narrow background
+    int16_t width_offset;  // +0xf8, read back by slot 0x15c
+};
+// first_index / second_index: the icon state indices (+0xc8 / +0xc4).
+MediaBrwListBtnLayout MediaBrwListBtnLayoutFor(int type, int sub_type, int first_index, int second_index);
 #endif

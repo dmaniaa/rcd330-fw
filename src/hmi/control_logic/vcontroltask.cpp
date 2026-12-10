@@ -15,11 +15,13 @@
 #include "control_logic/input/vkeydriver.h"
 #include "control_logic/mode/amfm/vamfmcmdfilter.h"
 #include "control_logic/mode/amfm/vamfmnotifyfilter.h"
+#include "control_logic/mode/audio/vaudiocmdfilter.h"
 #include "control_logic/mode/audio/vaudionotifyfilter.h"
 #include "control_logic/mode/camera/vcameranotifyfilter.h"
 #include "control_logic/mode/display/vdisplaycmdfilter.h"
 #include "control_logic/mode/ipcl/vipclnotifyfilter.h"
 #include "control_logic/mode/media/vmedianotifyfilter.h"
+#include "control_logic/mode/media/vmediacmdfilter.h"
 #include "control_logic/mode/power/vpowernotifyfilter.h"
 #include "control_logic/mode/vprehandlefilter.h"
 #include "control_logic/subsystem/amfm/vamfmproxy.h"
@@ -29,12 +31,15 @@
 #include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/diag/vdiagproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
+#include "control_logic/subsystem/media/media_proxy_state.h"
 #include "control_logic/subsystem/media/vmediaproxy.h"
 #include "control_logic/subsystem/phase3_stubs.h"
+#include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/pss/vpssproxy.h"
 #include "control_logic/subsystem/system_time_calendar/vsystemtimecalendarproxy.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/igdt/igdt_gl.h"
+#include "display/page/base/pagemanager.h"
 #include "service/osal/osal_api.h"
 
 #define CONTROL_LOG(func, line, ...)                                              \
@@ -57,6 +62,9 @@ const uint8_t kKeyTune = 6;
 const uint8_t kKeyVoice = 3;
 
 // Key timer re-arm steps (0x00031ed8).
+// VControlTask +0x74 with no unmount wait armed.
+const int kUnmountNone = 0x11;
+
 const int kKeyTick1 = 1000;
 const int kKeyTick2 = 2000;
 const int kKeyTick3 = 3000;
@@ -74,18 +82,24 @@ const uint8_t kAudioModeAm = 2;
 }  // namespace
 
 // 0x0002fd18 VControlTask::VControlTask
-// Stock builds fifteen filters (+0x20..+0x58); the phase-2 chain is
-// {power, IPCL, audio, media, camera} notify -> prehandle -> display cmd.
-// TODO(phase3): VAudioCmdFilter, VDisplayNotifyFilter, VBTNotify / VBTCmd,
-// VMediaCmd, VAMFMNotify / VAMFMCmd and VSubsystemNotify, and their links.
+// Stock builds fifteen filters (+0x20..+0x58); ours chain {audio, AM/FM,
+// IPCL, power, media, camera} notify -> prehandle -> {audio, display,
+// AM/FM, media} cmd, in stock order.
+// TODO(phase3): VDisplayNotifyFilter, VBTNotify / VBTCmd and
+// VSubsystemNotify, and their links.
 VControlTask::VControlTask()
     : m_key_timer(0),
+      m_unmount_timer(0),
+      m_unmount_code(kUnmountNone),
+      m_browse_play_mode_timer_active(0),
       m_key_tick_ms(0),
       m_audio_notify(0),
       m_ipcl_notify(0),
       m_prehandle(0),
       m_power_notify(0),
       m_media_notify(0),
+      m_media_cmd(0),
+      m_audio_cmd(0),
       m_camera_notify(0),
       m_display_cmd(0),
       m_amfm_notify(0),
@@ -97,6 +111,7 @@ VControlTask::VControlTask()
       m_page_query(0),
       m_logged_bad_key(false),
       m_logged_bap_key(false) {
+    m_audio_cmd = new VAudioCmdFilter(this);
     m_audio_notify = new VAudioNotifyFilter(this);
     m_display_cmd = new VDisplayCmdFilter(this);
     m_amfm_notify = new VAMFMNotifyFilter(this);
@@ -105,10 +120,13 @@ VControlTask::VControlTask()
     m_prehandle = new VPrehandleFilter(this);
     m_power_notify = new VPowerNotifyFilter(this);
     m_media_notify = new VMediaNotifyFilter(this);
+    m_media_cmd = new VMediaCmdFilter(this);
     m_camera_notify = new VCameraNotifyFilter(this);
 
+    m_prehandle->AddNextFilter(m_audio_cmd);
     m_prehandle->AddNextFilter(m_display_cmd);
     m_prehandle->AddNextFilter(m_amfm_cmd);
+    m_prehandle->AddNextFilter(m_media_cmd);
     m_audio_notify->AddNextFilter(m_prehandle);
     m_amfm_notify->AddNextFilter(m_prehandle);
     m_ipcl_notify->AddNextFilter(m_prehandle);
@@ -125,6 +143,7 @@ VControlTask::~VControlTask() {
     }
     delete m_camera_notify;
     delete m_media_notify;
+    delete m_media_cmd;
     delete m_power_notify;
     delete m_prehandle;
     delete m_ipcl_notify;
@@ -132,7 +151,9 @@ VControlTask::~VControlTask() {
     delete m_amfm_notify;
     delete m_display_cmd;
     delete m_audio_notify;
+    delete m_audio_cmd;
     delete m_key_timer;
+    delete m_unmount_timer;
 }
 
 // 0x00030054 VControlTask::Instance
@@ -180,12 +201,14 @@ void VControlTask::RegisterSignals() {
     qRegisterMetaType<FILTER_MSG>("FILTER_MSG");
     connect(this, SIGNAL(SigInitialize()), this, SLOT(InitializeSlot()));
     connect(this, SIGNAL(SigAMFMsubsystemNotify(FILTER_MSG)), this, SLOT(AMFMsubsystemNotifySlot(FILTER_MSG)));
+    connect(this, SIGNAL(SigMediaSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(MediasubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigPowerSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(PowersubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigKeySubsystemNotifyMsg(FILTER_MSG)), this, SLOT(KeysubsystemNotifySlot(FILTER_MSG)));
     // DEVIATION: stock key drivers call KeyDriverNotifySlot directly on their
     // own thread; ours queue it to the task thread (PostKeyEvent).
     connect(this, SIGNAL(SigKeyDriverNotify(unsigned short, int)), this, SLOT(KeyDriverNotifySlot(unsigned short, int)),
             Qt::QueuedConnection);
+    connect(this, SIGNAL(SigMediaSrcChangeByBrw(int)), this, SLOT(SwitchMediaSource(int)), Qt::QueuedConnection);
     // Stock connects SigIgdtRefreshNotify in VDisplayTask (Task 9).
 }
 
@@ -197,11 +220,14 @@ void VControlTask::Run() {
 }
 
 // 0x00035624 VControlTask::InitializeSlot
-// TODO(phase3): the other fifteen stock timers (source, popup, scan, play
-// command, BT connect, unmounting, audio request, BAP ack, ...).
+// TODO(phase3): the other fourteen stock timers (source, popup, scan, play
+// command, BT connect, audio request, BAP ack, ...).
 void VControlTask::InitializeSlot() {
     m_key_timer = new QTimer(0);
     connect(m_key_timer, SIGNAL(timeout()), this, SLOT(HMIKeyTimeOutSlot()));
+    m_unmount_timer = new QTimer(0);
+    connect(m_unmount_timer, SIGNAL(timeout()), this, SLOT(UnmountingTimeOutSlot()));
+    connect(this, SIGNAL(SigUnmountingTimerCtl(int)), this, SLOT(UnmountingTimerCtlSlot(int)));
 }
 
 void VControlTask::SetPageQuery(IPageQuery* query) {
@@ -234,6 +260,41 @@ void VControlTask::StopKeyTimer() {
     if (m_key_timer != 0 && m_key_timer->isActive()) {
         m_key_timer->stop();
     }
+}
+
+// DEVIATION: stock starts the QTimer directly from the caller's thread (the
+// setup page runs on VDisplayTask); ours stores the code and queues the start
+// to the task thread, which owns the timer.
+// 0x00031e58 VControlTask::StartUnmountingTimer
+void VControlTask::StartUnmountingTimer(int ms, int code) {
+    __sync_lock_test_and_set(&m_unmount_code, code);
+    emit SigUnmountingTimerCtl(ms > 0 ? ms : 1);
+}
+
+// 0x00031e9c VControlTask::StopUnmountingTimer
+void VControlTask::StopUnmountingTimer() {
+    __sync_lock_test_and_set(&m_unmount_code, kUnmountNone);
+    emit SigUnmountingTimerCtl(0);
+}
+
+// Ours: the task-thread half of Start / StopUnmountingTimer.
+void VControlTask::UnmountingTimerCtlSlot(int ms) {
+    if (m_unmount_timer == 0) return;
+    if (m_unmount_timer->isActive()) m_unmount_timer->stop();
+    if (ms > 0) m_unmount_timer->start(ms);
+}
+
+// The device did not go away within the wait: popup 0x21 with the wait code
+// as its message.
+// 0x00031dfc VControlTask::UnmountingTimeOutSlot
+void VControlTask::UnmountingTimeOutSlot() {
+    const int code = __sync_lock_test_and_set(&m_unmount_code, kUnmountNone);
+    if (code == kUnmountNone) return;
+    if (code - 2u < 3) {
+        VPageManager::Instance()->SetPopupMessage(code);
+        VDisplayProxy::Instance()->ShowPopPage(0x21);
+    }
+    if (m_unmount_timer && m_unmount_timer->isActive()) m_unmount_timer->stop();
 }
 
 // 0x00031ed8 VControlTask::HMIKeyTimeOutSlot
@@ -351,6 +412,77 @@ void VControlTask::AMFMsubsystemNotifySlot(FILTER_MSG msg) {
     m_amfm_notify->DispatchMsg(msg);
 }
 
+// VMF thread, VmfThread listener mutex held (inside VMediaProxy::RecieveVmfMsg):
+// only VMediaProxy state is updated and the message is queued. Every message
+// becomes {notify, 3 (4 for 0x1a / 0x1b), {7, kind, arg1, arg2}}; items other
+// than 0x16 / 0x17 / 0x1a / 0x1b carry kind 0.
+// DEVIATION: data bytes are read only when len covers them.
+// 0x00033fc0 VControlTask::MediasubsystemNotifyMsg
+void VControlTask::MediasubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    (void)sub;
+    if (data == 0) return;
+    FILTER_MSG msg;
+    msg.Reset();
+    msg.valid = kFilterNotify;
+    msg.type = 3;
+    msg.para[0] = 7;
+    if (grp == 0x2a && len >= 1) {
+        MediaSubsystemEvent event;
+        switch (data[0]) {
+        case 0x00:  // MSG_MEDIA_APP_DEVICE_STATE_RET
+            if (len >= 2) {
+                VMediaProxy::Instance()->ClearRemovedDeviceReady(data[1]);  // 0x00033f20
+                VMediaProxy::Instance()->SetDeviceState(data[1]);
+            }
+            {
+                // The unmount the setup page asked for is done: stop the
+                // wait and show popup 0x1d with message 5 / 6 / 7.
+                // DEVIATION: stock tests the timer's active flag; ours claims
+                // the armed code atomically, so the timeout cannot also fire.
+                VAudioProxy* audio = VAudioProxy::Instance();
+                const int code = __sync_fetch_and_add(&m_unmount_code, 0);
+                const int message = MediaUnmountDoneMessage(code, audio->IsMediaDeviceAvailable(3),
+                                                            audio->IsMediaDeviceAvailable(2),
+                                                            audio->IsMediaDeviceAvailable(1));
+                if (message != 0 && __sync_bool_compare_and_swap(&m_unmount_code, code, kUnmountNone)) {
+                    emit SigUnmountingTimerCtl(0);
+                    VPageManager::Instance()->SetPopupMessage(message);
+                    VDisplayProxy::Instance()->ShowPopPage(0x1d);
+                }
+            }
+            break;
+        case 0x18:  // MSG_MEDIA_APP_DEVICE_LOAD_MODE_RET
+            if (len >= 3) {
+                VDisplayProxy* display = VDisplayProxy::Instance();
+                VPowerProxy* power = VPowerProxy::Instance();
+                const int state = power->GetPowerState();
+                if (data[2] == 0x60) {  // disc loading
+                    if (state == 3 || state == 6 || power->GetRemoteWakeFlag()) {
+                        display->ShowPopPage(0x61);
+                        display->ResetPopTimer(0x61);
+                    }
+                } else if (data[2] == 0x20) {  // ejected
+                    display->ClosePage(0x5e);
+                }
+            }
+            break;
+        default:
+            if (DecodeMediaSubsystemEvent(data, len, &event)) {
+                msg.type = (data[0] == 0x1a || data[0] == 0x1b) ? 4 : 3;
+                msg.para[1] = event.kind;
+                msg.para[2] = event.arg1;
+                msg.para[3] = event.arg2;
+            }
+            break;
+        }
+    }
+    emit SigMediaSubsystemNotifyMsg(msg);
+}
+
+void VControlTask::MediasubsystemNotifySlot(FILTER_MSG msg) {
+    m_media_notify->DispatchMsg(msg);
+}
+
 // 0x00033298 VControlTask::PowersubsystemNotifySlot
 void VControlTask::PowersubsystemNotifySlot(FILTER_MSG msg) {
     m_power_notify->DispatchMsg(msg);
@@ -358,6 +490,10 @@ void VControlTask::PowersubsystemNotifySlot(FILTER_MSG msg) {
 
 void VControlTask::EmitPowerMsg(const FILTER_MSG& msg) {
     emit SigPowerSubsystemNotifyMsg(msg);
+}
+
+void VControlTask::EmitUpdatePushup() {
+    emit SigUpdatePushup();
 }
 
 // VMF thread, VmfThread listener mutex held: only VAudioProxy state is read /
@@ -617,6 +753,207 @@ void VControlTask::SetAudioMode(int mode) {
     VAudioProxy::Instance()->InsertAudioMode(static_cast<uint8_t>(mode));
 }
 
+// VAudioCmdFilter calls this when a region-2 medium is removed.
+void VControlTask::SwitchToNoMediaMode(uint8_t channel) {
+    VMediaProxy::Instance()->SwitchToNoMediaMode(channel);
+}
+
+// Name is ours: forwards to VAudioProxy::IsMediaDeviceAvailable (stock
+// filters call 0x00046ffc directly).
+bool VControlTask::IsMediaDeviceAvailable(int index) const {
+    return VAudioProxy::Instance()->IsMediaDeviceAvailable(index);
+}
+
+bool VControlTask::HasScreenEntry(uint8_t scr_id) const {
+    return m_page_query != 0 && m_page_query->HasScreenEntry(scr_id);
+}
+
+bool VControlTask::IsScreenCovered(uint8_t scr_id) const {
+    return m_page_query != 0 && m_page_query->IsScreenCovered(scr_id);
+}
+
+// TODO(phase3e): car page (screen 10) +0x1448 / +0x208 (0x0025cb18 /
+// 0x00262fb4); the car pages are not ported.
+int VControlTask::GetCarPageFlag() const {
+    return 0;
+}
+
+int VControlTask::GetCarPageState() const {
+    return 0;
+}
+
+int VControlTask::GetPopPageState(uint8_t pop_id) const {
+    return VDisplayProxy::Instance()->GetPopPageState(pop_id);
+}
+
+void VControlTask::ForceClosePopPage(uint8_t pop_id) {
+    VDisplayProxy::Instance()->ForceClosePage(pop_id);
+}
+
+void VControlTask::ResetPopTimer(uint8_t pop_id) {
+    VDisplayProxy::Instance()->ResetPopTimer(pop_id);
+}
+
+void VControlTask::RemoveMainPage(int audio_src) {
+    VDisplayProxy::Instance()->RemoveMainPage(audio_src);
+}
+
+void VControlTask::RemoveAudioMode(int mode) {
+    VAudioProxy::Instance()->RemoveAudioMode(static_cast<uint8_t>(mode));
+}
+
+void VControlTask::SetTargetAudioChannel(int channel) {
+    VAudioProxy::Instance()->SetTargetPrimaryAudioChannel(channel);
+}
+
+int VControlTask::GetPrevAudioMode() const {
+    return VAudioProxy::Instance()->GetPrevAudioMode();
+}
+
+int VControlTask::GetSecondaryAudioChannel() const {
+    return VAudioProxy::Instance()->GetSecondaryAudioChannel();
+}
+
+int VControlTask::GetActualAudioChannel() const {
+    return VAudioProxy::Instance()->GetActualAudioChannel();
+}
+
+void VControlTask::SetActualAudioChannel(int channel) {
+    VAudioProxy::Instance()->SetActualAudioChannel(static_cast<uint8_t>(channel));
+}
+
+int VControlTask::GetPowerState() const {
+    return VPowerProxy::Instance()->GetPowerState();
+}
+
+int VControlTask::GetPlatformType() const {
+    return VPowerProxy::Instance()->GetPlatformType();
+}
+
+bool VControlTask::GetRemoteWakeFlag() const {
+    return VPowerProxy::Instance()->GetRemoteWakeFlag() != 0;
+}
+
+int VControlTask::GetSdSlotStatus() const {
+    return VPowerProxy::Instance()->GetSdSlotStatus();
+}
+
+int VControlTask::GetDiscStatus() const {
+    return VPowerProxy::Instance()->GetDiscStatus();
+}
+
+void VControlTask::SetKeyWakeFlag() {
+    VPowerProxy::Instance()->SetKeyWakeFlag();
+}
+
+int VControlTask::GetAppConnectSubMode() const {
+    return VAppConnectProxy::Instance()->GetSubMode();
+}
+
+// TODO(phase3i): VAppConnectProxy 0x003472b4 reads connect_mgr session
+// fields (+0x2e..+0x37, +0x35c, +0x364) that are not ported; idle session.
+void VControlTask::GetAppleDeviceStatus(uint8_t* a, uint8_t* b, uint8_t* c) const {
+    *a = 0;
+    *b = 0;
+    *c = 0;
+}
+
+int VControlTask::GetAppConnectSessionState() const {
+    return 0;
+}
+
+// TODO(phase3i): VCarPlayProxy 0x0032d4f0 (+0x18).
+int VControlTask::GetCarPlayState() const {
+    return 0;
+}
+
+void VControlTask::ClearMediaData(int mode) {
+    VMediaProxy::Instance()->clearMediaData(mode);
+}
+
+uint32_t VControlTask::GetMountPopupDevice() const {
+    return VMediaProxy::Instance()->GetMountPopupDevice();
+}
+
+void VControlTask::SetMountPopupDevice(uint32_t dev) {
+    VMediaProxy::Instance()->SetMountPopupDevice(dev);
+}
+
+int VControlTask::GetMountDevice() const {
+    return VMediaProxy::Instance()->GetMountDevice();
+}
+
+void VControlTask::SetMediaErrorType(uint8_t device, uint8_t type) {
+    VMediaProxy::Instance()->SetErrorType(device, type);
+}
+
+int VControlTask::GetMediaErrorType(uint8_t device) const {
+    return VMediaProxy::Instance()->GetErrorType(device);
+}
+
+void VControlTask::SetMediaDeviceReady(uint8_t device) {
+    VMediaProxy::Instance()->SetDeviceReady(device);
+}
+
+void VControlTask::SetMediaErrorCode(uint8_t code) {
+    VMediaProxy::Instance()->SetErrorCode(code);
+}
+
+uint8_t VControlTask::GetFirstMediaChannel(uint8_t mask) const {
+    return MediaFirstAvailableChannel(mask, VMediaProxy::Instance()->ChannelContext());
+}
+
+bool VControlTask::IsMediaChannelAvailable(uint8_t ch, uint8_t mask) const {
+    return MediaChannelAvailable(ch, mask, VMediaProxy::Instance()->ChannelContext());
+}
+
+uint8_t VControlTask::GetNextMediaChannel(uint8_t ch, uint8_t mask) const {
+    return MediaNextChannel(ch, mask, VMediaProxy::Instance()->ChannelContext());
+}
+
+// DEVIATION: publish QTimer state from the display thread. The hard-key
+// filter must not inspect a QTimer or retain a browse page across threads.
+void VControlTask::SetBrowsePlayModeTimerActive(bool active) {
+    __sync_lock_test_and_set(&m_browse_play_mode_timer_active, active ? 1 : 0);
+}
+
+bool VControlTask::IsBrowsePlayModeTimerActive() const {
+    return __sync_fetch_and_add(&m_browse_play_mode_timer_active, 0) != 0;
+}
+
+bool VControlTask::MediaChannelHasError(uint8_t ch) const {
+    return MediaChannelErrorSet(ch, VMediaProxy::Instance()->GetState().error_type);
+}
+
+// No origin tag: ours, see the header.
+void VControlTask::PostMediaSrcChangeByBrw(int type) {
+    emit SigMediaSrcChangeByBrw(type);
+}
+
+// 0x000337cc VControlTask::SwitchMediaSource
+// Builds {1, 2, {3, code}} (primary channel only) and runs it through the
+// audio notify filter's chain.
+// TODO(phase3d): stock also sets VMediaProxy +0x2088 (0x000d8834) and sends
+// VAudioProxy::onSetUnMuteCmd (0x00049000) first.
+void VControlTask::SwitchMediaSource(int source) {
+    FILTER_MSG msg;
+    msg.Reset();
+    msg.valid = kFilterCmd;
+    msg.type = 2;
+    msg.para[0] = 3;
+    switch (source) {
+    case 1: msg.para[1] = 4; break;
+    case 2: msg.para[1] = 5; break;
+    case 3: msg.para[1] = 3; break;
+    case 4: msg.para[1] = 6; break;
+    case 6: msg.para[1] = 0x0b; break;
+    case 7: msg.para[1] = 0x0c; break;
+    default: break;
+    }
+    VMediaProxy::Instance()->SetHmiPlayMode(1);
+    m_audio_notify->DispatchMsg(msg);
+}
+
 void VControlTask::QueryTunerInfo() {
     VAMFMProxy* amfm = VAMFMProxy::Instance();
     amfm->OnGetCurrentInfoOpera();
@@ -665,9 +1002,20 @@ int VControlTask::GetAppDeviceType() const {
     return 0;
 }
 
-// TODO(phase3): VMediaProxy 0x000d7088.
 int VControlTask::GetMediaDeviceFlags() const {
-    return 0;
+    return VMediaProxy::Instance()->GetDeviceState();
+}
+
+int VControlTask::GetMediaDeviceState() const {
+    return VMediaProxy::Instance()->GetDeviceState();
+}
+
+int VControlTask::GetBtA2dpConnectState() const {
+    return VBTProxy::Instance()->GetA2dpConnectState();
+}
+
+bool VControlTask::IsCurrentMediaSource(uint8_t device) const {
+    return VAudioProxy::Instance()->IsCurrentMediaSource(device);
 }
 
 // TODO(phase3): VMirrorLinkProxy 0x000dca70.

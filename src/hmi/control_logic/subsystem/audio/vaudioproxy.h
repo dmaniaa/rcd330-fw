@@ -24,13 +24,39 @@ public:
     void Init();
     // Current primary audio channel (stock m_primary_audio_cur_channel).
     uint8_t GetAudioMode() const;
+    // Last media source / No-Media (+0x44), for the media page recreate check.
+    uint8_t GetActualAudioChannel() const;
+    // Stores a media source channel as the actual channel; others are ignored.
+    void SetActualAudioChannel(uint8_t channel);
+    // True when opt/media device_id (0 CD, 1, 2, 3) plays on the current channel.
+    bool IsCurrentMediaSource(uint8_t device_id) const;
+    // +0x4c (stock 0x0004aec0; name ours): the last media channel that
+    // played; VMediaMainOverview::Refresh picks its no-source text by it.
+    uint8_t GetLastMediaChannel() const { return m_last_media_channel; }
+    // Last selected media source channel (+0x14); No-Media leaves it.
+    uint8_t GetPrevAudioMode() const;
     // Mute status for the status-line icon (+0x33, mute pData[2]). Name is ours.
     uint8_t GetMuteStatus() const;
+    // +0x32: the HMI mute (mute status pData[1]). Name is ours.
+    uint8_t GetHmiMute() const;
     void SetCurPrimaryAudioChannel(uint8_t channel);
     void SetTargetPrimaryAudioChannel(int channel);
     // Requests a new primary audio source (VPowerNotifyFilter / hardkeys).
     void InsertAudioMode(uint8_t audio_id);
+    // Drops an audio source (removed media device).
+    void RemoveAudioMode(uint8_t audio_id);
+    // Queued secondary source (0x00047128). TODO(phase3d): always 0 until
+    // the audio priority queue exists.
+    uint8_t GetSecondaryAudioChannel() const { return 0; }
     void onSetBeepCmd();   // stock spelling
+    void onSetMuteCmd();
+    void onSetUnMuteCmd();
+    // Media page source rows: device index 0 CD, 1 iPod, 2 USB, 3 SD, 4 AUX,
+    // 5 BT -> target channel + InsertAudioMode + clearMediaData(0), then
+    // VDisplayProxy::SetMainPage of the current mode.
+    void SetAudioMediaChannelForMediaPage(uint8_t device);
+    // Availability by the same device index (stock 0x00046ffc; name ours).
+    bool IsMediaDeviceAvailable(int index) const;
     // Channel id audio_proc uses for an HMI audio mode.
     uint8_t channel_switch_out(int audio_mode);
     int OnBuildConnectionReq(int audio_mode);
@@ -63,6 +89,10 @@ private:
     uint8_t m_channel_type;     // +0x4b: last channel_switch_out result
     AudioVolumeStatus m_volume; // +0x16 / +0x32..0x3a
     uint8_t m_mute_p4;          // +0x35
+    uint8_t m_prev_media_channel;  // +0x14: last media source channel
+    uint8_t m_actual_channel;   // +0x44: active source for VMediaMainOverview recreate check
+    uint8_t m_fallback_channel; // ours: last non-media source, see RemoveAudioMode
+    uint8_t m_last_media_channel;  // +0x4c: like +0x14, also set by SetActualAudioChannel
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_AUDIO_VAUDIOPROXY_H

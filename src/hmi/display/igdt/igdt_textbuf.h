@@ -27,6 +27,23 @@ enum { IGDT_OK = 0, IGDT_ERR_PARAM = 0x1002 };
 // counts as "".
 size_t IgdtUtf8ToUtf32(const char* utf8, IgdtWchar* out, size_t out_len);
 
+// The IGDT wrapper's own UTF-8 decoder (stock 0x00061d84 over the length
+// class of 0x00061d08; it sits among the hmi_wrapper_igdt_* functions):
+// decodes the sequence at s into *cp and returns its length class (1..6).
+// No overlong / surrogate / range checks (C0 80 is 0, 5- and 6-byte forms
+// decode). A bad sequence gives 0xff in each of its first min(class, 4)
+// bytes (a stray continuation byte: 0xff; a bad 3-byte form: 0xffffff) and
+// still returns its class, so the caller steps over the whole class.
+// -1 (and *cp untouched) for a NULL s or cp.
+int IgdtUtf8DecodeChar(const char* s, IgdtWchar* cp);
+
+// The decode loop of hmi_wrapper_igdt_set_text_utf8 (0x00062004) and of
+// 0x001cbabc: at most 99 code points of utf8 into out[100], then 0. Returns
+// the count. DEVIATION: a sequence whose class runs past the terminator ends
+// the line there (stock steps over the NUL and keeps reading); NULL is "".
+// Name is ours.
+int IgdtDecodeUtf8Line(const char* utf8, IgdtWchar out[100]);
+
 // 0x003223d4: copies text into the runtime buffer at text_layouts[id].off,
 // wcsncpy-style (stops after max_chars wchars, zero-pads after the text's
 // end; no terminator when text is that long). IGDT_ERR_PARAM when id is not

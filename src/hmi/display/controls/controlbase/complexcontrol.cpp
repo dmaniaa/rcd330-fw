@@ -25,7 +25,7 @@ ComplexControl::ComplexControl(int32_t x, int32_t y, int32_t w, int32_t h, const
 // No origin tag: stock's destructor is not exported as a separate function.
 ComplexControl::~ComplexControl() {}
 
-// TODO(phase3b): stock then calls Item vtable slot +0x48 with (w, h) on every
+// TODO(phase5): stock then calls Item vtable slot +0x48 with (w, h) on every
 // child (not identified yet; a plain child SetSize would stretch every page
 // child to the page size), so ours only resizes the control itself.
 // 0x002c7714 ComplexControl::SetSize

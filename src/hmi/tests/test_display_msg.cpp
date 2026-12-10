@@ -68,6 +68,18 @@ static void test_oversized_payload() {
     CHECK(memcmp(m.data, g_src, 0xffe) == 0);
 }
 
+// 0x00063e54: the media proxy's posts carry type 8.
+static void test_media_type() {
+    DISPLAY_MSG m;
+    CHECK(PackDisplayMsgType(kDisplayMsgMedia, 0x2a, 2, g_src, 3, &m));
+    CHECK_EQ(m.type, 8);
+    CHECK_EQ(m.len, 5u);
+    CHECK_EQ(m.grp, 0x2a);
+    CHECK_EQ(m.sub, 2);
+    CHECK_EQ(m.data[2], g_src[2]);
+    CHECK(!PackDisplayMsgType(kDisplayMsgMedia, 0x2a, 2, NULL, 3, &m));
+}
+
 static void test_null_data() {
     DISPLAY_MSG m;
     memset(&m, 0x5a, sizeof(m));
@@ -87,6 +99,7 @@ int main() {
     RUN_TEST(test_small_payload);
     RUN_TEST(test_len_limit);
     RUN_TEST(test_oversized_payload);
+    RUN_TEST(test_media_type);
     RUN_TEST(test_null_data);
     return test_summary();
 }

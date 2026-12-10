@@ -17,10 +17,6 @@ void ProxyLogUnhandledOnce(bool* logged, const char* proxy, uint8_t grp, uint8_t
 
 namespace {
 
-// 0x00969980 kBTProxyGroups
-const uint8_t kBTProxyGroups[4] = {0x20, 0x1f, 0x27, 0x26};
-VBTProxy* g_bTProxy = 0;
-
 // 0x00969988 kMirrorLinkProxyGroups
 const uint8_t kMirrorLinkProxyGroups[6] = {0x45, 0x7b, 0xc4, 0xd2, 0xc8, 0xc9};
 VMirrorLinkProxy* g_mirrorLinkProxy = 0;
@@ -54,25 +50,6 @@ const uint8_t kAppConnectPopupProxyGroups[2] = {0xc4, 0xd2};
 VAppConnectPopupProxy* g_appConnectPopupProxy = 0;
 
 } // namespace
-
-// 0x000bf734 VBTProxy::Instance
-VBTProxy* VBTProxy::Instance() {
-    if (g_bTProxy == 0) {
-        g_bTProxy = new VBTProxy();
-    }
-    return g_bTProxy;
-}
-
-// 0x000bf780 VBTProxy::Init
-void VBTProxy::Init() {
-    RegisterVmfGroup(kBTProxyGroups, sizeof(kBTProxyGroups));
-}
-
-// TODO(phase3): port the stock handler.
-// 0x000cb140 VBTProxy::RecieveVmfMsg
-void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
-    ProxyLogUnhandledOnce(&m_logged, "VBTProxy", grp, sub);
-}
 
 // 0x000dc6d4 VMirrorLinkProxy::Instance
 VMirrorLinkProxy* VMirrorLinkProxy::Instance() {
@@ -221,6 +198,12 @@ VSubsystemProxy* VSubsystemProxy::Instance() {
         g_subsystemProxy = new VSubsystemProxy();
     }
     return g_subsystemProxy;
+}
+
+// 0x0005f0f0 VSubsystemProxy::OnSendCurAudioSourceNotify
+void VSubsystemProxy::OnSendCurAudioSourceNotify(uint8_t source) {
+    const uint8_t msg[] = {0x71, 0x0a, 0, 1, source};
+    SendVmfMsg(msg, sizeof(msg));
 }
 
 // 0x0005eec4 VSubsystemProxy::Init

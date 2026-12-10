@@ -9,9 +9,9 @@
 //
 // Stock dispatch is an 84-slot vtable: HandleMsg -> HandleNotifyMsg (by
 // para[0] subsystem) -> per-subsystem dispatcher (by para[1]) -> handler.
-// Only the power (para[0] 2) and IPCL key (para[0] 4) paths exist in phase
-// 2; every other subsystem passes through unchanged like the stock base
-// slots do.
+// The power (para[0] 2), IPCL key (para[0] 4) and media (para[0] 7) paths
+// are ported; every other subsystem passes through unchanged like the stock
+// base slots do.
 #ifndef RCD330_HMI_CONTROL_LOGIC_MODE_VBASEFILTER_H
 #define RCD330_HMI_CONTROL_LOGIC_MODE_VBASEFILTER_H
 
@@ -40,7 +40,8 @@ enum {
 enum {
     kFilterSubPower = 0x02,
     kFilterSubIpcl = 0x04,
-    kFilterSubAmfm = 0x05
+    kFilterSubAmfm = 0x05,
+    kFilterSubMedia = 0x07
 };
 
 struct FILTER_MSG {
@@ -82,6 +83,15 @@ protected:
     virtual FILTER_MSG HandlePowerAuxStatus(const FILTER_MSG& msg);    // para[1] 3
     virtual FILTER_MSG HandlePowerEjectStatus(const FILTER_MSG& msg);  // para[1] 4
     virtual FILTER_MSG HandleAudioModeStatus(const FILTER_MSG& msg);   // para[1] 5
+
+    // para[0] == 7 (media, VControlTask::MediasubsystemNotifyMsg 0x00033fc0):
+    // dispatched by para[1]; para[2] is the opt/media device id (0 CD, 1 USB,
+    // 2 SD, 3 iPod). Kinds 2..6 pass through in every filter.
+    virtual FILTER_MSG HandleMediaNotify(const FILTER_MSG& msg);
+    virtual FILTER_MSG HandleMediaDevice(const FILTER_MSG& msg);    // para[1] 1 (ready)
+    virtual FILTER_MSG HandleMediaError(const FILTER_MSG& msg);     // para[1] 7, para[3] error
+    virtual FILTER_MSG HandleMediaReDevice(const FILTER_MSG& msg);  // para[1] 8 (removed)
+    virtual FILTER_MSG HandleMediaMount(const FILTER_MSG& msg);     // para[1] 10, para[3] 1 started
 
     // para[0] == 4 (IPCL hard keys): para[1] 1, para[2] key, para[3] state.
     virtual FILTER_MSG HandleIPCLNotify(const FILTER_MSG& msg);

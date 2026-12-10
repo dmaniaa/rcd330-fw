@@ -102,7 +102,7 @@ FILTER_MSG VBaseFilter::HandleCmdMsg(const FILTER_MSG& msg) {
 }
 
 // 0x00039a84 VBaseFilter::HandleNotifyMsg
-// TODO(phase3): para[0] 3 and 5..0x0d (audio, AMFM, media, BT, camera, ...)
+// TODO(phase3): para[0] 3, 5, 6 and 8..0x0d (audio, AMFM, BT, camera, ...)
 // have their own dispatchers (vtable slots 5..15); they pass through here.
 FILTER_MSG VBaseFilter::HandleNotifyMsg(const FILTER_MSG& msg) {
     switch (msg.para[0]) {
@@ -110,6 +110,8 @@ FILTER_MSG VBaseFilter::HandleNotifyMsg(const FILTER_MSG& msg) {
         return HandlePowerNotify(msg);
     case kFilterSubIpcl:
         return HandleIPCLNotify(msg);
+    case kFilterSubMedia:
+        return HandleMediaNotify(msg);
     default:
         return Pass(msg);
     }
@@ -130,6 +132,43 @@ FILTER_MSG VBaseFilter::HandlePowerNotify(const FILTER_MSG& msg) {
     default:
         return Pass(msg);
     }
+}
+
+// 0x0003a440 VBaseFilter::HandleMediaNotify
+// Kinds 2..6 (slots 0x84..0x94) are base pass-throughs in every filter.
+FILTER_MSG VBaseFilter::HandleMediaNotify(const FILTER_MSG& msg) {
+    switch (msg.para[1]) {
+    case 1:
+        return HandleMediaDevice(msg);
+    case 7:
+        return HandleMediaError(msg);
+    case 8:
+        return HandleMediaReDevice(msg);
+    case 10:
+        return HandleMediaMount(msg);
+    default:
+        return Pass(msg);
+    }
+}
+
+// 0x0003b220 VBaseFilter::HandleMediaDevice
+FILTER_MSG VBaseFilter::HandleMediaDevice(const FILTER_MSG& msg) {
+    return Pass(msg);
+}
+
+// 0x0003b340 VBaseFilter::HandleMediaError
+FILTER_MSG VBaseFilter::HandleMediaError(const FILTER_MSG& msg) {
+    return Pass(msg);
+}
+
+// 0x0003b370 VBaseFilter::HandleMediaReDevice
+FILTER_MSG VBaseFilter::HandleMediaReDevice(const FILTER_MSG& msg) {
+    return Pass(msg);
+}
+
+// 0x0003b3a0 VBaseFilter::HandleMediaMount
+FILTER_MSG VBaseFilter::HandleMediaMount(const FILTER_MSG& msg) {
+    return Pass(msg);
 }
 
 // 0x0003af80 VBaseFilter::HandlePowerVOLStatus

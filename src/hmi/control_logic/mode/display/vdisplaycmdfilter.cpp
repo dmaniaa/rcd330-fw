@@ -44,6 +44,12 @@ VDisplayCmdFilter::VDisplayCmdFilter(IFilterActions* actions) : VBaseFilter(acti
 FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
     FilterLog(kFile, "HandleCmdMsg", 0x4e, " ==== HMI ==== INFO: VDisplayCmdFilter::HandleCmdMsg %d %d", msg.para[0],
               msg.para[1]);
+    // Handle RADIO's source command here until VAudioCmdFilter is ported.
+    if (msg.para[0] == 2 && (msg.para[1] == 1 || msg.para[1] == 2)) {
+        m_actions->SetAudioMode(msg.para[1]);
+        m_actions->SetMainPage(msg.para[1], 1);
+        return msg;
+    }
     if (msg.para[0] == kCmdAmfm) {
         if (msg.para[1] == kAmfmInitAutoStore && m_actions->GetTopPopPage() != kPopAutoStore) {
             m_actions->ShowPopPage(kPopAutoStore);

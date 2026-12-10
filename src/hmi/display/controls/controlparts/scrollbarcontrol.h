@@ -28,6 +28,10 @@ public:
     // parts as children. Stock passes (tag, move_id) to ComplexControl.
     Scrollbar(uint32_t tag, uint32_t move_id, IgdtButton* up, IgdtButton* down, Slider* indicator,
               IgdtButton* background, int32_t first, int32_t count, int32_t visible);
+    // The generic list scrollbar (tag 0x40100343, the media lists): up /
+    // down buttons, knob and a three-part track at x 0x2d2, y 0x44..0x1d6.
+    // NULL only if the knob cannot be built. Name is ours.
+    static Scrollbar* CreateDefault();
 
     // Shown only on a page that is active or on the station list / media
     // list screens (0x60, 0xfb, 0x6b); emits SigScrollBarDisplayed.
@@ -35,11 +39,20 @@ public:
     // Paging step; rounds the visible count down to a multiple of it.
     void SetStep(int32_t step);
     int32_t GetStep() const;
+    // Ours: +0x80 / +0x84, which VMediaBrwPage's caching callbacks
+    // (0x00113b74 / 0x00113c60) write directly in stock.
+    void SetMinStart(int32_t start) { m_min_start = start; }
+    void SetFreeStart(bool free_start) { m_free_start = free_start; }
     // Clamped to [0, count - visible]; then places the indicator.
     void SetStartIndex(int32_t index);
     // Item count and visible count (rounded down to the step).
     void SetRange(int32_t count, int32_t visible);
     void CalcIndicatorPos();
+    // The parts (+0x5c..+0x68) the media browser connects to. Names ours.
+    IgdtButton* GetUpButton() const { return m_up; }
+    IgdtButton* GetDownButton() const { return m_down; }
+    Slider* GetIndicator() const { return m_indicator; }
+    IgdtButton* GetBackground() const { return m_background; }
 
 signals:
     void SigScrollBarDisplayed(bool displayed);

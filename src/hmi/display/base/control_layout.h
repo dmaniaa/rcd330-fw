@@ -73,7 +73,9 @@ bool ComposeCompositeParts(int form, int w, int h, CompositePart* parts, int cou
 // IGDT tags it scales and moves, the rect of the node it stopped at, its
 // move id (the nearest dynamic group/branch above it, or 0) and, for a state
 // or branch node, its dynamic id (node eidx | kind).
-enum { IGDT_IMAGE_MAX_TAGS = 16 };
+// Stock CreateImage (0x002d6f04) allocates one tag per state child; the
+// media browser rows' first-icon states have 17 (icon index 0..0x10).
+enum { IGDT_IMAGE_MAX_TAGS = 32 };
 struct IgdtImagePart {
     uint32_t tags[IGDT_IMAGE_MAX_TAGS];
     int tag_count;

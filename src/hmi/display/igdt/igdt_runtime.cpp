@@ -279,6 +279,14 @@ int IgdtSetTouchArea(IgdtRuntime& rt, uint32_t tag, int16_t x, int16_t y, int16_
     return IGDT_OK;
 }
 
+// 0x003231c8 IGDT_SetGroupWidth
+int IgdtSetGroupWidth(IgdtRuntime& rt, uint32_t tag, int16_t width) {
+    if ((tag & 0xf0000000u) != IGDT_TAG_DYNAMIC) return IGDT_ERR_BAD_TAG;
+    if (!IsGrp(tag)) return IGDT_ERR_BAD_KIND;
+    Store(rt, rt.dyn_grp[Index(tag)].touch_clip.w, width);
+    return IGDT_OK;
+}
+
 // DEVIATION: a NULL out returns IGDT_ERR_RANGE (stock dereferences it).
 // 0x00322ef4 IgdtGetTouchArea
 int IgdtGetTouchArea(const IgdtRuntime& rt, uint32_t tag, IgdtClipRect* out) {

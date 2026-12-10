@@ -88,9 +88,9 @@ class Rcd330Qemu:
         self.vip_port = _free_tcp_port()
 
         vip_dflash = self.vip_dflash if self.vip_dflash is not None else os.path.join(self._tmpdir, "vip_dflash.bin")
+        profile = os.environ.get("RCD330_CODING_PROFILE", "").strip().lower()
         coding_file = self.coding_file
         if coding_file is None:
-            profile = os.environ.get("RCD330_CODING_PROFILE", "").strip().lower()
             if profile in ("mqb", "pq"):
                 import rcd330_coding
                 cfg = rcd330_coding.normalize_coding_config({"platform": profile.upper()}, "5624_vw")
@@ -99,6 +99,12 @@ class Rcd330Qemu:
                     json.dump(cfg, cf, indent=2)
         cmd = [str(RUN_SCRIPT), "--headless", "--monitor", self.monitor_path, "--qmp", self.qmp_path,
                "--vip-dflash", vip_dflash]
+        vip_image = os.environ.get("RCD330_VIP_IMAGE")
+        # The PQ RH850 firmware reports PQ even with an MQB coding file.
+        if not vip_image and profile == "mqb":
+            vip_image = str(ROOT / "extracted-fw" / "5532_280b" / "vipImage.bin")
+        if vip_image:
+            cmd += ["--vip-image", vip_image]
         if coding_file is not None:
             cmd += ["--coding-file", coding_file]
         if self.hmi is not None:
@@ -308,8 +314,9 @@ class Rcd330Qemu:
             {"type": "btn", "data": {"down": False, "button": "left"}},
         ]}})
 
-    def drag(self, x0, y0, x1, y1, steps=10, hold_s=0.05, step_delay_s=0.02):
-        """Press at (x0, y0), slide smoothly in `steps` increments to (x1, y1), and release."""
+    def drag(self, x0, y0, x1, y1, steps=10, hold_s=0.05, step_delay_s=0.02, release=True):
+        """Press at (x0, y0), slide smoothly in `steps` increments to (x1, y1), and
+        release (release=False keeps the finger down; lift it with touch_release)."""
         if steps < 1:
             raise ValueError(f"drag steps must be >= 1 (got {steps})")
         ax0, ay0 = self._abs_xy(x0, y0)
@@ -332,6 +339,11 @@ class Rcd330Qemu:
             ]}})
             if step_delay_s > 0:
                 time.sleep(step_delay_s)
+        if release:
+            self.touch_release()
+
+    def touch_release(self):
+        """Lift the finger left down by drag(release=False)."""
         self._qmp_cmd({"execute": "input-send-event", "arguments": {"events": [
             {"type": "btn", "data": {"down": False, "button": "left"}},
         ]}})

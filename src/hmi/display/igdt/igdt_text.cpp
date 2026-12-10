@@ -8,6 +8,7 @@
 #include FT_FREETYPE_H
 
 #include "display/igdt/igdt_gl.h"
+#include "display/igdt/igdt_runtime.h"   // IGDT_ERR_RANGE
 #include "service/osal/osal_api.h"
 
 namespace {
@@ -338,7 +339,7 @@ void RasterizeLine(const IgdtWchar* line, unsigned count, unsigned font, unsigne
         // STOCK-QUIRK: rows are read with stride bitmap.width, not pitch
         // (equal for FreeType 2.4.8 gray bitmaps).
         const FT_Bitmap& bm = glyph->bitmap;
-        const bool blit = bm.pixel_mode == FT_PIXEL_MODE_GRAY && bm.pitch >= bm.width;
+        const bool blit = bm.pixel_mode == FT_PIXEL_MODE_GRAY && bm.pitch >= (int)bm.width;
         if (!blit && !g_monoLogged) {
             // DEVIATION: stock would read a 1-bit/embedded bitmap as 8-bit.
             log_simple("IGDT", "IGDT: glyph U+%04x has a non-gray bitmap; skipped\n", (unsigned)*q);
@@ -434,19 +435,25 @@ void IgdtDrawText(const IgdtElement& e, const IgdtWchar* text) {
     IgdtDrawTextCoverage(c);
 }
 
+// Box width of text id `id` as 0x003220dc returns it: the layout width plus
+// the per-id width delta (int16 arithmetic, as stock's halfword add).
+uint16_t LayoutWidth(const IgdtTextLayout& layout, int16_t width_delta) {
+    return (uint16_t)(layout.width + width_delta);
+}
+
 // Stock reads the layout through 0x003220dc. DEVIATION: an id without a
 // layout (at or above the table's count) is IGDT_ERR_PARAM here. The
 // truncation bits passed on (align bits 6-7) do not matter: without "..."
 // the line layout never reads them.
 // 0x00322238 IgdtFitText
-int IgdtFitText(const IgdtSkinTables& t, unsigned id, IgdtTextFit* fit) {
+int IgdtFitText(const IgdtSkinTables& t, unsigned id, int16_t width_delta, IgdtTextFit* fit) {
     if (id >= 0xe3f || !fit || id >= t.text_layout_count) return IGDT_ERR_PARAM;
     const IgdtTextLayout& layout = t.text_layouts[id];
     unsigned font = fit->font & 0x7f;
     if (font > 0x2f) font = layout.font;
     LineLayout l;
     l.text = fit->text;
-    l.max_w = layout.width;
+    l.max_w = LayoutWidth(layout, width_delta);
     l.width = 0;
     l.count = 0;
     l.ellipsis = 0;
@@ -455,4 +462,66 @@ int IgdtFitText(const IgdtSkinTables& t, unsigned id, IgdtTextFit* fit) {
     fit->width = l.width;
     fit->count = l.count;
     return IGDT_OK;
+}
+
+// Stock 0x00e512ac: the output line of IGDT_MeasureText.
+static IgdtWchar g_measureLine[kLineMax + 1];
+
+// DEVIATION: an id without a layout is IGDT_ERR_PARAM (see IgdtFitText),
+// and a line that lays out to nothing leaves an empty buffer (stock leaves
+// the previous line there, with count 0).
+// 0x00322304 IGDT_MeasureText
+int IgdtMeasureText(const IgdtSkinTables& t, unsigned id, int16_t width_delta, IgdtTextFit* m) {
+    if (id >= 0xe3f || !m || id >= t.text_layout_count) return IGDT_ERR_PARAM;
+    const IgdtTextLayout& layout = t.text_layouts[id];
+    unsigned font = m->font & 0x7f;
+    if (font > 0x2f) font = layout.font;
+    LineLayout l;
+    l.text = m->text;
+    l.max_w = LayoutWidth(layout, width_delta);
+    l.width = 0;
+    l.count = 0;
+    l.ellipsis = 1;
+    g_measureLine[0] = 0;
+    const int cut = LayoutLine(l, font, layout.align >> 6, g_measureLine);
+    m->font = (uint8_t)((m->font & 0x7f) | (cut ? 0x80 : 0));
+    m->text = g_measureLine;
+    m->width = l.width;
+    m->count = l.count;
+    return IGDT_OK;
+}
+
+// 0x003224b0 IgdtGlyphMetrics
+int IgdtGlyphMetrics(IgdtWchar c, unsigned font, IgdtGlyphInfo* out) {
+    if (font >= kFontCount || !out) return IGDT_ERR_RANGE;
+    const unsigned slot = FontIndex(font);
+    const FontStyle& style = kFontStyles[slot];
+    if (!(style.flags & kStyleFreeType)) {
+        // Bitmap glyph tables (0x0032964c): no 5624 style uses them.
+        return IGDT_ERR_RANGE;
+    }
+    LoadFaces(slot);
+    FT_Face face = Face(slot);
+    if (!face) return IGDT_ERR_RANGE;
+    FT_UInt index = FT_Get_Char_Index(face, c);
+    if (index == 0) {
+        face = slot < kCjkSlot ? Face(slot + kCjkSlot) : 0;
+        if (!face) return IGDT_ERR_RANGE;
+        index = FT_Get_Char_Index(face, c);
+    }
+    const float ratio = (float)face->descender / (float)(face->ascender - face->descender);
+    const int8_t descent = (int8_t)(int)((float)style.line_h * ratio);
+    FT_Load_Glyph(face, index, kLoadMetrics);
+    const FT_Glyph_Metrics& gm = face->glyph->metrics;
+    out->bearing_x = (int8_t)(gm.horiBearingX >> 6);
+    out->top = (int8_t)(descent + style.line_h - (int8_t)(gm.horiBearingY >> 6));
+    out->w = (uint8_t)(gm.width >> 6);
+    out->h = (uint8_t)(gm.height >> 6);
+    out->advance = (uint8_t)(gm.horiAdvance >> 6);
+    out->line_h = style.line_h;
+    return IGDT_OK;
+}
+
+unsigned IgdtStyleLineHeight(unsigned font) {
+    return font < kFontCount ? kFontStyles[font].line_h : 0;
 }

@@ -55,6 +55,11 @@ public:
     // a DISPLAY_MSG (type kDisplayMsgVmf) and queues it to the active pages.
     // Never blocks and takes no page lock. data == NULL is ignored.
     void PostSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    // Any thread (VMediaProxy): as PostSubsystemMsg with type kDisplayMsgMedia.
+    void PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    // Any thread (VMediaProxy::SetHmiPlayMode 0x000d7660): emits
+    // SigMediaPlayPauseNotify (stock signal 24, stub 0x003afc90).
+    void NotifyMediaPlayPause();
 
 signals:
     // IDisplaySink: emitted from any thread, queued to the On* slots.
@@ -65,9 +70,12 @@ signals:
     void SigIgdtTouchEvent(uint tag, GFX_MGR02_TOUCH_QDATA data);
     // Queued to SubsystemNotifyMsgSlot.
     void SigSubsystemNotifyMsg(DISPLAY_MSG msg);
+    // Queued to SlotMediaPlayPauseNotify.
+    void SigMediaPlayPauseNotify();
 
 private slots:
     virtual void InitializeSlot();
+    void SlotMediaPlayPauseNotify();
     void OnShowPage(unsigned char scr_id);
     void OnForceShowPage(unsigned char scr_id);
     void OnClosePage(unsigned char scr_id);

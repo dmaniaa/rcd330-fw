@@ -15,17 +15,6 @@
 // keeps it to one line per proxy.
 void ProxyLogUnhandledOnce(bool* logged, const char* proxy, uint8_t grp, uint8_t sub);
 
-// Stock: control_logic/subsystem/bt/vbtproxy.cpp
-class VBTProxy : public VBaseProxy {
-public:
-    static VBTProxy* Instance();
-    void Init();
-    virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
-private:
-    VBTProxy() : m_logged(false) {}
-    bool m_logged;
-};
-
 // Stock: control_logic/subsystem/mirrorlink/vmirrorlinkproxy.cpp
 class VMirrorLinkProxy : public VBaseProxy {
 public:
@@ -100,6 +89,7 @@ private:
 class VSubsystemProxy : public VBaseProxy {
 public:
     static VSubsystemProxy* Instance();
+    void OnSendCurAudioSourceNotify(uint8_t source);
     void Init();
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 private:

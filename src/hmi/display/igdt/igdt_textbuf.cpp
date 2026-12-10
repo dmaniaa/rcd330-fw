@@ -97,6 +97,109 @@ size_t IgdtUtf8ToUtf32(const char* utf8, IgdtWchar* out, size_t out_len) {
     return n;
 }
 
+namespace {
+
+// 0x00061d08 Utf8Class: sequence length of lead byte c, 0 for ASCII, -1 for
+// a continuation byte (and 0xf8..0xfb is 5, 0xfc..0xff 6).
+int Utf8Class(unsigned c) {
+    if ((c & 0x80) == 0) return 0;
+    if (((c - 0x80) & 0xff) < 0x40) return -1;
+    if (((c + 0x40) & 0xff) < 0x20) return 2;
+    if (((c + 0x20) & 0xff) < 0x10) return 3;
+    if (((c + 0x10) & 0xff) < 8) return 4;
+    if (((c + 8) & 0xff) < 4) return 5;
+    return c < 0xfc ? -1 : 6;
+}
+
+bool IsCont(unsigned char c) {
+    return (c & 0xc0) == 0x80;
+}
+
+} // namespace
+
+// The code point is assembled byte by byte as stock does (each output byte
+// truncated to 8 bits).
+// STOCK-QUIRK: the 6-byte form builds its second byte from bytes 5 and 4
+// (stock's own slip), so it decodes wrongly; nothing in 5624 sends one.
+// 0x00061d84 IgdtUtf8DecodeChar
+int IgdtUtf8DecodeChar(const char* str, IgdtWchar* cp) {
+    if (!str || !cp) return -1;
+    const unsigned char* s = reinterpret_cast<const unsigned char*>(str);
+    uint8_t b[4] = {0, 0, 0, 0};
+    const unsigned c = s[0];
+    int len = Utf8Class(c);
+    bool ok = false;
+    switch (len) {
+    case 0:
+        *cp = c;
+        return 1;
+    case 2:
+        if (IsCont(s[1])) {
+            b[0] = (uint8_t)((s[1] & 0x3f) + (c << 6));
+            b[1] = (uint8_t)((c >> 2) & 7);
+            ok = true;
+        }
+        break;
+    case 3:
+        if (IsCont(s[1]) && IsCont(s[2])) {
+            b[0] = (uint8_t)((s[2] & 0x3f) + (s[1] << 6));
+            b[1] = (uint8_t)(((s[1] >> 2) & 0xf) + (c << 4));
+            ok = true;
+        }
+        break;
+    case 4:
+        if (IsCont(s[1]) && IsCont(s[2]) && IsCont(s[3])) {
+            b[0] = (uint8_t)((s[3] & 0x3f) + (s[2] << 6));
+            b[1] = (uint8_t)(((s[2] >> 2) & 0xf) + (s[1] << 4));
+            b[2] = (uint8_t)((c & 7) * 4 + ((s[1] & 0x3f) >> 4));
+            ok = true;
+        }
+        break;
+    case 5:
+        if (IsCont(s[1]) && IsCont(s[2]) && IsCont(s[3]) && IsCont(s[4])) {
+            b[0] = (uint8_t)((s[4] & 0x3f) + (s[3] << 6));
+            b[1] = (uint8_t)(((s[3] >> 2) & 0xf) + (s[2] << 4));
+            b[2] = (uint8_t)(((s[2] >> 4) & 3) + (s[1] << 2));
+            b[3] = (uint8_t)(c << 6);
+            ok = true;
+        }
+        break;
+    case 6:
+        if (IsCont(s[1]) && IsCont(s[2]) && IsCont(s[3]) && IsCont(s[4]) && IsCont(s[5])) {
+            b[0] = (uint8_t)((s[5] & 0x3f) + (s[4] << 6));
+            b[1] = (uint8_t)(((s[5] >> 2) & 0xf) + (s[4] << 4));
+            b[2] = (uint8_t)(((s[3] >> 4) & 3) + (s[2] << 2));
+            b[3] = (uint8_t)((c & 1) * 0x40 + (s[1] & 0x3f));
+            ok = true;
+        }
+        break;
+    default:
+        len = 1;
+        break;
+    }
+    if (!ok) {
+        for (int i = 0; i < len && i < 4; ++i) b[i] = 0xff;
+    }
+    *cp = (IgdtWchar)b[0] | ((IgdtWchar)b[1] << 8) | ((IgdtWchar)b[2] << 16) | ((IgdtWchar)b[3] << 24);
+    return len;
+}
+
+int IgdtDecodeUtf8Line(const char* utf8, IgdtWchar out[100]) {
+    int n = 0;
+    if (utf8) {
+        size_t i = 0;
+        while (n != 99 && utf8[i] != 0) {
+            const int len = IgdtUtf8DecodeChar(utf8 + i, &out[n]);
+            ++n;
+            int step = 0;
+            while (step < len && utf8[i + step] != 0) ++step;
+            i += step;
+        }
+    }
+    out[n] = 0;
+    return n;
+}
+
 // 0x003223d4 IgdtSetRuntimeText
 int IgdtSetRuntimeText(const IgdtSkinTables& t, unsigned id, const IgdtWchar* text) {
     if (id >= t.text_layout_count || !text) return IGDT_ERR_PARAM;

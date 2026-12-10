@@ -58,7 +58,7 @@ void VCompositeTextCtrl::SetBgColor(uint32_t argb) {
     m_bg_color = argb;
 }
 
-// TODO(phase3b): the tuner preset labels ("Empty", set through here by
+// TODO(phase5): the tuner preset labels ("Empty", set through here by
 // string id) draw the "p" / "y" descender one row longer than stock: about
 // 21 px per label, 105 px for the five after RADIO. The "p" of the control
 // bar's "Setup" (another text item and style) matches stock, so neither the
