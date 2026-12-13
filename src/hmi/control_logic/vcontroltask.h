@@ -77,6 +77,8 @@ public:
 
     // Any thread. code: VKeyDriver / VKnobDriver key code (1..10);
     // state: 1 pressed, 0 released.
+    void PostBtAudioLost();
+    void PostBtCallState(bool incoming, bool present);
     void PostKeyEvent(uint8_t code, uint8_t state);
     // Any thread. VDisplayTask re-posts {2, 4, {4, 1, key, state}} here when
     // no IGDT page consumed SigKeyEventNotify(key, state).
@@ -165,6 +167,12 @@ public:
     virtual void SwitchToNoMediaMode(uint8_t channel);
     virtual bool IsMediaDeviceAvailable(int index) const;
     virtual int GetMediaDeviceState() const;
+    virtual void HandlePhoneKey();
+    virtual int GetBtCallCount() const;
+    virtual int GetBtCallState(uint8_t index) const;
+    virtual void ResetBtAudioCmdComplete();
+    virtual bool IsBtVoiceDialActive() const;
+    virtual void DeactivateBtVoiceDial();
     virtual int GetBtA2dpConnectState() const;
     virtual bool IsCurrentMediaSource(uint8_t device) const;
     virtual int GetMirrorLinkState() const;
@@ -185,6 +193,10 @@ public:
 
 signals:
     void SigAMFMsubsystemNotify(FILTER_MSG msg);
+    void SigBtAudioLost();
+    void SigBtHandover(bool visible);
+    void SigBtCallState(bool incoming, bool present);
+    void SigBtSteeringKey(unsigned char key);
     void SigMediaSubsystemNotifyMsg(FILTER_MSG msg);
     void SigPowerSubsystemNotifyMsg(FILTER_MSG msg);
     void SigKeySubsystemNotifyMsg(FILTER_MSG msg);
@@ -217,6 +229,10 @@ private slots:
     void KeyDriverNotifySlot(unsigned short code, int value);
     void KeysubsystemNotifySlot(FILTER_MSG msg);
     void AMFMsubsystemNotifySlot(FILTER_MSG msg);
+    void BtAudioLostSlot();
+    void BtHandoverSlot(bool visible);
+    void BtCallStateSlot(bool incoming, bool present);
+    void BtSteeringKeySlot(unsigned char key);
     void MediasubsystemNotifySlot(FILTER_MSG msg);
     void PowersubsystemNotifySlot(FILTER_MSG msg);
     void HMIKeyTimeOutSlot();
@@ -251,6 +267,7 @@ private:
     uint8_t m_dev_sts_b01;  // +0xd2
     uint8_t m_dev_sts_b23;  // +0xd3
     uint8_t m_dev_sts_b67;  // +0xd4
+    uint8_t m_interrupted_audio;  // source displaced by the HFP call
     IPageQuery* m_page_query;
     bool m_logged_bad_key;     // ours: log-once flags
     bool m_logged_bap_key;

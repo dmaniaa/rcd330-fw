@@ -34,9 +34,9 @@ RCD330_QEMU_TESTS=1 python3 -m unittest discover -s tools/tests -p "test_hmi_*.p
 # Run the tuner parity suite under MQB coding (platform 2, blue accent):
 RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.test_hmi_tuner -v
 
-# Compare stock and recreated Media screens and command traces on PQ and MQB.
-RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_media -v
-RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.test_hmi_media -v
+# Run Phone navigation, Bluetooth daemon checks and Media parity on PQ and MQB.
+RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_phone tools.tests.test_hmi_media -v
+RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=mqb python3 -m unittest tools.tests.test_hmi_phone tools.tests.test_hmi_media -v
 
 # Run the recreated hmi in the emulator. --qmp adds a QMP socket, which
 # tools/hmi_qemu.py uses for touch input (input-send-event -> atmel_mxt).
@@ -169,6 +169,7 @@ Phases 0–2, Phase 3a (Tuner) and Phase 3b (Media) are complete.
   - tuner controls (`VTunerPresetsBar`, `VStationListBtnCtrl`, `DynamicList`, `StaticList`, `ScrollbarControl`, `Slider`, `VLoadingCtrl`, `VDropdownCtrl`, `VSelectButtonCtrl`, `VCompositeTextCtrl`, `VSwitcherCtrl`, `VlpushupCtrl`, `VCursorLogic`)
   - all 7 tuner screens: Main (`0xf9`), Setup (`0xfa`), Station List (`0xfb`), Station Update (`0xfc`), Store Preset (`0xfd`), Delete Preset (`0xf8`), Auto-Store (`0xdd` / popup `0x78`), with IGDT key handlers and exact `EVT TUNERCMD` command trace parity under both PQ (red accent) and MQB (blue accent) coding profiles
 - **Phase 3b (Media)** covers the overview, browser, setup, BT audio picker and ten popup screens. The [Media Area](../../docs/hmi-internals.md#media-area-phase-3b) lists each screen and its coverage. Live tests use FAT32 fixtures and the retail media daemon.
+- **Phase 3c (Phone and Bluetooth)** adds the Phone pages, HFP and emergency-call routes, Bluetooth discovery and profile selection, and A2DP/AVRCP support for the Media picker, overview and browser. The new Phone pages use an original layout. The [HMI internals](../../docs/hmi-internals.md#phone-and-bluetooth-phase-3c) list screen coverage and fixture limits. The [wire guide](../../docs/ipc-and-vgw.md#7-phone-and-bluetooth-protocol-between-optbt-and-vbtproxy) records the RX and TX fields.
 - **QEMU pixel parity** (full 800x480 frame compared against stock `opt/hmi`; at least 99.5 % of pixels must be within +-4 per channel):
 
   | Screen | PQ Parity | MQB Parity | Notes |
@@ -182,7 +183,7 @@ Phases 0–2, Phase 3a (Tuner) and Phase 3b (Media) are complete.
   | Store Preset (`0xfd`) | 100.00 % | 100.00 % | Unmasked; formatted header + preset bar |
   | Delete Preset (`0xf8`) | 100.00 % | 100.00 % | Unmasked; single/all confirmation overlays |
   | Auto-Store (`0xdd`) | 99.91 % | 99.91 % | Unmasked; RADIO ultra-long press, full run + cancel |
-  | Media Overview (`0x52`) | 99.98–100.00 % | 99.97–100.00 % | Playing time and progress masked where the transport is running |
+  | Media Overview (`0x52`) | 99.97–100.00 % | 100.00 % | Playing time and progress masked where the transport is running |
   | Media Browser (`0x4f`) | 100.00 % | 100.00 % | Browser frames only |
   | Media Setup (`0x53`) | 100.00 % | 100.00 % | Subfolder scope and safe removal |
   | BT Audio Device Selection (`0x50`) | 100.00 % | 100.00 % | Empty paired-device list |
@@ -209,11 +210,10 @@ Phases 0–2, Phase 3a (Tuner) and Phase 3b (Media) are complete.
 - `tools/tests/test_hmi_interactive.py` covers:
   - boot, APP, touch Info, touch Back, RADIO
   - the tune knob
-  - MEDIA opens the overview. The PHONE and SETUP stubs log once each and
-    leave APP and touch working.
+  - MEDIA and PHONE open their respective views. SETUP logs once and
+    leaves APP and touch working.
   - one hmi start (no `pwr_agent` restart)
 
-Phase 3c covers Phone and Bluetooth.
 Sound, system setup, car, popups, service, projection and camera follow
 before the Skoda overlay and device hardening.
-[Phase 3c plan](../../docs/superpowers/plans/2026-12-09-hmi-phase3c-phone-bt.md)
+[Phase 3d Sound plan](../../docs/superpowers/plans/2026-12-13-hmi-phase3d-sound.md)

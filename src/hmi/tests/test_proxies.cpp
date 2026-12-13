@@ -599,7 +599,7 @@ static void test_media_events_follow_active_audio_source() {
 }
 
 static MediaRxContext MediaCtx(uint8_t audio_mode, uint8_t actual, uint8_t browse) {
-    MediaRxContext ctx;
+    MediaRxContext ctx = {};
     ctx.audio_mode = audio_mode;
     ctx.actual_channel = actual;
     ctx.browse_device = browse;
@@ -691,6 +691,25 @@ static void test_media_proxy_rx_playtime() {
 }
 
 // Cases 0x0d / 0x0e / 0x05 / 0x1f / 0x1a / 0x1b.
+static void test_emergency_call_keeps_media_quiet() {
+    MediaProxyState state;
+    MediaProxyStateInit(&state);
+    MediaRxContext ctx = MediaCtx(5, 5, 0);
+    ctx.ecall_muted = true;
+    const uint8_t mode[] = {0x0d, 0x50, 1};
+    CHECK(!MediaProxyApplyRx(&state, ctx, 0x2a, 2, mode, sizeof(mode)).forward_display);
+    CHECK_EQ(state.play_mode, 0x50);
+
+    const uint8_t time[] = {0x0b, 0, 0, 1, 0, 1, 50, 1, 1, 3};
+    state.ballache = 3;
+    CHECK(MediaProxyApplyRx(&state, ctx, 0x2a, 2, time, sizeof(time)).pause_for_ecall);
+    state.ballache = 4;
+    CHECK(!MediaProxyApplyRx(&state, ctx, 0x2a, 2, time, sizeof(time)).pause_for_ecall);
+    state.ballache = 0;
+    ctx.ecall_muted = false;
+    CHECK(!MediaProxyApplyRx(&state, ctx, 0x2a, 2, time, sizeof(time)).pause_for_ecall);
+}
+
 static void test_media_proxy_rx_modes_and_mount() {
     MediaProxyState s;
     MediaProxyStateInit(&s);
@@ -1150,6 +1169,7 @@ int main() {
     RUN_TEST(test_media_proxy_state_init_and_clear);
     RUN_TEST(test_media_proxy_rx_playtime);
     RUN_TEST(test_media_proxy_rx_modes_and_mount);
+    RUN_TEST(test_emergency_call_keeps_media_quiet);
     RUN_TEST(test_media_proxy_rx_device_removed);
     RUN_TEST(test_media_proxy_rx_device_name);
     RUN_TEST(test_media_proxy_rx_names);

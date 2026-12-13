@@ -3,7 +3,7 @@
 // Media browser page (screen 0x4f, layer 1; vtable 0x008e5360, ctor
 // 0x0011d808), pushed by the media main page's Selection button or the
 // tune knob. It lists the folder the daemon browses on the current USB /
-// SD / iPod device:
+// SD / iPod device or the connected Bluetooth player's AVRCP folders:
 //  - the headline (InitHeadline 0x001133fc): source-select button, the
 //    path buttons of up to four folder levels (SrcRoot / Folder1 / Folder2
 //    and the folder names) and Back;
@@ -33,6 +33,7 @@
 
 #include <stdint.h>
 
+#include "control_logic/subsystem/bt/bt_browse.h"
 #include "display/cache/vmediabrowsecache.h"
 #include "display/controls/controlparts/listdatasource.h"
 #include "display/igdt/igdt_keyfocus.h"
@@ -145,7 +146,7 @@ private:
     // are named for what they do.
     void UpdateSourceType();
     void SetAwaitingLevel();
-    void UpdateHeadData(const uint8_t* path);
+    void UpdateHeadData(const uint8_t* path, const char* text = 0);
     void UpdateLevelIconStates(const uint8_t* path);
     void UpdateSourceIconStates();
     void ShowPlayModeBtnForPath(int with_path);
@@ -164,6 +165,14 @@ private:
     void BindEntry(int32_t index, STDPlusLogicalControlLibrary::Item* item);
     void SelectSource(int32_t index);
     void StartDeviceBrowse(int type, int device);
+    void StartBtBrowse(bool reset_path);
+    void EndBtBrowse();
+    void NavigateBtBrowse(const BtCommand& command);
+    void ShowBtStatus();
+    void UpdateBTAudioHeadData();
+    void UpdateBTAudioListData(int32_t index, STDPlusLogicalControlLibrary::Item* item);
+    void ClickBtItem(int32_t index);
+    void ReceiveBtBrowse(const DISPLAY_MSG& msg);
     void ClickUsbSdItem(STDPlusLogicalControlLibrary::Item* item, int32_t index);
     void EnterFolder(int32_t index);
     void HandlePlayEvent(const uint8_t* data);
@@ -251,6 +260,12 @@ private:
     // DEVIATION: stock reads the last play event from VMediaProxy +0xe1c;
     // ours keeps payload bytes 1..15 here.
     uint8_t m_play_event[15];
+    BtBrowse m_bt_browse;
+    std::string m_bt_title;
+    bool m_bt_browse_open;
+    bool m_bt_playing;
+    bool m_bt_awaiting_entries;
+    int32_t m_bt_window_request;
     STDPlusLogicalControlLibrary::CompositeItem* m_cursor;         // +0x130
     STDPlusLogicalControlLibrary::DynamicList* m_list;             // +0x6c
 };

@@ -112,6 +112,9 @@ endif()
 
 # AM/FM tuner command byte table (pinned to the stock VAMFMProxy senders).
 hmi_add_test(test_amfm_cmd "${HMI_SRC}/control_logic/subsystem/amfm/amfm_cmd.cpp")
+hmi_add_test(test_bt_browse "${HMI_SRC}/control_logic/subsystem/bt/bt_browse.cpp"
+    "${HMI_SRC}/control_logic/subsystem/bt/bt_state.cpp")
+hmi_add_test(test_bt_state "${HMI_SRC}/control_logic/subsystem/bt/bt_state.cpp")
 hmi_add_test(test_media_cmd "${HMI_SRC}/control_logic/subsystem/media/media_cmd.cpp")
 hmi_add_test(test_media_cache "${HMI_SRC}/display/cache/vmediabrowsecache.cpp" "${HMI_SRC}/display/page/media/media_format.cpp"
     "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp")

@@ -97,8 +97,9 @@ VPowerProxy::VPowerProxy()
       m_remote_wake(0),
       m_phone_wake(0),
       m_ign_mode_c(0),
-      m_bt_coding(0),
+      m_bt_coding(1),
       m_recover_page(kNoRecoverPage),
+      m_ecall_mute(0),
       m_first_wake_reason(0xff),
       m_wake_reason(0) {
     m_time_flags[0] = m_time_flags[1] = m_time_flags[2] = 0;
@@ -291,10 +292,27 @@ uint8_t VPowerProxy::GetPhoneWakeFlag() const {
     return m_phone_wake;
 }
 
+// 0x00057604 VPowerProxy::onSendBTTelStatusToVIP
+void VPowerProxy::SendBtTelephoneStatus(uint8_t state) {
+    const uint8_t msg[] = {0x8f, 0x27, 0, 2, 8, state};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005b8a0 VPowerProxy::GetECallMuteStatus
+bool VPowerProxy::GetECallMuteStatus() const {
+    return __sync_fetch_and_add(&m_ecall_mute, 0) == 1;
+}
+
+
 // 0x0005a850 VPowerProxy::GetRemoteWakeFlag
 // Name is ours.
 uint8_t VPowerProxy::GetRemoteWakeFlag() const {
     return m_remote_wake;
+}
+
+// 0x0005a858 VPowerProxy::SetBtCallInterrupt
+void VPowerProxy::SetBtCallInterrupt(bool active) {
+    m_remote_wake = active;
 }
 
 // 0x0005b9cc VPowerProxy::GetTempProtect
@@ -526,8 +544,22 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                 const bool row_lowline = VAppConnectProxy::Instance()->GetRegionMode() == 2 && m_platform_type == 2;
                 m_aux_mode = (!row_lowline && data[1] == 1) ? 1 : 0;
                 POWER_LOG("RecieveVmfMsg", 0x8bf, " ==== HMI ==== INFO: MSG_VIPHMI_APHMI_AUX_STATE =%d", data[1]);
+            } else if (data[0] == 0x90 && m_platform_type == 1 &&
+                       VAppConnectProxy::Instance()->GetRegionMode() == 2) {
+                if (__sync_lock_test_and_set(&m_ecall_mute, data[1]) != data[1]) {
+                    VDisplayProxy* display = VDisplayProxy::Instance();
+                    if (data[1] == 1) {
+                        display->ForceClosePage(0x49);
+                        display->ForceClosePage(0x4a);
+                        display->ForceClosePage(0x4b);
+                        display->ForceClosePage(0x4c);
+                        display->ShowPopPage(0xa4);
+                    } else {
+                        display->ForceClosePage(0xa4);
+                    }
+                }
             }
-            // TODO(phase3): 0x83 / 0x8c steering-wheel keys, 0x84..0x90.
+            // TODO(phase3): 0x83 / 0x8c steering-wheel keys, 0x84..0x8f.
         }
     } else {
         return;  // stock: other groups are not forwarded

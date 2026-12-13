@@ -23,7 +23,7 @@ protected:
 
 private:
     void SelectMediaSource(uint8_t code, uint8_t channel, int actual);
-    void BuildMediaSource(uint8_t channel, int old_mode);
+    void BuildMediaSource(uint8_t code, uint8_t channel, int old_mode);
     void RemoveMediaSource(uint8_t code, uint8_t channel, int old_mode, int secondary);
 };
 

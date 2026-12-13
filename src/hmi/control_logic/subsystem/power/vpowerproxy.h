@@ -35,6 +35,7 @@ public:
     void SetPowerNotifySink(IPowerNotifySink* sink);
 
     void SendWakeStateToPowerAgent(int wake_state);
+    void SendBtTelephoneStatus(uint8_t state);
     void SetBacklightOnOFF(uint8_t on);
     void SetHMIOn();
     void SetHMIOff();
@@ -67,7 +68,9 @@ public:
     void GetTimeDisplayFlags(uint8_t* f0, uint8_t* f1, uint8_t* f2) const;
     int GetRecoverPage() const;
     uint8_t GetPhoneWakeFlag() const;
+    bool GetECallMuteStatus() const;
     uint8_t GetRemoteWakeFlag() const;
+    void SetBtCallInterrupt(bool active);
     // +0x8d, set by the temperature-protection power mode.
     uint8_t GetTempProtect() const;
     // +0x88: bit 1 of a PSS coding byte (names ours). The lowline tuner page
@@ -122,6 +125,7 @@ private:
     uint8_t m_ign_mode_c;         // +0x9b: mode == 0x0c
     uint8_t m_bt_coding;          // +0x9c
     int m_recover_page;           // +0xa0
+    mutable int m_ecall_mute;    // +0xa4 (atomically published)
     uint8_t m_first_wake_reason;  // +0xa7
     uint8_t m_wake_reason;        // +0xaf
 };

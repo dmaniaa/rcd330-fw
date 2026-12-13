@@ -110,6 +110,8 @@ private:
     void Refresh();
     void SetPlayTime();
     void StartPlayback();
+    void UpdateBtPlayTime();
+    void UpdateBtPlayback();
     void UpdatePlayMode();
     void TrackText();
     void HideMediaMainPushUp();

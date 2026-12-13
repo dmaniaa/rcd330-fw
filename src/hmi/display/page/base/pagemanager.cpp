@@ -23,6 +23,7 @@
 #include "display/page/media/vmediabrwpage.h"
 #include "display/page/media/vmedia_bt_setup_device_selection.h"
 #include "display/page/media/vmedia_setup.h"
+#include "display/page/phone/vphonemainpage.h"
 #include "display/page/media/vmedia_btactivecall_pop.h"
 #include "display/page/media/vpopup_com.h"
 #include "display/page/popup/vconfirmmediarcperrornofiles.h"
@@ -31,6 +32,7 @@
 #include "display/page/system_setup/vsystemmedialoadingpopuppage.h"
 #include "display/page/system_setup/vsystemmedianoaudiofilespopuppage.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
+#include "control_logic/subsystem/bt/vbtproxy.h"
 #include "service/osal/osal_api.h"
 
 namespace {
@@ -88,9 +90,7 @@ bool MediaMainPageReusable(int page_channel, int actual, bool has_screen_b9) {
     case 0x10:
         return actual == page_channel;
     case 8:
-        // TODO(phase3c): stock also needs VBTProxy 0x000c886c (BT audio
-        // playing); ours rebuilds the BT page each time.
-        return false;
+        return page_channel == actual && VBTProxy::Instance()->GetState().player_ready;
     default:
         return true;
     }
@@ -120,6 +120,9 @@ VPageManager::VPageManager()
     // 0x00453608, 0xfa -> 0x001743cc at 0x00453614, 0xfb -> 0x0016b56c at
     // 0x00453620, 0xfc -> 0x0017375c at 0x0045362c, 0xfd -> 0x00178404 at
     // 0x00453638); ours registers them with the page manager.
+    for (unsigned screen = 0; screen < 0xff; ++screen) {
+        if (IsPhonePage(screen)) hmi_wrapper_igdt_set_screen_key_handler(screen, PhonePageIgdtKeyHandler);
+    }
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerAutoStore, VTunerAutoStorePage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerDeletePreset, VTunerDeletePresetPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTuner, VTunerMainPage::IgdtKeyHandler);
@@ -365,6 +368,11 @@ void VPageManager::ShowPage(uint8_t scr_id) {
         page = new VSystemMediaUSBDeviceErrorPopupPage();
         break;
     default:
+        if (IsPhonePage(scr_id)) {
+            if (FindPage(scr_id)) return;
+            page = CreatePhonePage(scr_id);
+            break;
+        }
         // A screen in kPhase2PageScreens without a case here is a bug.
         log_simple("ERROR", " ==== HMI ==== ERROR: VPageManager::ShowPage: no page class for phase-2 screen %d",
                    scr_id);

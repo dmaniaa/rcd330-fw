@@ -66,10 +66,12 @@ private:
     // Name ours: stock 0x00077ef0, the device-row guard OnItem2..6 share.
     bool IsDeviceRowBlocked(int index) const;
     void OnDeviceItem(int index);
+    void ConnectPendingDevice();
 
     STDPlusLogicalControlLibrary::StaticList* m_pList;  // +0x68
     int m_device_count;                                 // +0x6c
     int m_pending_index;                                // +0x70
+    uint8_t m_requested_device;
     uint8_t m_force_update;                             // +0x74
 };
 

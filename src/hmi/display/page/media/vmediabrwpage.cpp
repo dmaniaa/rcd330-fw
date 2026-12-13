@@ -1,6 +1,7 @@
 // Stock source: display/page/media/vmediabrwpage.cpp
 #include "display/page/media/vmediabrwpage.h"
 
+#include <algorithm>
 #include <QtCore/QTimer>
 #include <stdio.h>
 #include <string.h>
@@ -185,10 +186,9 @@ void SetStates(const uint32_t* tags, size_t n, int value) {
     for (size_t i = 0; i < n; ++i) hmi_wrapper_igdt_set_state(tags[i], static_cast<uint16_t>(value));
 }
 
-// TODO(phase3i): VPowerProxy +0xa4 (0x0005b8a0), the driving restriction
-// that shows popup 0xa4; it has no writer in ours yet.
+// The separate VIP eCall mute gate raises popup slot 0xa4.
 bool IsPowerRestricted() {
-    return false;
+    return VPowerProxy::Instance()->GetECallMuteStatus();
 }
 
 bool IsBtAudioOffered() {
@@ -306,6 +306,10 @@ VMediaBrwPage::VMediaBrwPage()
       m_folder_btn_level(0),
       m_root_btn_lock(false),
       m_shuffle_on(false),
+      m_bt_browse_open(false),
+      m_bt_playing(false),
+      m_bt_awaiting_entries(false),
+      m_bt_window_request(-1),
       m_cursor(0),
       m_list(0) {
     memset(m_play_event, 0, sizeof(m_play_event));
@@ -642,8 +646,7 @@ void VMediaBrwPage::UpdateSourceType() {
 void VMediaBrwPage::ResetFollowMode() {
     const int mode = AudioMode();
     if (mode == kModeBt) {
-        // TODO(phase3c): VBTProxy 0x000c6788 (BT browse follow mode).
-        m_follow = false;
+        m_follow = m_bt_browse.follow;
     } else if (mode == kModeSd || mode == kModeUsb) {
         m_follow = true;
         m_followed = false;
@@ -723,8 +726,7 @@ void VMediaBrwPage::Start() {
         if (m_type == kTypeAux) {
             ShowAuxContent();
         } else if (m_type == kTypeBt) {
-            // TODO(phase3c): the BT browse start (0x00110630 / 0x0010e9d0 /
-            // VBTProxy 0x000c3a08 / 0x00113d18).
+            StartBtBrowse(false);
         } else {
             VMediaBrowseCache::Instance()->StopFetch();
             const bool ipod_status0 = VAudioProxy::Instance()->GetActualAudioChannel() == kModeIpod &&
@@ -752,6 +754,7 @@ void VMediaBrwPage::SetAwaitingLevel() {
 
 // 0x00111888 VMediaBrwPage::Stop
 void VMediaBrwPage::Stop() {
+    EndBtBrowse();
     StopTimer(m_follow_timer);
     StopTrackError();
     StopTimer(m_loading_timer);
@@ -802,11 +805,7 @@ void VMediaBrwPage::ShowListLoading() {
 // 0x0010f4a0 VMediaBrwPage::StopTrackError (name ours).
 void VMediaBrwPage::StopTrackError() {
     StopTimer(m_track_error_timer);
-    if (IsFileType(m_type)) {
-        RefreshList();
-    } else if (m_type == kTypeBt) {
-        // TODO(phase3c): the BT browse cache compare (0x000c31b4 /
-        // 0x002c6940) before the refresh.
+    if (IsFileType(m_type) || m_type == kTypeBt) {
         RefreshList();
     }
 }
@@ -914,15 +913,8 @@ void VMediaBrwPage::UpdateSourceIconStates() {
 }
 
 // 0x0010dfac VMediaBrwPage::UpdateHeadData
-void VMediaBrwPage::UpdateHeadData(const uint8_t* path) {
-    // At the root, the volume name notification carries the user-facing
-    // label. The browse path can carry a kernel partition name instead.
-    const char* name = reinterpret_cast<const char*>(path + 0x15);
-    if (path[0] == 0 && (m_type == kTypeSd || m_type == kTypeUsb)) {
-        const MediaDeviceName& volume =
-            VMediaProxy::Instance()->GetState().device_names[m_type == kTypeSd ? 2 : 1];
-        name = volume.length ? volume.bytes : "";
-    }
+void VMediaBrwPage::UpdateHeadData(const uint8_t* path, const char* text) {
+    const char* name = text ? text : reinterpret_cast<const char*>(path + 0x15);
     BRW_LOG("UpdateHeadData", 0x1b5a, " ==== HMI ==== INFO: pstHeadInfo->current_list_level: %d ", path[0]);
     BRW_LOG("UpdateHeadData", 0x1b5b, " ==== HMI ==== INFO: pstHeadInfo->ipod_category_type: %d ", path[1]);
     BRW_LOG("UpdateHeadData", 0x1b5c, " ==== HMI ==== INFO: pstHeadInfo->cur_dir_name: %s ", name);
@@ -1019,9 +1011,9 @@ void VMediaBrwPage::ShowPlayModeBtnForPath(int with_path) {
         return;
     }
     if (m_type == kTypeBt) {
-        // TODO(phase3c): the BT player's play button (0x000c2b90 /
-        // 0x000c670c) and the knob selection of Btn1Play.
-        ShowPlayModeBtn(0);
+        const BtState bt = VBTProxy::Instance()->GetState();
+        const bool can_browse = bt.Connected(kBtProfileA2dp) && bt.browse_connection == 2;
+        ShowPlayModeBtn(AudioMode() != kModeBt && !can_browse ? 1 : 0);
     }
 }
 
@@ -1266,7 +1258,8 @@ void VMediaBrwPage::DispFollowModeContent() {
             m_list->SetActivedItem(static_cast<int32_t>(current) - 1);
         }
     } else if (m_type == kTypeBt) {
-        // TODO(phase3c): the BT follow position (VBTProxy 0x000c6798).
+        const uint32_t last_start = m_entry_count > 6 ? m_entry_count - 6 : 0;
+        m_list->ScrollToItem(static_cast<int32_t>(std::min(m_bt_browse.follow_start, last_start)));
     }
     if (m_knob_select && m_type != kTypeBt) {
         if (HasPlayRow()) RefreshPlayModeButtons();
@@ -1496,8 +1489,10 @@ void VMediaBrwPage::SetSrcListData(int32_t index, Item* item) {
         break;
     case 2:
         if (IsBtAudioOffered()) {
-            // TODO(phase3c): the BT device name (VBTProxy 0x000c24a0).
-            row->SetText(0, kStrBtAudio);
+            const BtState bt = VBTProxy::Instance()->GetState();
+            const BtDevice* device = bt.Connected(kBtProfileA2dp);
+            if (device && !device->name.empty()) row->SetText(0, device->name.c_str());
+            else row->SetText(0, kStrBtAudio);
             if (mode == kModeBt) {
                 m_list->SetActivedItem(2);
                 row->SetRowType(1);
@@ -1659,16 +1654,53 @@ void VMediaBrwPage::BindDataToItem(int32_t index, Item* item) {
     }
     if (IsFileType(m_type)) {
         if (!m_loading_timer->isActive()) UpdateListData(index, item);
-    } else if (m_type == kTypeBt && !m_loading_timer->isActive()) {
-        // TODO(phase3c): the BT rows (0x00117148).
+    } else if (m_type == kTypeBt) {
+        UpdateBTAudioListData(index, item);
     }
+}
+
+// 0x00117148 VMediaBrwPage::UpdateBTAudioListData
+void VMediaBrwPage::UpdateBTAudioListData(int32_t index, Item* item) {
+    VMediaBrwListBtnCtrl* row = AsRow(item);
+    if (!row || index < 0 || index >= m_entry_count) return;
+    const BtBrowseEntry* entry = m_bt_browse.Entry(static_cast<uint32_t>(index));
+    if (!entry) {
+        row->SetVisibility(false);
+        if (!m_bt_browse_open || m_awaiting_path || m_bt_awaiting_entries || m_bt_window_request >= 0) return;
+        const uint32_t count = std::min<int32_t>(6, m_entry_count - index);
+        if (VBTProxy::Instance()->SendCommand(BtBrowseWindowCommand(index, count))) {
+            m_bt_window_request = index;
+            StartTimer(m_loading_timer, kLoadingMs);
+        }
+        return;
+    }
+
+    const bool highlight = (entry->folder && entry->on_current_path) ||
+                           m_bt_browse.IsPlayingTrack(static_cast<uint32_t>(index), m_bt_title);
+    if (highlight) {
+        const bool current = IsCurrentSource();
+        row->SetRowType(entry->folder ? (current ? 1 : 2) : 0);
+        row->SetSubType(current ? 1 : 2);
+        row->SetState(4);
+        m_list->SetActivedItem(index);
+        row->SetSecondIconIndex(current && m_bt_playing ? 0 : 1);
+    } else {
+        row->SetRowType(entry->folder ? 0 : 3);
+        row->SetSubType(0);
+        row->SetState(0);
+    }
+    if (entry->folder) row->SetFirstIconIndex(0xe);
+    row->SetText(0, entry->name.c_str());
+    row->SetVisibility(true);
+    row->UpdateListBtnDisplay();
+    const int16_t offset = row->GetWidthOffset();
+    row->SetTextWidthOffset(m_scrollbar_shown ? static_cast<int16_t>(offset - 0x5d) : offset);
 }
 
 // 0x0010c200 VMediaBrwPage::GetItemCount
 int32_t VMediaBrwPage::GetItemCount() {
     if (m_level == 0) return m_entry_count;
     if (IsFileType(m_type)) return VMediaBrowseCache::Instance()->GetCachedCount();
-    // TODO(phase3c): type 6 counts the BT browse cache (0x002c6940).
     return m_entry_count;
 }
 
@@ -1712,13 +1744,17 @@ void VMediaBrwPage::SetCachingStatusCb(bool caching) {
 // 0x00117e74 VMediaBrwPage::OnReceiveMsg
 void VMediaBrwPage::OnReceiveMsg(const DISPLAY_MSG& msg) {
     VBasePage::OnReceiveMsg(msg);
+    if (msg.type == kDisplayMsgBt) {
+        ReceiveBtBrowse(msg);
+        return;
+    }
     if (msg.type != kDisplayMsgMedia) {
-        // TODO(phase3c): the VIP HMI-in (type 3) and BT (type 9) branches.
+        // TODO(phase3h): the VIP HMI-in (type 3) branch.
         return;
     }
     if (msg.grp != 0x2a) return;
     const uint8_t* d = msg.data;
-    const bool browsable = IsBrowsable(m_type);
+    const bool browsable = IsFileType(m_type);
     switch (d[0]) {
     case 0x0b:
         if (browsable) HideItemLoading();
@@ -1803,6 +1839,123 @@ void VMediaBrwPage::OnReceiveMsg(const DISPLAY_MSG& msg) {
     RefreshList();
 }
 
+// 0x00117e74 VMediaBrwPage::ReceiveBtBrowse (BT branch of ReceiveMsg)
+void VMediaBrwPage::ReceiveBtBrowse(const DISPLAY_MSG& msg) {
+    if ((msg.grp != 0x1f && msg.grp != 0x20) || msg.len < 2) return;
+    if (m_level == 0) {
+        if (msg.sub == 0x07 || msg.sub == 0x08 || msg.sub == 0x15) RefreshList();
+        return;
+    }
+    if (m_type != kTypeBt) return;
+    const uint16_t len = static_cast<uint16_t>(msg.len - 2);
+    VBTProxy* bt = VBTProxy::Instance();
+    switch (msg.sub) {
+    case 0x08:
+    case 0x15:
+        if (!bt->GetA2dpConnectState()) VDisplayProxy::Instance()->RemovePage(kScreen);
+        return;
+    case 0x5a:
+        if (len == 4) ShowBtStatus();
+        return;
+    case 0x5c:
+        if (len == 1) {
+            if (msg.data[0] == 2) {
+                if (!m_bt_browse_open) StartBtBrowse(true);
+            } else {
+                EndBtBrowse();
+                ShowBtStatus();
+            }
+        }
+        return;
+    case 0x0b:
+        m_bt_title = bt->GetState().title;
+        if (m_entry_count != 0) {
+            m_list->SetActivedItem(-1);
+            RefreshList();
+        } else if (!m_awaiting_path && !m_bt_browse_open) {
+            ShowBtStatus();
+        }
+        return;
+    case 0x0d:
+    case 0x74: {
+        const BtState state = bt->GetState();
+        m_bt_playing = state.IsPlaying();
+        if (m_entry_count != 0) RefreshList();
+        return;
+    }
+    default:
+        break;
+    }
+    if (!m_bt_browse_open) return;
+    if (msg.sub == 0x0f && !m_bt_awaiting_entries) return;
+    // Both sides use a single outstanding list-data request (0x002c664c).
+    if (msg.sub == 0x82 && (m_bt_window_request < 0 || len != 0x8ac ||
+                            RdI32(msg.data + 0x8a4) != m_bt_window_request ||
+                            RdI32(msg.data + 0x8a8) != std::min<int32_t>(6, m_entry_count - m_bt_window_request))) return;
+    if (!m_bt_browse.Apply(msg.grp, msg.sub, msg.data, len)) return;
+    switch (msg.sub) {
+    case 0x52:
+        m_bt_title = bt->GetState().title;
+        m_list->SetActivedItem(-1);
+        RefreshList();
+        break;
+    case 0x5b:
+        UpdateBTAudioHeadData();
+        break;
+    case 0x2e:
+        m_awaiting_path = false;
+        m_bt_window_request = -1;
+        m_entry_count = m_bt_browse.total;
+        m_bt_awaiting_entries = m_entry_count != 0;
+        m_list->SetFixedLineCount(m_entry_count, true);
+        m_list->SetItemNum(m_entry_count, 0);
+        m_list->ScrollToItem(0);
+        m_list->SetActivedItem(-1);
+        UpdateBTAudioHeadData();
+        if (m_entry_count == 0) {
+            StopTimer(m_loading_timer);
+            HideListLoading();
+            DispNoPlayableFile();
+        }
+        RefreshList();
+        break;
+    case 0x0f:
+        m_bt_awaiting_entries = false;
+        // Fall through and refresh rows after receiving the initial list.
+    case 0x82:
+        if (m_awaiting_path || m_entry_count == 0) return;
+        if (m_bt_window_request < 0 || m_bt_browse.Entry(static_cast<uint32_t>(m_bt_window_request))) {
+            m_bt_window_request = -1;
+            StopTimer(m_loading_timer);
+        }
+        HideListLoading();
+        m_text_center->SetVisibility(false);
+        m_text_center_b->SetVisibility(false);
+        SetLineVisible(true);
+        hmi_wrapper_igdt_set_branch(kBranchListState, 0);
+        RefreshList();
+        break;
+    case 0x6f:
+        ResetFollowMode();
+        ScrollToHighlight();
+        break;
+    case 0x70:
+        if (m_bt_browse.follow && !m_follow_timer->isActive()) m_follow = IsCurrentSource();
+        if (!m_bt_browse.follow) m_follow = false;
+        break;
+    case 0x85:
+        if (m_follow && m_bt_browse.playing_index < m_entry_count) {
+            const uint32_t last_start = m_entry_count > 6 ? m_entry_count - 6 : 0;
+            const uint32_t previous = m_bt_browse.playing_index > 0 ? m_bt_browse.playing_index - 1 : 0;
+            m_list->ScrollToItem(static_cast<int32_t>(std::min(previous, last_start)));
+        }
+        RefreshList();
+        break;
+    default:
+        break;
+    }
+}
+
 // 0x0011159c VMediaBrwPage::DeviceRemoved (name ours): the browsed medium
 // went away.
 void VMediaBrwPage::DeviceRemoved(uint8_t device) {
@@ -1812,7 +1965,6 @@ void VMediaBrwPage::DeviceRemoved(uint8_t device) {
     const bool sd = (mode == kModeSd || m_type == kTypeSd) && device == 2;
     if (!usb && !ipod && !sd) return;
     VDisplayProxy::Instance()->RemovePage(kScreen);
-    // TODO(phase3c): VBTProxy 0x000c3718(0) (the BT browse end).
 }
 
 // 0x0010d6e4 VMediaBrwPage::FindIpodPlayingEntry (name ours): in an iPod
@@ -1913,10 +2065,38 @@ void VMediaBrwPage::OnItemClicked(Item* item, int32_t index, int32_t type) {
         // TODO(phase3i): the iPod item click (0x00112d4c, category
         // drill-down and play).
     } else if (m_type == kTypeBt) {
-        // TODO(phase3c): the BT item click (0x00117bc8 / 0x00112b58).
+        ClickBtItem(index);
     }
     m_follow = false;
     StartTimer(m_follow_timer, kFollowModeMs);
+}
+
+// 0x00112b58 VMediaBrwPage::ClickBtItem (BT row activation)
+void VMediaBrwPage::ClickBtItem(int32_t index) {
+    if (index < 0 || index >= m_entry_count || m_awaiting_path) return;
+    VBTProxy* bt = VBTProxy::Instance();
+    if (!bt->GetA2dpConnectState()) return;
+    const BtBrowseEntry* entry = m_bt_browse.Entry(static_cast<uint32_t>(index));
+    bt->SendCommand(BtBrowsePositionCommand(index, entry));
+    if (!entry) return;
+    if (entry->folder) {
+        NavigateBtBrowse(BtBrowseItemCommand(*entry));
+        return;
+    }
+    if (IsPowerRestricted()) return;
+    if (AudioMode() != kModeBt && bt->GetCallNum() != 0) {
+        VDisplayProxy::Instance()->ShowPopPage(0x1c);
+        return;
+    }
+    VMediaProxy* media = VMediaProxy::Instance();
+    if (IsCurrentSource() && m_bt_browse.IsPlayingTrack(static_cast<uint32_t>(index), m_bt_title)) {
+        media->ControlHMIPlayMode(m_bt_playing ? 0 : 1, 1, false);
+    } else if (bt->SendCommand(BtBrowseItemCommand(*entry))) {
+        SwitchSourceFromBrowse(static_cast<uint16_t>(index));
+        media->SetHmiPlayMode(1);
+        if (IsCurrentSource()) VAudioProxy::Instance()->onSetUnMuteCmd();
+    }
+    RefreshList();
 }
 
 // 0x00112f3c VMediaBrwPage::ClickUsbSdItem (name ours).
@@ -2116,9 +2296,14 @@ void VMediaBrwPage::SelectSource(int32_t index) {
     }
     case 2:
         if (IsBtAudioOffered()) {
-            // TODO(phase3c): the BT source row (0x00113f0c case 2: CarPlay
-            // / Android Auto popups 0xa1, the BT device selection 0x50 and
-            // the BT browse start).
+            const BtState bt = VBTProxy::Instance()->GetState();
+            if (!bt.powered) {
+                VDisplayProxy::Instance()->PushPage(0x5d);
+            } else if (!bt.Connected(kBtProfileA2dp)) {
+                VDisplayProxy::Instance()->PushPage(0x50);
+            } else {
+                StartBtBrowse(true);
+            }
             return;
         }
         if (!IsMounted(4)) return;
@@ -2170,6 +2355,104 @@ void VMediaBrwPage::StartDeviceBrowse(int type, int device) {
     }
 }
 
+// 0x00114afc VMediaBrwPage::StartBtBrowse (BT branch of Start)
+void VMediaBrwPage::StartBtBrowse(bool reset_path) {
+    VBTProxy* bt = VBTProxy::Instance();
+    const BtState state = bt->GetState();
+    m_type = kTypeBt;
+    m_device = 0;
+    SetActiveMediaBrowseDevice(kTypeBt);
+    m_bt_browse = BtBrowse();
+    m_bt_browse.playing_uid = state.playing_uid;
+    m_bt_title = state.title;
+    m_bt_playing = state.IsPlaying();
+    m_follow = IsCurrentSource();
+    VMediaBrowseCache::Instance()->StopFetch();
+    m_list->SetFixedLineCount(0, true);
+    m_list->SetItemNum(0, 0);
+    m_list->ScrollToItem(0);
+    UpdateBTAudioHeadData();
+    if (!state.Connected(kBtProfileA2dp) || state.browse_connection != 2) {
+        ShowBtStatus();
+        return;
+    }
+    if (!m_bt_browse_open) {
+        const uint8_t shown = 1;
+        m_bt_browse_open = bt->SendCommand(BtMakeCommand(0x74, &shown, 1));
+    }
+    if (!m_bt_browse_open) {
+        ShowBtStatus();
+        return;
+    }
+    NavigateBtBrowse(BtBrowseRootCommand(reset_path));
+}
+
+// 0x000c3718 VBTProxy::OnBTAudioBrwPageShowCmd (hide browse)
+void VMediaBrwPage::EndBtBrowse() {
+    if (!m_bt_browse_open) return;
+    m_bt_browse_open = false;
+    const uint8_t hidden = 0;
+    VBTProxy::Instance()->SendCommand(BtMakeCommand(0x74, &hidden, 1));
+}
+
+void VMediaBrwPage::NavigateBtBrowse(const BtCommand& command) {
+    if (!VBTProxy::Instance()->SendCommand(command)) {
+        ShowBtStatus();
+        return;
+    }
+    m_bt_browse.BeginNavigation();
+    m_awaiting_path = true;
+    m_bt_awaiting_entries = false;
+    m_bt_window_request = -1;
+    m_list_ready = false;
+    m_first_update = 0;
+    m_list->GetSliderEngine()->Stop();
+    m_list->SetActivedItem(-1);
+    m_list->SetItemNum(0, 0);
+    ShowBlankList();
+    m_entry_count = 0;
+    ShowListLoading();
+}
+
+// 0x0010e9d0 VMediaBrwPage::UpdateBTAudioHeadData
+void VMediaBrwPage::UpdateBTAudioHeadData() {
+    const BtState bt = VBTProxy::Instance()->GetState();
+    const BtDevice* device = bt.Connected(kBtProfileA2dp);
+    const char* name = m_bt_browse.path.c_str();
+    if (m_bt_browse.depth == 0) name = device ? device->name.c_str() : "";
+    uint8_t path[0xa8] = {};
+    path[0] = m_bt_browse.depth;
+    UpdateHeadData(path, name);
+    ShowPlayModeBtnForPath(1);
+}
+
+// 0x00113d18 VMediaBrwPage::ShowBtStatus (connected player or browsing error)
+void VMediaBrwPage::ShowBtStatus() {
+    const BtState bt = VBTProxy::Instance()->GetState();
+    m_bt_browse.BeginNavigation();
+    m_bt_browse.depth = 0;
+    m_bt_browse.path.clear();
+    m_bt_window_request = -1;
+    m_awaiting_path = false;
+    m_bt_awaiting_entries = false;
+    m_entry_count = 0;
+    StopTimer(m_loading_timer);
+    m_list->SetFixedLineCount(0, true);
+    m_list->SetItemNum(0, 0);
+    ShowBlankList();
+    HideListLoading();
+    UpdateBTAudioHeadData();
+    const bool connected = bt.Connected(kBtProfileA2dp) != 0;
+    if (!connected) m_text_center->SetText(0xe090);
+    else if (!bt.title.empty()) m_text_center->SetText(bt.title.c_str());
+    else m_text_center->SetText(kStrBtAudio);
+    m_text_center_b->SetText(bt.artist.c_str());
+    m_text_center->SetVisibility(true);
+    m_text_center_b->SetVisibility(connected && !bt.artist.empty());
+    SetLineVisible(m_play_btn_type != 0);
+    hmi_wrapper_igdt_set_branch(kBranchListState, 1);
+}
+
 // 0x0010cfac VMediaBrwPage::SwitchSourceFromBrowse (name ours): a file of
 // another source switches the audio source.
 void VMediaBrwPage::SwitchSourceFromBrowse(uint16_t index) {
@@ -2179,7 +2462,8 @@ void VMediaBrwPage::SwitchSourceFromBrowse(uint16_t index) {
     }
     if (IsCurrentSource()) return;
     if (m_type == kTypeBt) {
-        // TODO(phase3c): the BT browse entry check (0x002c6940).
+        const BtBrowseEntry* entry = m_bt_browse.Entry(index);
+        if (entry && !entry->folder) VControlTask::Instance()->PostMediaSrcChangeByBrw(m_type);
         return;
     }
     VMediaProxy::Instance()->ResetBallacheIndex();
@@ -2236,6 +2520,10 @@ void VMediaBrwPage::SetPlayFromBrowse() {
 
 // 0x001126b4 VMediaBrwPage::OnBtnSrcSelClicked
 void VMediaBrwPage::OnBtnSrcSelClicked(Item*, int32_t, int32_t, int32_t) {
+    if (m_type == kTypeBt) {
+        EndBtBrowse();
+        StopTimer(m_loading_timer);
+    }
     for (int i = 0; i < 4; ++i) {
         VMediaBrwListBtnCtrl* row = AsRow(m_list->GetDataItem(i));
         if (!row) {
@@ -2279,6 +2567,14 @@ void VMediaBrwPage::OnBtnPathClicked(Item*, int32_t, int32_t, int32_t) {
 // The shared part of the SrcRoot / Folder1 / Folder2 buttons (inline in
 // stock): back to folder level `back` of the path.
 void VMediaBrwPage::BrowseBack(uint8_t back) {
+    if (m_type == kTypeBt) {
+        const uint8_t levels = back == 0 ? m_bt_browse.depth : static_cast<uint8_t>(3 - back);
+        if (levels == 0 || levels > m_bt_browse.depth || m_awaiting_path) return;
+        m_follow = false;
+        StartTimer(m_follow_timer, kFollowModeMs);
+        NavigateBtBrowse(BtBrowseUpCommand(levels));
+        return;
+    }
     m_list->GetSliderEngine()->Stop();
     VCursorLogic::Instance()->ClearCursor(true);
     DeselectPlayButtons();
@@ -2291,14 +2587,6 @@ void VMediaBrwPage::BrowseBack(uint8_t back) {
     if (!m_loading_timer->isActive() && IsBrowsable(m_type)) m_awaiting_path = true;
     ShowListLoading();
     ShowBlankList();
-    if (m_type == kTypeBt) {
-        // TODO(phase3c): the BT browse back (VBTProxy 0x000c3b6c).
-        if (back == 0) {
-            m_follow = false;
-            StartTimer(m_follow_timer, kFollowModeMs);
-        }
-        return;
-    }
     m_list_ready = false;
     m_first_update = 0;
     m_list->SetFixedLineCount(0, true);
@@ -2321,7 +2609,7 @@ void VMediaBrwPage::OnBtnSrcRootClicked(Item*, int32_t, int32_t, int32_t) {
     }
     BRW_LOG("OnBtnSrcRootClicked", 0xc29, " ==== HMI ==== INFO: OnBtnSrcRootClicked");
     BrowseBack(0);
-    m_level = 1;
+    if (m_type != kTypeBt) m_level = 1;
     StopTimer(m_play_mode_timer);
 }
 
@@ -2364,6 +2652,10 @@ void VMediaBrwPage::OnBtnPlayClicked(Item*, int32_t, int32_t y, int32_t) {
 // 0x0010fa10 VMediaBrwPage::PlayModeAction (name ours): Play of the play
 // row; knob -1 when the knob pressed it.
 void VMediaBrwPage::PlayModeAction(int knob) {
+    if (m_type == kTypeBt && AudioMode() != kModeBt && VBTProxy::Instance()->GetCallNum() != 0) {
+        VDisplayProxy::Instance()->ShowPopPage(0x1c);
+        return;
+    }
     if (VBTProxy::Instance()->GetA2dpConnectState() == 0 && m_type == kTypeBt && AudioMode() != kModeBt) {
         VDisplayProxy::Instance()->PushPage(0x50);
     } else {
@@ -2391,7 +2683,6 @@ void VMediaBrwPage::PlayModeAction(int knob) {
                     m_btn1_play->SetSelected(false);
                 }
             } else if (m_type == kTypeBt && AudioMode() != kModeBt) {
-                // TODO(phase3c): the BT play button state.
                 if (knob == -1) m_btn1_play->SetState(0);
                 m_btn1_play->SetSelected(knob == -1);
             }
@@ -2551,7 +2842,6 @@ void VMediaBrwPage::SlotPlayModeTimerOut() {
     VControlTask::Instance()->SetBrowsePlayModeTimerActive(false);
     BRW_LOG("SlotPlayModeTimerOut", 0x207c, " ==== HMI ==== INFO: ====SlotPlayModeTimerOut====");
     VDisplayProxy::Instance()->RemovePage(kScreen);
-    // TODO(phase3c): VBTProxy 0x000c3718(0) (the BT browse end).
 }
 
 // 0x00114a90 VMediaBrwPage::SlotLoadingTimerOut
@@ -2564,6 +2854,12 @@ void VMediaBrwPage::SlotLoadingTimerOut() {
 // 0x00114978 VMediaBrwPage::LoadingTimeout (name ours): the folder did not
 // arrive in time.
 void VMediaBrwPage::LoadingTimeout() {
+    if (m_type == kTypeBt) {
+        m_bt_window_request = -1;
+        m_awaiting_path = false;
+        m_bt_awaiting_entries = false;
+        if (m_entry_count != 0) return;
+    }
     if (m_level == 0) {
         // TODO(phase3i): the pending iPod browse (VMediaProxy +0x2088,
         // 0x001148c4) as in Start.
@@ -2635,7 +2931,10 @@ bool VMediaBrwPage::KnobPermitted() {
         m_btn1_play->SetSelected(true);
         return false;
     }
-    // TODO(phase3c): the BT player's play button takes the knob first.
+    if (m_type == kTypeBt && m_level != 0 && m_btn1_play->IsVisible()) {
+        m_btn1_play->SetSelected(true);
+        return false;
+    }
     if (m_entry_count == 0) return false;
     if (m_level != 0 && IsRegion2() && IsFileType(m_type) &&
         VMediaBrowseCache::Instance()->GetCachedCount() != m_entry_count) {
@@ -2674,10 +2973,10 @@ int VMediaBrwPage::OnKnobPush(int state) {
         if (!VDisplayProxy::Instance()->IsPopupStackClear()) return 0;
     }
     const int mode = AudioMode();
-    const bool aux_other = mode != kModeAux && m_type == kTypeAux && m_level != 0;
-    // TODO(phase3c): the BT player (type 6) takes the same branch when its
-    // play button is offered (0x000c2b90 / 0x000c670c).
-    if (aux_other && m_btn1_play->IsSelected()) {
+    const bool single_play = m_level != 0 &&
+                             ((mode != kModeAux && m_type == kTypeAux) ||
+                              (m_type == kTypeBt && m_btn1_play->IsVisible()));
+    if (single_play && m_btn1_play->IsSelected()) {
         if (state == 3) {
             m_btn1_play->SetState(1);
             return 0;

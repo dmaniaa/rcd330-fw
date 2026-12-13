@@ -19,7 +19,7 @@ struct DISPLAY_MSG {
 
 // Type 7: AM/FM proxy notifications (0x00063bd8); type 8: media proxy
 // notifications (0x00063e54).
-enum { kDisplayMsgVmf = 7, kDisplayMsgMedia = 8 };
+enum { kDisplayMsgVmf = 7, kDisplayMsgMedia = 8, kDisplayMsgBt = 9 };
 
 // Body of VDisplayTask::PostSubsystemMsg (0x00063bd8): zeroes *out, then
 // type 7, len = min(n + 2, 0xfff), grp / sub, and min(n, 0xffe) payload

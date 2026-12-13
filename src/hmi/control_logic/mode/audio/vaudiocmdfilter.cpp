@@ -10,6 +10,7 @@ const uint8_t kScrMediaMain = 0x52;
 const uint8_t kScrMediaList = 0x53;
 const uint8_t kScrBtAudio = 0xb9;
 const int kPageMedia = 2;
+const uint8_t kCodeBtAudio = 0x0b;
 const uint8_t kChannelNoMedia = 0x10;
 
 enum {
@@ -31,7 +32,7 @@ uint8_t AudioCmdMediaChannel(uint8_t code) {
     case 4: return 5;
     case 5: return 7;
     case 6: return 6;
-    case 0x0b: return 8;
+    case kCodeBtAudio: return 8;
     case 0x0c: return 4;
     case 0x11: return kChannelNoMedia;
     default: return 0;
@@ -58,8 +59,8 @@ FILTER_MSG VAudioCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
         SelectMediaSource(code, channel, actual);
         break;
     case kReqSourceBuild:
-        if (code >= 3 && code <= 6) BuildMediaSource(channel, old_mode);
-        // TODO(phase3d): BT (0x0b), AUX (0x0c) and No-Media (0x11) builds.
+        if ((code >= 3 && code <= 6) || code == kCodeBtAudio) BuildMediaSource(code, channel, old_mode);
+        // TODO(phase3d): AUX (0x0c) and No-Media (0x11) builds.
         break;
     case kReqPrimary:
         if (code != 0x11) {
@@ -68,8 +69,8 @@ FILTER_MSG VAudioCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
         }
         break;
     case kReqSourceRemove:
-        if (code >= 3 && code <= 6) RemoveMediaSource(code, channel, old_mode, secondary);
-        // TODO(phase3c): BT (0x0b) and AUX (0x0c) removal (CarPlay checks).
+        if ((code >= 3 && code <= 6) || code == kCodeBtAudio) RemoveMediaSource(code, channel, old_mode, secondary);
+        // TODO(phase3d): AUX (0x0c) removal has a separate projection branch.
         break;
     default:
         break;
@@ -89,23 +90,24 @@ void VAudioCmdFilter::SelectMediaSource(uint8_t code, uint8_t channel, int actua
         m_actions->GetCurrentScreen() == kScrMediaMain) {
         return;
     }
-    if (code != 0x0b) m_actions->ClearMediaData(0);
-    // TODO(phase3c): BT (0x0b) and No-Media (0x11) also call
-    // VBTProxy 0x000c8858 here.
+    if (code != kCodeBtAudio) m_actions->ClearMediaData(0);
+    if (code == kCodeBtAudio || code == 0x11) m_actions->ResetBtAudioCmdComplete();
     m_actions->InsertPage(kPageMedia);
     m_actions->NotifyHmiOn();
 }
 
 // Name is ours: the para[0] 1 media cases of 0x0003e68c.
-void VAudioCmdFilter::BuildMediaSource(uint8_t channel, int old_mode) {
+void VAudioCmdFilter::BuildMediaSource(uint8_t code, uint8_t channel, int old_mode) {
     m_actions->SetTargetAudioChannel(channel);
     m_actions->ClearMediaData(0);
+    if (code == kCodeBtAudio) m_actions->ResetBtAudioCmdComplete();
     m_actions->SetAudioMode(channel);
-    if (!IsMediaOrNoMedia(old_mode) || !m_actions->HasScreenEntry(kScrMediaList)) {
+    const bool show_main = !IsMediaOrNoMedia(old_mode) || !m_actions->HasScreenEntry(kScrMediaList);
+    if (show_main) {
         m_actions->SetMainPage(m_actions->GetAudioMode(), 0);
     }
     // TODO(phase3d): 0x0003e570 (camera / screen 0xe0 handling).
-    m_actions->NotifyHmiOn();
+    if (show_main || code != kCodeBtAudio) m_actions->NotifyHmiOn();
 }
 
 // Name is ours: the para[0] 4 media cases of 0x0003e68c (the source of a
@@ -116,7 +118,7 @@ void VAudioCmdFilter::RemoveMediaSource(uint8_t code, uint8_t channel, int old_m
         m_actions->SwitchToNoMediaMode(channel);
         return;
     }
-    // TODO(phase3c): SD (5) while CarPlay is the secondary source
+    // TODO(phase3d): SD (5) while CarPlay is the secondary source
     // (0x0032d154) removes CarPlay too and shows the tuner.
     m_actions->RemoveAudioMode(channel);
     m_actions->RemoveAudioMode(kChannelNoMedia);
@@ -127,9 +129,7 @@ void VAudioCmdFilter::RemoveMediaSource(uint8_t code, uint8_t channel, int old_m
         m_actions->SetMainPage(mode, 0);
         m_actions->NotifyHmiOn();
     } else if (secondary == channel) {
-        // TODO(phase3c): stock also continues while a BT call is up
-        // (VBTProxy 0x000c54ec).
-        if (!m_actions->IsScreenShown(kScrBtAudio)) return;
+        if (!m_actions->IsScreenShown(kScrBtAudio) && !m_actions->IsBtVoiceDialActive()) return;
         m_actions->SetMainPage(m_actions->GetSecondaryAudioChannel(), 0);
         m_actions->NotifyHmiOn();
     }

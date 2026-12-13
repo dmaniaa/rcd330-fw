@@ -15,6 +15,10 @@
 
 #include <stdint.h>
 
+#include "display/igdt/igdt_scene.h"
+
+void IgdtUpdatePanel(uint8_t screen, const IgdtPanel& panel);
+
 #include "display/igdt/igdt_keyfocus.h"
 #include "display/igdt/igdt_tables.h"
 #include "display/igdt/igdt_text.h"

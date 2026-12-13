@@ -142,6 +142,13 @@ class Rcd330Qemu:
         """Current serial length, for wait_serial(since=...)."""
         return len(self.serial_text())
 
+    def send_serial(self, data):
+        """Pace console input to fit the guest's emulated UART FIFO."""
+        for offset in range(0, len(data), 4):
+            self._proc.stdin.write(data[offset:offset + 4])
+            self._proc.stdin.flush()
+            time.sleep(0.01)
+
     def wait_serial(self, pattern, timeout, since=0):
         """Wait for pattern in the serial output from offset since (a mark())."""
         regex = re.compile(pattern)

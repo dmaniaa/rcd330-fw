@@ -253,3 +253,88 @@ use common screen `0x00`. Toggling the subfolder checkbox sends
 `AUTO_MODE_SCOPE`, then the stock PSS write to block `0x4f` (group `0x8c`,
 sub `0x01`, length 8, payload `72 4f 00 00 00 00 01 v` with boolean `v`).
 On `WS_RUNNING` the HMI reads block `0x4f` to restore the saved scope.
+
+## 7. Phone and Bluetooth protocol between `opt/bt` and `VBTProxy`
+
+`VBTProxy::Init` subscribes to `0x20`, `0x1f`, `0x27` and `0x26`.
+The proxy validates and caches records, queues call and source changes to
+the control task and forwards page updates as type 9 `DISPLAY_MSG` records.
+The stock getter at `0xc32e0` reads call count. `0xc32d0` reads radio power.
+[Stock receiver](decompiled/5624/hmi/functions/0xcb140.c) ·
+[Recreated decoder](../src/hmi/control_logic/subsystem/bt/bt_state.cpp)
+
+### Bluetooth daemon to HMI
+
+Offsets count from the first byte after the VMF header. The decoder accepts
+the following sub-IDs in groups `0x1f` and `0x20`. Byte order is little-endian
+for the multi-byte fields below. Bluetooth addresses are opaque 8-byte fields.
+
+| Sub | Payload length | Fields |
+|---|---:|---|
+| `02` | `0x90` | Discovery result. Services at 0, search index at 2 (0–29), address at 4, name length at `0x0f` and name at `0x10`. |
+| `03`, `05`, `3c` | 1, `0x90`, `0x90` | Search ended, passkey (32-bit at 0), pairing result (32-bit at 0). |
+| `06` | `0x62c` | Five paired-device slots, each `0x13c` bytes. ID at 0, address at 4, name length at `0x0c`, name at `0x0d`, services at `0x8e`. ID zero is unused. |
+| `07`, `08` | `0x8c` | Profile connect and disconnect. 32-bit result at 0. Connect has active services at 6, ID at 8, name length at 9 and name at 10. Disconnect has remaining services at 8 and ID at 10. The paired table maps IDs to addresses. |
+| `09`, `0a` | `0xf8`, ≥3 | Call state and mode at 1–2, number length at 4 and number at 5, call ID and count at `0x24` and `0x25`. Name slots start with a byte count at `0x30`, `0x72` and `0xb4`. State 5 is incoming, state 6 is waiting. The timer identifies a call by byte 0 and carries 16-bit seconds at 1. |
+| `0b`, `0d`, `74`, `72` | `0xf3`, 1, 1, 0 | AVRCP metadata uses three 81-byte slots in title, artist, album order. Each starts with a length byte. Player flags, stream status and command completion are independent indications. |
+| `15`, `16`, `3e` | ≥1, ≥1, ≥2 | Radio off/on, then readiness code (16-bit, 0 means ready). |
+| `1a`, `1b`, `4c`, `4d` | 1 each | Repeat and shuffle modes (one-based on the wire), then supported-mode bitmasks. |
+| `1c`, `25`, `27`, `47` | 1 each | In-band ring, signal, battery and private audio. |
+| `1e`, `28` | 4 each | Elapsed and total playing time, in milliseconds. |
+| `20`, `21` | `0xc84`, `0xc64` | Contacts count at 1, up to 8 rows of `0x190` from offset 4. In each row, index at 0, name at 2, number count at `0xc5`, numbers at `0xd0 + i × 0x28`. History count at 0, up to 12 rows of `0x108` from offset 4. Each row has index at 0, name at 2, number at `0xd0`. |
+| `38`, `39`, `41`, `43`, `44` | 1 each, except `43` | Contact sort, ringtone, discoverability, friendly name and voice-dial state. Friendly name has result and byte count at 0–1, followed by the name. |
+| `3a`, `3b` | `0x2b0`, `0x2d4` | Four favorite records of `0xac` bytes. Occupancy and slot are at 0–1, names at 2 and `0x43`, number at `0x8c`. Saved profiles have a count at 0 and up to five `0x90`-byte records from offset 4 with a LE32 ID and name. |
+| `4b` | `0x10` | Remote service lookup. 32-bit result at 0, 16-bit service mask at 4 and address at 8. |
+| `52`, `53`, `55`, `56`, `5c` | 8, 1, 4, ≥6, 1 | Playing UID, AVRCP state, history totals (bytes 1–3), contact total (16-bit at 4) and browse connection state. |
+
+Groups `0x26` and `0x27` carry the short control replies. Sub-ID `03` uses
+byte 0 to distinguish pairing from searching. Sub-IDs `07` and `08` mark
+search stopped and started in the recreated state. AVRCP browsing also
+consumes `0e` (player list), `0f` and `82` (legacy and indexed entry windows),
+`2e` (32-bit total), `5b` (path), `6f` and `70` (follow mode) and `85`
+(32-bit playing index). Browse windows contain six or eight `0x114`-byte
+entries from offset 4. Each includes an 8-byte UID, a type at 8 and
+charset and name length at 10 and 12. The legacy window begins at the
+index at `0x67c`. The indexed window stores its start and count at
+`0x8a4` and `0x8a8`. [Browse decoder](../src/hmi/control_logic/subsystem/bt/bt_browse.cpp)
+
+### HMI to Bluetooth daemon
+
+These are group `0x22` payloads, with lengths from the stock HMI senders.
+The engineering catalog also lists
+`0x1e:0x78` for the daemon's PIM thread and `0x1e:0x7e` and `0x1e:0x7f`
+for SMS notification control. The Phone and Media routes below use `0x22`.
+[Daemon dispatcher](decompiled/5624/services/bt/functions/0xb504.c) ·
+[Engineering interface catalog](r340-analysis/catalogs/vmf_interfaces.tsv)
+
+| Sub | Payload and action |
+|---|---|
+| `01`, `02` | `00`, radio on/off |
+| `03`–`05` | Empty. Start, stop or query discovery. |
+| `06`, `07` | Search index byte. Select or pair the discovered device. |
+| `08` | 12 bytes. BE16 selected service, BE16 support mask, raw address. Select `0002` for HFP and `0004` for audio. Audio-picker eligibility uses paired services `& 0x0c`. |
+| `0a` | Number byte count followed by the digits |
+| `0c`–`0e`, `11` | Hang up, answer and reject use empty payloads. Audio transfer uses 0 for hands-free and 1 for private. |
+| `0f`, `1a`, `1b` | Discoverable flag byte. SSP accept and reject are empty. |
+| `12`–`19` | Empty. Play, pause, previous, next, FF press, RW press, FF release and RW release. |
+| `22`, `23`, `24`, `26` | `[02,mode]` repeat, `[03,mode]` shuffle. Ringtone preview index uses one byte. Paired count and list requests are empty. |
+| `25`, `29`, `4d` | Empty. Start voice dialing, swap calls, stop voice dialing. |
+| `27`, `28` | History `[type,first,last]`. Contacts BE16 first, BE16 last, direction byte. |
+| `2a`, `2b` | Empty. Hold and answer a waiting call or reject the waiting call. |
+| `35`, `36`, `37`, `3e` | Single-byte sync, sort and ringtone options. Friendly-name byte count followed by its UTF-8 bytes. |
+| `38`, `39`, `3a`, `3b` | Delete favorite by slot or all favorites. Delete profile by LE32 device ID or all other profiles. All-delete payloads are empty. |
+| `3c`, `43` | Enable A2DP with `[01]`. Add a contact favorite with slot, prefixed first and last names, phone type and prefixed number. |
+| `1e`, `82`, `84` | Browse root and reset use a 12-byte record with operation 3 or 5 at offset 8. A window request sends LE32 first and count. |
+| `1f`, `4b`, `85` | Browse navigation uses 10 bytes `[1,UID,0]` for entry and `[0,zero UID,levels]` for ascent. Play sends the 8-byte UID. Scroll position uses a `0x146`-byte record with LE32 index and an optional entry. |
+
+The faceplate PHONE key selects the view and can select ring audio.
+On the supported steering-wheel path, VIP `0x74:0x01 [83,5e]` answers
+state 5 or hangs up states 1–4. `[83,9e]` rejects state 5 or transfers
+audio in states 1–2. HFP telephone-audio transitions report to the VIP
+on `0x8f:0x27 [08,state]`. The separate emergency-call path reads
+`0x74:0x01 [90,value]` on platform 1 in region 2 and drives popup slot
+`0xa4`. Its mute blocks Play and FF/RW press. Previous and Next still
+send while leaving the mute in effect. The power-handover notice uses
+`0x6e:0x01` when timestamp bytes 1–4 are nonzero, ACC is on, ignition is
+off and an HFP call is active. [Stock steering handler](decompiled/5624/hmi/functions/0x576b0.c) ·
+[Stock power receiver](decompiled/5624/hmi/functions/0x5bab4.c)

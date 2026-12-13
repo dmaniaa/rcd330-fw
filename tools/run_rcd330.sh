@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-source "$ROOT_DIR/tools/guest_codecs.sh"
+source "$ROOT_DIR/tools/guest_media.sh"
 QEMU_BIN="$ROOT_DIR/qemu/build/qemu-system-arm"
 QEMU_RH850_BIN="$ROOT_DIR/qemu/build/qemu-system-rh850"
 GUI_BIN="$ROOT_DIR/build/gui/rcd330_gui"
@@ -244,7 +244,7 @@ fi
 
 if [[ "$DRY_RUN" -eq 0 ]]; then
     NEED_STAGE=0
-    if [[ "$REBUILD" -eq 1 || ! -f "$ZIMAGE" || ! -f "$STOCK_ROOTFS" ]] || guest_codecs_changed; then
+    if [[ "$REBUILD" -eq 1 || ! -f "$ZIMAGE" || ! -f "$STOCK_ROOTFS" ]] || guest_media_changed; then
         NEED_STAGE=1
     elif [[ -z "$VIP_IMAGE" && ! -f "$CACHE_VIP_IMAGE" ]] && tar_has_vip "$FW_SRC"; then
         NEED_STAGE=1
@@ -254,7 +254,7 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
             "$CODING_FILE" \
             "$ROOT_DIR/tools/rcd330_coding.py" \
             "$ROOT_DIR/tools/build_rootfs.sh" \
-            "$ROOT_DIR/tools/guest_codecs.sh" \
+            "$ROOT_DIR/tools/guest_media.sh" \
             "$FACTORY_BASE_CPIO" \
             "$ROOT_DIR/tools/build_shims.sh" \
             "$ROOT_DIR/tools/arm_gl/gl_fb_shim.c" \
@@ -496,7 +496,7 @@ start_vip_qemu() {
 if [[ "$HEADLESS" -eq 1 ]]; then
     echo "Starting headless dual-QEMU RCD 330 ($FW_ID + RH850 VIP $(basename "$VIP_IMAGE"), bridge ${VIP_BRIDGE_SOCK})..."
     trap cleanup EXIT INT TERM
-    "${QEMU_CMD[@]}" &
+    "${QEMU_CMD[@]}" <&0 &
     QEMU_PID=$!
     start_vip_qemu
     wait "$QEMU_PID"

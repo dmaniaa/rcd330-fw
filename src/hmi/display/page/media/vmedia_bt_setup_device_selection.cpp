@@ -1,6 +1,8 @@
 // Stock source: display/page/media/vmedia_bt_setup_device_selection.cpp
 #include "display/page/media/vmedia_bt_setup_device_selection.h"
 
+#include <string.h>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
 
@@ -103,7 +105,7 @@ unsigned VMediaBtSetupDeviceSelection::IgdtKeyHandler(const IgdtKeyEvent* ev) {
 
 // 0x00078a80 VMediaBtSetupDeviceSelection::VMediaBtSetupDeviceSelection
 VMediaBtSetupDeviceSelection::VMediaBtSetupDeviceSelection()
-    : m_pList(0), m_device_count(0), m_pending_index(-1), m_force_update(0) {
+    : m_pList(0), m_device_count(0), m_pending_index(-1), m_requested_device(0), m_force_update(0) {
     const uint32_t tint = PageTint();
     for (size_t i = 0; i < sizeof(kTintTags) / sizeof(kTintTags[0]); ++i) hmi_wrapper_igdt_set_color(kTintTags[i], tint);
 
@@ -212,19 +214,45 @@ void VMediaBtSetupDeviceSelection::Resume() {
         m_pList->TakeCursor();
     }
     VBasePage::Resume();
-    if (m_pending_index != -1 && VBTProxy::Instance()->IsBtReady()) {
-        // TODO(phase3c): connect the device (VBTSetupData 0x001fff08 hands
-        // its devid, name, 0x000c5000 and page 0x50 to 0x002000d8).
+    if (VBTProxy::Instance()->IsBtReady()) ConnectPendingDevice();
+    else if (m_pending_index != -1) {
         m_pending_index = -1;
+        m_requested_device = 0;
     }
+}
+
+void VMediaBtSetupDeviceSelection::ConnectPendingDevice() {
+    VBTProxy* bt = VBTProxy::Instance();
+    if (m_pending_index == -1 || !bt->IsBtReady()) return;
+    const uint8_t device = static_cast<uint8_t>(m_pending_index);
+    m_pending_index = -1;
+    if (!bt->RequestConnect(device, kBtProfileAvrcp)) m_requested_device = 0;
 }
 
 // Stock 0x00077ea4 (no decompile export).
 void VMediaBtSetupDeviceSelection::OnReceiveMsg(const DISPLAY_MSG& msg) {
-    if (msg.type != 9) return;
+    if (msg.type != kDisplayMsgBt) return;
     if (msg.grp != 0x1f && msg.grp != 0x20) return;
     if (msg.sub == 6 || msg.sub == 7) {
         UpdateList();
+        VBTProxy* bt = VBTProxy::Instance();
+        if (msg.sub != 7 || msg.len != 0x8e || !m_requested_device || msg.data[8] != m_requested_device) return;
+        if ((msg.data[0] != 0 && msg.data[0] != 0x80) || msg.data[1] || msg.data[2] || msg.data[3]) {
+            m_requested_device = 0;
+            VDisplayProxy::Instance()->ShowPopPage(0xa1);
+        } else if (bt->GetConnectedA2dpDevid() == m_requested_device) {
+            m_requested_device = 0;
+            if (bt->GetCallNum()) {
+                VDisplayProxy::Instance()->ShowPopPage(0x1c);
+                return;
+            }
+            VAudioProxy* audio = VAudioProxy::Instance();
+            if (audio->GetAudioMode() == kAudioModeBt) VDisplayProxy::Instance()->InsertPage(2);
+            else audio->SetAudioMediaChannelForMediaPage(kMediaPageDeviceBt);
+        }
+    } else if (msg.sub == 0x3e && m_pending_index != -1 && VBTProxy::Instance()->IsBtReady()) {
+        VDisplayProxy::Instance()->ForceClosePage(kPopupBtNotReady);
+        ConnectPendingDevice();
     } else if (msg.sub == 8) {
         m_force_update = 1;
         UpdateList();
@@ -299,8 +327,8 @@ void VMediaBtSetupDeviceSelection::UpdateList() {
         const bool connected = IsConnected(i - 1);
         btn->SetSelectIndex(connected ? 0 : -1);
         btn->SetText(0, bt->GetPairedBtAudioListName(i - 1).toUtf8().constData());
-        // TODO(phase3c): SetTxtPos (0x002e074c) 0x47 connected / 0x18 not,
-        // and button slot 0x128 (0, 0 / 0x2f).
+        // Stock SetTxtPos (0x002e074c) leaves room for the connection mark.
+        if (IgdtTextItem* text = btn->GetTextItem(0)) text->SetRelX(connected ? 0x47 : 0x18);
     }
     for (int i = count + 1; i < kRowCount; ++i) m_pList->RemoveItem(i, true);
     m_force_update = 0;
@@ -316,18 +344,27 @@ bool VMediaBtSetupDeviceSelection::IsConnected(int index) const {
 // With an iPod mounted (device state bit 0x08), stock compares the device's
 // name with the iPod's (VMediaProxy 0x000d8750) and, on a match, passes it
 // to 0x000d5864 and shows popup 0x8e instead of connecting.
-// TODO(phase3c): the iPod name match.
 // 0x00077ef0 VMediaBtSetupDeviceSelection::IsDeviceRowBlocked
 bool VMediaBtSetupDeviceSelection::IsDeviceRowBlocked(int index) const {
-    (void)index;
-    if ((VMediaProxy::Instance()->GetDeviceState() & 0x08) == 0) return false;
-    return false;
+    const VMediaProxy* media = VMediaProxy::Instance();
+    if ((media->GetDeviceState() & 0x08) == 0) return false;
+    const QByteArray name = VBTProxy::Instance()->GetPairedBtAudioListName(index).toUtf8();
+    const char* ipod = media->GetState().ipod_name;
+    const size_t ipod_len = strlen(ipod);
+    if (!ipod_len || static_cast<size_t>(name.size()) < ipod_len ||
+        memcmp(name.constData(), ipod, ipod_len) != 0) return false;
+    VDisplayProxy::Instance()->ShowPopPage(0x8e);
+    return true;
 }
 
 // The shared body of OnItem2..6: a connected device becomes the BT audio
 // source; any other connects (or waits for BT, popup 0x46).
 void VMediaBtSetupDeviceSelection::OnDeviceItem(int index) {
     if (IsDeviceRowBlocked(index)) return;
+    if (VBTProxy::Instance()->GetCallNum()) {
+        VDisplayProxy::Instance()->ShowPopPage(0x1c);
+        return;
+    }
     if (!m_pList) {
         LogNull("m_pList", "OnItem", 0x2ef);
         return;
@@ -340,18 +377,21 @@ void VMediaBtSetupDeviceSelection::OnDeviceItem(int index) {
     if (IsConnected(index)) {
         btn->SetSelectIndex(0);
         VAudioProxy* audio = VAudioProxy::Instance();
-        if (audio->GetAudioMode() == kAudioModeBt) return;
-        audio->SetAudioMediaChannelForMediaPage(kMediaPageDeviceBt);
+        if (audio->GetAudioMode() == kAudioModeBt) VDisplayProxy::Instance()->InsertPage(2);
+        else audio->SetAudioMediaChannelForMediaPage(kMediaPageDeviceBt);
         return;
     }
     btn->SetSelectIndex(-1);
-    if (!VBTProxy::Instance()->IsBtReady()) {
-        m_pending_index = index;
+    VBTProxy* bt = VBTProxy::Instance();
+    const uint8_t device = bt->GetPairedBtAudioListDevid(index);
+    if (!device) return;
+    m_requested_device = device;
+    if (!bt->IsBtReady()) {
+        m_pending_index = device;
         VDisplayProxy::Instance()->ShowPopPage(kPopupBtNotReady);
         return;
     }
-    // TODO(phase3c): connect the device (VBTSetupData 0x001fff08 hands
-    // its devid, name, 0x000c5000 and page 0x50 to 0x002000d8).
+    if (!bt->RequestConnect(device, kBtProfileAvrcp)) m_requested_device = 0;
 }
 
 // 0x00078874 VMediaBtSetupDeviceSelection::OnItem2

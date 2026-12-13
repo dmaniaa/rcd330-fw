@@ -393,7 +393,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
   - `docs/hmi-internals.md`: add **"Media Area (Phase 3b)"** subsection under §7 (all 14 screens, `VMediaBrowseCache`, `m_ballacheIndex`, `ShowPage(0x52)` channel guard, `IGDT_MeasureText` / `IGDT_SetGroupWidth`, documented deviations).
   - `src/hmi/README.md`: update Layout and Status tables with Phase 3b Media parity numbers and `test_hmi_media` commands.
 - [x] **Step 5:** Move this plan to `docs/superpowers/plans/completed/`, verify all repo-relative markdown links resolve (no `file://` or machine-specific paths), and commit `docs: phase 3b media area complete`.
-- [x] **Step 6:** Draft the [Phase 3c Phone / BT plan](../2026-12-09-hmi-phase3c-phone-bt.md).
+- [x] **Step 6:** Draft the [Phase 3c Phone / BT plan](2026-12-09-hmi-phase3c-phone-bt.md).
 
 PQ Media passed all nine cases. MQB Media passed all nine cases across
 the full run and focused reruns using the 5532 MQB RH850 image with the

@@ -166,10 +166,22 @@ void SetTint(const uint32_t* tags, size_t n) {
     for (size_t i = 0; i < n; ++i) hmi_wrapper_igdt_set_color(tags[i], tint);
 }
 
-// TODO(phase3i): VPowerProxy +0xa4 (0x0005b8a0), the driving restriction
-// that shows popup 0xa4; it has no writer in ours yet.
+// The separate VIP eCall mute gate raises popup slot 0xa4.
 bool IsPowerRestricted() {
-    return false;
+    return VPowerProxy::Instance()->GetECallMuteStatus();
+}
+
+bool MediaTransportBlockedByCall() {
+    const uint8_t mode = VAudioProxy::Instance()->GetAudioMode();
+    if (mode != 9 && mode != 0x0e && mode != 0x11) return false;
+    VDisplayProxy::Instance()->ShowPopPage(0x1c);
+    return true;
+}
+
+void SendBtTransport(uint8_t sub) {
+    if (!VBTProxy::Instance()->SendCommand(BtMakeCommand(sub))) return;
+    VAudioProxy* audio = VAudioProxy::Instance();
+    if (!IsPowerRestricted() && audio->GetHmiMute() == 1) audio->onSetUnMuteCmd();
 }
 
 // The iPod in play status '0' (VMediaProxy +0x10): most controls disabled.
@@ -734,8 +746,6 @@ void VMediaMainOverview::Refresh() {
         StartPlayback();
         break;
     case kChBt:
-        // TODO(phase3c): BT audio (VBTProxy 0x000c886c / 0x000c3ff4 and the
-        // BT track text 0x00071928).
         m_source->SetSelectIndex(3);
         hmi_wrapper_igdt_set_state(kStateSourceIcon, 0);
         if (VBTProxy::Instance()->GetA2dpConnectState() == 0) {
@@ -750,6 +760,9 @@ void VMediaMainOverview::Refresh() {
             m_brwlist->SetState(0);
         } else {
             m_bt_ready = 1;
+            TrackText();
+            UpdatePlayMode();
+            StartPlayback();
         }
         break;
     default:
@@ -871,7 +884,7 @@ void VMediaMainOverview::SetPlayTime() {
         m_ipod_pending = 0;
     }
     if (ActualChannel() == kChBt) {
-        // TODO(phase3c): TrackText while VBTProxy 0x000c886c reports playing.
+        TrackText();
         return;
     }
     if (m_loading_countdown >= 0) {
@@ -914,8 +927,7 @@ void VMediaMainOverview::StartPlayback() {
     const uint8_t mute = VAudioProxy::Instance()->GetMuteStatus();
     if (!IsCtrlBarBtnGlow()) {
         if (channel == kChBt) {
-            // TODO(phase3c): VBTProxy 0x000c3ff4 (AVRCP play control).
-            m_plpa->SetState(2);
+            m_plpa->SetState(VBTProxy::Instance()->GetState().avrcp ? 0 : 2);
         } else {
             m_plpa->SetState(ipod0 ? 2 : 0);
         }
@@ -938,9 +950,8 @@ void VMediaMainOverview::StartPlayback() {
     }
     m_disabled &= ~(kDisBrowse | kDisPrev | kDisPlay | kDisNext);
     if (channel == kChBt) {
-        // TODO(phase3c): the BT branches use +0x92..+0x95 (BT time / AVRCP).
-        hmi_wrapper_igdt_set_branch(kBranchProgress, 0);
-        hmi_wrapper_igdt_set_branch(kBranchTimes, 0);
+        UpdateBtPlayback();
+        UpdateBtPlayTime();
     } else {
         hmi_wrapper_igdt_set_branch(kBranchTimes, 1);
         if (ipod0) {
@@ -953,11 +964,42 @@ void VMediaMainOverview::StartPlayback() {
     m_playback_started = 1;
 }
 
+void VMediaMainOverview::UpdateBtPlayback() {
+    m_data.playing = VBTProxy::Instance()->GetState().IsPlaying();
+    m_play_state = m_data.playing && VAudioProxy::Instance()->GetMuteStatus() != 1;
+    SetPlayPauseButton(m_play_state ? 1 : 0, m_play_state ? kStrPause : kStrPlay);
+}
+
+void VMediaMainOverview::UpdateBtPlayTime() {
+    const BtState bt = VBTProxy::Instance()->GetState();
+    const bool has_times = bt.elapsed_ms != UINT32_MAX && bt.duration_ms != UINT32_MAX;
+    hmi_wrapper_igdt_set_branch(kBranchProgress, has_times);
+    hmi_wrapper_igdt_set_branch(kBranchTimes, has_times);
+    if (!has_times) return;
+    const unsigned total = bt.duration_ms / 1000;
+    const unsigned elapsed = bt.elapsed_ms / 1000;
+    m_data.total_h = total / 3600;
+    m_data.total_m = total % 3600 / 60;
+    m_data.total_s = total % 60;
+    m_data.elapsed_h = elapsed / 3600;
+    m_data.elapsed_m = elapsed % 3600 / 60;
+    m_data.elapsed_s = elapsed % 60;
+    FormatMediaElapsedText(m_data.elapsed_h, m_data.elapsed_m, m_data.elapsed_s,
+                           m_data.elapsed_text, sizeof(m_data.elapsed_text));
+    SetPlayTime();
+}
+
 // 0x000683fc VMediaMainOverview::updatePlayMode
 void VMediaMainOverview::UpdatePlayMode() {
     const int channel = ActualChannel();
     if (channel == kChBt) {
-        // TODO(phase3c): the BT repeat / shuffle states.
+        const BtState bt = VBTProxy::Instance()->GetState();
+        m_mix->SetVisibility(bt.shuffle_supported != 0);
+        m_repeat->SetVisibility(bt.repeat_supported != 0);
+        m_mix->SetState(bt.shuffle_supported ? 0 : 2);
+        m_repeat->SetState(bt.repeat_supported ? 0 : 2);
+        m_mix->SetSelectIndex(bt.shuffle ? 1 : 0);
+        m_repeat->SetSelectIndex(bt.repeat > 2 ? 1 : bt.repeat);
         return;
     }
     if (channel == kChIpod && VMediaProxy::Instance()->GetState().same_file_check != 0) {
@@ -999,7 +1041,12 @@ void VMediaMainOverview::TrackText() {
     const int channel = ActualChannel();
     if (channel == kChAux) return;
     if (channel == kChBt) {
-        // TODO(phase3c): the BT track text (VBTProxy 0x000c5d3c).
+        const BtState bt = VBTProxy::Instance()->GetState();
+        if (!bt.Connected(kBtProfileA2dp)) return;
+        hmi_wrapper_igdt_set_text_utf8(kTextArtist, bt.artist.c_str());
+        hmi_wrapper_igdt_set_text_utf8(kTextAlbum, bt.album.c_str());
+        if (m_title) m_title->SetText(bt.title.c_str(), 0);
+        hmi_wrapper_igdt_set_branch(kBranchInfo, 0xc);
         return;
     }
     if (IsIpodStatus0()) {
@@ -1065,8 +1112,23 @@ void VMediaMainOverview::updatePushup() {
 
 // Stock 0x00072b88 (no decompile export; ported from the disassembly).
 void VMediaMainOverview::OnReceiveMsg(const DISPLAY_MSG& msg) {
-    // TODO(phase3c): message types 9 (BT groups 0x1f / 0x20), 6 and 3 (push-up
-    // requests from groups 12 / 116).
+    if (msg.type == kDisplayMsgBt && ActualChannel() == kChBt) {
+        if (msg.sub == 7 || msg.sub == 8 || msg.sub == 0x15 || msg.sub == 0x53) {
+            Refresh();
+        } else if (msg.sub == 0x0b) {
+            TrackText();
+        } else if (msg.sub == 0x52) {
+            TrackText();
+            UpdateBtPlayTime();
+        } else if (msg.sub == 0x1a || msg.sub == 0x1b || msg.sub == 0x4c || msg.sub == 0x4d) {
+            UpdatePlayMode();
+        } else if (msg.sub == 0x1e || msg.sub == 0x28) {
+            if (m_bt_ready) UpdateBtPlayTime();
+        } else if (msg.sub == 0x0d || msg.sub == 0x74) {
+            UpdateBtPlayback();
+        }
+        return;
+    }
     if (msg.type != kDisplayMsgMedia || msg.len == 0 || msg.grp != 0x2a || msg.len <= 2) return;
     VAudioProxy* audio = VAudioProxy::Instance();
     const uint8_t* d = msg.data;
@@ -1253,8 +1315,9 @@ void VMediaMainOverview::OnPreClicked(Item*, int32_t, int32_t) {
     const int channel = ActualChannel();
     HideMediaMainPushUp();
     if (!m_holding) {
+        if (MediaTransportBlockedByCall()) return;
         if (channel == kChBt) {
-            // TODO(phase3c): VBTProxy 0x000c0588 (AVRCP previous).
+            SendBtTransport(0x14);
             DisplayUpdateForShortPressPreviousOrNext(0);
             m_bt_skip = 1;
             return;
@@ -1265,7 +1328,8 @@ void VMediaMainOverview::OnPreClicked(Item*, int32_t, int32_t) {
     }
     m_holding = 0;
     if (channel == kChBt) {
-        // TODO(phase3c): VBTProxy 0x000c08a4 (AVRCP rewind release).
+        VBTProxy::Instance()->SendCommand(BtMakeCommand(0x19));
+        return;
     } else if (channel == kChIpod) {
         VMediaProxy::Instance()->OnPlayOpera(1);  // 0x000d5e98 with release 1
         VMediaProxy::Instance()->SetHmiPlayMode(1);
@@ -1277,6 +1341,7 @@ void VMediaMainOverview::OnPreClicked(Item*, int32_t, int32_t) {
 
 // 0x0006c508 VMediaMainOverview::OnPreHold
 void VMediaMainOverview::OnPreHold(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) return;
     m_rw_held = 1;
     if (IsPowerRestricted()) {
         VDisplayProxy::Instance()->ShowPopPage(kPopRestricted);
@@ -1285,7 +1350,7 @@ void VMediaMainOverview::OnPreHold(Item*, int32_t, int32_t) {
     HideMediaMainPushUp();
     m_holding = 1;
     if (ActualChannel() == kChBt) {
-        // TODO(phase3c): VBTProxy 0x000c0774 (AVRCP rewind).
+        SendBtTransport(0x17);
     } else {
         VMediaProxy::Instance()->OnRwOpera();
         VAudioProxy* audio = VAudioProxy::Instance();
@@ -1299,12 +1364,16 @@ void VMediaMainOverview::OnPreLeave(Item*, int32_t, int32_t) {
     if (!m_holding) return;
     m_holding = 0;
     m_rw_held = 0;
-    // TODO(phase3c): BT audio sends VBTProxy 0x000c08a4 here.
+    if (ActualChannel() == kChBt) {
+        VBTProxy::Instance()->SendCommand(BtMakeCommand(0x19));
+        return;
+    }
     if (!IsPowerRestricted()) VMediaProxy::Instance()->ControlHMIPlayMode(1, 1, false);
 }
 
 // 0x0006c65c VMediaMainOverview::OnPauseClicked
 void VMediaMainOverview::OnPauseClicked(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) return;
     VDisplayProxy::Instance()->SetMediaPlayContext(1);
     if (m_ipod_next && ActualChannel() == kChIpod) DisplayUpdateForShortPressPreviousOrNext(1);
     if (!m_play_state) {
@@ -1338,9 +1407,10 @@ void VMediaMainOverview::OnNextClicked(Item*, int32_t, int32_t) {
     const int channel = ActualChannel();
     HideMediaMainPushUp();
     if (!m_holding) {
+        if (MediaTransportBlockedByCall()) return;
         m_next_pressed = 0;
         if (channel == kChBt) {
-            // TODO(phase3c): VBTProxy 0x000c062c (AVRCP next).
+            SendBtTransport(0x15);
             DisplayUpdateForShortPressPreviousOrNext(1);
             m_bt_skip = 1;
         } else {
@@ -1354,8 +1424,8 @@ void VMediaMainOverview::OnNextClicked(Item*, int32_t, int32_t) {
             VMediaProxy::Instance()->SetHmiPlayMode(1);
             VAudioProxy::Instance()->onSetUnMuteCmd();
         } else {
-            // TODO(phase3c): BT audio sends VBTProxy 0x000c0818 first.
-            VMediaProxy::Instance()->ControlHMIPlayMode(1, 1, false);
+            if (channel == kChBt) VBTProxy::Instance()->SendCommand(BtMakeCommand(0x18));
+            else VMediaProxy::Instance()->ControlHMIPlayMode(1, 1, false);
         }
     }
     m_ipod_next = 0;
@@ -1363,6 +1433,7 @@ void VMediaMainOverview::OnNextClicked(Item*, int32_t, int32_t) {
 
 // 0x0006cd30 VMediaMainOverview::OnNextHold
 void VMediaMainOverview::OnNextHold(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) return;
     m_ff_held = 1;
     if (IsPowerRestricted()) {
         VDisplayProxy::Instance()->ShowPopPage(kPopRestricted);
@@ -1370,7 +1441,7 @@ void VMediaMainOverview::OnNextHold(Item*, int32_t, int32_t) {
     }
     HideMediaMainPushUp();
     if (ActualChannel() == kChBt) {
-        // TODO(phase3c): VBTProxy 0x000c06d0 (AVRCP fast forward).
+        SendBtTransport(0x16);
     } else {
         VMediaProxy::Instance()->OnFfOpera();
         VAudioProxy* audio = VAudioProxy::Instance();
@@ -1384,7 +1455,10 @@ void VMediaMainOverview::OnNextLeave(Item*, int32_t, int32_t) {
     if (!m_holding) return;
     m_holding = 0;
     m_ff_held = 0;
-    // TODO(phase3c): BT audio sends VBTProxy 0x000c0818 here.
+    if (ActualChannel() == kChBt) {
+        VBTProxy::Instance()->SendCommand(BtMakeCommand(0x18));
+        return;
+    }
     if (!IsPowerRestricted()) VMediaProxy::Instance()->ControlHMIPlayMode(1, 1, false);
 }
 
@@ -1418,6 +1492,7 @@ void VMediaMainOverview::OnSetupClicked(Item*, int32_t, int32_t) {
 
 // 0x0006d0bc VMediaMainOverview::OnRepeatClicked
 void VMediaMainOverview::OnRepeatClicked(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) return;
     const int channel = ActualChannel();
     if (channel == kChIpod && m_ipod_seek_lock != 0) {
         VPageManager::Instance()->SetPopupMessage(0xe);
@@ -1425,7 +1500,9 @@ void VMediaMainOverview::OnRepeatClicked(Item*, int32_t, int32_t) {
         return;
     }
     if (channel == kChBt) {
-        // TODO(phase3c): the BT repeat command (VBTProxy 0x000c6200).
+        VBTProxy* bt = VBTProxy::Instance();
+        const BtState state = bt->GetState();
+        bt->SendCommand(BtCyclePlayerMode(2, state.repeat, state.repeat_supported));
         if (VAudioProxy::Instance()->GetMuteStatus() == 1) VMediaProxy::Instance()->ControlHMIPlayMode(1, 1, false);
         return;
     }
@@ -1439,6 +1516,7 @@ void VMediaMainOverview::OnRepeatClicked(Item*, int32_t, int32_t) {
 
 // 0x0006d18c VMediaMainOverview::OnMixClicked
 void VMediaMainOverview::OnMixClicked(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) return;
     const int channel = ActualChannel();
     if (channel == kChIpod && m_ipod_seek_lock != 0) {
         VPageManager::Instance()->SetPopupMessage(0xe);
@@ -1446,7 +1524,9 @@ void VMediaMainOverview::OnMixClicked(Item*, int32_t, int32_t) {
         return;
     }
     if (channel == kChBt) {
-        // TODO(phase3c): the BT shuffle command (VBTProxy 0x000c6500).
+        VBTProxy* bt = VBTProxy::Instance();
+        const BtState state = bt->GetState();
+        bt->SendCommand(BtCyclePlayerMode(3, state.shuffle, state.shuffle_supported));
         if (VAudioProxy::Instance()->GetMuteStatus() == 1) VMediaProxy::Instance()->ControlHMIPlayMode(1, 1, false);
         return;
     }
@@ -1460,6 +1540,10 @@ void VMediaMainOverview::OnMixClicked(Item*, int32_t, int32_t) {
 
 // 0x0006d728 VMediaMainOverview::OnPuSdClicked
 void VMediaMainOverview::OnPuSdClicked(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) {
+        HideMediaMainPushUp();
+        return;
+    }
     const int channel = ActualChannel();
     if (!m_avail_sd) return;
     SetState(m_pu_sd, 0, "m_pu_sd", 0x1290);
@@ -1490,6 +1574,10 @@ void VMediaMainOverview::OnPuSdClicked(Item*, int32_t, int32_t) {
 
 // 0x0006d258 VMediaMainOverview::OnPuUsbIpodClicked
 void VMediaMainOverview::OnPuUsbIpodClicked(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) {
+        HideMediaMainPushUp();
+        return;
+    }
     const int channel = ActualChannel();
     VAudioProxy* audio = VAudioProxy::Instance();
     VMediaProxy* media = VMediaProxy::Instance();
@@ -1550,26 +1638,34 @@ void VMediaMainOverview::OnPuUsbIpodClicked(Item*, int32_t, int32_t) {
     }
 }
 
-// TODO(phase3c): the stock checks of the App-Connect / CarPlay / Android
-// Auto sessions (popup 0xa1), VBTProxy 0x000c32d0 / 0x000c32e0 (BT busy,
-// popup 0x1c) and the BT device page reset (0x0002bdb0 / 0x0020009c).
+// TODO(phase3i): App-Connect / CarPlay / Android Auto exclusion (popup 0xa1).
 // 0x0006d948 VMediaMainOverview::OnPuBtClicked
 void VMediaMainOverview::OnPuBtClicked(Item*, int32_t, int32_t) {
     if (!m_pushup_updated || !IsBtAudioOffered()) return;
     SetState(m_pu_bt, 0, "m_pu_bt", 0x1327);
     m_pushup->SetPushUpVisible(false);
     g_pushupShown = 0;
-    if (ActualChannel() != kChBt && VBTProxy::Instance()->GetA2dpConnectState() != 0) {
+    VDisplayProxy* display = VDisplayProxy::Instance();
+    const BtState bt = VBTProxy::Instance()->GetState();
+    if (!bt.powered) {
+        display->PushPage(0x5d);
+    } else if (ActualChannel() != kChBt && bt.call_count != 0) {
+        display->ShowPopPage(0x1c);
+    } else if (ActualChannel() != kChBt && bt.Connected(kBtProfileA2dp)) {
         VAudioProxy::Instance()->SetAudioMediaChannelForMediaPage(kDevBt);
-        return;
+    } else {
+        display->PushPage(kScrMediaBtSelection);
     }
-    VDisplayProxy::Instance()->PushPage(kScrMediaBtSelection);
 }
 
 // STOCK-QUIRK: the AUX row hides the push-up without clearing the wanted
 // flag (0x00973fd0).
 // 0x0006dbf0 VMediaMainOverview::OnPuAuxClicked
 void VMediaMainOverview::OnPuAuxClicked(Item*, int32_t, int32_t) {
+    if (MediaTransportBlockedByCall()) {
+        HideMediaMainPushUp();
+        return;
+    }
     const int channel = ActualChannel();
     if (!m_avail_aux) return;
     m_pushup->SetPushUpVisible(false);
@@ -1600,7 +1696,10 @@ void VMediaMainOverview::OnProgressbarPress(Item*, int32_t x, int32_t) {
     m_indicator_btn->SetState(1);
     const int channel = ActualChannel();
     if (channel == kChBt) {
-        // TODO(phase3c): VBTProxy 0x000c0818 / 0x000c08a4.
+        VBTProxy* bt = VBTProxy::Instance();
+        const uint8_t flags = bt->GetState().player_flags;
+        if (flags & 0x40) bt->SendCommand(BtMakeCommand(0x19));
+        else if (flags & 0x80) bt->SendCommand(BtMakeCommand(0x18));
     } else {
         const uint8_t status = VMediaProxy::Instance()->GetPlayMode();
         if (status == '`' || status == 'p') {
@@ -1676,7 +1775,10 @@ void VMediaMainOverview::OnProgressbarRelease(Item*, int32_t x, int32_t) {
 void VMediaMainOverview::OnIndicatorStartSlider(Item*, int32_t, int32_t) {
     const int channel = ActualChannel();
     if (channel == kChBt) {
-        // TODO(phase3c): VBTProxy 0x000c0818 / 0x000c08a4.
+        VBTProxy* bt = VBTProxy::Instance();
+        const uint8_t flags = bt->GetState().player_flags;
+        if (flags & 0x40) bt->SendCommand(BtMakeCommand(0x19));
+        else if (flags & 0x80) bt->SendCommand(BtMakeCommand(0x18));
     } else {
         const uint8_t status = VMediaProxy::Instance()->GetPlayMode();
         if (status == '`' || status == 'p') {
@@ -1819,13 +1921,13 @@ void VMediaMainOverview::OnRefreshScreen() {
 void VMediaMainOverview::SlotPeriodicRefreshTimerOut() {
     const int mute = VAudioProxy::Instance()->GetMuteStatus();
     const int channel = ActualChannel();
-    // TODO(phase3c): VBTProxy 0x000c3ff4 (AVRCP) for the BT play button.
     if (m_mute_status != mute) {
         if (mute == 1) {
             if (!IsPowerRestricted()) hmi_wrapper_igdt_set_branch(kBranchMute, 0);
             if (m_playback_started) {
                 if (!IsCtrlBarBtnGlow()) {
-                    if (channel == kChBt || IsIpodStatus0() || channel == 0x10 || channel == kChAux) {
+                    if ((channel == kChBt && !VBTProxy::Instance()->GetState().avrcp) ||
+                        IsIpodStatus0() || channel == 0x10 || channel == kChAux) {
                         m_plpa->SetState(2);
                     } else {
                         m_plpa->SetState(0);
@@ -1838,18 +1940,22 @@ void VMediaMainOverview::SlotPeriodicRefreshTimerOut() {
             hmi_wrapper_igdt_set_branch(kBranchMute, 1);
             if (m_playback_started) {
                 if (!IsCtrlBarBtnGlow()) {
-                    if (channel == kChBt || IsIpodStatus0() || channel == 0x10 || channel == kChAux) {
+                    if ((channel == kChBt && !VBTProxy::Instance()->GetState().avrcp) ||
+                        IsIpodStatus0() || channel == 0x10 || channel == kChAux) {
                         m_plpa->SetState(2);
                     } else {
                         m_plpa->SetState(0);
                     }
                 }
-                if (channel == 0x10) {
+                if (channel == kChBt) {
+                    UpdateBtPlayback();
+                } else if (channel == 0x10) {
                     SetPlayPauseButton(0, kStrPlay);
+                    m_play_state = 1;
                 } else {
                     SetPlayPauseButton(1, kStrPause);
+                    m_play_state = 1;
                 }
-                m_play_state = 1;
             }
         }
         m_mute_status = mute;

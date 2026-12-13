@@ -153,7 +153,9 @@ void VAudioProxy::InsertAudioMode(uint8_t audio_id) {
     // phase 2 has neither, so the mode becomes current right away.
     // TODO(phase3): port the audio priority queue.
     const uint8_t previous_media_channel = GetActualAudioChannel();
-    if (!(audio_id >= 3 && audio_id <= 8) && audio_id != 0x10) m_fallback_channel = audio_id;
+    if (!(audio_id >= 3 && audio_id <= 8) && audio_id != 0x10 && !IsCallChannel(audio_id)) {
+        m_fallback_channel = audio_id;
+    }
     SetCurPrimaryAudioChannel(audio_id);
     if (GetActualAudioChannel() != previous_media_channel) {
         VMediaProxy::Instance()->clearMediaData(0);
@@ -260,6 +262,7 @@ void VAudioProxy::onSetUnMuteCmd() {
 
 // 0x00048b34 VAudioProxy::SetAudioMediaChannelForMediaPage
 void VAudioProxy::SetAudioMediaChannelForMediaPage(uint8_t device) {
+    if (IsCallChannel(GetAudioMode())) return;
     // Device index -> audio channel: CD, iPod, USB, SD, AUX, BT.
     static const uint8_t kChannel[6] = {3, 6, 5, 7, 4, 8};
     if (device < 6) {

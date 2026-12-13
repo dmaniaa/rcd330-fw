@@ -4,7 +4,10 @@
 
 #include <stdint.h>
 
+#include <QtCore/QMutex>
 #include <QtCore/QString>
+
+#include "control_logic/subsystem/bt/bt_state.h"
 
 #include "service/utility/vbaseproxy.h"
 
@@ -12,12 +15,12 @@ class VBTProxy : public VBaseProxy {
 public:
     static VBTProxy* Instance();
     void Init();
-    // Phase 3b picker surface, always disconnected / empty.
-    // TODO(phase3c): full VBTProxy.
+    void SetBtCoding(uint8_t coding);
     uint8_t GetA2dpConnectState() const; // 0x000c2b90
-    uint8_t GetBtPowerState() const;     // 0x000c32e0
+    uint8_t GetCallNum() const;          // 0x000c32e0
     // Bluetooth coded and usable on this platform (setup page row, BT
     // picker).
+    bool IsPhoneFunctionAvailable() const;
     bool IsBtFunctionAvailable() const;  // 0x000c89a8
     // +0xd26 / +0xd25 flags behind setup popups 0x42 / 0x4d. Names ours.
     uint8_t IsBtSearching() const;       // 0x000c5d2c
@@ -30,12 +33,23 @@ public:
     uint8_t IsA2dpConnected() const;                       // 0x000c5980
     uint8_t IsBtReady() const;                             // 0x000c579c
     // The page the BT search page returns to.
+    uint8_t GetBtSourcePage() const;
     void SetBtSourcePage(uint8_t screen);                  // 0x000c67b8
+    BtState GetState() const;
+    bool SendCommand(const BtCommand& command);
+    void RequestPairedDevices();
+    bool StartSearch();
+    void ResetAudioCmdComplete();
+    bool ConfirmPair(bool accept);
+    bool RequestConnect(uint8_t device_id, uint16_t profile);
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 
 private:
     VBTProxy();
-    bool m_logged;
+    const BtDevice* AudioDeviceAt(int index) const;  // requires m_mutex
+    mutable QMutex m_mutex;
+    BtState m_state;
+    uint8_t m_coding;  // Coding bit 0 and bit 2 back stock +4 and +5.
     uint8_t m_source_page;  // +0x12 (name ours)
 };
 

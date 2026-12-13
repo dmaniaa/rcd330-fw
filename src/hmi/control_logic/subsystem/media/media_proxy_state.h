@@ -82,6 +82,7 @@ struct MediaProxyState {
 struct MediaRxContext {
     uint8_t audio_mode;      // VAudioProxy +0x07 (GetAudioMode), for IsCurrentMediaSource
     uint8_t actual_channel;  // VAudioProxy +0x44 (GetActualAudioChannel)
+    bool ecall_muted;         // VIP emergency-call mute bit
     uint8_t browse_device;   // VMediaBrwPage (0x4f) source type (+0x70), 0 when inactive
 };
 
@@ -89,6 +90,7 @@ struct MediaRxContext {
 struct MediaRxResult {
     bool forward_control;   // VControlTask::MediasubsystemNotifyMsg (0x00033fc0)
     bool forward_display;   // VDisplayTask media DISPLAY_MSG (0x00063e54)
+    bool pause_for_ecall;   // current track was still playing during eCall
     bool notify_play_mode;  // group 0x70 sub 2: HMIPlayModeStatusNotifyCmd
 };
 

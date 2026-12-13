@@ -170,6 +170,8 @@ add_executable(hmi
     control_logic/subsystem/display/pop_page_table.cpp
     control_logic/subsystem/appconnect/vappconnectproxy.cpp
     control_logic/subsystem/audio/vaudioproxy.cpp
+    control_logic/subsystem/bt/bt_browse.cpp
+    control_logic/subsystem/bt/bt_state.cpp
     control_logic/subsystem/bt/vbtproxy.cpp
     control_logic/subsystem/bap/vbapproxy.cpp
     control_logic/subsystem/amfm/amfm_cmd.cpp
@@ -185,6 +187,35 @@ add_executable(hmi
     display/controls/controlparts/vpopuploading.cpp
     display/page/media/vmedia_bt_setup_device_selection.cpp
     display/page/media/vmedia_setup.cpp
+    display/page/phone/phonepanel.cpp
+    display/page/phone/vphonemainpage.cpp
+    display/page/phone/vphonemaindialpage.cpp
+    display/page/phone/vphonecontactpage.cpp
+    display/page/phone/vphonecallstackpage.cpp
+    display/page/phone_setup/vphonesetuppage.cpp
+    display/page/phone_setup/vphonesetupprofilepage.cpp
+    display/page/phone_setup/veditfavoritepage.cpp
+    display/page/phone_setup/vprofiledeletepage.cpp
+    display/page/phone_setup/vphonesetupinternalringtonepage.cpp
+    display/page/keypad/vkeypad_textspellersetup.cpp
+    display/page/phone_setup/vphonesetupbluetoothsetupmainpage.cpp
+    display/page/phone/vbtsearchresultpage.cpp
+    display/page/phone/vphonecontactupdatepage.cpp
+    display/page/phone/vphonecallstackupdatepage.cpp
+    display/page/phone/vbtprofileselectionpage.cpp
+    display/page/phone/vpaireddevicespage.cpp
+    display/page/phone/vphonesetupselection.cpp
+    display/page/popup/vincomingcallpop.cpp
+    display/page/popup/vphonecallextpop.cpp
+    display/page/popup/vphonenotinstalledpop.cpp
+    display/page/popup/vphoneactivecallhandoverpop.cpp
+    display/page/popup/vconfirmbtunableconnecta2dp.cpp
+    display/page/popup/vbtswdlerrorpop.cpp
+    display/page/popup/vbtenablea2dppop.cpp
+    display/page/popup/vconfirmbtswdlinprogress.cpp
+    display/page/popup/vinfoscontacterrgeneralpop.cpp
+    display/page/popup/vconfirmprofileunableconnectpop.cpp
+    display/page/phone/vphonevoicedialpage.cpp
     display/page/media/media_popup_text.cpp
     display/page/media/vmedia_btactivecall_pop.cpp
     display/page/media/vpopup_com.cpp

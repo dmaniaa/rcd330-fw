@@ -159,6 +159,12 @@ void hmi_wrapper_igdt_show() {
     // TODO(phase3): DAT_00973fc0 = 0
 }
 
+void IgdtUpdatePanel(uint8_t screen, const IgdtPanel& panel) {
+    IgdtLock lock;
+    IgdtSetPanel(screen, panel);
+    IgdtGetRuntime().dirty = true;
+}
+
 bool hmi_wrapper_igdt_gl_ready() {
     return g_igdtGlReady;
 }

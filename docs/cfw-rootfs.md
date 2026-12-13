@@ -77,9 +77,9 @@ The generated input archive SHA-256 is
 `b96ef5b55e68b0104b38b7a79cfb66bea2376da0365954b4710461256f711227`.
 The archived stock HMI SHA-256 is
 `44ccad4211fc8f2fb21f2db46a04271155b8d894735427802baee7467630a6f2`.
-Both staged initramfs files contain 3,898 entries, with identical path
-sets, modes and payload hashes except for `opt/hmi`. Each compressed
-initramfs is about 94 MiB.
+Both staged initramfs files share the same base. The recreated build
+replaces `opt/hmi`. The [Factory Base Layer](firmware-packaging-and-update.md)
+can supply the GStreamer plugin scanner and codec libraries to both builds.
 
 ## Verification
 

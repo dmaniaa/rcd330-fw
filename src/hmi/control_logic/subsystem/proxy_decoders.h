@@ -110,7 +110,6 @@ uint8_t ScreenForPage(int page_id);
 // ported phase-3 pages (0xfa Tuner setup, 0xfb Station list, 0xfc Station
 // update). ShowPage gates its switch on this list; every other screen is
 // not ported yet.
-extern const uint8_t kPhase2PageScreens[23];
 bool ScreenHasPhase2Page(uint8_t scr_id);
 // True when InsertPage can show the page in phase 2: its table screen is in
 // kPhase2PageScreens. False for MirrorLink (10), which stock handles in its

@@ -310,9 +310,9 @@ class StockMediaPlaybackQemuTest(unittest.TestCase):
 #
 # Stock and the recreated hmi boot with the same SD + USB fixtures and run
 # the same steps. Every frame scores >= parity.MIN_MATCH; a frame taken while
-# the track plays (PLAYING_STEPS) masks only the live elapsed time text and
-# the progress bar (fill + knob), which move with QEMU timing; paused and
-# idle frames are compared unmasked and score >= PAUSED_MIN_MATCH. The media
+# the track plays (PLAYING_STEPS) masks the live elapsed text and progress bar.
+# A pause issued during a track change also masks the remaining-time text.
+# Paused and idle frames must score >= PAUSED_MIN_MATCH. The media
 # / audio commands the hmi logs per step (stock log formats, see
 # MEDIA_CMD_RE) must be equal.
 
@@ -327,6 +327,7 @@ if MQB:
 # Elapsed "M:SS" text (x 60..124) and the progress bar with its knob
 # (x 128..668), y 340..370 (scene 0x52 nodes 0x41000053 / 0x41000054).
 PLAYING_MASK = [(60, 340, 124, 370), (128, 340, 668, 370)]
+FIRST_PAUSE_MASK = PLAYING_MASK + [(675, 340, 754, 370)]
 # Phase 3f owns the MQB driving profile and outside temperature in the
 # status line. Leave the Media controls, headings and blue accent compared.
 MQB_STATUS_MASK = [(0, 0, 155, 40), (690, 0, 800, 40)] if MQB else []
@@ -592,6 +593,11 @@ class MediaMainParityQemuTest(unittest.TestCase):
             rects = []
             if name in PLAYING_STEPS:
                 rects = PUSHUP_PLAYING_MASK if name in PUSHUP_STEPS else PLAYING_MASK
+            if name == "usb_paused":
+                rects = FIRST_PAUSE_MASK
+                for side, cmds in (("ours", ours_cmds), ("stock", stock_cmds)):
+                    self.assertTrue(any("OnPauseOpera" in line for line in cmds[name]),
+                                    f"{side}: expected a pause command after the track change")
             match, count, diff = parity.compare(stock[name], ours[name], parity.build_mask(rects + MQB_STATUS_MASK))
             scores[name] = match / count
             parity.write_png(MEDIA_OUT_DIR / f"diff_{name}.png", parity.W, parity.H, bytes(diff))
@@ -651,7 +657,6 @@ BROWSE_PLAYING_STEPS = {"usb_playing", "sd_playing", "back_playing"}
 # Each capture must stabilize and contain the same metadata and controls.
 # The final pause, overview suite and all browse screens retain their checks.
 BROWSE_MASKED_STEPS = BROWSE_PLAYING_STEPS
-BROWSE_FIRST_PAUSE_MASK = PLAYING_MASK + [(675, 340, 754, 370)]
 BROWSE_OVERVIEW_STEPS = BROWSE_PLAYING_STEPS | {"sd_paused", "paused", "back"}
 
 @unittest.skipUnless(os.environ.get("RCD330_QEMU_TESTS") == "1", "set RCD330_QEMU_TESTS=1")
@@ -668,7 +673,7 @@ class MediaBrowseParityQemuTest(unittest.TestCase):
         for name, _ in SCENARIO_BROWSE:
             rects = PLAYING_MASK if name in BROWSE_MASKED_STEPS else []
             if name == "sd_paused":
-                rects = BROWSE_FIRST_PAUSE_MASK
+                rects = FIRST_PAUSE_MASK
                 for side, cmds in (("ours", ours_cmds), ("stock", stock_cmds)):
                     self.assertTrue(any("OnPauseOpera" in line for line in cmds[name]),
                                     f"{side}: expected a pause command before opening the browser")

@@ -69,10 +69,12 @@ void VMediaProxy::OnGetMsg(uint8_t state) {
     MEDIA_LOG("OnGetMsg", 0xbe6, " ==== HMI ==== INFO: VMediaProxy::OnGetMsg MSG_MEDIA_APP_DEVICE_STATE_RET %d", state);
 }
 
-// TODO(phase3c): with VPowerProxy +0xa4 set (active call) stock shows
-// popup 0xa4 instead of playing.
 // 0x000d5b3c VMediaProxy::OnPlayOpera
 void VMediaProxy::OnPlayOpera(int flag) {
+    if (VPowerProxy::Instance()->GetECallMuteStatus()) {
+        VDisplayProxy::Instance()->ShowPopPage(0xa4);
+        return;
+    }
     log_simple("HMI_MEDIA",
                " ==== HMI ==== HMI_MEDIA: [HMI Media Proxy]::OnPlayOpera line =%d, m_ballacheIndex7 =%d \n", 0x7c7,
                m_state.ballache);
@@ -110,11 +112,10 @@ void VMediaProxy::OnLongReleasePauseToIpod(uint8_t release) {
 namespace {
 
 // The tail of next / previous / seek / shuffle / repeat: unmute while the
-// HMI mute is on. TODO(phase3i): next / previous skip it under the power
-// restriction (VPowerProxy +0xa4).
+// HMI mute is on and the VIP is outside an emergency call.
 bool UnmuteIfHmiMuted() {
     VAudioProxy* audio = VAudioProxy::Instance();
-    if (audio->GetHmiMute() != 1) return false;
+    if (audio->GetHmiMute() != 1 || VPowerProxy::Instance()->GetECallMuteStatus()) return false;
     audio->onSetUnMuteCmd();
     return true;
 }
@@ -148,14 +149,21 @@ void VMediaProxy::OnPreviousOpera() {
     UnmuteIfHmiMuted();
 }
 
-// TODO(phase3c): FF / RW show popup 0xa4 during an active call.
 // 0x000d63cc VMediaProxy::OnFfOpera
 void VMediaProxy::OnFfOpera() {
+    if (VPowerProxy::Instance()->GetECallMuteStatus()) {
+        VDisplayProxy::Instance()->ShowPopPage(0xa4);
+        return;
+    }
     Send(BuildMediaFf());
 }
 
 // 0x000d64ec VMediaProxy::OnRwOpera
 void VMediaProxy::OnRwOpera() {
+    if (VPowerProxy::Instance()->GetECallMuteStatus()) {
+        VDisplayProxy::Instance()->ShowPopPage(0xa4);
+        return;
+    }
     Send(BuildMediaRw());
 }
 
@@ -334,16 +342,19 @@ void VMediaProxy::SetHmiPlayMode(uint8_t mode) {
     if (VDisplayTask* display = VDisplayTask::Instance()) display->NotifyMediaPlayPause();
 }
 
-// TODO(phase3c): the BT audio branches (mode 8, VBTProxy 0x000c04fc /
-// 0x000c0470). DEVIATION: stock (re)starts VControlTask's iPod play timer
+// DEVIATION: stock (re)starts VControlTask's iPod play timer
 // (+0x10) instead of playing while it exists; ours has no iPod timer.
 // 0x000d7a08 VMediaProxy::ControlHMIPlayMode
 void VMediaProxy::ControlHMIPlayMode(uint8_t play, uint8_t unmute, bool ipod) {
     VAudioProxy* audio = VAudioProxy::Instance();
     const uint8_t mode = audio->GetAudioMode();
+    if (IsCallChannel(mode)) return;
     MEDIA_LOG("ControlHMIPlayMode", 0xe36, " ==== HMI ==== INFO: VMediaProxy::ControlHMIPlayMode :%d %d",
               m_state.hmi_play_mode, play);
     const bool media = mode == 3 || mode == 5 || mode == 6 || mode == 7;
+    if (mode == 8 && (!play || !VPowerProxy::Instance()->GetECallMuteStatus())) {
+        VBTProxy::Instance()->SendCommand(BtMakeCommand(play ? 0x12 : 0x13));
+    }
     if (play == 0) {
         if (media) {
             OnPauseOpera();
@@ -372,11 +383,12 @@ void VMediaProxy::ControlHMIPlayMode(uint8_t play, uint8_t unmute, bool ipod) {
     if (unmute == 1) audio->onSetUnMuteCmd();
 }
 
-// TODO(phase3c): the BT audio branch (mode 8, VBTProxy 0x000c0470).
 // 0x000d7690 VMediaProxy::pauseRelease
 void VMediaProxy::pauseRelease() {
     MEDIA_LOG("pauseRelease", 0xec5, " ==== HMI ==== INFO: VMediaProxy::pauseRelease :%d", m_state.hmi_play_mode);
-    if (m_state.hmi_play_mode != 0) return;
+    if (m_state.hmi_play_mode != 0 || VPowerProxy::Instance()->GetECallMuteStatus() ||
+        IsCallChannel(VAudioProxy::Instance()->GetAudioMode())) return;
+    if (VAudioProxy::Instance()->GetAudioMode() == 8) VBTProxy::Instance()->SendCommand(BtMakeCommand(0x12));
     SetHmiPlayMode(1);
     VAudioProxy::Instance()->onSetUnMuteCmd();
 }
@@ -404,9 +416,8 @@ void VMediaProxy::SwitchToNoMediaMode(uint8_t audio_channel) {
               "VDisplayProxyIns->GetCurMainPage() = %d",
               audio_channel, cur, display->GetMainPage());
     if (IsCallChannel(cur)) {
-        // TODO(phase3c): during a call stock swaps the queued media source
-        // for No-Media (0x00047278, 0x00046e9c, 0x000484f0) and re-pushes
-        // 0x52 when it is stacked.
+        // The control task updates the source interrupted by a BT call
+        // before delegating the ordinary source change here.
         return;
     }
     if (audio_channel == cur) {
@@ -554,6 +565,7 @@ void VMediaProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
     MediaRxContext ctx;
     VAudioProxy* audio = VAudioProxy::Instance();
     ctx.audio_mode = audio->GetAudioMode();
+    ctx.ecall_muted = VPowerProxy::Instance()->GetECallMuteStatus();
     ctx.actual_channel = audio->GetActualAudioChannel();
     ctx.browse_device = GetActiveMediaBrowseDevice();
     const bool was_playing = m_state.has_play_time && m_state.play_time.playing;
@@ -569,6 +581,11 @@ void VMediaProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                   ballache_before, data[9]);
     }
     const MediaRxResult r = MediaProxyApplyRx(&m_state, ctx, grp, sub, data, len);
+    if (r.pause_for_ecall) {
+        VDisplayProxy* display = VDisplayProxy::Instance();
+        if (display->GetPopPageState(0xa4) != 1) display->ShowPopPage(0xa4);
+        ControlHMIPlayMode(0, 0, false);
+    }
     if (grp == 0x2a && sub == 2 && len >= 10 && data[0] == 0x0b && ballache_before != 0 &&
         (data[4] | data[5] | data[6]) != 0) {
         if (data[9] != ballache_before) {

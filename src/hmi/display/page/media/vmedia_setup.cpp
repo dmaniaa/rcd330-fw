@@ -656,7 +656,7 @@ void VMediaSetup::OnBtnDropdownUsbClicked(Item*, int32_t, int32_t, int32_t) {
 // MirrorLink (VControlTask 0x00036674) navigation.
 // 0x000a720c VMediaSetup::UpdateSoundAndBTState
 void VMediaSetup::UpdateSoundAndBTState() {
-    const bool bt_busy = VBTProxy::Instance()->GetBtPowerState() != 0;
+    const bool bt_busy = VBTProxy::Instance()->GetCallNum() != 0;
     const int sound_state = bt_busy ? 2 : 0;
     const int bt_state = bt_busy ? 2 : 0;
     if (!m_pListMediaSetup) {
@@ -691,6 +691,6 @@ void VMediaSetup::OnNaviUpdateSoundState(bool active) {
     // TODO(phase3i): with active false, stock also checks the CarLife /
     // CarPlay / Android Auto / MirrorLink navigation and CarPlay call states
     // as in UpdateSoundAndBTState.
-    const bool busy = active || VBTProxy::Instance()->GetBtPowerState() != 0;
+    const bool busy = active || VBTProxy::Instance()->GetCallNum() != 0;
     pBtnSound->SetState(busy ? 2 : 0);
 }

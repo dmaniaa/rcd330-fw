@@ -133,14 +133,14 @@ class HmiInteractiveTest(unittest.TestCase):
                 self.assertNotRegex(qemu.serial_text()[since:], r"HandleLPCLHardKeyTune(Up|Down)",
                                     "the knob reached the filters although screen 0xf9 takes it")
 
-                # Media now opens its overview. The remaining hardkey stubs
-                # still log once and leave APP and touch responsive.
+                # Media and Phone use the page stack. Setup remains a stub.
                 phase3_since = self.press(qemu, "MEDIA")
                 qemu.wait_serial(r"VPageManager::ShowPage 82\b", STEP_TIMEOUT_S, since=phase3_since)
-                for name in ("PHONE", "SETUP", "MEDIA", "PHONE", "SETUP"):
-                    self.press(qemu, name)
+                since = self.press(qemu, "PHONE")
+                qemu.wait_serial(r"VPageManager::ShowPage 99\b", STEP_TIMEOUT_S, since=since)
+                for _ in range(2):
+                    self.press(qemu, "SETUP")
                     time.sleep(0.5)
-                qemu.wait_serial(PHASE3_WARN % "Phone", STEP_TIMEOUT_S, since=phase3_since)
                 qemu.wait_serial(PHASE3_WARN % "Set", STEP_TIMEOUT_S, since=phase3_since)
 
                 since = self.press(qemu, "APP")
@@ -156,9 +156,8 @@ class HmiInteractiveTest(unittest.TestCase):
                 raise
 
         phase3 = text[phase3_since:]
-        for name in ("Phone", "Set"):
-            self.assertEqual(len(re.findall(PHASE3_WARN % name, phase3)), 1,
-                             f"{name} key warning not logged exactly once")
+        self.assertEqual(len(re.findall(PHASE3_WARN % "Set", phase3)), 1,
+                         "Setup key warning not logged exactly once")
         self.assertEqual(text.count("[HMI_START]HMI main start"), 1,
                          "hmi was (re)started more than once (pwr_agent restart)")
         self.assertNotIn("Segmentation fault", text)

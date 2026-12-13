@@ -5,6 +5,7 @@
 
 #include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
+#include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "display/base/controlcreator.h"
@@ -413,7 +414,8 @@ void VTunerSetupPage::OnReceiveMsg(const DISPLAY_MSG& msg) {
         }
         return;
     }
-    if (msg.type == 9 && (msg.grp == 0x1f || msg.grp == 0x20) && msg.sub == 9) {
+    if (msg.type == kDisplayMsgBt && (msg.grp == 0x1f || msg.grp == 0x20) &&
+        (msg.sub == 0x08 || msg.sub == 0x09 || msg.sub == 0x15)) {
         UpdateSoundState();
         return;
     }
@@ -497,8 +499,8 @@ void VTunerSetupPage::UpdateDisplay() {
 
 // 0x00175b10 VTunerSetupPage::UpdateSoundState
 void VTunerSetupPage::UpdateSoundState() {
-    // TODO(phase3c): disable Sound button (state 2) during active BT call,
-    // CarPlay call, or active MirrorLink / CarPlay / CarLife / AA navigation.
+    // TODO(phase3i): also disable Sound during CarPlay calls and
+    // MirrorLink / CarPlay / CarLife / AA navigation.
     if (!m_pListTunerSetup) {
         LogNull("m_pListTunerSetup", "UpdateSoundState", 0x504);
         return;
@@ -508,7 +510,7 @@ void VTunerSetupPage::UpdateSoundState() {
         LogNull("ib", "UpdateSoundState", 0x507);
         return;
     }
-    btn->SetState(0);
+    btn->SetState(VBTProxy::Instance()->GetCallNum() != 0 ? 2 : 0);
 }
 
 // 0x00175d94 VTunerSetupPage::OnNaviUpdateSoundState
@@ -522,9 +524,8 @@ void VTunerSetupPage::OnNaviUpdateSoundState(bool active) {
         LogNull("ib", "OnNaviUpdateSoundState", 0x51d);
         return;
     }
-    // TODO(phase3i): when active is false, also check BT/CarPlay/AA/CarLife/ML
-    // call & navi states as in UpdateSoundState.
-    btn->SetState(active ? 2 : 0);
+    // TODO(phase3i): also check CarPlay calls and other navigation sessions.
+    btn->SetState(active || VBTProxy::Instance()->GetCallNum() != 0 ? 2 : 0);
 }
 
 // Stock 0x0017490c (vtable slot 0x120; no decompile export).

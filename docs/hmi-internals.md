@@ -258,7 +258,7 @@ Phase 3a recreates the complete AM/FM tuner UI and control path in `src/hmi/`:
 | `0x52` Media overview | Transport, track text, seek slider and source picker. When the page already exists, `ShowPage(0x52)` compares its saved channel against the actual audio channel. A mismatch removes the pages above the overview and rebuilds it for the new source. |
 | `0x4f` Browser | `VMediaBrowseCache` supplies windows of up to 20 rows for the list. Rotary focus, drag and folder navigation update the window. |
 | `0x53` Media setup | Changes subfolder scope, requests safe removal, and opens Bluetooth or sound setup. |
-| `0x50` Bluetooth audio device selection | Shows paired audio devices. The Phase 3b proxy supplies the disconnected, empty-list state. |
+| `0x50` Bluetooth audio device selection | Phase 3c supplies the paired audio device list and selects channel 8 after a matching A2DP connection. |
 | `0x00` Common popup | Several popup IDs share this screen, including safe-removal outcomes. Zero is a valid screen ID. |
 | `0x51`, `0xc8`, `0xcb`, `0xcc` Media errors | Shared error layout with device-specific CD, SD and USB variants. |
 | `0x77`, `0x7f` | Remote-control error/no-files confirmation and Bluetooth active-call popup. |
@@ -269,7 +269,63 @@ Media notifications reach pages as type 8 `DISPLAY_MSG` records. Transport comma
 
 The port bounds tag lengths and zero-pads partial browse windows. The VMF receiver reads the browser's selected device through an atomic copy to avoid taking the page mutex. The proxy retains decoded records and pages format the display strings. Safe removal queues the timer operation to its owning thread and atomically claims the pending code so completion and timeout cannot both show a popup. The subfolder checkbox sends the same PSS block write as stock at the same user action. See the [media wire protocol](ipc-and-vgw.md#6-media-protocol-between-optmedia-and-vmediaproxy).
 
-MQB Bluetooth availability also depends on the diagnostic coding in PSS block
-`0x50`. `VPowerProxy` requests it at `WS_RUNNING`. When the VIP Bluetooth
-flag is set, the Media sources and Setup offer Bluetooth on MQB if the three
-flags in reply byte `0x17` are all set (mask `0x0b`).
+### Phone and Bluetooth (Phase 3c)
+
+The faceplate PHONE path enters logical page 4 and shows Phone Main
+(`0x63`) when available. Both availability checks require VIP Bluetooth
+coding bit 0. On platform 2, the Bluetooth check (`0xc89a8`) also
+requires the proxy link flag at `+4` and the PSS block `0x50` check
+(reply byte `0x17`, mask `0x0b`). The Phone check (`0xc89f8`) requires
+proxy flags `+4` and `+5`. `VPowerProxy` requests the block at `WS_RUNNING`.
+[PHONE handler](decompiled/5624/hmi/functions/0x42570.c) ·
+[Bluetooth availability](decompiled/5624/hmi/functions/0xc89a8.c) ·
+[Phone availability](decompiled/5624/hmi/functions/0xc89f8.c)
+
+The power proxy defaults to Bluetooth enabled until the VIP sends its
+coding byte. A successful PSS block `0x50` read supplies the separate
+coding flags used by the platform-2 gates. [Power proxy initialization](decompiled/5624/hmi/functions/0x55d48.c) ·
+[Bluetooth coding handler](decompiled/5624/hmi/functions/0xc8954.c)
+
+The recreated Phone pages use their stock screen IDs, layers and source
+paths. An original panel layout supplies the touch and rotary controls.
+
+| Screen | Page behavior |
+|---|---|
+| `0x63`, `0x06` | Phone Main shows connection and call state. Dialpad sends the entered number when HFP is connected. |
+| `0x60` / `0x61`, `0x5e` / `0x5f` | Contacts and recent calls each show a loading screen until records arrive. The lists request windows and dial selected numbers. |
+| `0x66`, `0x5d`, `0x67`, `0x6a` | Phone setup, Bluetooth setup, paired devices and Phone selection. Media Setup also opens `0x5d`. |
+| `0x07`, `0x05`, `0x50` | Discovery and pairing, profile selection, and the Media Bluetooth audio picker. |
+| `0x64`, `0x68` | Edit contact favorites and delete saved user profiles with confirmation. |
+| `0x65`, `0x69`, `0xf5`, `0x6c` | Internal ringtone, Phone profile settings, Bluetooth name editor and voice dial. |
+| `0xb9`, `0x8f`, `0x92` | Incoming HFP call, power handover and Phone unavailable. Display proxy slots are `0x2f`, `0x26` and `0x29`. |
+| `0x7f`, `0x7a` | Media active-call notice (slot `0x1c`) and VIP emergency-call overlay (slot `0xa4`). |
+| `0x8d`, `0x8e`, `0xac`, `0xaf`, `0xb0`, `0xbd` | Media Bluetooth notices for ignition, discovery, audio enable, pairing and connection failure. |
+
+The stock inventory also records the Phone Entry (`0x62`) and SMS
+(`0x6b`) screens. The Phase 3c navigation and call paths use Phone Main
+directly. The Phone and Media scenarios do not cover the SMS interface.
+
+Incoming HFP uses the page stack to cover the interrupted page. Active
+telephone audio temporarily takes the primary channel. Ending the call
+clears the call overlays and releases that audio channel. The PHONE key
+focuses Phone, while the supported steering-wheel input can answer,
+reject, hang up or transfer audio. Emergency call uses its own VIP mute
+indication and popup. The Media overview and browser use AVRCP records
+for track text, player state, repeat and shuffle, and browse windows.
+The Sound phase owns the audio priority queue. Phase 3c records the
+source displaced by an ordinary HFP call so it can restore or replace
+that source after hangup.
+See the [Phone and Bluetooth wire protocol](ipc-and-vgw.md#7-phone-and-bluetooth-protocol-between-optbt-and-vbtproxy).
+
+The [live Phone tests](../tools/tests/test_hmi_phone.py) check PHONE →
+Phone Setup → Bluetooth Setup → discovery → RADIO, paired-list and
+discovery TX, and metadata from the retail daemon. HFP replay sends bounded
+stock-format records over the guest VMF bus to test the incoming overlay,
+answer and hangup TX, and disconnect while Phone is showing. QEMU's ALPS
+fixture reported connected, incoming and active states at its control
+socket. The retail HMI trace included idle call records, call time,
+private-mode indications and AVRCP metadata. Successful profile connect
+and incoming/active HFP records were absent from the capture. Delayed and
+duplicate records and AVRCP browse windows have portable host-vector
+coverage. See [Bluetooth state tests](../src/hmi/tests/test_bt_state.cpp)
+and [AVRCP browse tests](../src/hmi/tests/test_bt_browse.cpp).

@@ -88,6 +88,12 @@ public:
     virtual bool IsBrowsePlayModeTimerActive() const = 0;    // 0x0010f8c0
     virtual int GetMediaDeviceFlags() const = 0;             // VMediaProxy 0x000d7088
     virtual int GetMediaDeviceState() const = 0;              // VMediaProxy 0x000d7088
+    virtual void HandlePhoneKey() {}
+    virtual int GetBtCallCount() const { return 0; }
+    virtual int GetBtCallState(uint8_t index) const { (void)index; return 0; }
+    virtual void ResetBtAudioCmdComplete() {}
+    virtual bool IsBtVoiceDialActive() const { return false; }
+    virtual void DeactivateBtVoiceDial() {}
     virtual int GetBtA2dpConnectState() const = 0;            // VBTProxy 0x000c2b90
     virtual bool IsCurrentMediaSource(uint8_t device) const = 0; // VAudioProxy 0x0004ae04
     virtual void SwitchToNoMediaMode(uint8_t channel) = 0;      // VMediaProxy 0x000d832c

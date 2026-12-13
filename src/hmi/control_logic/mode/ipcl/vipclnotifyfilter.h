@@ -46,9 +46,9 @@ private:
 
     VHMIKey m_keys;                     // +0x10 (heap object in stock)
     int m_radio_last_state;             // stock global 0x009704f4
+    int m_phone_last_state;             // stock global 0x009704f0
     bool m_logged_key[kKeyCodeCount];   // ours: phase-3 log-once per key
     bool m_logged_unknown_key;          // ours
-    bool m_logged_phase3_radio;         // ours
     bool m_logged_phase3_app;           // ours
 };
 

@@ -101,7 +101,7 @@ void ApplyDeviceRemoved(MediaProxyState* s, const MediaRxContext& ctx, uint8_t d
 
 // RecieveVmfMsg (0x000d9360) case 0x0d. Stock also drives VAudioProxy mute / unmute and, on
 // the iPod, SetHmiPlayMode here. TODO(phase3d): those audio side effects.
-MediaRxResult ApplyPlayMode(MediaProxyState* s, bool current, const uint8_t* d) {
+MediaRxResult ApplyPlayMode(MediaProxyState* s, const MediaRxContext& ctx, bool current, const uint8_t* d) {
     if ((d[2] == 1 || d[2] == 2) && d[1] == 0x30) {
         // STOCK-QUIRK: a stop on USB / SD keeps the cached play mode.
         if (current) s->play_started = 0;
@@ -109,7 +109,7 @@ MediaRxResult ApplyPlayMode(MediaProxyState* s, bool current, const uint8_t* d) 
     }
     if (!current) return Result(true, false);
     s->play_mode = d[1];
-    // TODO(phase3c): with VPowerProxy +0xa4 set stock only unmutes here.
+    if (ctx.ecall_muted) return Result(true, false);
     s->play_started = IsStartedPlayMode(s->play_mode) ? 1 : 0;
     return Result(true, true);
 }
@@ -118,13 +118,13 @@ MediaRxResult ApplyPlayMode(MediaProxyState* s, bool current, const uint8_t* d) 
 MediaRxResult ApplyPlayTime(MediaProxyState* s, const MediaRxContext& ctx, bool current, const uint8_t* d,
                             uint16_t len) {
     s->playtime_seen = s->removed_after_playtime == 0 ? 1 : 0;
-    // TODO(phase3c): with VPowerProxy +0xa4 set and play mode 0x50, stock
-    // shows the active-call overlay (pop 0xa4) and pauses playback here.
     if (!current) return Result(true, false);
     MediaPlayTime pt;
     if (!DecodeMediaPlayTime(d, len, &pt) || !ShouldAcceptMediaPlayTime(&s->ballache, pt)) {
         return Result(false, false);
     }
+    const bool ecall_pause = ctx.ecall_muted && s->play_mode == 0x50 &&
+                             (!s->ballache || s->ballache == pt.ballache);
     s->play_time = pt;
     s->has_play_time = true;
     s->position_valid = pt.elapsed_seconds != 0 ? 1 : 0;
@@ -134,7 +134,9 @@ MediaRxResult ApplyPlayTime(MediaProxyState* s, const MediaRxContext& ctx, bool 
         ctx.actual_channel == kChannelSd) {
         s->play_started = 1;
     }
-    return Result(true, true);
+    MediaRxResult result = Result(true, true);
+    result.pause_for_ecall = ecall_pause;
+    return result;
 }
 
 // RecieveVmfMsg (0x000d9360) case 0x10.
@@ -296,7 +298,7 @@ MediaRxResult MediaProxyApplyRx(MediaProxyState* s, const MediaRxContext& ctx, u
     case 0x0b:
         return ApplyPlayTime(s, ctx, current, d, len);
     case 0x0d:
-        return ApplyPlayMode(s, current, d);
+        return ApplyPlayMode(s, ctx, current, d);
     case 0x0e:
         if (!current) return Result(true, false);
         s->auto_mode = d[1];

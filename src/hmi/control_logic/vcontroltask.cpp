@@ -108,6 +108,7 @@ VControlTask::VControlTask()
       m_dev_sts_b01(0),
       m_dev_sts_b23(0),
       m_dev_sts_b67(0),
+      m_interrupted_audio(0),
       m_page_query(0),
       m_logged_bad_key(false),
       m_logged_bap_key(false) {
@@ -201,6 +202,11 @@ void VControlTask::RegisterSignals() {
     qRegisterMetaType<FILTER_MSG>("FILTER_MSG");
     connect(this, SIGNAL(SigInitialize()), this, SLOT(InitializeSlot()));
     connect(this, SIGNAL(SigAMFMsubsystemNotify(FILTER_MSG)), this, SLOT(AMFMsubsystemNotifySlot(FILTER_MSG)));
+    connect(this, SIGNAL(SigBtAudioLost()), this, SLOT(BtAudioLostSlot()), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigBtHandover(bool)), this, SLOT(BtHandoverSlot(bool)), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigBtCallState(bool, bool)), this, SLOT(BtCallStateSlot(bool, bool)), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigBtSteeringKey(unsigned char)), this, SLOT(BtSteeringKeySlot(unsigned char)),
+            Qt::QueuedConnection);
     connect(this, SIGNAL(SigMediaSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(MediasubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigPowerSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(PowersubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigKeySubsystemNotifyMsg(FILTER_MSG)), this, SLOT(KeysubsystemNotifySlot(FILTER_MSG)));
@@ -232,6 +238,86 @@ void VControlTask::InitializeSlot() {
 
 void VControlTask::SetPageQuery(IPageQuery* query) {
     m_page_query = query;
+}
+
+void VControlTask::PostBtAudioLost() {
+    emit SigBtAudioLost();
+}
+
+void VControlTask::BtAudioLostSlot() {
+    const int mode = GetAudioMode();
+    if (mode == 8) return;  // 0xbf794 keeps the selected BT overview on disconnect.
+    if (GetRegionMode() != 2) {
+        if (m_interrupted_audio == 8) m_interrupted_audio = 0;
+        RemoveAudioMode(8);
+        RemoveMainPage(8);
+        return;
+    }
+    FILTER_MSG msg;
+    msg.Reset();
+    msg.valid = kFilterCmd;
+    msg.type = 2;
+    msg.para[0] = 4;
+    msg.para[1] = 0x0b;
+    m_audio_notify->DispatchMsg(msg);
+    if (GetActualAudioChannel() == 8) RemoveMainPage(8);
+}
+
+void VControlTask::BtHandoverSlot(bool visible) {
+    if (visible && GetPopPageState(0x26) != 1) ShowPopPage(0x26);
+    else if (!visible) ForceClosePopPage(0x26);
+}
+
+void VControlTask::PostBtCallState(bool incoming, bool present) {
+    emit SigBtCallState(incoming, present);
+}
+
+void VControlTask::BtCallStateSlot(bool incoming, bool present) {
+    VPowerProxy* power = VPowerProxy::Instance();
+    power->SetBtCallInterrupt(present);
+    const int mode = GetAudioMode();
+    const bool phone_audio = mode == 9 || mode == 0x0e || mode == 0x11;
+    if (!present) {
+        ForceClosePopPage(0x2f);
+        ForceClosePopPage(0x26);
+        ForceClosePopPage(0x1c);
+        if (phone_audio) {
+            if (m_interrupted_audio) SetAudioMode(m_interrupted_audio);
+            else RemoveAudioMode(mode);
+        }
+        m_interrupted_audio = 0;
+        power->SendBtTelephoneStatus(0);
+    } else if (incoming) {
+        if (GetBaseScreen() != 0x63 || GetCurrentScreen() != 0x63) ShowPopPage(0x2f);
+    } else {
+        ForceClosePopPage(0x2f);
+        if (mode != 9) {
+            if (!phone_audio) m_interrupted_audio = static_cast<uint8_t>(mode);
+            SetAudioMode(9);
+            power->SendBtTelephoneStatus(1);
+        }
+    }
+}
+
+void VControlTask::BtSteeringKeySlot(unsigned char key) {
+    VBTProxy* bt = VBTProxy::Instance();
+    if (!bt->IsPhoneFunctionAvailable() || VPowerProxy::Instance()->GetECallMuteStatus()) return;
+    const BtState state = bt->GetState();
+    const BtDevice* phone = state.Connected(kBtProfileHfp);
+    if (!phone) {
+        if (key == 0x3f) {
+            bt->SetBtSourcePage(static_cast<uint8_t>(GetBaseScreen()));
+            VDisplayProxy::Instance()->PushPage(0x07);
+        }
+        return;
+    }
+    if (state.call_count == 0 && key == 0x5e) {
+        InsertPage(4);
+        return;
+    }
+    if (GetPlatformType() != 1 || state.call_count != 1 || IsScreenShown(0x63)) return;
+    const BtCall* call = state.CurrentCall();
+    if (call) bt->SendCommand(BtSteeringCallCommand(key, call->state, state.private_audio));
 }
 
 void VControlTask::PostKeyEvent(uint8_t code, uint8_t state) {
@@ -568,6 +654,14 @@ void VControlTask::PowersubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8
         return;
     }
     if (grp == 0x6e) {
+        if (sub == 1 && len >= 5) {
+            const VPowerProxy* power = VPowerProxy::Instance();
+            const BtState state = VBTProxy::Instance()->GetState();
+            const BtCall* call = state.CurrentCall();
+            const bool active = call && (call->state == 1 || call->state == 2);
+            emit SigBtHandover(active && power->IsAccOn() && power->GetIgnitionStatus() == 0 &&
+                               (data[1] | data[2] | data[3] | data[4]));
+        }
         EmitPowerMsg(msg);
         return;
     }
@@ -651,6 +745,8 @@ void VControlTask::PowersubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8
         return;
     }
     if (id == 0x83 && len >= 2) {
+        // Phone subset of stock VIPKeyControl (0x000576b0).
+        if (data[1] == 0x5e || data[1] == 0x9e || data[1] == 0x3f) emit SigBtSteeringKey(data[1]);
         // Steering-wheel / VIP key events.
         // TODO(phase3): 'U' / 'V' (BAP 0x0b / 0x0c popup 0x88) while the HMI
         // runs or after a remote wake.
@@ -755,6 +851,12 @@ void VControlTask::SetAudioMode(int mode) {
 
 // VAudioCmdFilter calls this when a region-2 medium is removed.
 void VControlTask::SwitchToNoMediaMode(uint8_t channel) {
+    if (m_interrupted_audio == channel) {
+        m_interrupted_audio = 0x10;
+        SetActualAudioChannel(0x10);
+        if (HasScreenEntry(0x52)) VDisplayProxy::Instance()->PushPage(0x52);
+        return;
+    }
     VMediaProxy::Instance()->SwitchToNoMediaMode(channel);
 }
 
@@ -799,6 +901,7 @@ void VControlTask::RemoveMainPage(int audio_src) {
 }
 
 void VControlTask::RemoveAudioMode(int mode) {
+    if (m_interrupted_audio == mode) m_interrupted_audio = 0;
     VAudioProxy::Instance()->RemoveAudioMode(static_cast<uint8_t>(mode));
 }
 
@@ -811,6 +914,7 @@ int VControlTask::GetPrevAudioMode() const {
 }
 
 int VControlTask::GetSecondaryAudioChannel() const {
+    if (m_interrupted_audio) return m_interrupted_audio;
     return VAudioProxy::Instance()->GetSecondaryAudioChannel();
 }
 
@@ -1008,6 +1112,49 @@ int VControlTask::GetMediaDeviceFlags() const {
 
 int VControlTask::GetMediaDeviceState() const {
     return VMediaProxy::Instance()->GetDeviceState();
+}
+
+void VControlTask::HandlePhoneKey() {
+    VBTProxy* bt = VBTProxy::Instance();
+    if (!bt->IsPhoneFunctionAvailable()) {
+        ShowPopPage(0x29);
+        return;
+    }
+    const BtState state = bt->GetState();
+    if (state.voice_dial) {
+        DeactivateBtVoiceDial();
+        RemoveAudioMode(9);
+    }
+    const int mode = GetAudioMode();
+    if (state.IncomingCall() && mode != 9 && mode != 0x0e && mode != 0x11) {
+        m_interrupted_audio = static_cast<uint8_t>(mode);
+        SetAudioMode(state.in_band_ring ? 0x0e : 0x11);
+        NotifyHmiOn();
+        VPowerProxy::Instance()->SendBtTelephoneStatus(1);
+    }
+    if (IsScreenShown(0xb9)) ForceClosePopPage(0x2f);
+    InsertPage(4);
+}
+
+int VControlTask::GetBtCallCount() const {
+    return VBTProxy::Instance()->GetCallNum();
+}
+
+int VControlTask::GetBtCallState(uint8_t index) const {
+    const BtState state = VBTProxy::Instance()->GetState();
+    return index < 2 ? state.calls[index].state : 0;
+}
+
+void VControlTask::ResetBtAudioCmdComplete() {
+    VBTProxy::Instance()->ResetAudioCmdComplete();
+}
+
+bool VControlTask::IsBtVoiceDialActive() const {
+    return VBTProxy::Instance()->GetState().voice_dial;
+}
+
+void VControlTask::DeactivateBtVoiceDial() {
+    VBTProxy::Instance()->SendCommand(BtMakeCommand(0x4d));
 }
 
 int VControlTask::GetBtA2dpConnectState() const {

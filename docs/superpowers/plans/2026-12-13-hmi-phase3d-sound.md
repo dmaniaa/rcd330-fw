@@ -1,0 +1,50 @@
+# Phase 3d implementation plan — Sound
+
+Target the 5624 VW HMI with the retail `opt/audio_proc` daemon, `opt/bt` ringtone preview path, and the existing dual-QEMU RH850/SoC setup. Start from the [HMI design](../specs/2026-11-24-hmi-recreation-design.md) and the [Phase 3c Phone and Bluetooth handoffs](completed/2026-12-09-hmi-phase3c-phone-bt.md). Keep the C++98/QtCore ABI, stock VMF byte vectors, and function origin tags. Use the existing decompilation archive (`docs/decompiled/5624/hmi/functions/`).
+
+### Task 1 — Stock traces, screen inventory, and control audit
+
+- [ ] Follow `Tuner Setup (0xfa) -> Sound`, `Media Setup (0x53) -> Sound`, and volume knob / mute / VIP `0x3f` updates through stock `VPageManager::ShowPage` (`0x2c34c`). Record every reachable control, dropdown, slider, popup, key handler, and coding/region guard (including PQ vs. MQB accent colors, speaker/fader availability, and region-specific normal volume popup layout).
+- [ ] Capture stock PQ and MQB serial traces (`VAudioProxy`, `0x3c`/`0x3d`/`0x3e`/`0x3f` VMF traffic) and reference screenshots across all Sound screens and volume popup states.
+
+#### Stock evidence for handoff
+
+| Screen | IGDT layer | Constructor | Key handler | Stock source basename |
+|---|---:|---|---|---|
+| `0xe6` (230) Sound Setup Main | 4 | `0x1b4ea0` | `0x1b4520` | `vsoundsetupmain.cpp` |
+| `0xfe` (254) Volume Setup | 5 | `0x1b958c` | `0x1b6ad8` | `vsoundvolumesetup.cpp` |
+| `0xf6` (246) Balance / Fader | 5 | `0x1bffd8` | `0x1bffd0` | `vtonesetupfaderbalance.cpp` |
+| `0xf7` (247) Treble / Mid / Bass | 5 | `0x1be810` | `0x1be808` | `vtonesetuptmb.cpp` |
+| `0xde` (222) Normal Volume Popup | 24 | `0x14c0ac` | `0x14b9ec` | `vsoundnormalvolumepopuppage.cpp` |
+
+- Shared Sound state helper: `VSoundSetupData` (`display/page/sound/vsoundsetupdata.cpp`) tracks cursor-show and transition-source flags across Sound pages.
+- All five Sound screens use stock IGDT scene-graph layouts (unlike Phase 3c Phone's original panel layout) and therefore target full pixel-parity (`>= 99.5%`) against stock `opt/hmi` under both PQ and MQB coding.
+- `VToneSetupTMB` (`0xf7`) is gated behind `Preset GEQ == Custom (5)` on `VSoundSetupMain` (`0xe6`), and `OnRestBtnClicked` (`0x1bfa64`) resets Bass/Middle/Treble to `9` (`0` dB in the `0..18` wire range).
+- `VSoundNormalVolumePopupPage` (`0xde`) adjusts its progress bar (`m_valueback`/`m_valuefront`) and text (`m_volumetext`) geometry by `VAppConnectProxy::GetRegionMode()` (`0` vs. non-zero) and registers `hmi_popup_volume_event_handler` / `focus_handler` / `present_handler` (`0x14b940`).
+- [ShowPage switch](../../decompiled/5624/hmi/functions/0x2c34c.c) · [Sound Setup Main ctor](../../decompiled/5624/hmi/functions/0x1b4ea0.c) · [Volume Setup ctor](../../decompiled/5624/hmi/functions/0x1b958c.c) · [Balance/Fader ctor](../../decompiled/5624/hmi/functions/0x1bffd8.c) · [TMB ctor](../../decompiled/5624/hmi/functions/0x1be810.c) · [Normal Volume Popup ctor](../../decompiled/5624/hmi/functions/0x14c0ac.c)
+
+### Task 2 — Complete `VAudioProxy`, audio priority queue, and VMF contracts
+
+- [ ] Port the remaining `VAudioProxy` (`0x46700..0x4b500`) state, getters/setters, and TX senders in group `0x3e` (`0x00` primary vol, `0x02` max-on vol, `0x03` APS attenuation, `0x04` HMI mute, `0x06` AVC/GALA, `0x07` AUX level, `0x08` BT audio level, `0x09` iPod level, `0x0a` geometry/sound position, `0x0b` balance, `0x0c` fader, `0x0d` preset GEQ, `0x0e` bass, `0x0f` middle, `0x10` treble, `0x11` loudness, `0x12` mic gain, `0x15` system tone, `0x16` factory reset, `0x17` get mute status, `0x19` get all audio settings, `0x1c` volume announcement) plus group `0x3c` (`0xc2` connect, `0xc3`/`0xc4` remove).
+- [ ] Complete `VAudioProxy::RecieveVmfMsg` (`0x49f24`) for all `0x3f` status selectors (`0x00`, `0x02`, `0x03`, `0x04`, `0x06`–`0x09`, `0x0b`–`0x13`, `0x15`, `0x19`), `0x3d` connection state/results, status-line mute icon notification (`0x502b0`), volume-0 media pause/resume (`0x4a798`), `+0x45` pause-mute flag (`0x46e94`), `+0x49` flag (`0x472dc`), and `DISPLAY_MSG` type `6` forwarding to `VDisplayTask` (`0x3af898`).
+- [ ] Port the stock audio priority queue (`0x368ac`, `0x36c10`), 17 channel registrations (`0x467c4`), secondary audio channel (`0x47128`), `RemoveAudioMode` (`0x484f0`), `Reflash` (`0x48428`), `0x46fc8` prev-media reset, and `0x4b0c8` / `+0x05` source recovery. Add portable host-tested decoders, queue state transitions, and TX vector tests under `src/hmi/tests/`.
+
+- Stock `VAudioProxy::Init` (`0x46b80`) registers 17 primary channels into queue `+0x0c` and 2 slots into secondary queue `+0x10` (`0x368ac` / `0x36c10`). `RecieveVmfMsg` forwards handled messages to `VControlTask` (`0x308d8`) and posts a type `6` `DISPLAY_MSG` (`[grp, sub, payload...]`) to `VDisplayTask` (`0x3af898`).
+- [Stock VAudioProxy receiver](../../decompiled/5624/hmi/functions/0x49f24.c) · [Queue ctor](../../decompiled/5624/hmi/functions/0x368ac.c) · [Queue clear](../../decompiled/5624/hmi/functions/0x36c10.c) · [Secondary channel](../../decompiled/5624/hmi/functions/0x47128.c) · [InsertAudioMode](../../decompiled/5624/hmi/functions/0x4875c.c) · [RemoveAudioMode](../../decompiled/5624/hmi/functions/0x484f0.c)
+
+### Task 3 — Port Sound setup screens (`0xe6`, `0xfe`, `0xf6`, `0xf7`) and Normal Volume Popup (`0xde`)
+
+- [ ] Port `VSoundSetupData` (`vsoundsetupdata.{h,cpp}`), `VSoundSetupMain` (`vsoundsetupmain.{h,cpp}`), `VSoundVolumeSetup` (`vsoundvolumesetup.{h,cpp}`), `VToneSetupFaderBalance` (`vtonesetupfaderbalance.{h,cpp}`), `VToneSetupTMB` (`vtonesetuptmb.{h,cpp}`), and `VSoundNormalVolumePopupPage` (`vsoundnormalvolumepopuppage.{h,cpp}`) under `src/hmi/display/page/sound/`.
+- [ ] Register all five page factories in `VPageManager` (`pagemanager.cpp`), wire their IGDT key/focus/present handlers, and verify rotary-knob focus, touch sliders, 2D balance/fader crosshair dragging and centre pause, EQ preset dropdown, TMB reset, and volume popup auto-dismissal.
+- [ ] Verify PQ (red) and MQB (blue) accent styling (`0x61758` color overrides) matches stock `opt/hmi` pixel-for-pixel across every screen.
+
+### Task 4 — Close `TODO(phase3d)` handoffs across Tuner, Media, Display, and Control
+
+- [ ] Audit every `TODO(phase3d)` comment in `src/hmi/` (`vaudioproxy.{h,cpp}`, `vmediaproxy.cpp`, `media_proxy_state.cpp`, `vdisplayproxy.cpp`, `pop_page_table.cpp`, `proxy_decoders.h`, `vcontroltask.cpp`). Close all audio-queue, secondary-channel, `+0x45`/`+0x49`, status-line mute icon, and Sound navigation items against stock call sites; re-tag any strictly out-of-scope items (e.g., BAP climate popup `0x1f` -> `phase3f`, MirrorLink/CarPlay focus -> `phase3i`, generic popup priority stack -> `phase3g`) with explicit phase tags.
+- [ ] Promote `setup_sound` in `tools/tests/test_hmi_tuner.py` from `skip_frame_steps=("setup_sound",)` to full pixel parity now that `0xe6` renders.
+
+### Task 5 — Live Sound parity, regression, documentation, and close-out
+
+- [ ] Add `tools/tests/test_hmi_sound.py` exercising `0xe6`, `0xfe`, `0xf6`, `0xf7`, and `0xde` (entering from Tuner Setup & Media Setup, EQ presets, TMB sliders & reset, Balance/Fader crosshair & centre/arrows, Volume Setup rows, volume knob/VIP `0x3f` popup, and Back navigation) with pixel parity (`>= 99.5%`) and exact VMF `0x3e`/`0x3c` trace verification under both PQ and MQB coding.
+- [ ] Regenerate and check `src/hmi/TRACE.json`. Run the cross-build ABI gate (`./tools/build_hmi.sh`), host tests with assets (`./tools/build_hmi.sh --host-tests`), and offline Python discovery. Run `test_hmi_sound`, `test_hmi_tuner`, `test_hmi_media`, `test_hmi_phone`, `test_hmi_boot`, `test_hmi_interactive`, and `test_hmi_parity` sequentially under PQ and MQB coding, and restore the default PQ rootfs (`./tools/build_rootfs.sh --force`).
+- [ ] Document the verified `0x3c`/`0x3d`/`0x3e`/`0x3f` Sound protocol, priority queue notes, screen coverage, and parity results in `docs/ipc-and-vgw.md`, `docs/hmi-internals.md`, `src/hmi/README.md`, `README.md`, and `AGENTS.md`, then archive this plan under `docs/superpowers/plans/completed/`.

@@ -1,5 +1,6 @@
 // Stock source: control_logic/subsystem/pss/vpssproxy.cpp
 #include "control_logic/subsystem/pss/vpssproxy.h"
+#include "control_logic/subsystem/bt/vbtproxy.h"
 
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
@@ -123,6 +124,7 @@ void VPSSProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
     if (grp == kGroups[0] && sub == kPssReadReplySub && len >= 2 && data[0] == 0x50) {
         if (data[1] == 0 && len > 0x17) {
             __sync_lock_test_and_set(&m_bt_configured_for_mqb, (data[0x17] & 0x0b) == 0x0b);
+            VBTProxy::Instance()->SetBtCoding(data[0x17]);
         } else if (data[1] < 10 && ((1u << data[1]) & 0x3ec) != 0) {
             __sync_lock_test_and_set(&m_bt_configured_for_mqb, 0);
         }

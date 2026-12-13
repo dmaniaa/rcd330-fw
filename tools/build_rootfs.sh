@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-source "$ROOT_DIR/tools/guest_codecs.sh"
+source "$ROOT_DIR/tools/guest_media.sh"
 FW_SRC=""
 FORCE=0
 USER_OUT_CPIO=""
@@ -197,10 +197,10 @@ build_variant_cpio() {
     fi
 }
 
-# Reuse the staged stock rootfs for variants when the codec layer is current.
+# Reuse the staged stock rootfs for variants when the factory media files are current.
 if [[ "$WANT_VARIANT" -eq 1 ]] && [[ "$FORCE" -eq 0 ]] && [[ -f "$CACHE_CPIO" ]] && \
    [[ -f "$CACHE_ZIMAGE" ]] && [[ -f "$STAGE_DIR/etc/profile" ]] && \
-   [[ ! "$FACTORY_BASE_CPIO" -nt "$CACHE_CPIO" ]] && ! guest_codecs_changed; then
+   [[ ! "$FACTORY_BASE_CPIO" -nt "$CACHE_CPIO" ]] && ! guest_media_changed; then
     build_variant_cpio
     exit 0
 fi
@@ -225,12 +225,12 @@ fi
 
 NEED_FACTORY_BASE=0
 if [[ "$FORCE" -eq 1 || ! -f "$FACTORY_BASE_CPIO" || ! -d "$FACTORY_BASE_STAGE/bin" ]] ||
-   guest_codecs_changed; then
+   guest_media_changed; then
     NEED_FACTORY_BASE=1
 else
     for dep in \
         "$ROOT_DIR/tools/build_rootfs.sh" \
-        "$ROOT_DIR/tools/guest_codecs.sh" \
+        "$ROOT_DIR/tools/guest_media.sh" \
         "$ROOT_DIR/tools/build_shims.sh" \
         "$BUSYBOX_BIN" \
         "$ROOT_DIR/build/arm_init/init" \
@@ -325,11 +325,16 @@ EOF
         ln -sf /usr/lib/libQtCore.so.4 "$FACTORY_BASE_STAGE/usr/local/qte4.7.4/lib/libQtCore.so.4"
     fi
 
-    for codec in "${GUEST_CODECS[@]}"; do
-        if [[ -f "$GUEST_CODEC_DIR/$codec" ]]; then
-            cp -L "$GUEST_CODEC_DIR/$codec" "$FACTORY_BASE_STAGE/usr/lib/$codec"
+    for path in "${GUEST_MEDIA_FILES[@]}"; do
+        src="$(guest_media_source "$path")"
+        if [[ -f "$src" ]]; then
+            mkdir -p "$FACTORY_BASE_STAGE/${path%/*}"
+            cp -L "$src" "$FACTORY_BASE_STAGE/$path"
         fi
     done
+    if [[ -f "$FACTORY_BASE_STAGE/$GST_PLUGIN_SCANNER" ]]; then
+        chmod 755 "$FACTORY_BASE_STAGE/$GST_PLUGIN_SCANNER"
+    fi
 
     rm -f "$FACTORY_BASE_CPIO"
     (cd "$FACTORY_BASE_STAGE" && find . -print0 | cpio -0 -o -H newc 2>/dev/null | gzip -1 > "$FACTORY_BASE_CPIO")
@@ -369,11 +374,11 @@ fi
 # Strip installer-only files not needed inside runtime initramfs
 rm -rf "$STAGE_DIR/u-boot.bin" "$STAGE_DIR/vipImage.bin" "$STAGE_DIR/config.txt" "$STAGE_DIR/script"
 
-# Overlay the Factory Base Layer without replacing codecs supplied by the firmware.
+# Overlay the Factory Base Layer without replacing media files supplied by the firmware.
 FACTORY_TAR_ARGS=(-cf -)
-for codec in "${GUEST_CODECS[@]}"; do
-    if [[ -e "$STAGE_DIR/usr/lib/$codec" || -L "$STAGE_DIR/usr/lib/$codec" ]]; then
-        FACTORY_TAR_ARGS+=(--exclude="./usr/lib/$codec")
+for path in "${GUEST_MEDIA_FILES[@]}"; do
+    if [[ -e "$STAGE_DIR/$path" || -L "$STAGE_DIR/$path" ]]; then
+        FACTORY_TAR_ARGS+=(--exclude="./$path")
     fi
 done
 (cd "$FACTORY_BASE_STAGE" && tar "${FACTORY_TAR_ARGS[@]}" .) | (cd "$STAGE_DIR" && tar -Uxf -)

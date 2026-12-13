@@ -4,6 +4,8 @@
 #include <QtCore/QTimer>
 
 #include "control_logic/vcontroltask.h"
+#include "control_logic/subsystem/bt/vbtproxy.h"
+#include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/multitouch/vmultitouch.h"
 #include "display/page/base/pagemanager.h"
@@ -119,6 +121,13 @@ void VDisplayTask::PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t
     emit SigSubsystemNotifyMsg(msg);
 }
 
+// 0x00063f28 VDisplayTask::PostBtSubsystemMsg
+void VDisplayTask::PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (!PackDisplayMsgType(kDisplayMsgBt, grp, sub, data, len, &msg)) return;
+    emit SigSubsystemNotifyMsg(msg);
+}
+
 // TODO(phase3h): stock first handles type 3 with data {0x0c, 0x06} on a
 // non-zero platform type: when VDiagProxy::RecieveVmfMsg (0x001fe10c) has
 // armed the EOL touch-test flag 0x00969970, it clears it and runs 0x00064cf0,
@@ -126,6 +135,12 @@ void VDisplayTask::PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t
 // (0x001fc340). Nothing posts type 3 yet.
 // 0x00064d74 VDisplayTask::SubsystemNotifyMsgSlot
 void VDisplayTask::SubsystemNotifyMsgSlot(DISPLAY_MSG msg) {
+    if (msg.type == kDisplayMsgBt && (msg.grp == 0x1f || msg.grp == 0x20) && msg.len > 2) {
+        VDisplayProxy* display = VDisplayProxy::Instance();
+        if (msg.sub == 0x44 && msg.data[0]) display->PushPage(0x6c);
+        if ((msg.sub == 0x44 || msg.sub == 8 || msg.sub == 0x15) &&
+            !VBTProxy::Instance()->GetState().voice_dial) display->RemovePage(0x6c);
+    }
     VPageManager::Instance()->DispatchMsg(msg);
 }
 

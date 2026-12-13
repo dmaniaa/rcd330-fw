@@ -89,6 +89,12 @@ struct MockActions : public IFilterActions {
     int error_code;
     uint8_t iap_active;
     uint8_t bt_connected;
+    int bt_call_count;
+    int bt_call_state[2];
+    bool bt_voice_dial;
+    int bt_voice_dial_stops;
+    int bt_audio_completions_cleared;
+    int phone_key_actions;
     bool track_audio_mode;  // SetAudioMode also updates audio_mode
 
     MockActions()
@@ -99,10 +105,12 @@ struct MockActions : public IFilterActions {
           multi_permit(true), prev_audio_mode(0), secondary_channel(0), actual_channel(0), power_state(3),
           platform_type(1), remote_wake(false), sd_slot_status(1), disc_status(0), key_wake_sets(0), sub_mode(0),
           carplay_state(0), mount_popup_device(0), mount_device(0xff), error_code(0), iap_active(0),
-          bt_connected(0), track_audio_mode(false) {
+          bt_connected(0), bt_call_count(0), bt_voice_dial(false), bt_voice_dial_stops(0),
+          bt_audio_completions_cleared(0), phone_key_actions(0), track_audio_mode(false) {
         memset(pop_state, 0, sizeof(pop_state));
         memset(error_type, 0, sizeof(error_type));
         memset(device_ready, 0, sizeof(device_ready));
+        memset(bt_call_state, 0, sizeof(bt_call_state));
     }
 
     MediaChannelContext ChannelCtx() const {
@@ -212,6 +220,12 @@ struct MockActions : public IFilterActions {
     int GetMediaDeviceFlags() const { return media_flags; }
     int GetMediaDeviceState() const { return media_state; }
     int GetBtA2dpConnectState() const { return bt_connected; }
+    int GetBtCallCount() const { return bt_call_count; }
+    int GetBtCallState(uint8_t index) const { return bt_call_state[index]; }
+    bool IsBtVoiceDialActive() const { return bt_voice_dial; }
+    void DeactivateBtVoiceDial() { ++bt_voice_dial_stops; }
+    void ResetBtAudioCmdComplete() { ++bt_audio_completions_cleared; }
+    void HandlePhoneKey() { ++phone_key_actions; }
     bool IsCurrentMediaSource(uint8_t device) const {
         return (audio_mode == 3 && device == 0) || (audio_mode == 5 && device == 1) ||
                (audio_mode == 6 && device == 3) || (audio_mode == 7 && device == 2);
@@ -830,6 +844,95 @@ static void test_media_hardkey_source_selection() {
     CHECK_EQ(a2.audio_modes.back(), 0x10);
 }
 
+static void test_source_keys_during_phone_audio() {
+    MockActions act;
+    act.audio_mode = 9;
+    act.region_mode = 0;
+    act.media_flags = 0x02;
+    act.bt_call_count = 1;
+    act.bt_call_state[0] = 1;
+    VIPCLNotifyFilter ipcl(&act);
+
+    act.active_key = 2;
+    CHECK_EQ(MediaKey(ipcl).valid, kFilterNotify);
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    if (!act.shown_pops.empty()) CHECK_EQ(act.shown_pops[0], 0x1c);
+    act.shown_pops.clear();
+    act.shown_screens.push_back(0x7f);
+    CHECK_EQ(MediaKey(ipcl).valid, kFilterNotify);
+    CHECK(act.shown_pops.empty());
+
+    act.active_key = 1;
+    act.shown_screens.clear();
+    const FILTER_MSG radio_key = MakeMsg(kFilterNotify, 4, kFilterSubIpcl, 1, 1, 4);
+    CHECK_EQ(ipcl.HandleMsg(radio_key).valid, kFilterNotify);
+    CHECK_EQ(act.shown_pops.size(), 1u);
+
+    act.bt_call_state[0] = 5;
+    CheckSourceCmd(ipcl.HandleMsg(radio_key), 1);
+    act.bt_call_state[0] = 0;
+    act.bt_voice_dial = true;
+    act.active_key = 2;
+    CheckSourceCmd(MediaKey(ipcl), 4);
+    CHECK_EQ(act.bt_voice_dial_stops, 1);
+    CHECK_EQ(act.removed_audio_modes.size(), 1u);
+    if (!act.removed_audio_modes.empty()) CHECK_EQ(act.removed_audio_modes[0], 9);
+}
+
+static void test_audio_cmd_filter_a2dp() {
+    MockActions act;
+    VAudioCmdFilter audio(&act);
+    act.audio_mode = 5;
+    act.screen_entries.push_back(0x53);
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 1, 0x0b, 0, 0));
+    CHECK_EQ(act.audio_modes.size(), 1u);
+    if (!act.audio_modes.empty()) CHECK_EQ(act.audio_modes[0], 8);
+    CHECK_EQ(act.cleared_media.size(), 1u);
+    CHECK_EQ(act.bt_audio_completions_cleared, 1);
+    CHECK(act.main_pages.empty());
+    CHECK_EQ(act.hmi_on_notifies, 0);
+
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 4, 0x0b, 0, 0));
+    CHECK_EQ(act.no_media_switches.size(), 1u);
+    if (!act.no_media_switches.empty()) CHECK_EQ(act.no_media_switches[0], 8);
+
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 2, 0x0b, 0, 0));
+    CHECK_EQ(act.bt_audio_completions_cleared, 2);
+    CHECK_EQ(act.cleared_media.size(), 1u);
+    act.cur_screen = 0x52;
+    act.base_screen = 0x52;
+    act.actual_channel = 8;
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 2, 0x0b, 0, 0));
+    CHECK_EQ(act.bt_audio_completions_cleared, 2);
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 2, 0x11, 0, 0));
+    CHECK_EQ(act.bt_audio_completions_cleared, 3);
+}
+
+static void test_phone_key_wake_and_debounce() {
+    MockActions act;
+    act.active_key = 5;
+    VIPCLNotifyFilter ipcl(&act);
+    const FILTER_MSG press = MakeMsg(kFilterNotify, 4, kFilterSubIpcl, 1, 5, 3);
+    const FILTER_MSG release = MakeMsg(kFilterNotify, 4, kFilterSubIpcl, 1, 5, 4);
+
+    act.cur_screen = 0xec;
+    ipcl.HandleMsg(release);
+    CHECK_EQ(act.phone_key_actions, 0);
+    ipcl.HandleMsg(press);
+    ipcl.HandleMsg(release);
+    CHECK_EQ(act.phone_key_actions, 1);
+
+    act.hmi_on = false;
+    act.cur_screen = 0x63;
+    ipcl.HandleMsg(release);
+    CHECK_EQ(act.backlight_updates, 1);
+    CHECK_EQ(act.phone_key_actions, 1);
+    act.cur_screen = 0xf9;
+    ipcl.HandleMsg(release);
+    CHECK_EQ(act.key_wake_sets, 1);
+    CHECK_EQ(act.phone_key_actions, 2);
+}
+
 // VAudioCmdFilter::HandleCmdMsg (0x0003e68c) remove path outside region 2.
 static void test_audio_cmd_filter_remove_source() {
     MockActions act;
@@ -1021,6 +1124,9 @@ int main() {
     RUN_TEST(test_display_cmd_filter);
     RUN_TEST(test_chain_power_to_prehandle_to_display);
     RUN_TEST(test_media_hardkey_source_selection);
+    RUN_TEST(test_source_keys_during_phone_audio);
+    RUN_TEST(test_audio_cmd_filter_a2dp);
+    RUN_TEST(test_phone_key_wake_and_debounce);
     RUN_TEST(test_audio_cmd_filter_remove_source);
     RUN_TEST(test_display_popup_timer_table);
     RUN_TEST(test_media_error_popups);

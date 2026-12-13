@@ -1,9 +1,10 @@
 // Stock source: control_logic/subsystem/bt/vbtproxy.cpp
 #include "control_logic/subsystem/bt/vbtproxy.h"
 
-#include "control_logic/subsystem/phase3_stubs.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "control_logic/subsystem/pss/vpssproxy.h"
+#include "control_logic/vcontroltask.h"
+#include "display/vdisplaytask.h"
 #include "service/osal/osal_api.h"
 
 namespace {
@@ -12,9 +13,26 @@ const char kFile[] = "control_logic/subsystem/bt/vbtproxy.cpp";
 const uint8_t kGroups[4] = {0x20, 0x1f, 0x27, 0x26};
 VBTProxy* g_btProxy = 0;
 
+bool IsBrowseNotification(uint8_t group, uint8_t sub) {
+    if (group != 0x1f && group != 0x20) return false;
+    switch (sub) {
+    case 0x0e: case 0x0f: case 0x2e: case 0x5a: case 0x5b: case 0x5c:
+    case 0x6f: case 0x70: case 0x82: case 0x85:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool IsConnectReply(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t len) {
+    if ((group != 0x1f && group != 0x20) || !data) return false;
+    if (sub == 7) return len == 0x8c;
+    return sub == 0x3e && len >= 2 && data[0] <= 1 && data[1] == 0;
+}
+
 } // namespace
 
-VBTProxy::VBTProxy() : m_logged(false), m_source_page(0) {}
+VBTProxy::VBTProxy() : m_coding(0), m_source_page(0) {}
 
 // 0x000bf734 VBTProxy::Instance
 VBTProxy* VBTProxy::Instance() {
@@ -27,97 +45,202 @@ void VBTProxy::Init() {
     RegisterVmfGroup(kGroups, sizeof(kGroups));
 }
 
-// Phase 3b picker surface: Bluetooth always reads as off / disconnected with
-// no paired devices.
-// TODO(phase3c): full VBTProxy (BT VMF state, paired-device list, A2DP).
+// 0x000c8954 VBTProxy::SetBtCoding
+void VBTProxy::SetBtCoding(uint8_t coding) {
+    QMutexLocker lock(&m_mutex);
+    m_coding = coding;
+}
 
-// Stock printlog name: IsA2dpAvailable (reads +0x2daa).
 // 0x000c2b90 VBTProxy::GetA2dpConnectState
 uint8_t VBTProxy::GetA2dpConnectState() const {
-    return 0;
+    QMutexLocker lock(&m_mutex);
+    return m_state.Connected(kBtProfileA2dp) != 0;
 }
 
-// Stock reads +0x2bf1.
-// 0x000c32e0 VBTProxy::GetBtPowerState
-uint8_t VBTProxy::GetBtPowerState() const {
-    return 0;
+// 0x000c32e0 VBTProxy::GetCallNum
+uint8_t VBTProxy::GetCallNum() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.call_count;
 }
 
-// MQB also requires the Bluetooth configuration flags from PSS block 0x50.
 // 0x000c89a8 VBTProxy::IsBtFunctionAvailable
 bool VBTProxy::IsBtFunctionAvailable() const {
     VPowerProxy* power = VPowerProxy::Instance();
     if ((power->GetBtCodingFlags() & 1) == 0) return false;
-    return power->GetPlatformType() != 2 || VPSSProxy::Instance()->IsBtConfiguredForMqb();
+    if (power->GetPlatformType() != 2) return true;
+    QMutexLocker lock(&m_mutex);
+    return (m_coding & 1) != 0 && VPSSProxy::Instance()->IsBtConfiguredForMqb();
+}
+
+// 0x000c89f8 VBTProxy::IsPhoneFunctionAvailable
+bool VBTProxy::IsPhoneFunctionAvailable() const {
+    VPowerProxy* power = VPowerProxy::Instance();
+    if ((power->GetBtCodingFlags() & 1) == 0) return false;
+    if (power->GetPlatformType() != 2) return true;
+    QMutexLocker lock(&m_mutex);
+    return (m_coding & 5) == 5;
 }
 
 // 0x000c5d2c VBTProxy::IsBtSearching
 uint8_t VBTProxy::IsBtSearching() const {
-    return 0;
+    QMutexLocker lock(&m_mutex);
+    return m_state.searching;
 }
 
 // 0x000c5d0c VBTProxy::IsBtPairing
 uint8_t VBTProxy::IsBtPairing() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.pairing;
+}
+
+const BtDevice* VBTProxy::AudioDeviceAt(int index) const {
+    for (size_t i = 0; i < m_state.paired.size(); ++i) {
+        const BtDevice& device = m_state.paired[i];
+        if ((device.services & (kBtProfileA2dp | kBtProfileAvrcp)) && index-- == 0) return &device;
+    }
     return 0;
 }
 
-// Stock counts the paired devices (+0x2bec) whose service mask (+0x2e5a,
-// stride 0x13c) has an audio bit (0x0c), logging each.
 // 0x000c4cd8 VBTProxy::GetPairedBtAudioListNum
 int VBTProxy::GetPairedBtAudioListNum() const {
-    const int paired = 0;
+    QMutexLocker lock(&m_mutex);
+    int audio_devices = 0;
+    for (size_t i = 0; i < m_state.paired.size(); ++i) {
+        if (m_state.paired[i].services & (kBtProfileA2dp | kBtProfileAvrcp)) ++audio_devices;
+    }
+    const int paired = static_cast<int>(m_state.paired.size());
     log_simple("INFO", " ==== HMI ==== INFO: [BT PROXY ]getPairedBtAudioListNum m_pairedDeviceNum = %d", paired);
     printlog(3, "INFO", kFile, "getPairedBtAudioListNum", 0x27d6,
              " ==== HMI ==== INFO: [BT PROXY ]getPairedBtAudioListNum m_pairedDeviceNum = %d", paired);
-    return 0;
+    return audio_devices;
 }
 
-// Stock returns the name (+0x2dd9) of the index-th audio device.
 // 0x000c4dcc VBTProxy::GetPairedBtAudioListName
 QString VBTProxy::GetPairedBtAudioListName(int index) const {
-    (void)index;
-    const int paired = 0;
-    log_simple("INFO", " ==== HMI ==== INFO: [BT PROXY ]getPairedBtAudioListNum m_pairedDeviceNum = %d", paired);
-    printlog(3, "INFO", kFile, "getPairedBTAuidoListName", 0x27ee,
-             " ==== HMI ==== INFO: [BT PROXY ]getPairedBtAudioListNum m_pairedDeviceNum = %d", paired);
-    return QString();
+    QMutexLocker lock(&m_mutex);
+    const BtDevice* device = AudioDeviceAt(index);
+    return device ? QString::fromUtf8(device->name.c_str()) : QString();
 }
 
 // 0x000c4f30 VBTProxy::GetPairedBtAudioListDevid
 uint8_t VBTProxy::GetPairedBtAudioListDevid(int index) const {
-    (void)index;
-    const int paired = 0;
-    log_simple("INFO", " ==== HMI ==== INFO: [BT PROXY ]getPairedBtAudioListNum m_pairedDeviceNum = %d", paired);
-    printlog(3, "INFO", kFile, "getPairedBtAudioListDevid", 0x2816,
-             " ==== HMI ==== INFO: [BT PROXY ]getPairedBtAudioListNum m_pairedDeviceNum = %d", paired);
-    return 0;
+    QMutexLocker lock(&m_mutex);
+    const BtDevice* device = AudioDeviceAt(index);
+    return device ? device->id : 0;
 }
 
-// Stock: the A2DP device id of whichever connection slot (+0x35cc / +0x3664)
-// has the A2DP bit.
 // 0x000c5830 VBTProxy::GetConnectedA2dpDevid
 uint16_t VBTProxy::GetConnectedA2dpDevid() const {
-    return 0;
+    QMutexLocker lock(&m_mutex);
+    const BtDevice* device = m_state.Connected(kBtProfileA2dp);
+    return device ? device->id : 0;
 }
 
-// Stock reads +0x2daa, as GetA2dpConnectState.
 // 0x000c5980 VBTProxy::IsA2dpConnected
 uint8_t VBTProxy::IsA2dpConnected() const {
-    return 0;
+    return GetA2dpConnectState();
 }
 
-// Stock reads +0x2bee.
 // 0x000c579c VBTProxy::IsBtReady
 uint8_t VBTProxy::IsBtReady() const {
-    return 0;
+    QMutexLocker lock(&m_mutex);
+    return m_state.ready;
+}
+
+// 0x000c67a8 VBTProxy::GetBtSourcePage
+uint8_t VBTProxy::GetBtSourcePage() const {
+    QMutexLocker lock(&m_mutex);
+    return m_source_page;
 }
 
 // 0x000c67b8 VBTProxy::SetBtSourcePage
 void VBTProxy::SetBtSourcePage(uint8_t screen) {
+    QMutexLocker lock(&m_mutex);
     m_source_page = screen;
 }
 
+BtState VBTProxy::GetState() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state;
+}
+
+bool VBTProxy::SendCommand(const BtCommand& command) {
+    if (command.empty() || !SendVmfMsg(&command[0], static_cast<uint32_t>(command.size()))) return false;
+    log_simple("INFO", " ==== HMI ==== INFO: BT TX %02x:%02x length=%u",
+               command[0], command[1], static_cast<unsigned>(command.size() - 4));
+    return true;
+}
+
+void VBTProxy::RequestPairedDevices() {
+    // OnBTReqPairedNumberCmd (0x000c123c), OnBTReqPairedListCmd (0x000c1488).
+    SendCommand(BtMakeCommand(0x24));
+    SendCommand(BtMakeCommand(0x26));
+}
+
+// 0x000c0d48 VBTProxy::OnBTSetSearchCmd
+bool VBTProxy::StartSearch() {
+    {
+        QMutexLocker lock(&m_mutex);
+        if (m_state.searching) return false;
+        m_state.discovered.clear();
+        m_state.pairing_result = UINT32_MAX;
+        m_state.searching = true;
+    }
+    if (SendCommand(BtMakeCommand(3))) return true;
+    QMutexLocker lock(&m_mutex);
+    m_state.searching = false;
+    return false;
+}
+
+// 0x000c8858 VBTProxy::setBtAudioPlaying
+void VBTProxy::ResetAudioCmdComplete() {
+    QMutexLocker lock(&m_mutex);
+    m_state.player_ready = false;
+}
+
+bool VBTProxy::ConfirmPair(bool accept) {
+    if (!SendCommand(BtMakeCommand(accept ? 0x1a : 0x1b))) return false;
+    QMutexLocker lock(&m_mutex);
+    m_state.passkey = UINT32_MAX;
+    return true;
+}
+
+// 0x000bfb44 VBTProxy::OnBTConnectCmd
+bool VBTProxy::RequestConnect(uint8_t device_id, uint16_t profile) {
+    const BtState state = GetState();
+    const uint16_t support = profile == kBtProfileAvrcp ? kBtProfileAvrcp | kBtProfileA2dp : profile;
+    for (size_t i = 0; device_id && i < state.paired.size(); ++i) {
+        if (state.paired[i].id == device_id && (state.paired[i].services & support)) {
+            return SendCommand(BtConnectCommand(state.paired[i], profile));
+        }
+    }
+    return false;
+}
+
 // 0x000cb140 VBTProxy::RecieveVmfMsg
-void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
-    ProxyLogUnhandledOnce(&m_logged, "VBTProxy", grp, sub);
+void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    bool incoming = false;
+    bool present = false;
+    bool calls_changed = false;
+    bool audio_lost = false;
+    {
+        QMutexLocker lock(&m_mutex);
+        const bool was_incoming = m_state.IncomingCall() != 0;
+        const bool was_present = m_state.CurrentCall() != 0;
+        const bool had_audio = m_state.Connected(kBtProfileA2dp) != 0;
+        if (!m_state.Apply(grp, sub, data, len) && !IsBrowseNotification(grp, sub) &&
+            !IsConnectReply(grp, sub, data, len)) return;
+        incoming = m_state.IncomingCall() != 0;
+        present = m_state.CurrentCall() != 0;
+        calls_changed = incoming != was_incoming || present != was_present;
+        audio_lost = had_audio && !m_state.Connected(kBtProfileA2dp);
+    }
+    if (VControlTask* control = VControlTask::Instance()) {
+        if (audio_lost) control->PostBtAudioLost();
+        if (calls_changed) control->PostBtCallState(incoming, present);
+    }
+    log_simple("INFO", " ==== HMI ==== INFO: BT RX %02x:%02x length=%u", grp, sub, len);
+    if ((grp == 0x1f || grp == 0x20) && (sub == 0x16 || sub == 0x3c)) RequestPairedDevices();
+    VDisplayTask* display = VDisplayTask::Instance();
+    if (display) display->PostBtSubsystemMsg(grp, sub, data, len);
 }
