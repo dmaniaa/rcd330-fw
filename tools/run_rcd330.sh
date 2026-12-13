@@ -17,6 +17,7 @@ FW_SRC=""
 DRY_RUN=0
 REBUILD=0
 SD_IMG=""
+PSS_IMG=""
 USB_IMG=""
 CODING_FILE=""
 HEADLESS=0
@@ -27,6 +28,8 @@ PROFILE_ENV=()
 VIP_IMAGE=""
 VIP_DFLASH=""
 VIP_GDB=""
+BASE_ROOTFS=""
+BASE_ROOTFS_SET=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -40,6 +43,20 @@ while [[ $# -gt 0 ]]; do
             ;;
         --fw=*)
             FW_SRC="${1#*=}"
+            shift
+            ;;
+        --base-rootfs)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --base-rootfs requires a directory argument" >&2
+                exit 1
+            fi
+            BASE_ROOTFS="$2"
+            BASE_ROOTFS_SET=1
+            shift 2
+            ;;
+        --base-rootfs=*)
+            BASE_ROOTFS="${1#*=}"
+            BASE_ROOTFS_SET=1
             shift
             ;;
         --dry-run)
@@ -72,6 +89,18 @@ while [[ $# -gt 0 ]]; do
             ;;
         --sd=*)
             SD_IMG="${1#*=}"
+            shift
+            ;;
+        --pss-img)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --pss-img requires a path argument" >&2
+                exit 1
+            fi
+            PSS_IMG="$2"
+            shift 2
+            ;;
+        --pss-img=*)
+            PSS_IMG="${1#*=}"
             shift
             ;;
         --usb)
@@ -176,7 +205,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -*)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--usb <usb_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--hmi <path>] [--profile-env KEY=VAL]... [--vip-image <path>] [--vip-dflash <path>] [--vip-gdb <port>]" >&2
+            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--base-rootfs <dir>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--pss-img <pss_img>] [--usb <usb_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--hmi <path>] [--profile-env KEY=VAL]... [--vip-image <path>] [--vip-dflash <path>] [--vip-gdb <port>]" >&2
             exit 1
             ;;
         *)
@@ -190,6 +219,18 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+if [[ "$BASE_ROOTFS_SET" -eq 1 ]]; then
+    if [[ -z "$BASE_ROOTFS" ]] || [[ ! -f "$BASE_ROOTFS/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4" ]]; then
+        echo "Error: --base-rootfs missing usr/local/qte4.7.4/lib/libQtCore.so.4.7.4 (got: $BASE_ROOTFS)" >&2
+        exit 1
+    fi
+fi
+
+BASE_ROOTFS_ABS=""
+if [[ -n "$BASE_ROOTFS" ]]; then
+    BASE_ROOTFS_ABS="$(cd "$BASE_ROOTFS" && pwd -P)"
+fi
 
 if [[ -z "$FW_SRC" ]]; then
     FW_SRC="$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
@@ -207,6 +248,9 @@ if [[ "$FW_DIR_ABS" == "$ROOT_DIR/original-fw" ]]; then
 else
     PATH_HASH="$(printf '%s' "$FW_DIR_ABS/$FW_BASE.tar" | cksum | awk '{print $1}')"
     FW_ID="${FW_BASE}_${PATH_HASH}"
+fi
+if [[ -n "$BASE_ROOTFS" ]]; then
+    FW_ID="${FW_ID}_base"
 fi
 
 CACHE_DIR="$ROOT_DIR/build/cache/$FW_ID"
@@ -233,6 +277,11 @@ tar_has_vip() {
     tar -tf "$1" 2>/dev/null | grep -Eq '^(\./)?vipImage\.bin$'
 }
 
+if [[ -n "$PSS_IMG" && -d "$PSS_IMG" ]]; then
+    echo "Error: --pss-img must be a file path, got directory: $PSS_IMG" >&2
+    exit 1
+fi
+
 if [[ -n "$VIP_IMAGE" && ! -f "$VIP_IMAGE" ]]; then
     echo "Error: --vip-image must be an existing file (got: $VIP_IMAGE)" >&2
     exit 1
@@ -247,6 +296,11 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     if [[ "$REBUILD" -eq 1 || ! -f "$ZIMAGE" || ! -f "$STOCK_ROOTFS" ]] || guest_media_changed; then
         NEED_STAGE=1
     elif [[ -z "$VIP_IMAGE" && ! -f "$CACHE_VIP_IMAGE" ]] && tar_has_vip "$FW_SRC"; then
+        NEED_STAGE=1
+    elif [[ -n "$BASE_ROOTFS_ABS" ]] && \
+         [[ ! -f "$CACHE_DIR/.base_rootfs" || "$(cat "$CACHE_DIR/.base_rootfs" 2>/dev/null || true)" != "$BASE_ROOTFS_ABS" ]]; then
+        NEED_STAGE=1
+    elif [[ -z "$BASE_ROOTFS_ABS" && -e "$CACHE_DIR/.base_rootfs" ]]; then
         NEED_STAGE=1
     else
         for dep in \
@@ -268,11 +322,18 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
                 break
             fi
         done
+        if [[ "$NEED_STAGE" -eq 0 && -n "$BASE_ROOTFS" ]] && \
+           [[ "$BASE_ROOTFS/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4" -nt "$STOCK_ROOTFS" ]]; then
+            NEED_STAGE=1
+        fi
     fi
 
     if [[ "$NEED_STAGE" -eq 1 ]]; then
         echo "Staging firmware $FW_ID from $FW_SRC..."
         BUILD_ARGS=(--fw "$FW_SRC" --coding-file "$CODING_FILE")
+        if [[ -n "$BASE_ROOTFS" ]]; then
+            BUILD_ARGS+=(--base-rootfs "$BASE_ROOTFS")
+        fi
         if [[ "$REBUILD" -eq 1 ]]; then
             BUILD_ARGS+=(--force)
         fi
@@ -290,6 +351,11 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
         VIP_DFLASH="$CACHE_DIR/vip_dflash.bin"
     fi
 
+    if [[ -n "$PSS_IMG" && ! -e "$PSS_IMG" ]]; then
+        echo "Creating 33 MiB persistent FAT32 /pss image ($PSS_IMG)..."
+        python3 "$ROOT_DIR/tools/pss_fat32.py" "$PSS_IMG"
+    fi
+
     NEED_QEMU_BUILD=0
     if [[ ! -x "$QEMU_BIN" ]] || ! "$QEMU_BIN" --version >/dev/null 2>&1 || \
        [[ ! -x "$QEMU_RH850_BIN" ]] || ! "$QEMU_RH850_BIN" --version >/dev/null 2>&1; then
@@ -301,7 +367,11 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     fi
 
     if [[ ${#VARIANT_ARGS[@]} -gt 0 ]]; then
-        "$ROOT_DIR/tools/build_rootfs.sh" --fw "$FW_SRC" --coding-file "$CODING_FILE" "${VARIANT_ARGS[@]}"
+        VARIANT_BUILD_ARGS=(--fw "$FW_SRC" --coding-file "$CODING_FILE")
+        if [[ -n "$BASE_ROOTFS" ]]; then
+            VARIANT_BUILD_ARGS+=(--base-rootfs "$BASE_ROOTFS")
+        fi
+        "$ROOT_DIR/tools/build_rootfs.sh" "${VARIANT_BUILD_ARGS[@]}" "${VARIANT_ARGS[@]}"
     fi
 
     NEED_GUI_BUILD=0
@@ -342,10 +412,28 @@ QEMU_CMD=(
 )
 
 if [[ -n "$SD_IMG" ]]; then
-    QEMU_CMD+=(-drive "if=sd,file=$SD_IMG,format=raw")
+    QEMU_CMD+=(-drive "if=sd,index=0,file=$SD_IMG,format=raw")
 fi
 
-if [[ -n "$USB_IMG" ]]; then
+KERNEL_APPEND="console=ttymxc0,115200 lpj=1000000 rdinit=/sbin/init"
+if [[ -n "$PSS_IMG" ]]; then
+    KERNEL_APPEND="$KERNEL_APPEND rcd330.pss=1"
+    QEMU_CMD+=(
+        -drive "if=none,id=pssimg,file=$PSS_IMG,format=raw"
+        -device "usb-bot,id=usbbot,bus=usb-bus.0"
+    )
+    if [[ -n "$USB_IMG" ]]; then
+        QEMU_CMD+=(
+            -drive "if=none,id=usbstick,file=$USB_IMG,format=raw"
+            -device "scsi-hd,bus=usbbot.0,lun=0,drive=usbstick,scsi_version=2"
+            -device "scsi-hd,bus=usbbot.0,lun=1,drive=pssimg,vendor=RCD330,product=PSS_STORAGE,scsi_version=2"
+        )
+    else
+        QEMU_CMD+=(
+            -device "scsi-hd,bus=usbbot.0,lun=0,drive=pssimg,vendor=RCD330,product=PSS_STORAGE,scsi_version=2"
+        )
+    fi
+elif [[ -n "$USB_IMG" ]]; then
     QEMU_CMD+=(
         -drive "if=none,id=usbstick,file=$USB_IMG,format=raw"
         -device "usb-storage,drive=usbstick,bus=usb-bus.0"
@@ -353,7 +441,7 @@ if [[ -n "$USB_IMG" ]]; then
 fi
 
 QEMU_CMD+=(
-    -append "console=ttymxc0,115200 lpj=1000000 rdinit=/sbin/init"
+    -append "$KERNEL_APPEND"
     -display none
 )
 if [[ "$HEADLESS" -eq 0 ]]; then

@@ -191,10 +191,10 @@ def default_coding_config(fw_id: str = "") -> dict[str, Any]:
     is_skoda = "SKODA" in upper
     is_mqb = any(
         tok in upper
-        for tok in ("MQB", "CR222", "280B", "280C", "5532", "5712", "5GD035")
+        for tok in ("MQB", "CR222", "280B", "280C", "5532", "5712", "5GD035", "5814", "RCD780")
     )
     if is_mqb:
-        is_280c = any(tok in upper for tok in ("280C", "CR222", "8.5.9", "5712"))
+        is_280c = any(tok in upper for tok in ("280C", "CR222", "8.5.9", "5712", "5814", "RCD780"))
         return {
             "platform": "MQB",
             "brand": "SKODA" if is_skoda else "VW",

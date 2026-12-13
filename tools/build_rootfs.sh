@@ -10,6 +10,8 @@ USER_OUT_ZIMAGE=""
 CODING_FILE=""
 HMI_SRC=""
 PROFILE_ENV=()
+BASE_ROOTFS=""
+BASE_ROOTFS_SET=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -47,6 +49,20 @@ while [[ $# -gt 0 ]]; do
             ;;
         --fw=*)
             FW_SRC="${1#*=}"
+            shift
+            ;;
+        --base-rootfs)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --base-rootfs requires a directory argument" >&2
+                exit 1
+            fi
+            BASE_ROOTFS="$2"
+            BASE_ROOTFS_SET=1
+            shift 2
+            ;;
+        --base-rootfs=*)
+            BASE_ROOTFS="${1#*=}"
+            BASE_ROOTFS_SET=1
             shift
             ;;
         --force|--rebuild)
@@ -91,7 +107,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -*)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--force] [--out-cpio <path>] [--out-zimage <path>] [--hmi <path>] [--profile-env KEY=VAL]..." >&2
+            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--base-rootfs <dir>] [--force] [--out-cpio <path>] [--out-zimage <path>] [--hmi <path>] [--profile-env KEY=VAL]..." >&2
             exit 1
             ;;
         *)
@@ -105,6 +121,18 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+if [[ "$BASE_ROOTFS_SET" -eq 1 ]]; then
+    if [[ -z "$BASE_ROOTFS" ]] || [[ ! -f "$BASE_ROOTFS/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4" ]]; then
+        echo "Error: --base-rootfs missing usr/local/qte4.7.4/lib/libQtCore.so.4.7.4 (got: $BASE_ROOTFS)" >&2
+        exit 1
+    fi
+fi
+
+BASE_ROOTFS_ABS=""
+if [[ -n "$BASE_ROOTFS" ]]; then
+    BASE_ROOTFS_ABS="$(cd "$BASE_ROOTFS" && pwd -P)"
+fi
 
 if [[ -z "$FW_SRC" ]]; then
     FW_SRC="$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
@@ -122,6 +150,9 @@ if [[ "$FW_DIR_ABS" == "$ROOT_DIR/original-fw" ]]; then
 else
     PATH_HASH="$(printf '%s' "$FW_DIR_ABS/$FW_BASE.tar" | cksum | awk '{print $1}')"
     FW_ID="${FW_BASE}_${PATH_HASH}"
+fi
+if [[ -n "$BASE_ROOTFS" ]]; then
+    FW_ID="${FW_ID}_base"
 fi
 
 CACHE_DIR="$ROOT_DIR/build/cache/$FW_ID"
@@ -197,9 +228,20 @@ build_variant_cpio() {
     fi
 }
 
+BASE_STAMP_OK=1
+if [[ -n "$BASE_ROOTFS_ABS" ]]; then
+    if [[ ! -f "$CACHE_DIR/.base_rootfs" ]] || \
+       [[ "$(cat "$CACHE_DIR/.base_rootfs" 2>/dev/null || true)" != "$BASE_ROOTFS_ABS" ]] || \
+       [[ "$BASE_ROOTFS_ABS/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4" -nt "$CACHE_CPIO" ]]; then
+        BASE_STAMP_OK=0
+    fi
+elif [[ -e "$CACHE_DIR/.base_rootfs" ]]; then
+    BASE_STAMP_OK=0
+fi
+
 # Reuse the staged stock rootfs for variants when the factory media files are current.
-if [[ "$WANT_VARIANT" -eq 1 ]] && [[ "$FORCE" -eq 0 ]] && [[ -f "$CACHE_CPIO" ]] && \
-   [[ -f "$CACHE_ZIMAGE" ]] && [[ -f "$STAGE_DIR/etc/profile" ]] && \
+if [[ "$WANT_VARIANT" -eq 1 ]] && [[ "$FORCE" -eq 0 ]] && [[ "$BASE_STAMP_OK" -eq 1 ]] && \
+   [[ -f "$CACHE_CPIO" ]] && [[ -f "$CACHE_ZIMAGE" ]] && [[ -f "$STAGE_DIR/etc/profile" ]] && \
    [[ ! "$FACTORY_BASE_CPIO" -nt "$CACHE_CPIO" ]] && ! guest_media_changed; then
     build_variant_cpio
     exit 0
@@ -345,7 +387,7 @@ if [[ -d "$STAGE_DIR" ]]; then
     chmod -R u+rwX "$STAGE_DIR" 2>/dev/null || true
     rm -rf "$STAGE_DIR"
 fi
-rm -f "$CACHE_ZIMAGE" "$CACHE_CPIO" "$CACHE_VIP_IMAGE"
+rm -f "$CACHE_ZIMAGE" "$CACHE_CPIO" "$CACHE_VIP_IMAGE" "$CACHE_DIR/.base_rootfs"
 mkdir -p "$STAGE_DIR"/{bin,sbin,etc,usr/bin,usr/sbin,dev,proc,sys,tmp,pss1,pss2/app_data,sysupdate,mnt/rwfs,root}
 
 tar -xf "$FW_SRC" -C "$STAGE_DIR"
@@ -383,6 +425,30 @@ for path in "${GUEST_MEDIA_FILES[@]}"; do
 done
 (cd "$FACTORY_BASE_STAGE" && tar "${FACTORY_TAR_ARGS[@]}" .) | (cd "$STAGE_DIR" && tar -Uxf -)
 
+if [[ -n "$BASE_ROOTFS" ]]; then
+    mkdir -p "$STAGE_DIR/usr/local/qte4.7.4/lib" "$STAGE_DIR/usr/lib"
+    rm -f "$STAGE_DIR/usr/lib/libQtCore.so.4" "$STAGE_DIR/usr/local/qte4.7.4/lib/libQtCore.so.4"*
+    cp -f "$BASE_ROOTFS/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4" "$STAGE_DIR/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4"
+    chmod 755 "$STAGE_DIR/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4"
+    ln -sf libQtCore.so.4.7.4 "$STAGE_DIR/usr/local/qte4.7.4/lib/libQtCore.so.4"
+    ln -sf libQtCore.so.4.7.4 "$STAGE_DIR/usr/local/qte4.7.4/lib/libQtCore.so.4.7"
+    ln -sf /usr/local/qte4.7.4/lib/libQtCore.so.4.7.4 "$STAGE_DIR/usr/lib/libQtCore.so.4"
+
+    for libdir in lib usr/lib; do
+        if [[ -d "$BASE_ROOTFS/$libdir" ]]; then
+            mkdir -p "$STAGE_DIR/$libdir"
+            for src in "$BASE_ROOTFS/$libdir"/libfreetype* "$BASE_ROOTFS/$libdir"/libts*; do
+                if [[ -e "$src" || -L "$src" ]]; then
+                    dst="$STAGE_DIR/$libdir/$(basename "$src")"
+                    if [[ ! -e "$dst" && ! -L "$dst" ]]; then
+                        cp -a "$src" "$dst"
+                    fi
+                fi
+            done
+        fi
+    done
+fi
+
 # Base-rootfs ALSA config. Retail update .tars are partial overlays without
 # /usr/share/alsa (only full NAND dumps carry it); without alsa.conf every
 # snd_pcm_open() fails, so opt/media's gstreamer alsasink never opens hw:0,2
@@ -399,6 +465,26 @@ if [[ -f "$STAGE_DIR/lib/ld-2.13.so" ]]; then
     rm -f "$STAGE_DIR/lib/ld-linux.so.3"
     cp "$STAGE_DIR/lib/ld-2.13.so" "$STAGE_DIR/lib/ld-linux.so.3"
     chmod 755 "$STAGE_DIR/lib/ld-linux.so.3"
+fi
+
+# Prevent mdev -> /usr/bin/msc -> race_daemon from scanning internal --pss-img SCSI LUN
+if [[ -f "$STAGE_DIR/usr/bin/msc" ]] && ! grep -q 'PSS_STORAGE' "$STAGE_DIR/usr/bin/msc"; then
+    python3 -c '
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+lines = p.read_text(encoding="latin1").splitlines(keepends=True)
+guard = (
+    "if grep -q '\''PSS_STORAGE'\'' \"/sys/block/${MDEV%%[0-9]*}/device/model\" 2>/dev/null; then\n"
+    "    exit 0\n"
+    "fi\n"
+)
+if lines and lines[0].startswith("#!"):
+    out = [lines[0], guard] + lines[1:]
+else:
+    out = [guard] + lines
+p.write_text("".join(out), encoding="latin1")
+' "$STAGE_DIR/usr/bin/msc"
+    chmod 755 "$STAGE_DIR/usr/bin/msc"
 fi
 
 # Populate /pss1 from /opt defaults (matching rcS first-boot behavior)
@@ -438,6 +524,11 @@ ln -sf sbin/init "$STAGE_DIR/init"
 echo "Creating initramfs $CACHE_CPIO..."
 rm -f "$CACHE_CPIO"
 (cd "$STAGE_DIR" && find . -print0 | cpio -0 -o -H newc 2>/dev/null | gzip -1 > "$CACHE_CPIO")
+if [[ -n "$BASE_ROOTFS_ABS" ]]; then
+    printf '%s\n' "$BASE_ROOTFS_ABS" > "$CACHE_DIR/.base_rootfs"
+else
+    rm -f "$CACHE_DIR/.base_rootfs"
+fi
 echo "Done: $CACHE_CPIO"
 
 if [[ -n "$USER_OUT_ZIMAGE" ]] && [[ -f "$CACHE_ZIMAGE" ]] && ! [[ "$USER_OUT_ZIMAGE" -ef "$CACHE_ZIMAGE" ]]; then

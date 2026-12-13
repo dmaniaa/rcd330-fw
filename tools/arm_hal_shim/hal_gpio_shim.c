@@ -12,6 +12,10 @@
  *    rcd330-vip MMIO BT_RST register (+0x28). Otherwise /dev/ttymxc4 is a
  *    legacy pipe stub and BT_VER from /pss1/stdplus.ini is reported to
  *    opt/pwr_agent via VMF(0x0B, 0x04) [0x04, hi, lo].
+ * 4. Emulates /dev/mtd5 backed by /pss2/mtd5.bin (12 MiB, 0xFF-erased) with
+ *    MEMGETBADBLOCK and MEMERASE ioctls across concurrent fds, and optionally
+ *    redirects non-mutating /dev/mtd0 opens (O_RDONLY/O_RDWR) to read-only
+ *    /pss2/mtd0.bin when present.
  */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -50,6 +54,87 @@ static int g_expect_ack = 0;
 static int g_need_ack_sigio = 0;
 static int g_tx_pending = 0;
 static int g_tx_msg_id = -1;
+
+#define MTD5_SIZE 0x00C00000u
+#define MTD5_MAX_FDS 16
+static pthread_mutex_t g_mtd5_init_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_mtd5_fds[MTD5_MAX_FDS] = {
+    -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1
+};
+
+static int track_mtd5_fd(int fd) {
+    if (fd < 0) return -1;
+    int slot = -1;
+    pthread_mutex_lock(&g_shim_lock);
+    for (size_t i = 0; i < MTD5_MAX_FDS; i++) {
+        if (g_mtd5_fds[i] == fd) {
+            slot = (int)i;
+            break;
+        }
+        if (g_mtd5_fds[i] < 0 && slot < 0) {
+            slot = (int)i;
+        }
+    }
+    if (slot >= 0) {
+        g_mtd5_fds[slot] = fd;
+    }
+    pthread_mutex_unlock(&g_shim_lock);
+    return (slot >= 0) ? 0 : -1;
+}
+
+static void untrack_mtd5_fd(int fd) {
+    if (fd < 0) return;
+    pthread_mutex_lock(&g_shim_lock);
+    for (size_t i = 0; i < MTD5_MAX_FDS; i++) {
+        if (g_mtd5_fds[i] == fd) {
+            g_mtd5_fds[i] = -1;
+        }
+    }
+    pthread_mutex_unlock(&g_shim_lock);
+}
+
+static int is_mtd5_fd(int fd) {
+    if (fd < 0) return 0;
+    int found = 0;
+    pthread_mutex_lock(&g_shim_lock);
+    for (size_t i = 0; i < MTD5_MAX_FDS; i++) {
+        if (g_mtd5_fds[i] == fd) {
+            found = 1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_shim_lock);
+    return found;
+}
+
+static int mtd5_fill_ff(int fd, uint64_t offset, uint64_t length) {
+    uint8_t ff_buf[4096];
+    memset(ff_buf, 0xFF, sizeof(ff_buf));
+    uint64_t done = 0;
+    while (done < length) {
+        uint64_t rem = length - done;
+        size_t chunk = (rem > sizeof(ff_buf)) ? sizeof(ff_buf) : (size_t)rem;
+        size_t chunk_done = 0;
+        while (chunk_done < chunk) {
+            ssize_t w = pwrite(fd, ff_buf + chunk_done, chunk - chunk_done,
+                               (off_t)(offset + done + chunk_done));
+            if (w < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                return -1;
+            }
+            if (w == 0) {
+                errno = EIO;
+                return -1;
+            }
+            chunk_done += (size_t)w;
+        }
+        done += chunk;
+    }
+    return 0;
+}
 
 int shmget(key_t key, size_t size, int shmflg) {
     static int (*real_shmget)(key_t, size_t, int) = NULL;
@@ -130,13 +215,14 @@ struct qemu_spi_ioc_transfer {
 static volatile uint32_t *get_vip_mmio(int (*real_open)(const char *, int, ...)) {
     volatile uint32_t *cur = __atomic_load_n(&g_vip_mmio, __ATOMIC_ACQUIRE);
     if (cur) return cur;
+    int mfd_to_close = -1;
     pthread_mutex_lock(&g_shim_lock);
     cur = __atomic_load_n(&g_vip_mmio, __ATOMIC_ACQUIRE);
     if (!cur) {
         int mfd = real_open("/dev/mem", O_RDWR | O_SYNC);
         if (mfd >= 0) {
             void *p = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, 0x021fc000);
-            close(mfd);
+            mfd_to_close = mfd;
             if (p != MAP_FAILED) {
                 cur = (volatile uint32_t *)p;
                 __atomic_store_n(&g_vip_mmio, cur, __ATOMIC_RELEASE);
@@ -144,6 +230,9 @@ static volatile uint32_t *get_vip_mmio(int (*real_open)(const char *, int, ...))
         }
     }
     pthread_mutex_unlock(&g_shim_lock);
+    if (mfd_to_close >= 0) {
+        close(mfd_to_close);
+    }
     return cur;
 }
 
@@ -224,27 +313,47 @@ static void *event0_poll_thread(void *arg) {
 static uint16_t read_bt_ver_from_ini(void) {
     FILE *fp = fopen("/pss1/stdplus.ini", "r");
     if (!fp) fp = fopen("/opt/stdplus.ini", "r");
-    uint16_t ver = 0xC210u;
+    uint16_t ver_vip = 0;
+    uint16_t ver_fallback = 0;
     if (fp) {
-        char line[128];
+        char line[256];
+        int in_vip = 0;
         while (fgets(line, sizeof(line), fp)) {
-            char *p = strstr(line, "BT_VER");
-            if (p) {
-                char *eq = strchr(p, '=');
-                if (eq) {
-                    eq++;
-                    while (*eq == ' ' || *eq == '\t') eq++;
-                    unsigned long parsed = strtoul(eq, NULL, 16);
-                    if (parsed > 0 && parsed <= 0xFFFFul) {
-                        ver = (uint16_t)parsed;
+            char *s = line;
+            while (*s == ' ' || *s == '\t') s++;
+            size_t len = strlen(s);
+            while (len > 0 && (s[len - 1] == '\r' || s[len - 1] == '\n' ||
+                               s[len - 1] == ' ' || s[len - 1] == '\t')) {
+                s[--len] = '\0';
+            }
+            if (len == 0 || *s == '#' || *s == ';') {
+                continue;
+            }
+            if (*s == '[') {
+                in_vip = (strcmp(s, "[VIP]") == 0);
+                continue;
+            }
+            if (strncmp(s, "BT_VER", 6) == 0) {
+                char *p = s + 6;
+                while (*p == ' ' || *p == '\t') p++;
+                if (*p == '=') {
+                    p++;
+                    while (*p == ' ' || *p == '\t') p++;
+                    char *endptr = NULL;
+                    unsigned long parsed = strtoul(p, &endptr, 16);
+                    if (endptr != p && parsed > 0 && parsed <= 0xFFFFul) {
+                        if (in_vip) {
+                            ver_vip = (uint16_t)parsed;
+                        } else if (ver_fallback == 0) {
+                            ver_fallback = (uint16_t)parsed;
+                        }
                     }
-                    break;
                 }
             }
         }
         fclose(fp);
     }
-    return ver;
+    return ver_vip ? ver_vip : (ver_fallback ? ver_fallback : 0xC210u);
 }
 
 static void *bt_version_announce_thread(void *arg) {
@@ -314,9 +423,6 @@ static int open_virtual_event0(int (*real_open)(const char *, int, ...)) {
     if (pipe(pfd) != 0) return -1;
     pthread_mutex_lock(&g_shim_lock);
     int old_wfd = __atomic_exchange_n(&g_event0_wfd, pfd[1], __ATOMIC_ACQ_REL);
-    if (old_wfd >= 0) {
-        close(old_wfd);
-    }
     if (!g_event0_thread_started) {
         g_event0_thread_started = 1;
         pthread_t th;
@@ -325,6 +431,9 @@ static int open_virtual_event0(int (*real_open)(const char *, int, ...)) {
         }
     }
     pthread_mutex_unlock(&g_shim_lock);
+    if (old_wfd >= 0) {
+        close(old_wfd);
+    }
     fprintf(stderr, "hal_shim: virtual /dev/event0 pipe -> fd=%d\n", pfd[0]);
     return pfd[0];
 }
@@ -354,6 +463,38 @@ int ioctl(int fd, unsigned long req, ...) {
     va_start(ap, req);
     void *arg = va_arg(ap, void *);
     va_end(ap);
+
+    if (is_mtd5_fd(fd)) {
+        if (req == 0x40084d0bUL) { /* MEMGETBADBLOCK */
+            if (!arg) {
+                errno = EFAULT;
+                return -1;
+            }
+            int64_t off = 0;
+            memcpy(&off, arg, sizeof(off));
+            if (off < 0 || (uint64_t)off >= (uint64_t)MTD5_SIZE) {
+                errno = EINVAL;
+                return -1;
+            }
+            return 0;
+        }
+        if (req == 0x40084d02UL) { /* MEMERASE */
+            if (!arg) {
+                errno = EFAULT;
+                return -1;
+            }
+            struct {
+                uint32_t start;
+                uint32_t length;
+            } ei;
+            memcpy(&ei, arg, sizeof(ei));
+            if (ei.start > MTD5_SIZE || ei.length > MTD5_SIZE - ei.start) {
+                errno = EINVAL;
+                return -1;
+            }
+            return mtd5_fill_ff(fd, ei.start, ei.length);
+        }
+    }
 
     /* Intercept SPI_IOC_MESSAGE(N) on spidev */
     if (fd >= 0 && fd == g_spidev_fd && ((req & 0xff00ffffUL) == 0x40006b00UL) && arg) {
@@ -493,6 +634,7 @@ int close(int fd) {
         if (fd == g_bt_rst_fd) {
             g_bt_rst_fd = -1;
         }
+        untrack_mtd5_fd(fd);
     }
     return real_close(fd);
 }
@@ -534,72 +676,133 @@ ssize_t write(int fd, const void *buf, size_t count) {
     return real_write(fd, buf, count);
 }
 
-int open(const char *pathname, int flags, ...) {
-    static int (*real_open)(const char *, int, ...) = NULL;
-    if (!real_open) real_open = dlsym(RTLD_NEXT, "open");
+static int open_virtual_mtd5(int (*real_open_fn)(const char *, int, ...), int flags) {
+    pthread_mutex_lock(&g_mtd5_init_lock);
+    (void)mkdir("/pss2", 0755);
+    int fd = real_open_fn("/pss2/mtd5.bin", O_RDWR | O_CREAT | (flags & O_CLOEXEC), 0666);
+    if (fd < 0) {
+        int saved = errno;
+        pthread_mutex_unlock(&g_mtd5_init_lock);
+        errno = saved;
+        return -1;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0) {
+        int saved = errno;
+        pthread_mutex_unlock(&g_mtd5_init_lock);
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    if (st.st_size < 0) {
+        pthread_mutex_unlock(&g_mtd5_init_lock);
+        close(fd);
+        errno = EINVAL;
+        return -1;
+    }
+    if (st.st_size < (off_t)MTD5_SIZE) {
+        uint64_t cur_sz = (uint64_t)st.st_size;
+        if (mtd5_fill_ff(fd, cur_sz, (uint64_t)MTD5_SIZE - cur_sz) != 0) {
+            int saved = errno;
+            pthread_mutex_unlock(&g_mtd5_init_lock);
+            close(fd);
+            errno = saved;
+            return -1;
+        }
+    }
+    pthread_mutex_unlock(&g_mtd5_init_lock);
+
+    if (lseek(fd, 0, SEEK_SET) < 0) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    if (track_mtd5_fd(fd) != 0) {
+        close(fd);
+        errno = EMFILE;
+        return -1;
+    }
+    return fd;
+}
+
+static int open_optional_mtd0(int (*real_open_fn)(const char *, int, ...),
+                              const char *pathname, int flags, int has_mode, int mode) {
+    int fd = real_open_fn("/pss2/mtd0.bin", O_RDONLY | (flags & O_CLOEXEC));
+    if (fd < 0) {
+        if (errno == ENOENT) {
+            return has_mode ? real_open_fn(pathname, flags, mode) : real_open_fn(pathname, flags);
+        }
+        return -1;
+    }
+    if ((flags & O_ACCMODE) == O_WRONLY || (flags & (O_TRUNC | O_APPEND)) != 0) {
+        close(fd);
+        errno = EROFS;
+        return -1;
+    }
+    return fd;
+}
+
+static int shim_open_impl(int (*real_open_fn)(const char *, int, ...),
+                          const char *pathname, int flags, int has_mode, int mode) {
     char buf[128];
     const char *p = map_gpio_path(pathname, buf, sizeof(buf));
     if (p != pathname) {
-        return open_gpio_emu(real_open, p);
+        return open_gpio_emu(real_open_fn, p);
     }
-    if (strcmp(pathname, "/dev/event0") == 0) {
-        return open_virtual_event0(real_open);
+    if (pathname) {
+        if (strcmp(pathname, "/dev/event0") == 0) {
+            return open_virtual_event0(real_open_fn);
+        }
+        if (strcmp(pathname, "/dev/v850srq") == 0) {
+            return open_v850srq(real_open_fn, flags);
+        }
+        if (strcmp(pathname, "/dev/ttymxc4") == 0 && !alps_uart_passthrough_enabled()) {
+            return open_virtual_bt_uart();
+        }
+        if (strcmp(pathname, "/dev/mtd5") == 0) {
+            return open_virtual_mtd5(real_open_fn, flags);
+        }
+        if (strcmp(pathname, "/dev/mtd0") == 0) {
+            return open_optional_mtd0(real_open_fn, pathname, flags, has_mode, mode);
+        }
     }
-    if (strcmp(pathname, "/dev/v850srq") == 0) {
-        return open_v850srq(real_open, flags);
-    }
-    if (strcmp(pathname, "/dev/ttymxc4") == 0 && !alps_uart_passthrough_enabled()) {
-        return open_virtual_bt_uart();
-    }
-    int fd;
-    if (flags & O_CREAT) {
-        va_list ap;
-        va_start(ap, flags);
-        int mode = va_arg(ap, int);
-        va_end(ap);
-        fd = real_open(pathname, flags, mode);
-    } else {
-        fd = real_open(pathname, flags);
-    }
-    if ((strcmp(pathname, "/dev/spidev0.0") == 0 || strcmp(pathname, "/dev/spidev1.0") == 0) && fd >= 0) {
+    int fd = has_mode ? real_open_fn(pathname, flags, mode) : real_open_fn(pathname, flags);
+    if (pathname &&
+        (strcmp(pathname, "/dev/spidev0.0") == 0 || strcmp(pathname, "/dev/spidev1.0") == 0) &&
+        fd >= 0) {
         fprintf(stderr, "hal_shim: opened %s -> fd=%d\n", pathname, fd);
         g_spidev_fd = fd;
     }
     return fd;
 }
 
+int open(const char *pathname, int flags, ...) {
+    static int (*real_open)(const char *, int, ...) = NULL;
+    if (!real_open) real_open = dlsym(RTLD_NEXT, "open");
+    int has_mode = (flags & O_CREAT) != 0;
+    int mode = 0;
+    if (has_mode) {
+        va_list ap;
+        va_start(ap, flags);
+        mode = va_arg(ap, int);
+        va_end(ap);
+    }
+    return shim_open_impl(real_open, pathname, flags, has_mode, mode);
+}
+
 int open64(const char *pathname, int flags, ...) {
     static int (*real_open64)(const char *, int, ...) = NULL;
     if (!real_open64) real_open64 = dlsym(RTLD_NEXT, "open64");
-    char buf[128];
-    const char *p = map_gpio_path(pathname, buf, sizeof(buf));
-    if (p != pathname) {
-        return open_gpio_emu(real_open64, p);
-    }
-    if (strcmp(pathname, "/dev/event0") == 0) {
-        return open_virtual_event0(real_open64);
-    }
-    if (strcmp(pathname, "/dev/v850srq") == 0) {
-        return open_v850srq(real_open64, flags);
-    }
-    if (strcmp(pathname, "/dev/ttymxc4") == 0 && !alps_uart_passthrough_enabled()) {
-        return open_virtual_bt_uart();
-    }
-    int fd;
-    if (flags & O_CREAT) {
+    int has_mode = (flags & O_CREAT) != 0;
+    int mode = 0;
+    if (has_mode) {
         va_list ap;
         va_start(ap, flags);
-        int mode = va_arg(ap, int);
+        mode = va_arg(ap, int);
         va_end(ap);
-        fd = real_open64(pathname, flags, mode);
-    } else {
-        fd = real_open64(pathname, flags);
     }
-    if ((strcmp(pathname, "/dev/spidev0.0") == 0 || strcmp(pathname, "/dev/spidev1.0") == 0) && fd >= 0) {
-        fprintf(stderr, "hal_shim: opened %s -> fd=%d\n", pathname, fd);
-        g_spidev_fd = fd;
-    }
-    return fd;
+    return shim_open_impl(real_open64, pathname, flags, has_mode, mode);
 }
 
 int access(const char *pathname, int mode) {

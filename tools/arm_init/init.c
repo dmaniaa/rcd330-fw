@@ -1,11 +1,405 @@
+#include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/mount.h>
+#include <string.h>
 #include <sys/stat.h>
-#include <sys/sysmacros.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#ifndef INIT_HOST_TEST
+#include <sys/mount.h>
+#include <sys/sysmacros.h>
+#endif
+
+static int parse_sysfs_dev_numbers(const char *buf,
+                                   unsigned int *maj_out,
+                                   unsigned int *min_out) {
+    if (!buf || !maj_out || !min_out) {
+        return -1;
+    }
+    if (buf[0] < '0' || buf[0] > '9') {
+        return -1;
+    }
+
+    char *end1 = NULL;
+    errno = 0;
+    unsigned long maj = strtoul(buf, &end1, 10);
+    if (errno != 0 || end1 == buf || *end1 != ':' || maj > 0xffffu) {
+        return -1;
+    }
+
+    const char *min_start = end1 + 1;
+    if (min_start[0] < '0' || min_start[0] > '9') {
+        return -1;
+    }
+
+    char *end2 = NULL;
+    errno = 0;
+    unsigned long min = strtoul(min_start, &end2, 10);
+    if (errno != 0 || end2 == min_start || min > 0xfffffu) {
+        return -1;
+    }
+
+    while (*end2 == ' ' || *end2 == '\t' || *end2 == '\r' || *end2 == '\n') {
+        end2++;
+    }
+    if (*end2 != '\0') {
+        return -1;
+    }
+
+    *maj_out = (unsigned int)maj;
+    *min_out = (unsigned int)min;
+    return 0;
+}
+
+static int read_sysfs_dev_file(const char *dev_path,
+                               unsigned int *maj_out,
+                               unsigned int *min_out) {
+    FILE *f = fopen(dev_path, "r");
+    if (!f) {
+        return -1;
+    }
+    char buf[64];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    if (n == 0) {
+        return -1;
+    }
+    buf[n] = '\0';
+    return parse_sysfs_dev_numbers(buf, maj_out, min_out);
+}
+
+/*
+ * Locate the block device attached to uSDHC2 (sdhci-esdhc-imx.1) via:
+ *   <sysfs_root>/devices/platform/sdhci-esdhc-imx.1/mmc_host/<host>/<card>/block/mmcblk* /dev
+ * Returns 1 if found (populating dev_name_out, maj_out, min_out), 0 otherwise.
+ */
+static int find_usdhc2_block_dev(const char *sysfs_root,
+                                 char *dev_name_out,
+                                 size_t dev_name_sz,
+                                 unsigned int *maj_out,
+                                 unsigned int *min_out) {
+    char host_root[512];
+    int n = snprintf(host_root, sizeof(host_root),
+                     "%s/devices/platform/sdhci-esdhc-imx.1/mmc_host",
+                     sysfs_root);
+    if (n < 0 || (size_t)n >= sizeof(host_root)) {
+        return 0;
+    }
+
+    DIR *hosts = opendir(host_root);
+    if (!hosts) {
+        return 0;
+    }
+
+    int found = 0;
+    struct dirent *he;
+    while (!found && (he = readdir(hosts)) != NULL) {
+        if (he->d_name[0] == '.') {
+            continue;
+        }
+
+        char host_dir[512];
+        n = snprintf(host_dir, sizeof(host_dir), "%s/%s", host_root, he->d_name);
+        if (n < 0 || (size_t)n >= sizeof(host_dir)) {
+            continue;
+        }
+
+        DIR *cards = opendir(host_dir);
+        if (!cards) {
+            continue;
+        }
+
+        struct dirent *ce;
+        while (!found && (ce = readdir(cards)) != NULL) {
+            if (ce->d_name[0] == '.' || strncmp(ce->d_name, "mmc", 3) != 0) {
+                continue;
+            }
+
+            char block_dir[512];
+            n = snprintf(block_dir, sizeof(block_dir), "%s/%s/block",
+                         host_dir, ce->d_name);
+            if (n < 0 || (size_t)n >= sizeof(block_dir)) {
+                continue;
+            }
+
+            DIR *blocks = opendir(block_dir);
+            if (!blocks) {
+                continue;
+            }
+
+            struct dirent *be;
+            while (!found && (be = readdir(blocks)) != NULL) {
+                if (strncmp(be->d_name, "mmcblk", 6) != 0) {
+                    continue;
+                }
+                if (strlen(be->d_name) >= dev_name_sz) {
+                    continue;
+                }
+
+                char dev_file[512];
+                n = snprintf(dev_file, sizeof(dev_file), "%s/%s/dev",
+                             block_dir, be->d_name);
+                if (n < 0 || (size_t)n >= sizeof(dev_file)) {
+                    continue;
+                }
+
+                unsigned int maj = 0;
+                unsigned int min = 0;
+                if (read_sysfs_dev_file(dev_file, &maj, &min) == 0) {
+                    snprintf(dev_name_out, dev_name_sz, "%s", be->d_name);
+                    *maj_out = maj;
+                    *min_out = min;
+                    found = 1;
+                }
+            }
+            closedir(blocks);
+        }
+        closedir(cards);
+    }
+
+    closedir(hosts);
+    return found;
+}
+
+static int read_trimmed_sysfs_attr(const char *path, char *out, size_t out_sz) {
+    if (!path || !out || out_sz == 0) {
+        return -1;
+    }
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        return -1;
+    }
+    size_t n = fread(out, 1, out_sz - 1, f);
+    fclose(f);
+    out[n] = '\0';
+    while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '\t' ||
+                     out[n - 1] == '\r' || out[n - 1] == '\n')) {
+        out[--n] = '\0';
+    }
+    return n > 0 ? 0 : -1;
+}
+
+static int is_cmdline_ws(char c) {
+    return c == '\0' || c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+static int cmdline_has_flag(const char *cmdline_path, const char *flag) {
+    if (!cmdline_path || !flag || flag[0] == '\0') {
+        return 0;
+    }
+    FILE *f = fopen(cmdline_path, "r");
+    if (!f) {
+        return 0;
+    }
+    char buf[4096];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+
+    size_t flag_len = strlen(flag);
+    const char *p = buf;
+    while (*p != '\0') {
+        while (*p != '\0' && is_cmdline_ws(*p)) {
+            p++;
+        }
+        if (*p == '\0') {
+            break;
+        }
+        const char *tok = p;
+        while (*p != '\0' && !is_cmdline_ws(*p)) {
+            p++;
+        }
+        size_t tok_len = (size_t)(p - tok);
+        if (tok_len == flag_len && memcmp(tok, flag, flag_len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/*
+ * Locate the USB SCSI block device tagged vendor=RCD330, product=PSS_STORAGE via:
+ *   <sysfs_root>/block/sd* /device/{vendor,model} + dev
+ * Returns 1 if found (populating dev_name_out, maj_out, min_out), 0 otherwise.
+ */
+static int find_pss_scsi_block_dev(const char *sysfs_root,
+                                    char *dev_name_out,
+                                    size_t dev_name_sz,
+                                    unsigned int *maj_out,
+                                    unsigned int *min_out) {
+    char block_root[512];
+    int n = snprintf(block_root, sizeof(block_root), "%s/block", sysfs_root);
+    if (n < 0 || (size_t)n >= sizeof(block_root)) {
+        return 0;
+    }
+
+    DIR *blocks = opendir(block_root);
+    if (!blocks) {
+        return 0;
+    }
+
+    int found = 0;
+    struct dirent *be;
+    while (!found && (be = readdir(blocks)) != NULL) {
+        if (strncmp(be->d_name, "sd", 2) != 0) {
+            continue;
+        }
+        if (strlen(be->d_name) >= dev_name_sz) {
+            continue;
+        }
+
+        char vendor_path[512];
+        char model_path[512];
+        char dev_file[512];
+        n = snprintf(vendor_path, sizeof(vendor_path), "%s/%s/device/vendor",
+                     block_root, be->d_name);
+        if (n < 0 || (size_t)n >= sizeof(vendor_path)) {
+            continue;
+        }
+        n = snprintf(model_path, sizeof(model_path), "%s/%s/device/model",
+                     block_root, be->d_name);
+        if (n < 0 || (size_t)n >= sizeof(model_path)) {
+            continue;
+        }
+        n = snprintf(dev_file, sizeof(dev_file), "%s/%s/dev",
+                     block_root, be->d_name);
+        if (n < 0 || (size_t)n >= sizeof(dev_file)) {
+            continue;
+        }
+
+        char vendor[64];
+        char model[64];
+        if (read_trimmed_sysfs_attr(vendor_path, vendor, sizeof(vendor)) != 0 ||
+            read_trimmed_sysfs_attr(model_path, model, sizeof(model)) != 0) {
+            continue;
+        }
+        if (strcmp(vendor, "RCD330") != 0 || strcmp(model, "PSS_STORAGE") != 0) {
+            continue;
+        }
+
+        unsigned int maj = 0;
+        unsigned int min = 0;
+        if (read_sysfs_dev_file(dev_file, &maj, &min) == 0) {
+            snprintf(dev_name_out, dev_name_sz, "%s", be->d_name);
+            *maj_out = maj;
+            *min_out = min;
+            found = 1;
+        }
+    }
+
+    closedir(blocks);
+    return found;
+}
+
+#ifndef INIT_HOST_TEST
+static int run_cp_rf(const char *src, const char *dst) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        char *argv[] = { "/bin/cp", "-rf", (char *)src, (char *)dst, NULL };
+        execv("/bin/cp", argv);
+        _exit(127);
+    }
+    if (pid < 0) {
+        return -1;
+    }
+    int st = 0;
+    if (waitpid(pid, &st, 0) < 0) {
+        return -1;
+    }
+    return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : -1;
+}
+
+static void setup_persistent_pss(void) {
+    int use_scsi = cmdline_has_flag("/proc/cmdline", "rcd330.pss=1");
+    int have_usdhc2 =
+        (access("/sys/devices/platform/sdhci-esdhc-imx.1/mmc_host", F_OK) == 0);
+    if (!use_scsi && !have_usdhc2) {
+        return;
+    }
+
+    char dev_name[64];
+    unsigned int maj = 0;
+    unsigned int min = 0;
+    int found = 0;
+    int max_attempts = use_scsi ? 120 : 20;
+    for (int attempt = 0; attempt < max_attempts; attempt++) {
+        if (use_scsi &&
+            find_pss_scsi_block_dev("/sys", dev_name, sizeof(dev_name), &maj, &min)) {
+            found = 1;
+            break;
+        }
+        if (have_usdhc2 &&
+            find_usdhc2_block_dev("/sys", dev_name, sizeof(dev_name), &maj, &min)) {
+            found = 1;
+            break;
+        }
+        if (attempt + 1 < max_attempts) {
+            usleep(50000);
+        }
+    }
+    if (!found) {
+        if (use_scsi) {
+            printf("init: warning: rcd330.pss=1 set but PSS_STORAGE block device not found\n");
+        }
+        return;
+    }
+
+    char dev_path[96];
+    snprintf(dev_path, sizeof(dev_path), "/dev/%s", dev_name);
+    struct stat st;
+    if (stat(dev_path, &st) != 0 || !S_ISBLK(st.st_mode) ||
+        st.st_rdev != makedev(maj, min)) {
+        unlink(dev_path);
+        mknod(dev_path, S_IFBLK | 0660, makedev(maj, min));
+    }
+
+    mkdir("/mnt", 0755);
+    mkdir("/mnt/rwfs", 0755);
+    if (mount(dev_path, "/mnt/rwfs", "vfat", MS_SYNCHRONOUS, "quiet,utf8,shortname=mixed") != 0 &&
+        mount(dev_path, "/mnt/rwfs", "vfat", MS_SYNCHRONOUS, "quiet,shortname=mixed") != 0 &&
+        mount(dev_path, "/mnt/rwfs", "ext2", MS_SYNCHRONOUS, NULL) != 0 &&
+        mount(dev_path, "/mnt/rwfs", "ext4", MS_SYNCHRONOUS, NULL) != 0) {
+        printf("init: persistent /pss device %s (%u:%u) mount on /mnt/rwfs failed: %s\n",
+               dev_path, maj, min, strerror(errno));
+        return;
+    }
+
+    mkdir("/mnt/rwfs/pss1", 0755);
+    mkdir("/mnt/rwfs/pss2", 0755);
+    if (access("/mnt/rwfs/pss1/stdplus.ini", F_OK) != 0) {
+        printf("init: seeding persistent /pss1 and /pss2 from initramfs onto %s...\n",
+               dev_path);
+        if (run_cp_rf("/pss1/.", "/mnt/rwfs/pss1/") != 0) {
+            printf("init: warning: seeding /mnt/rwfs/pss1 failed\n");
+        }
+        if (run_cp_rf("/pss2/.", "/mnt/rwfs/pss2/") != 0) {
+            printf("init: warning: seeding /mnt/rwfs/pss2 failed\n");
+        }
+    }
+    mkdir("/mnt/rwfs/pss2/app_data", 0755);
+    sync();
+
+    mkdir("/pss1", 0755);
+    mkdir("/pss2", 0755);
+    if (mount("/mnt/rwfs/pss1", "/pss1", NULL, MS_BIND, NULL) != 0) {
+        printf("init: bind mount /mnt/rwfs/pss1 -> /pss1 failed: %s\n",
+               strerror(errno));
+        umount("/mnt/rwfs");
+        return;
+    }
+    if (mount("/mnt/rwfs/pss2", "/pss2", NULL, MS_BIND, NULL) != 0) {
+        printf("init: bind mount /mnt/rwfs/pss2 -> /pss2 failed: %s\n",
+               strerror(errno));
+        umount("/pss1");
+        umount("/mnt/rwfs");
+        return;
+    }
+    printf("init: persistent /pss1 + /pss2 backed by %s (%u:%u)\n",
+           dev_path, maj, min);
+}
 
 int main(void) {
     mount("proc", "/proc", "proc", 0, NULL);
@@ -41,6 +435,8 @@ int main(void) {
     mknod("/dev/event1", S_IFCHR | 0666, makedev(13, 65));
     mknod("/dev/input/event0", S_IFCHR | 0666, makedev(13, 64));
     mknod("/dev/input/event1", S_IFCHR | 0666, makedev(13, 65));
+    mknod("/dev/mmcblk0", S_IFBLK | 0660, makedev(179, 0));
+    mknod("/dev/mmcblk1", S_IFBLK | 0660, makedev(179, 8));
 
     int fd = open("/dev/console", O_RDWR);
     if (fd >= 0) {
@@ -49,6 +445,8 @@ int main(void) {
         dup2(fd, 2);
         if (fd > 2) close(fd);
     }
+
+    setup_persistent_pss();
 
     /* Include /opt and . in PATH so unmodified start_carplay.sh ("source sourceme.sh") resolves */
     setenv("PATH", "/opt:/usr/sbin:/usr/bin:/sbin:/bin:.", 1);
@@ -87,3 +485,4 @@ int main(void) {
     }
     return 0;
 }
+#endif
