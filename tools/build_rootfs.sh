@@ -12,6 +12,7 @@ HMI_SRC=""
 PROFILE_ENV=()
 BASE_ROOTFS=""
 BASE_ROOTFS_SET=0
+FULL_REPACK=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -69,6 +70,10 @@ while [[ $# -gt 0 ]]; do
             FORCE=1
             shift
             ;;
+        --full-repack)
+            FULL_REPACK=1
+            shift
+            ;;
         --coding-file)
             if [[ $# -lt 2 ]]; then
                 echo "Error: --coding-file requires a path argument" >&2
@@ -107,7 +112,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -*)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--base-rootfs <dir>] [--force] [--out-cpio <path>] [--out-zimage <path>] [--hmi <path>] [--profile-env KEY=VAL]..." >&2
+            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--base-rootfs <dir>] [--force] [--full-repack] [--out-cpio <path>] [--out-zimage <path>] [--hmi <path>] [--profile-env KEY=VAL]..." >&2
             exit 1
             ;;
         *)
@@ -179,10 +184,23 @@ for kv in ${PROFILE_ENV[@]+"${PROFILE_ENV[@]}"}; do
     fi
 done
 
-# Variant cpio = stage minus the replaced files, followed by a second cpio
-# archive holding the replacements (the kernel unpacks concatenated archives).
-# Only regular files go into the overlay archive: a directory entry would
-# re-chmod/chown the existing /opt or /etc.
+build_variant_cpio_full() {
+    local overlay="$1"
+    shift
+    local find_excl=("$@")
+    echo "Creating full-repack variant initramfs $VARIANT_CPIO (hmi: ${HMI_SRC:-stock}, profile env: ${#PROFILE_ENV[@]})..."
+    rm -f "$VARIANT_CPIO"
+    {
+        (cd "$STAGE_DIR" && find . "${find_excl[@]}" -print0 | cpio -0 -o -H newc 2>/dev/null)
+        (cd "$overlay" && find . -type f -print0 | cpio -0 -o -H newc 2>/dev/null)
+    } | gzip -1 > "$VARIANT_CPIO"
+}
+
+# Variant cpio = cached stock rootfs.cpio.gz concatenated with a tiny gzipped
+# overlay archive holding only the replaced regular files (Linux initramfs.c
+# unpacks concatenated .cpio.gz streams in order and unlinks/overwrites
+# existing regular files on collision). Only regular files go into the overlay:
+# a directory entry would re-chmod/chown the existing /opt or /etc.
 build_variant_cpio() {
     local overlay
     overlay="$(mktemp -d)"
@@ -213,12 +231,15 @@ build_variant_cpio() {
         find_excl+=(! -path ./opt/launch.sh)
     fi
 
-    echo "Creating variant initramfs $VARIANT_CPIO (hmi: ${HMI_SRC:-stock}, profile env: ${#PROFILE_ENV[@]})..."
-    rm -f "$VARIANT_CPIO"
-    {
-        (cd "$STAGE_DIR" && find . "${find_excl[@]}" -print0 | cpio -0 -o -H newc 2>/dev/null)
-        (cd "$overlay" && find . -type f -print0 | cpio -0 -o -H newc 2>/dev/null)
-    } | gzip -1 > "$VARIANT_CPIO"
+    if [[ "$FULL_REPACK" -eq 1 ]]; then
+        build_variant_cpio_full "$overlay" "${find_excl[@]}"
+    else
+        local overlay_gz="$overlay/overlay.cpio.gz"
+        echo "Creating fast variant initramfs $VARIANT_CPIO (hmi: ${HMI_SRC:-stock}, profile env: ${#PROFILE_ENV[@]})..."
+        (cd "$overlay" && find . -type f ! -name 'overlay.cpio.gz' -print0 | cpio -0 -o -H newc 2>/dev/null | gzip -1 > "$overlay_gz")
+        rm -f "$VARIANT_CPIO"
+        cat "$CACHE_CPIO" "$overlay_gz" > "$VARIANT_CPIO"
+    fi
     rm -rf "$overlay"
     echo "Done: $VARIANT_CPIO"
 

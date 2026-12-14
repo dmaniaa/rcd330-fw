@@ -102,7 +102,7 @@ fi
 # 5. Build requested QEMU target(s) (incremental if already built)
 TARGETS=()
 if [[ $BUILD_ARM -eq 1 ]]; then
-    TARGETS+=(qemu-system-arm)
+    TARGETS+=(qemu-system-arm qemu-img)
 fi
 if [[ $BUILD_RH850 -eq 1 ]]; then
     TARGETS+=(qemu-system-rh850)

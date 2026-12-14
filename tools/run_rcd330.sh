@@ -5,9 +5,11 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT_DIR/tools/guest_media.sh"
 QEMU_BIN="$ROOT_DIR/qemu/build/qemu-system-arm"
 QEMU_RH850_BIN="$ROOT_DIR/qemu/build/qemu-system-rh850"
+QEMU_IMG_BIN="$ROOT_DIR/qemu/build/qemu-img"
 GUI_BIN="$ROOT_DIR/build/gui/rcd330_gui"
 VIP_PORT="${QEMU_VIP_PORT:-4444}"
 VNC_PORT="${QEMU_VNC_PORT:-5900}"
+SMP_CPUS="${QEMU_SMP:-1}"
 if ! [[ "$VNC_PORT" =~ ^[0-9]+$ ]] || (( VNC_PORT < 5900 )); then
     echo "Error: QEMU_VNC_PORT must be an integer >= 5900 (got: $VNC_PORT)" >&2
     exit 1
@@ -23,6 +25,8 @@ CODING_FILE=""
 HEADLESS=0
 MONITOR_SOCK=""
 QMP_SOCK=""
+CMD_SOCK=""
+SNAP_IMG=""
 HMI_SRC=""
 PROFILE_ENV=()
 VIP_IMAGE=""
@@ -143,6 +147,42 @@ while [[ $# -gt 0 ]]; do
             QMP_SOCK="${1#*=}"
             shift
             ;;
+        --cmd-sock)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --cmd-sock requires a unix socket path" >&2
+                exit 1
+            fi
+            CMD_SOCK="$2"
+            shift 2
+            ;;
+        --cmd-sock=*)
+            CMD_SOCK="${1#*=}"
+            shift
+            ;;
+        --snapshot-img)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --snapshot-img requires a qcow2 path argument" >&2
+                exit 1
+            fi
+            SNAP_IMG="$2"
+            shift 2
+            ;;
+        --snapshot-img=*)
+            SNAP_IMG="${1#*=}"
+            shift
+            ;;
+        --smp)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --smp requires a CPU count (1 or 2)" >&2
+                exit 1
+            fi
+            SMP_CPUS="$2"
+            shift 2
+            ;;
+        --smp=*)
+            SMP_CPUS="${1#*=}"
+            shift
+            ;;
         --hmi)
             if [[ $# -lt 2 ]]; then
                 echo "Error: --hmi requires a path argument" >&2
@@ -205,7 +245,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -*)
             echo "Unknown option: $1" >&2
-            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--base-rootfs <dir>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--pss-img <pss_img>] [--usb <usb_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--hmi <path>] [--profile-env KEY=VAL]... [--vip-image <path>] [--vip-dflash <path>] [--vip-gdb <port>]" >&2
+            echo "Usage: $0 [<firmware.tar>] [--fw <firmware.tar>] [--base-rootfs <dir>] [--coding-file <path>] [--dry-run] [--rebuild] [--sd <sd_img>] [--pss-img <pss_img>] [--usb <usb_img>] [--headless] [--monitor <unix-socket>] [--qmp <unix-socket>] [--cmd-sock <unix-socket>] [--snapshot-img <qcow2>] [--smp <1|2>] [--hmi <path>] [--profile-env KEY=VAL]... [--vip-image <path>] [--vip-dflash <path>] [--vip-gdb <port>]" >&2
             exit 1
             ;;
         *)
@@ -219,6 +259,11 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+if [[ "$SMP_CPUS" != "1" && "$SMP_CPUS" != "2" ]]; then
+    echo "Error: --smp / QEMU_SMP must be 1 or 2 for i.MX6DL (got: $SMP_CPUS)" >&2
+    exit 1
+fi
 
 if [[ "$BASE_ROOTFS_SET" -eq 1 ]]; then
     if [[ -z "$BASE_ROOTFS" ]] || [[ ! -f "$BASE_ROOTFS/usr/local/qte4.7.4/lib/libQtCore.so.4.7.4" ]]; then
@@ -279,6 +324,10 @@ tar_has_vip() {
 
 if [[ -n "$PSS_IMG" && -d "$PSS_IMG" ]]; then
     echo "Error: --pss-img must be a file path, got directory: $PSS_IMG" >&2
+    exit 1
+fi
+if [[ -n "$SNAP_IMG" && -d "$SNAP_IMG" ]]; then
+    echo "Error: --snapshot-img must be a file path, got directory: $SNAP_IMG" >&2
     exit 1
 fi
 
@@ -358,12 +407,19 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
 
     NEED_QEMU_BUILD=0
     if [[ ! -x "$QEMU_BIN" ]] || ! "$QEMU_BIN" --version >/dev/null 2>&1 || \
-       [[ ! -x "$QEMU_RH850_BIN" ]] || ! "$QEMU_RH850_BIN" --version >/dev/null 2>&1; then
+       [[ ! -x "$QEMU_RH850_BIN" ]] || ! "$QEMU_RH850_BIN" --version >/dev/null 2>&1 || \
+       ( [[ -n "$SNAP_IMG" ]] && [[ ! -e "$SNAP_IMG" ]] && [[ ! -x "$QEMU_IMG_BIN" ]] ); then
         NEED_QEMU_BUILD=1
     fi
     if [[ "$NEED_QEMU_BUILD" -eq 1 ]]; then
         echo "Building QEMU (qemu-system-arm + qemu-system-rh850)..."
         "$ROOT_DIR/tools/build_qemu.sh"
+    fi
+
+    if [[ -n "$SNAP_IMG" && ! -e "$SNAP_IMG" ]]; then
+        mkdir -p "$(dirname "$SNAP_IMG")"
+        echo "Creating 16 MiB qcow2 VMState snapshot image ($SNAP_IMG)..."
+        "$QEMU_IMG_BIN" create -f qcow2 "$SNAP_IMG" 16M >/dev/null
     fi
 
     if [[ ${#VARIANT_ARGS[@]} -gt 0 ]]; then
@@ -406,13 +462,16 @@ fi
 QEMU_CMD=(
     "$QEMU_BIN"
     -M rcd330
-    -smp 1
+    -smp "$SMP_CPUS"
     -kernel "$ZIMAGE"
     -initrd "$ROOTFS"
 )
 
 if [[ -n "$SD_IMG" ]]; then
     QEMU_CMD+=(-drive "if=sd,index=0,file=$SD_IMG,format=raw")
+fi
+if [[ -n "$SNAP_IMG" ]]; then
+    QEMU_CMD+=(-drive "if=none,id=vmstate,file=$SNAP_IMG,format=qcow2,node-name=vmstate-node")
 fi
 
 KERNEL_APPEND="console=ttymxc0,115200 lpj=1000000 rdinit=/sbin/init"
@@ -449,6 +508,11 @@ if [[ "$HEADLESS" -eq 0 ]]; then
 fi
 QEMU_CMD+=(
     -serial stdio
+)
+if [[ -n "$CMD_SOCK" ]]; then
+    QEMU_CMD+=(-serial "unix:${CMD_SOCK},server,nowait")
+fi
+QEMU_CMD+=(
     -chardev "socket,id=vipctl,host=127.0.0.1,port=${VIP_PORT},server=on,wait=off"
     -global rcd330-vip.chardev=vipctl
 )

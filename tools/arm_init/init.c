@@ -9,8 +9,11 @@
 #include <unistd.h>
 
 #ifndef INIT_HOST_TEST
+#include <poll.h>
+#include <signal.h>
 #include <sys/mount.h>
 #include <sys/sysmacros.h>
+#include <termios.h>
 #endif
 
 static int parse_sysfs_dev_numbers(const char *buf,
@@ -401,6 +404,177 @@ static void setup_persistent_pss(void) {
            dev_path, maj, min);
 }
 
+static int g_uart2_sig_pipe[2] = { -1, -1 };
+
+static void uart2_sigchld_handler(int sig) {
+    (void)sig;
+    int saved = errno;
+    if (g_uart2_sig_pipe[1] >= 0) {
+        char b = 1;
+        ssize_t r = write(g_uart2_sig_pipe[1], &b, 1);
+        (void)r;
+    }
+    errno = saved;
+}
+
+static int write_all_fd(int fd, const char *buf, size_t len) {
+    size_t off = 0;
+    while (off < len) {
+        ssize_t w = write(fd, buf + off, len - off);
+        if (w < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return -1;
+        }
+        off += (size_t)w;
+    }
+    return 0;
+}
+
+static void start_uart2_cmd_daemon(void) {
+    pid_t sup = fork();
+    if (sup != 0) {
+        return;
+    }
+
+    signal(SIGPIPE, SIG_IGN);
+    if (pipe(g_uart2_sig_pipe) == 0) {
+        fcntl(g_uart2_sig_pipe[0], F_SETFL, O_NONBLOCK);
+        fcntl(g_uart2_sig_pipe[1], F_SETFL, O_NONBLOCK);
+    }
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = uart2_sigchld_handler;
+    sa.sa_flags = SA_RESTART;
+    sigaction(SIGCHLD, &sa, NULL);
+
+    int open_failures = 0;
+    while (1) {
+        int cfd = open("/dev/ttymxc1", O_RDWR | O_NOCTTY);
+        if (cfd < 0) {
+            if (++open_failures >= 10) {
+                _exit(0);
+            }
+            sleep(1);
+            continue;
+        }
+        open_failures = 0;
+
+        struct termios tio;
+        if (tcgetattr(cfd, &tio) == 0) {
+            cfsetispeed(&tio, B115200);
+            cfsetospeed(&tio, B115200);
+            tio.c_cflag |= (CLOCAL | CREAD);
+            tio.c_lflag &= ~(ECHO | ECHOE | ECHOK | ECHONL | ICANON | ISIG);
+            tio.c_iflag &= ~(ICRNL | IXON | IXOFF);
+            tio.c_oflag &= ~ONLCR;
+            tio.c_cc[VMIN] = 1;
+            tio.c_cc[VTIME] = 0;
+            tcsetattr(cfd, TCSANOW, &tio);
+            tcflush(cfd, TCIFLUSH);
+        }
+
+        int pfd[2];
+        if (pipe(pfd) != 0) {
+            close(cfd);
+            usleep(200000);
+            continue;
+        }
+
+        if (g_uart2_sig_pipe[0] >= 0) {
+            char drain[32];
+            while (read(g_uart2_sig_pipe[0], drain, sizeof(drain)) > 0) {}
+        }
+
+        pid_t sh = fork();
+        if (sh == 0) {
+            signal(SIGPIPE, SIG_DFL);
+            signal(SIGCHLD, SIG_DFL);
+            if (g_uart2_sig_pipe[0] >= 0) close(g_uart2_sig_pipe[0]);
+            if (g_uart2_sig_pipe[1] >= 0) close(g_uart2_sig_pipe[1]);
+            /* Feed stdin from a pipe so busybox ash sees isatty(0)==0 (no lineedit/echo/prompt). */
+            dup2(pfd[0], 0);
+            dup2(cfd, 1);
+            dup2(cfd, 2);
+            close(pfd[0]);
+            close(pfd[1]);
+            if (cfd > 2) {
+                close(cfd);
+            }
+            setenv("PS1", "", 1);
+            setenv("PS2", "", 1);
+            setenv("LD_LIBRARY_PATH",
+                   "/usr/local/qte4.7.4/lib:/opt/lib:/opt/lib/bt:/opt/lib/media:"
+                   "/opt/lib/screenshot/libpng:/opt/lib/screenshot/libz:"
+                   "/opt/lib/mirrorlink:/usr/local/lib:/usr/lib",
+                   0);
+            char *argv[] = { "/bin/sh", NULL };
+            execv("/bin/sh", argv);
+            _exit(127);
+        }
+        close(pfd[0]);
+        if (sh > 0) {
+            /* Source /etc/profile (QTDIR, QWS_*, --profile-env) before accepting host commands. */
+            static const char init_profile[] = "[ -r /etc/profile ] && . /etc/profile >/dev/null 2>&1\n";
+            (void)write_all_fd(pfd[1], init_profile, sizeof(init_profile) - 1);
+
+            struct pollfd pfds[2];
+            pfds[0].fd = cfd;
+            pfds[0].events = POLLIN;
+            pfds[1].fd = g_uart2_sig_pipe[0];
+            pfds[1].events = POLLIN;
+            nfds_t nfds = (g_uart2_sig_pipe[0] >= 0) ? 2 : 1;
+
+            char buf[512];
+            int child_dead = 0;
+            while (!child_dead) {
+                int pr = poll(pfds, nfds, -1);
+                if (pr < 0) {
+                    if (errno == EINTR) {
+                        continue;
+                    }
+                    break;
+                }
+                if (nfds == 2 && (pfds[1].revents & POLLIN)) {
+                    char drain[32];
+                    while (read(g_uart2_sig_pipe[0], drain, sizeof(drain)) > 0) {}
+                    int st = 0;
+                    if (waitpid(sh, &st, WNOHANG) == sh) {
+                        child_dead = 1;
+                        sh = -1;
+                        break;
+                    }
+                }
+                if (pfds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
+                    ssize_t n = read(cfd, buf, sizeof(buf));
+                    if (n < 0) {
+                        if (errno == EINTR) {
+                            continue;
+                        }
+                        break;
+                    }
+                    if (n == 0) {
+                        break;
+                    }
+                    if (write_all_fd(pfd[1], buf, (size_t)n) != 0) {
+                        break;
+                    }
+                }
+            }
+            close(pfd[1]);
+            if (sh > 0) {
+                int st = 0;
+                waitpid(sh, &st, 0);
+            }
+        } else {
+            close(pfd[1]);
+        }
+        close(cfd);
+        usleep(200000);
+    }
+}
+
 int main(void) {
     mount("proc", "/proc", "proc", 0, NULL);
     mount("sysfs", "/sys", "sysfs", 0, NULL);
@@ -421,6 +595,7 @@ int main(void) {
     mknod("/dev/zero", S_IFCHR | 0666, makedev(1, 5));
     mknod("/dev/mem", S_IFCHR | 0666, makedev(1, 1));
     mknod("/dev/tty", S_IFCHR | 0666, makedev(5, 0));
+    mknod("/dev/ttymxc1", S_IFCHR | 0666, makedev(207, 17));
     mknod("/dev/fb0", S_IFCHR | 0666, makedev(29, 0));
     mknod("/dev/fb1", S_IFCHR | 0666, makedev(29, 1));
     mknod("/dev/i2c-0", S_IFCHR | 0666, makedev(89, 0));
@@ -452,6 +627,8 @@ int main(void) {
     setenv("PATH", "/opt:/usr/sbin:/usr/bin:/sbin:/bin:.", 1);
     setenv("LD_PRELOAD", "/opt/lib/libhal_gpio_shim.so", 1);
     setenv("QEMU_ALPS_UART", "1", 0);
+
+    start_uart2_cmd_daemon();
 
     printf("\n=== RCD 330 /sbin/init starting (/etc/rc.d/rcS) ===\n");
     fflush(stdout);
