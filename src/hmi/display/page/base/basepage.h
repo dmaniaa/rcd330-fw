@@ -36,6 +36,9 @@ class VMainPageStatusLine;
 class VBasePage : public STDPlusLogicalControlLibrary::ComplexControl {
     Q_OBJECT
 public:
+    // moc matches slot signatures by text: the connects say Item*.
+    typedef STDPlusLogicalControlLibrary::Item Item;
+
     VBasePage();
     virtual ~VBasePage();
 

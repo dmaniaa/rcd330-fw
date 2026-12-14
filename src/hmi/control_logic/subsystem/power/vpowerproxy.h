@@ -81,6 +81,10 @@ public:
     void GetPwrCurStateToPowerAgent();
     // Replies to pwr_agent's periodic watchdog ping (0x6e:0xd9 -> {0b 02 00 03 6e a b}).
     void SendHeartbeatToPowerAgent(uint8_t status, uint8_t reason);
+    // 0x00056524: sends VIP/pwr_agent active-call handover ACK (0x8f:0x2e {1}).
+    void SendActiveCallHandoverAck();
+    uint32_t GetHandoverTime() const { return m_handover_time; }
+    void SetSavedHandoverTicks(uint32_t ticks);
     // +0x04: set while the HMI is running (RUN / TEMP_ON), read by
     // VDisplayProxy and VAudioProxy.
     uint8_t GetHmiRunFlag() const { return m_hmi_run; }
@@ -128,6 +132,8 @@ private:
     mutable int m_ecall_mute;    // +0xa4 (atomically published)
     uint8_t m_first_wake_reason;  // +0xa7
     uint8_t m_wake_reason;        // +0xaf
+    uint32_t m_handover_time;     // +0x0c
+    uint32_t m_saved_handover_ticks; // +0x10
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_POWER_VPOWERPROXY_H

@@ -286,8 +286,8 @@ coding byte. A successful PSS block `0x50` read supplies the separate
 coding flags used by the platform-2 gates. [Power proxy initialization](decompiled/5624/hmi/functions/0x55d48.c) ·
 [Bluetooth coding handler](decompiled/5624/hmi/functions/0xc8954.c)
 
-The recreated Phone pages use their stock screen IDs, layers and source
-paths. An original panel layout supplies the touch and rotary controls.
+The recreated Phone, Bluetooth, Keypad, and Popup pages use their stock screen
+IDs, IGDT scene graphs, layers, controls, and source paths.
 
 | Screen | Page behavior |
 |---|---|
@@ -319,7 +319,11 @@ See the [Phone and Bluetooth wire protocol](ipc-and-vgw.md#7-phone-and-bluetooth
 
 The [live Phone tests](../tools/tests/test_hmi_phone.py) check PHONE →
 Phone Setup → Bluetooth Setup → discovery → RADIO, paired-list and
-discovery TX, and metadata from the retail daemon. HFP replay sends bounded
+discovery TX, metadata from the retail daemon, and full 800×480 unmasked
+stock-vs-recreated pixel parity across 9 Phone/BT screens (`0x63` disconnected,
+connected, incoming, and active call; `0x66`; `0x5d`; `0xf5`; `0x67`; `0x06`)
+under both PQ and MQB coding profiles (`>= 99.5%` within `+-4`/channel;
+measured `99.99%–100.00%` PQ and `99.67%–100.00%` MQB). HFP replay sends bounded
 stock-format records over the guest VMF bus to test the incoming overlay,
 answer and hangup TX, and disconnect while Phone is showing. QEMU's ALPS
 fixture reported connected, incoming and active states at its control

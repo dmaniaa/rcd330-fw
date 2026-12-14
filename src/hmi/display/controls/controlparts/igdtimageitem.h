@@ -35,6 +35,7 @@ public:
 
     // Selects the state image (no-op without a dynamic id).
     virtual void SetDynIndex(int index) { m_dynamic.SetDynIndex(index); }
+    int GetDynIndex() const { return m_dynamic.GetDynIndex(); }
     const std::vector<uint32_t>& GetTags() const { return m_tags; }
 
 private:

@@ -32,7 +32,7 @@ bool IsConnectReply(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t le
 
 } // namespace
 
-VBTProxy::VBTProxy() : m_coding(0), m_source_page(0) {}
+VBTProxy::VBTProxy() : m_coding(0), m_source_page(0), m_rejecting_call(false), m_accepting_call(false) {}
 
 // 0x000bf734 VBTProxy::Instance
 VBTProxy* VBTProxy::Instance() {
@@ -215,6 +215,45 @@ bool VBTProxy::RequestConnect(uint8_t device_id, uint16_t profile) {
         }
     }
     return false;
+}
+
+// 0x000c5710 VBTProxy::SetBTAudioEnabled
+bool VBTProxy::SetBTAudioEnabled(uint8_t enable) {
+    return SendCommand(BtMakeCommand(0x3c, &enable, 1));
+}
+
+// 0x000c491c VBTProxy::getA2dpUnableConnectedDeviceName
+QString VBTProxy::GetA2dpUnableConnectedDeviceName() const {
+    QMutexLocker lock(&m_mutex);
+    return m_a2dp_unable_name;
+}
+
+void VBTProxy::SetA2dpUnableConnectedDeviceName(const QString& name) {
+    QMutexLocker lock(&m_mutex);
+    m_a2dp_unable_name = name;
+}
+
+// 0x000c66a4 VBTProxy::GetRejectingFlag
+bool VBTProxy::GetRejectingFlag() const {
+    QMutexLocker lock(&m_mutex);
+    return m_rejecting_call;
+}
+
+// 0x000c66b4 VBTProxy::SetRejectingFlag
+void VBTProxy::SetRejectingFlag(bool rejecting) {
+    QMutexLocker lock(&m_mutex);
+    m_rejecting_call = rejecting;
+}
+
+// 0x000c668c VBTProxy::SetAcceptingFlag
+void VBTProxy::SetAcceptingFlag(bool accepting) {
+    QMutexLocker lock(&m_mutex);
+    m_accepting_call = accepting;
+}
+
+bool VBTProxy::SendSwDownloadMode(uint8_t mode) {
+    const uint8_t msg[5] = {0xbd, 0x05, 0x01, 0x00, mode};
+    return SendVmfMsg(msg, sizeof(msg));
 }
 
 // 0x000cb140 VBTProxy::RecieveVmfMsg

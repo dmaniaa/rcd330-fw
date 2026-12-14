@@ -36,6 +36,9 @@ public:
     int GetSelectIndex() const;
     // The +0xb8 item. Name ours (stock reads it inline).
     ItemBase* GetUserItem() const { return m_user; }
+    // Sets the divider / extra item (+0xb8) and repositions the primary text.
+    void SetDivider(ItemBase* divider);
+    void SetTxtPos(int32_t x);
 
 private:
     void InitStatus(const uint32_t status[kStatusCount]);

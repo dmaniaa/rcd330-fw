@@ -568,7 +568,8 @@ void VMediaProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
     ctx.ecall_muted = VPowerProxy::Instance()->GetECallMuteStatus();
     ctx.actual_channel = audio->GetActualAudioChannel();
     ctx.browse_device = GetActiveMediaBrowseDevice();
-    const bool was_playing = m_state.has_play_time && m_state.play_time.playing;
+    const bool was_active = m_state.has_play_time &&
+                            (m_state.play_time.playing || m_state.play_time.total_seconds > 0);
     const uint8_t was_device = m_state.play_time.device;
     const uint8_t ballache_before = m_state.ballache;
     if (grp == 0x2a && sub == 2 && len >= 10 && data[0] == 0x0b) {
@@ -602,8 +603,9 @@ void VMediaProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
         if (data[0] == 0x00 && len >= 2) {
             MEDIA_LOG("RecieveVmfMsg", 0x131,
                       " ==== HMI ==== INFO: VMediaProxy::MSG_MEDIA_APP_DEVICE_STATE_RET pData[1]=%d", data[1]);
-        } else if (data[0] == 0x0b && r.forward_display && m_state.play_time.playing &&
-                   (!was_playing || was_device != m_state.play_time.device)) {
+        } else if (data[0] == 0x0b && r.forward_display &&
+                   (m_state.play_time.playing || m_state.play_time.total_seconds > 0) &&
+                   (!was_active || was_device != m_state.play_time.device)) {
             // Ours: QEMU harness marker (tools/tests/test_hmi_media.py).
             log_simple("INFO", " ==== HMI ==== INFO: Media playback active on device %u, duration %u seconds",
                        static_cast<unsigned>(m_state.play_time.device),

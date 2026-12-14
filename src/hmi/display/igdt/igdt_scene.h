@@ -8,23 +8,8 @@
 
 #include <stdint.h>
 
-#include <vector>
-
 #include "display/igdt/igdt_runtime.h"
 #include "display/igdt/igdt_tables.h"
-
-// An original-layout element rendered on the same IGDT layer as its page.
-struct IgdtPanelItem {
-    int16_t x, y, w, h;
-    uint32_t fill;
-    uint32_t text_color;
-    uint8_t font;
-    std::vector<IgdtWchar> text;
-};
-
-typedef std::vector<IgdtPanelItem> IgdtPanel;
-// Caller holds the IGDT lock. An empty panel removes the override.
-void IgdtSetPanel(uint8_t screen, const IgdtPanel& panel);
 
 // 0x0032072c: begins a frame and draws the screen of every non-empty layer,
 // layer 0 first, in stock node order: groups and branches (0x003202c4) with

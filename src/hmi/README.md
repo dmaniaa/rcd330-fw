@@ -67,7 +67,7 @@ name is unknown starts with `// File name is ours; stock name unknown.`
 | `main.cpp` | `main` (0x10e58): stock startup order, then `QCoreApplication::exec()` |
 | `control_logic/` | `VControlTask` (control thread), notify filters (`mode/`), key / knob drivers (`input/`) |
 | `control_logic/subsystem/` | the `VBaseProxy` subsystem proxies (power, audio, display, AM/FM, media, BAP, PSS, App-Connect, diag, ...) and their portable decoders |
-| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/media/`, `page/tuner/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
+| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/media/`, `page/tuner/`, `page/phone/`, `page/phone_setup/`, `page/keypad/`, `page/popup/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
 | `display/cache/` | `VMediaBrowseCache` paged media directory records |
 | `display/igdt/` | IGDT: tables, runtime state, string lookup, `_ovg.bin` decode, GLES2 renderer, scene walk, FreeType text, touch hit-test, `igdtTask` render thread |
 | `service/` | libOSAL logging, libvmf_client (`VmfThread`, `VBaseProxy`), tslib, `VBaseTask` |
@@ -152,7 +152,7 @@ lists the ones that affect behaviour.
 
 ## Status
 
-Phases 0–2, Phase 3a (Tuner) and Phase 3b (Media) are complete.
+Phases 0–2, Phase 3a (Tuner), Phase 3b (Media) and Phase 3c (Phone and Bluetooth) are complete.
 
 - **Phase 0-1:** zig toolchain, ABI gate, IGDT tables, strings, `_ovg.bin`,
   the GLES2 / FreeType renderer.
@@ -169,7 +169,7 @@ Phases 0–2, Phase 3a (Tuner) and Phase 3b (Media) are complete.
   - tuner controls (`VTunerPresetsBar`, `VStationListBtnCtrl`, `DynamicList`, `StaticList`, `ScrollbarControl`, `Slider`, `VLoadingCtrl`, `VDropdownCtrl`, `VSelectButtonCtrl`, `VCompositeTextCtrl`, `VSwitcherCtrl`, `VlpushupCtrl`, `VCursorLogic`)
   - all 7 tuner screens: Main (`0xf9`), Setup (`0xfa`), Station List (`0xfb`), Station Update (`0xfc`), Store Preset (`0xfd`), Delete Preset (`0xf8`), Auto-Store (`0xdd` / popup `0x78`), with IGDT key handlers and exact `EVT TUNERCMD` command trace parity under both PQ (red accent) and MQB (blue accent) coding profiles
 - **Phase 3b (Media)** covers the overview, browser, setup, BT audio picker and ten popup screens. The [Media Area](../../docs/hmi-internals.md#media-area-phase-3b) lists each screen and its coverage. Live tests use FAT32 fixtures and the retail media daemon.
-- **Phase 3c (Phone and Bluetooth)** adds the Phone pages, HFP and emergency-call routes, Bluetooth discovery and profile selection, and A2DP/AVRCP support for the Media picker, overview and browser. The new Phone pages use an original layout. The [HMI internals](../../docs/hmi-internals.md#phone-and-bluetooth-phase-3c) list screen coverage and fixture limits. The [wire guide](../../docs/ipc-and-vgw.md#7-phone-and-bluetooth-protocol-between-optbt-and-vbtproxy) records the RX and TX fields.
+- **Phase 3c (Phone and Bluetooth)** adds `VBTProxy` decoders and command builders, 11 stock IGDT Phone/BT/Keypad controls (`VCallInterActiveCtrl`, `VCallStackListButtonCtrl`, `VEditFavoriteButtonCtrl`, `VIgdtEditFieldCtrl`, `VKeyPadCtrl`, `VPairedDeviceButtonCtrl`, `VPhoneContactListButtonCtrl`, `VPhoneContactListCtrl`, `VSearchResultButtonCtrl`, `VWidthVariableButtonCtrl`, `VWithAssociateCtrl`), all 28 Phone/BT/Keypad/Popup screens on their stock IGDT scene graphs, HFP and emergency-call routes, Bluetooth discovery and profile selection, and A2DP/AVRCP support for the Media picker, overview and browser. The [HMI internals](../../docs/hmi-internals.md#phone-and-bluetooth-phase-3c) list screen coverage and fixture limits. The [wire guide](../../docs/ipc-and-vgw.md#7-phone-and-bluetooth-protocol-between-optbt-and-vbtproxy) records the RX and TX fields.
 - **QEMU pixel parity** (full 800x480 frame compared against stock `opt/hmi`; at least 99.5 % of pixels must be within +-4 per channel):
 
   | Screen | PQ Parity | MQB Parity | Notes |
@@ -188,6 +188,12 @@ Phases 0–2, Phase 3a (Tuner) and Phase 3b (Media) are complete.
   | Media Setup (`0x53`) | 100.00 % | 100.00 % | Subfolder scope and safe removal |
   | BT Audio Device Selection (`0x50`) | 100.00 % | 100.00 % | Empty paired-device list |
   | No Playable Files (`0xca`) | 100.00 % | 100.00 % | Empty SD fixture |
+  | Phone Main (`0x63`) | 100.00 % | 99.67 % | Unmasked; disconnected, connected, incoming, and active call states (MQB remainder is Phase 3f BAP status line; body 100.00 %) |
+  | Phone Setup (`0x66`) | 100.00 % | 100.00 % | Unmasked |
+  | Bluetooth Setup (`0x5d`) | 100.00 % | 100.00 % | Unmasked |
+  | BT Name Speller (`0xf5`) | 100.00 % | 100.00 % | Unmasked |
+  | Paired Devices (`0x67`) | 100.00 % | 100.00 % | Unmasked |
+  | Phone Dialpad (`0x06`) | 99.99 % | 99.99 % | Unmasked |
 
   The MQB Media tests mask the BAP driving-profile and temperature fields
   on the status line. The first SD pause checks that each HMI sends the

@@ -117,12 +117,15 @@ public:
     static VSelectButtonCtrl* CreateSelectButton(uint8_t screen_id, uint32_t tag, int32_t x, int32_t y, int32_t w,
                                                  int32_t h, int form);
     static VDynamicItem* CreateDynamicItem(ComplexControl* parent, uint8_t screen_id, uint32_t tag);
+    static VDynamicItem* CreateDynamicItem(uint8_t screen_id, uint32_t tag);
     static VDynamicButton* CreateDynamicButton(ComplexControl* parent, uint8_t screen_id, uint32_t tag);
     static VCompositeTextCtrl* CreateCompositeText(ComplexControl* parent, uint8_t screen_id, uint32_t tag);
     // CreateImage(node, node tag) on (screen_id, tag), added to parent.
     static IgdtImageItem* CreateImage(ComplexControl* parent, uint8_t screen_id, uint32_t tag);
+    static IgdtImageItem* CreateImage(uint8_t screen_id, uint32_t tag);
     // CreateText(node, node tag) on (screen_id, tag), added to parent.
     static IgdtTextItem* CreateText(ComplexControl* parent, uint8_t screen_id, uint32_t tag);
+    static IgdtTextItem* CreateText(uint8_t screen_id, uint32_t tag);
     // The same through ParentAddItem (a second stock body of it).
     static IgdtTextItem* CreateTextItem(ComplexControl* parent, uint8_t screen_id, uint32_t tag);
     // CreateMultiText on (screen_id, tag), added to parent (NULL: none).

@@ -1,186 +1,215 @@
 // Stock source: display/page/phone_setup/veditfavoritepage.cpp
-#include "display/page/phone/phonepanel.h"
+#include "display/page/phone_setup/veditfavoritepage.h"
 
-#include <algorithm>
+#include <stdio.h>
 
 #include "control_logic/subsystem/bt/vbtproxy.h"
+#include "control_logic/subsystem/display/vdisplayproxy.h"
+#include "control_logic/subsystem/power/vpowerproxy.h"
+#include "display/base/controlcreator.h"
+#include "display/controls/controlparts/compositebackground.h"
+#include "display/controls/controlparts/igdtbutton.h"
+#include "display/controls/controlparts/igdttextitem.h"
+#include "display/controls/controlparts/vcallstacklistbuttonctrl.h"
+#include "display/controls/controlparts/veditfavoritebuttonctrl.h"
+#include "display/igdt/extend/igdt_wrapper.h"
+#include "display/page/phone/vphonedata.h"
 
-namespace phone {
+using STDPlusLogicalControlLibrary::CompositeBackground;
+using STDPlusLogicalControlLibrary::IgdtButton;
+using STDPlusLogicalControlLibrary::IgdtTextItem;
+using STDPlusLogicalControlLibrary::ImageItemContainer;
+using STDPlusLogicalControlLibrary::TextItemContainer;
+using STDPlusLogicalControlLibrary::VEditFavoriteButtonCtrl;
+
 namespace {
 
-const BtContact* FavoriteAt(const BtState& state, uint8_t slot) {
-    for (size_t i = 0; i < state.favorites.size(); ++i) {
-        if (state.favorites[i].index == slot) return &state.favorites[i];
-    }
-    return 0;
-}
+const uint8_t kScreen = 0x64;
+const uint32_t kTextColorNormal = 0xff1a1a1au;
+const uint32_t kTextColorDisabled = 0x66666666u;
+const uint32_t kTintTags[3] = {0x42104a6e, 0x42104a6f, 0x42104a70};
+
+struct FavTileSpec {
+    int32_t x, y;
+    int32_t bg_x, bg_y;
+    uint32_t bg_tag;
+    uint32_t btn_tag, vis_id, touch_id, dyn_id;
+    uint32_t img0, img1, glow0, glow1;
+    uint32_t txt0, txt1, txt2, txt3;
+};
+
+const FavTileSpec kTileSpecs[4] = {
+    {236, 105, 236, 105, 0x100738, 0x40101f43, 0x1000b1d, 0x40101f40, 0x1000b1e,
+     0x43000284, 0x43000285, 0x43000286, 0x43000287, 0x45100697, 0x45100698, 0x45100699, 0x4510069a},
+    {402, 105, 402, 105, 0x10073b, 0x40101f4a, 0x1000b1f, 0x40101f45, 0x1000b20,
+     0x43000288, 0x43000289, 0x4300028a, 0x4300028b, 0x4510069b, 0x4510069c, 0x4510069d, 0x4510069e},
+    // STOCK-QUIRK: tile 2 background rect is (402, 105) in stock ctor.
+    {236, 270, 402, 105, 0x10073d, 0x40101f51, 0x1000b21, 0x40101f4c, 0x1000b22,
+     0x4300028c, 0x4300028d, 0x4300028e, 0x4300028f, 0x4510069f, 0x451006a0, 0x451006a1, 0x451006a2},
+    {402, 270, 402, 270, 0x10073f, 0x40101f58, 0x1000b23, 0x40101f53, 0x1000b24,
+     0x43000290, 0x43000291, 0x43000292, 0x43000293, 0x451006a3, 0x451006a4, 0x451006a5, 0x451006a6}
+};
 
 } // namespace
 
-class VEditFavoritePage : public PhonePage {
-public:
-    VEditFavoritePage();
-    virtual void Start();
-    virtual void OnReceiveMsg(const DISPLAY_MSG& msg);
-
-private:
-    enum {
-        kSelectAll = 5, kChooseContact, kDelete, kConfirmDelete, kCancelEdit,
-        kPreviousContacts, kNextContacts, kFirstContact
-    };
-
-    virtual void Build(const BtState& state);
-    virtual void OnPageAction(int action);
-    void ResetEdit();
-    void ShowContacts(const BtState& state);
-    void RequestContacts(const BtState& state, uint16_t first);
-
-    uint8_t m_owner_id;
-    uint8_t m_slot;
-    bool m_confirm_delete;
-    bool m_choosing_contact;
-    bool m_loading;
-    uint16_t m_first_contact;
-    BtContact m_selected;
-    std::vector<BtContact> m_contacts;
-};
+// Stock 0x00130430 (VEditFavoritePage::IgdtKeyHandler; no decompile export)
+unsigned VEditFavoritePage::IgdtKeyHandler(const IgdtKeyEvent*) {
+    return 0;
+}
 
 // 0x001312a0 VEditFavoritePage::VEditFavoritePage
-VEditFavoritePage::VEditFavoritePage() : PhonePage(kFavorites), m_owner_id(0) {
-    ResetEdit();
+VEditFavoritePage::VEditFavoritePage() : m_btn_del_all(0) {
+    for (int i = 0; i < 4; ++i) m_tiles[i] = 0;
+    const uint32_t tint = PhoneThemeTint();
+    for (int i = 0; i < 3; ++i) hmi_wrapper_igdt_set_color(kTintTags[i], tint);
+
+    ControlCreator::CreateComposite(this, kScreen, 0x40101f65, 0, 61, 800, 12, 1);
+    m_btn_del_all = ControlCreator::CreateButton(this, kScreen, 0x40101f5f, 469, 1, 250, 61, 1);
+    if (m_btn_del_all) {
+        m_btn_del_all->SetVisibility(true);
+        m_btn_del_all->SetText(0, 0x10a0d);
+        if (IgdtTextItem* t = m_btn_del_all->GetTextItem(0)) t->SetGlowIds(0x421002c0, 0x421002c1, 0x421002c2);
+        connect(m_btn_del_all, SIGNAL(SigClicked(Item*, int32_t, int32_t, int32_t)), this,
+                SLOT(OnDelButton(Item*, int32_t, int32_t, int32_t)));
+    }
+    IgdtButton* back = ControlCreator::CreateButton(this, kScreen, 0x40101f59, 719, 1, 61, 61, 1);
+    if (back) {
+        connect(back, SIGNAL(SigClicked(Item*, int32_t, int32_t, int32_t)), this,
+                SLOT(OnBackButton(Item*, int32_t, int32_t, int32_t)));
+    }
+
+    for (int i = 0; i < 4; ++i) {
+        const FavTileSpec& s = kTileSpecs[i];
+        CompositeBackground* bg = ControlCreator::CreateCompositeBackground(kScreen, s.bg_tag, s.bg_x, s.bg_y, 163, 163, 3);
+        TextItemContainer texts;
+        IgdtTextItem* t0 = ControlCreator::CreateText(kScreen, s.txt0);
+        IgdtTextItem* t1 = ControlCreator::CreateText(kScreen, s.txt1);
+        IgdtTextItem* t2 = ControlCreator::CreateText(kScreen, s.txt2);
+        IgdtTextItem* t3 = ControlCreator::CreateText(kScreen, s.txt3);
+        if (t0) t0->SetGlowIds(0x4210492c, 0x4210492d, 0x4210492e);
+        if (t1) t1->SetGlowIds(0x4210492f, 0x42104930, 0x42104931);
+        if (t2) t2->SetGlowIds(0x42104932, 0x42104933, 0x42104934);
+        texts.push_back(t0);
+        texts.push_back(t1);
+        texts.push_back(t2);
+        texts.push_back(t3);
+        ImageItemContainer imgs;
+        ImageItemContainer glows;
+        imgs.push_back(ControlCreator::CreateImage(kScreen, s.img0));
+        imgs.push_back(ControlCreator::CreateImage(kScreen, s.img1));
+        glows.push_back(ControlCreator::CreateImage(kScreen, s.glow0));
+        glows.push_back(ControlCreator::CreateImage(kScreen, s.glow1));
+        VEditFavoriteButtonCtrl* tile = new VEditFavoriteButtonCtrl(
+            s.x, s.y, 163, 163, s.btn_tag, s.vis_id, s.touch_id, s.dyn_id, bg, texts, imgs, glows, 0);
+        tile->SetTextColor(kTextColorNormal, kTextColorDisabled);
+        connect(tile, SIGNAL(SigClicked(Item*, int32_t, int32_t, int32_t)), this,
+                SLOT(OnClickEditBtn(Item*, int32_t, int32_t, int32_t)));
+        AddChild(tile);
+        m_tiles[i] = tile;
+    }
 }
 
+// 0x00130828 VEditFavoritePage::~VEditFavoritePage
+VEditFavoritePage::~VEditFavoritePage() {}
+
+// 0x00131234 VEditFavoritePage::InitDataToDynamicWare
+void VEditFavoritePage::InitDataToDynamicWare() {
+    hmi_wrapper_igdt_set_text_id(0x6a6, 0x10dbb);
+    UpdatePreset();
+}
+
+// 0x00131278 VEditFavoritePage::Start
 void VEditFavoritePage::Start() {
-    m_owner_id = 0;
-    ResetEdit();
-    PhonePage::Start();
+    SetScreenId(kScreen);
+    InitDataToDynamicWare();
+    VBasePage::Start();
 }
 
+// 0x0013090c VEditFavoritePage::End
+void VEditFavoritePage::Stop() {
+    VBasePage::Stop();
+}
+
+// 0x0013119c VEditFavoritePage::ReceiveMsg
 void VEditFavoritePage::OnReceiveMsg(const DISPLAY_MSG& msg) {
-    if (msg.type == kDisplayMsgBt && msg.sub == 0x20) m_loading = false;
-    PhonePage::OnReceiveMsg(msg);
+    if (msg.type != kDisplayMsgBt || (msg.grp != 0x1f && msg.grp != 0x20)) return;
+    if (msg.sub == 8 && !VBTProxy::Instance()->GetState().Connected(kBtProfileHfp)) {
+        const uint8_t pwr = VPowerProxy::Instance()->GetPowerState();
+        if (pwr == 3 || pwr == 6 || pwr == 0x0c) VDisplayProxy::Instance()->ForceShowScreen(0x63);
+    } else if (msg.sub == 0x3a) {
+        UpdatePreset();
+    }
 }
 
-void VEditFavoritePage::ResetEdit() {
-    m_slot = 0;
-    m_confirm_delete = false;
-    m_choosing_contact = false;
-    m_loading = false;
-    m_first_contact = 0;
-    m_selected.index = 0;
+// Stock 0x00130954 (VEditFavoritePage::RemoteKeyEvent; no decompile export)
+void VEditFavoritePage::KeyEvent(uint8_t key, uint8_t state) {
+    if (key == 0x18 && state == 1) OnBackButton(0, 0, 0, 0);
 }
 
-void VEditFavoritePage::ShowContacts(const BtState& state) {
-    m_contacts = state.contacts;
-    if (m_loading) {
-        AddText(28, 104, 720, 54, "Loading contacts");
-    } else {
-        int y = 104;
-        for (size_t i = 0; i < m_contacts.size() && y <= 275; ++i) {
-            const BtContact& contact = m_contacts[i];
-            if (contact.numbers.empty() ||
-                BtAddFavoriteCommand(m_slot, contact.name, contact.numbers.front()).empty()) continue;
-            const QString label = DeviceText(contact.name);
-            const QString number = DeviceText(contact.numbers.front());
-            AddButton(40, y, 720, label.isEmpty() ? number : label + "  " + number,
-                      kPageAction, kFirstContact + static_cast<int>(i));
-            y += 57;
+// Stock 0x00130974 (VEditFavoritePage::UpdatePreset; no decompile export)
+void VEditFavoritePage::UpdatePreset() {
+    const BtState state = VBTProxy::Instance()->GetState();
+    bool any_occupied = false;
+    for (int i = 0; i < 4; ++i) {
+        VEditFavoriteButtonCtrl* tile = m_tiles[i];
+        if (!tile) continue;
+        const BtContact* fav = 0;
+        for (size_t j = 0; j < state.favorites.size(); ++j) {
+            if (state.favorites[j].index == static_cast<uint16_t>(i + 1)) {
+                fav = &state.favorites[j];
+                break;
+            }
         }
-        if (y == 104) AddText(28, 104, 720, 54, "No contacts available");
-    }
-    if (!m_loading && m_first_contact >= 4) AddButton(40, 394, 204, "Previous", kPageAction, kPreviousContacts);
-    if (!m_loading && m_first_contact + 4U < state.contacts_total)
-        AddButton(288, 394, 204, "Next", kPageAction, kNextContacts);
-    AddButton(526, 334, 234, "Back to favorites", kPageAction, kCancelEdit);
-}
-
-void VEditFavoritePage::Build(const BtState& state) {
-    AddText(28, 22, 700, 58, "Favorites", true);
-    const BtDevice* owner = state.Connected(kBtProfileHfp);
-    const uint8_t owner_id = owner ? owner->id : 0;
-    if (!owner_id || owner_id != m_owner_id) {
-        ResetEdit();
-        m_owner_id = owner_id;
-    }
-    if (!owner_id) {
-        AddText(28, 104, 720, 54, "No phone connected");
-        return;
-    }
-    if (m_choosing_contact) {
-        ShowContacts(state);
-        return;
-    }
-    if (m_slot) {
-        if (m_confirm_delete) {
-            AddText(28, 104, 720, 54, m_slot == kSelectAll ? "Delete all favorites?" : "Delete this favorite?");
-            AddButton(40, 244, 224, "Delete", kPageAction, kConfirmDelete);
+        if (fav && (!fav->name.empty() || !fav->numbers.empty())) {
+            any_occupied = true;
+            tile->SetImg(0, 0);
+            tile->SetImg(1, 0);
+            tile->SetText(2, "");
+            const QString name = QString::fromUtf8(fav->name.c_str());
+            const QString num = fav->numbers.empty() ? QString() : QString::fromUtf8(fav->numbers[0].c_str());
+            tile->SetText(name, QString(), num, state.sort_method);
         } else {
-            const BtContact* favorite = FavoriteAt(state, m_slot);
-            AddText(28, 104, 720, 54, favorite ? DeviceText(favorite->name) : QString());
-            AddButton(40, 174, 360, favorite ? "Replace from contacts" : "Add from contacts",
-                      kPageAction, kChooseContact);
-            if (favorite) AddButton(40, 244, 224, "Delete", kPageAction, kDelete);
+            tile->SetImg(0, static_cast<uint32_t>(-1));
+            tile->SetImg(1, static_cast<uint32_t>(-1));
+            char idx_str[8];
+            snprintf(idx_str, sizeof(idx_str), "%d", i + 1);
+            tile->SetText(2, idx_str);
+            tile->SetText(0, 0x10cff);
+            tile->SetText(1, 0x10d1e);
         }
-        AddButton(288, 244, 224, "Cancel", kPageAction, kCancelEdit);
-        return;
     }
-    for (uint8_t slot = 1; slot <= 4; ++slot) {
-        const BtContact* favorite = FavoriteAt(state, slot);
-        QString label = favorite ? DeviceText(favorite->name) : QString("Empty");
-        if (favorite && label.isEmpty()) label = DeviceText(favorite->numbers.front());
-        AddButton(40, 104 + (slot - 1) * 57, 720, QString("%1  %2").arg(slot).arg(label),
-                  kPageAction, slot);
-    }
-    if (!state.favorites.empty()) AddButton(40, 394, 224, "Delete all", kPageAction, kSelectAll);
+    if (m_btn_del_all) m_btn_del_all->SetState(any_occupied ? 0 : 2);
 }
 
-void VEditFavoritePage::RequestContacts(const BtState& state, uint16_t first) {
-    const unsigned last = state.contacts_total ? std::min<unsigned>(first + 3, state.contacts_total - 1) : first + 3;
-    m_loading = VBTProxy::Instance()->SendCommand(BtContactsCommand(first, last, first < m_first_contact ? 1 : 0));
-    if (m_loading) m_first_contact = first;
+// 0x0013092c VEditFavoritePage::OnDelButton
+void VEditFavoritePage::OnDelButton(Item*, int32_t, int32_t, int32_t) {
+    VBTProxy::Instance()->SendCommand(BtMakeCommand(0x39));
 }
 
-void VEditFavoritePage::OnPageAction(int action) {
-    VBTProxy* bt = VBTProxy::Instance();
-    const BtState state = bt->GetState();
-    const BtDevice* owner = state.Connected(kBtProfileHfp);
-    if (!owner || owner->id != m_owner_id) {
-        Refresh();
-        return;
-    }
-    const BtContact* favorite = FavoriteAt(state, m_slot);
-    if (action >= kFirstContact) {
-        const size_t index = action - kFirstContact;
-        if (index < m_contacts.size() && index < state.contacts.size() &&
-            m_contacts[index] == state.contacts[index] && !m_contacts[index].numbers.empty() &&
-            (favorite ? *favorite == m_selected : m_selected.index == 0)) {
-            if (bt->SendCommand(BtAddFavoriteCommand(m_slot, m_contacts[index].name,
-                                                     m_contacts[index].numbers.front()))) ResetEdit();
+// 0x00130940 VEditFavoritePage::OnBackButton
+void VEditFavoritePage::OnBackButton(Item*, int32_t, int32_t, int32_t) {
+    VDisplayProxy::Instance()->RemovePage(kScreen);
+}
+
+// 0x001334fc VEditFavoritePage::OnClickEditBtn
+void VEditFavoritePage::OnClickEditBtn(Item* item, int32_t, int32_t, int32_t) {
+    int slot = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (m_tiles[i] == item) {
+            slot = i + 1;
+            break;
         }
-    } else if (action == kChooseContact) {
-        m_choosing_contact = true;
-        if (!state.contacts_received || (!state.contacts.empty() && state.contacts.front().index >= 4))
-            RequestContacts(state, 0);
-    } else if (action == kPreviousContacts) {
-        RequestContacts(state, m_first_contact - 4);
-    } else if (action == kNextContacts) {
-        RequestContacts(state, m_first_contact + 4);
-    } else if (action == kDelete || action == kSelectAll) {
-        if (action == kSelectAll) m_slot = kSelectAll;
-        m_confirm_delete = true;
-    } else if (action == kConfirmDelete) {
-        if (m_slot == kSelectAll && !state.favorites.empty()) bt->SendCommand(BtMakeCommand(0x39));
-        else if (favorite && *favorite == m_selected) bt->SendCommand(BtMakeCommand(0x38, &m_slot, 1));
-        ResetEdit();
-    } else if (action == kCancelEdit) {
-        ResetEdit();
-    } else if (action >= 1 && action <= 4) {
-        m_slot = static_cast<uint8_t>(action);
-        if (const BtContact* selected = FavoriteAt(state, m_slot)) m_selected = *selected;
     }
-    Refresh();
+    if (!slot) return;
+    const BtState state = VBTProxy::Instance()->GetState();
+    for (size_t j = 0; j < state.favorites.size(); ++j) {
+        if (state.favorites[j].index == static_cast<uint16_t>(slot) &&
+            (!state.favorites[j].name.empty() || !state.favorites[j].numbers.empty())) {
+            const uint8_t s = static_cast<uint8_t>(slot);
+            VBTProxy::Instance()->SendCommand(BtMakeCommand(0x38, &s, 1));
+            return;
+        }
+    }
+    VPhoneData::Instance()->SetFavoriteEditMode(true, slot);
+    VDisplayProxy::Instance()->PushPage(VPhoneData::Instance()->GetPhoneContactPageId());
 }
-
-VBasePage* CreateVEditFavoritePage() { return new VEditFavoritePage(); }
-
-} // namespace phone

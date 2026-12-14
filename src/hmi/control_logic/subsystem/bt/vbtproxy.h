@@ -42,6 +42,13 @@ public:
     void ResetAudioCmdComplete();
     bool ConfirmPair(bool accept);
     bool RequestConnect(uint8_t device_id, uint16_t profile);
+    bool SetBTAudioEnabled(uint8_t enable);
+    QString GetA2dpUnableConnectedDeviceName() const;
+    void SetA2dpUnableConnectedDeviceName(const QString& name);
+    bool GetRejectingFlag() const;
+    void SetRejectingFlag(bool rejecting);
+    void SetAcceptingFlag(bool accepting);
+    bool SendSwDownloadMode(uint8_t mode);
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 
 private:
@@ -51,6 +58,9 @@ private:
     BtState m_state;
     uint8_t m_coding;  // Coding bit 0 and bit 2 back stock +4 and +5.
     uint8_t m_source_page;  // +0x12 (name ours)
+    QString m_a2dp_unable_name;
+    bool m_rejecting_call;
+    bool m_accepting_call;
 };
 
 #endif

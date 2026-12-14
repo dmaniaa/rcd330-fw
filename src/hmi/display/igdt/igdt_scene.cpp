@@ -1,16 +1,12 @@
 // File name is ours; stock name unknown.
 #include "display/igdt/igdt_scene.h"
 
-#include <map>
-
 #include "display/igdt/igdt_gl.h"
 #include "display/igdt/igdt_strings.h"
 #include "display/igdt/igdt_text.h"
 #include "display/igdt/igdt_textbuf.h"
 
 namespace {
-
-std::map<uint8_t, IgdtPanel> g_panels;
 
 const uint16_t kScreenW = 800;   // 0x00a0f94c
 const uint16_t kScreenH = 480;   // 0x00a0f94e
@@ -433,37 +429,6 @@ void DrawScreen(const Scene& sc, const IgdtScreen& screen) {
 // (e.g. button glows over black) onto the previous frame again would
 // brighten them on every redraw, which stock's rect redraws never do to
 // pixels outside the dirty rects.
-void IgdtSetPanel(uint8_t screen, const IgdtPanel& panel) {
-    if (panel.empty()) g_panels.erase(screen);
-    else g_panels[screen] = panel;
-}
-
-static void DrawPanel(const IgdtPanel& panel, IgdtDrawState& state) {
-    for (size_t i = 0; i < panel.size(); ++i) {
-        const IgdtPanelItem& item = panel[i];
-        ResetState(state);
-        state.x = item.x;
-        state.y = item.y;
-        if (item.fill) IgdtDrawRect(item.w, item.h, item.fill);
-        if (item.text.empty()) continue;
-
-        IgdtElement e = {};
-        e.font = item.font;
-        e.w = item.w - 24;
-        e.align = 0x84;
-        state.x += 12;
-        state.y += (item.h - (item.font == 1 ? 45 : 27)) / 2;
-        state.font = item.font;
-        state.text_align = 0x24;
-        state.fg_color = item.text_color;
-        state.bg_color = 0;
-        state.pivot_x = 0;
-        state.pivot_y = 0;
-        IgdtDrawText(e, &item.text[0]);
-    }
-    ResetState(state);
-}
-
 // 0x0032072c IgdtSceneDrawLayers
 bool IgdtSceneDrawLayers(const IgdtSkinTables& t, const IgdtRuntime& rt) {
     IgdtDrawState& s = IgdtCurrentState();
@@ -477,9 +442,7 @@ bool IgdtSceneDrawLayers(const IgdtSkinTables& t, const IgdtRuntime& rt) {
     for (int layer = 0; layer < IGDT_LAYER_COUNT; ++layer) {
         const uint8_t sid = rt.layers[layer];
         if (sid == IGDT_SCREEN_NONE || sid >= t.screen_count) continue;
-        const std::map<uint8_t, IgdtPanel>::const_iterator panel = g_panels.find(sid);
-        if (panel == g_panels.end()) DrawScreen(sc, t.screens[sid]);
-        else DrawPanel(panel->second, s);
+        DrawScreen(sc, t.screens[sid]);
         drawn = true;
     }
     return drawn;

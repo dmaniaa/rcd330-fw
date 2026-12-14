@@ -101,7 +101,9 @@ VPowerProxy::VPowerProxy()
       m_recover_page(kNoRecoverPage),
       m_ecall_mute(0),
       m_first_wake_reason(0xff),
-      m_wake_reason(0) {
+      m_wake_reason(0),
+      m_handover_time(0),
+      m_saved_handover_ticks(0) {
     m_time_flags[0] = m_time_flags[1] = m_time_flags[2] = 0;
 }
 
@@ -225,6 +227,17 @@ void VPowerProxy::RecoverSetupMainPage() {
 // 0x000575fc VPowerProxy::GetIgnitionStatus
 uint8_t VPowerProxy::GetIgnitionStatus() const {
     return m_ignition_status;
+}
+
+// 0x00056524 VPowerProxy::SendActiveCallHandoverAck
+void VPowerProxy::SendActiveCallHandoverAck() {
+    const uint8_t msg[5] = {0x8f, 0x2e, 0x01, 0x00, 0x01};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005b4bc VPowerProxy::SetSavedHandoverTicks
+void VPowerProxy::SetSavedHandoverTicks(uint32_t ticks) {
+    m_saved_handover_ticks = ticks;
 }
 
 // 0x0005a0a0 VPowerProxy::GetPlatformType
@@ -532,6 +545,9 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             VDisplayProxy::Instance()->UpdateBacklight();
         } else if (sub == 0xd9) {
             SendHeartbeatToPowerAgent(1, 0);
+        } else if (sub == 1 && len >= 5) {
+            m_handover_time = static_cast<uint32_t>(data[1]) | (static_cast<uint32_t>(data[2]) << 8) |
+                              (static_cast<uint32_t>(data[3]) << 16) | (static_cast<uint32_t>(data[4]) << 24);
         }
         // TODO(phase3): sub 1 (clock), 2, 3, 4 (system time).
     } else if (grp == kGrpVipHmi) {

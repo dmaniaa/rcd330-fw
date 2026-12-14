@@ -131,11 +131,23 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/controls/controlparts/vlpushupctrl.h
     display/controls/controlparts/vstationlistbtnctrl.h
     display/controls/controlparts/vselectbuttonctrl.h
+    display/controls/controlparts/vcallinteractivectrl.h
+    display/controls/controlparts/vcallstacklistbuttonctrl.h
+    display/controls/controlparts/veditfavoritebuttonctrl.h
+    display/controls/controlparts/vigdteditfieldctrl.h
+    display/controls/controlparts/vkeypadctrl.h
+    display/controls/controlparts/vpaireddevicebuttonctrl.h
+    display/controls/controlparts/vphonecontactlistbuttonctrl.h
+    display/controls/controlparts/vphonecontactlistctrl.h
+    display/controls/controlparts/vsearchresultbuttonctrl.h
+    display/controls/controlparts/vwidthvariablebuttonctrl.h
+    display/controls/controlparts/vwithassociatectrl.h
     display/controls/controlparts/scrollbarcontrol.h
     display/page/base/basepage.h
     display/page/base/pagemanager.h
     display/page/appconnect/vappnoconnection.h
     display/page/appconnect/vappconnectinfo.h
+    display/page/keypad/vkeypad_textspellersetup.h
     display/page/media/vmedia_main_overview.h
     display/page/media/vmediabrwpage.h
     display/page/media/vmedia_bt_setup_device_selection.h
@@ -143,8 +155,35 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/page/media/media_popup_text.h
     display/page/media/vmedia_btactivecall_pop.h
     display/page/media/vpopup_com.h
+    display/page/phone/vbtprofileselectionpage.h
+    display/page/phone/vbtsearchresultpage.h
+    display/page/phone/vphonecallstackpage.h
+    display/page/phone/vphonecallstackupdatepage.h
+    display/page/phone/vphonecontactpage.h
+    display/page/phone/vphonecontactupdatepage.h
+    display/page/phone/vphonemaindialpage.h
+    display/page/phone/vphonemainpage.h
+    display/page/phone/vphonesetupselection.h
+    display/page/phone/vphonevoicedialpage.h
+    display/page/phone_setup/veditfavoritepage.h
+    display/page/phone_setup/vpaireddevicespage.h
+    display/page/phone_setup/vphonesetupbluetoothsetupmainpage.h
+    display/page/phone_setup/vphonesetupinternalringtonepage.h
+    display/page/phone_setup/vphonesetuppage.h
+    display/page/phone_setup/vphonesetupprofilepage.h
+    display/page/phone_setup/vprofiledeletepage.h
+    display/page/popup/vbtenablea2dppop.h
+    display/page/popup/vbtswdlerrorpop.h
+    display/page/popup/vconfirmbtswdlinprogress.h
+    display/page/popup/vconfirmbtunableconnecta2dp.h
     display/page/popup/vconfirmmediarcperrornofiles.h
     display/page/popup/vconfirmmixrepeatsubfolder.h
+    display/page/popup/vconfirmprofileunableconnectpop.h
+    display/page/popup/vincomingcallpop.h
+    display/page/popup/vinfoscontacterrgeneralpop.h
+    display/page/popup/vphoneactivecallhandoverpop.h
+    display/page/popup/vphonecallextpop.h
+    display/page/popup/vphonenotinstalledpop.h
     display/page/system_setup/vsystemmedia_error_popuppage.h
     display/page/system_setup/vsystemmedialoadingpopuppage.h
     display/page/system_setup/vsystemmedianoaudiofilespopuppage.h
@@ -187,7 +226,7 @@ add_executable(hmi
     display/controls/controlparts/vpopuploading.cpp
     display/page/media/vmedia_bt_setup_device_selection.cpp
     display/page/media/vmedia_setup.cpp
-    display/page/phone/phonepanel.cpp
+    display/page/phone/vphonedata.cpp
     display/page/phone/vphonemainpage.cpp
     display/page/phone/vphonemaindialpage.cpp
     display/page/phone/vphonecontactpage.cpp
@@ -203,7 +242,7 @@ add_executable(hmi
     display/page/phone/vphonecontactupdatepage.cpp
     display/page/phone/vphonecallstackupdatepage.cpp
     display/page/phone/vbtprofileselectionpage.cpp
-    display/page/phone/vpaireddevicespage.cpp
+    display/page/phone_setup/vpaireddevicespage.cpp
     display/page/phone/vphonesetupselection.cpp
     display/page/popup/vincomingcallpop.cpp
     display/page/popup/vphonecallextpop.cpp
@@ -290,6 +329,17 @@ add_executable(hmi
     display/controls/controlparts/vlpushupctrl.cpp
     display/controls/controlparts/vstationlistbtnctrl.cpp
     display/controls/controlparts/vselectbuttonctrl.cpp
+    display/controls/controlparts/vcallinteractivectrl.cpp
+    display/controls/controlparts/vcallstacklistbuttonctrl.cpp
+    display/controls/controlparts/veditfavoritebuttonctrl.cpp
+    display/controls/controlparts/vigdteditfieldctrl.cpp
+    display/controls/controlparts/vkeypadctrl.cpp
+    display/controls/controlparts/vpaireddevicebuttonctrl.cpp
+    display/controls/controlparts/vphonecontactlistbuttonctrl.cpp
+    display/controls/controlparts/vphonecontactlistctrl.cpp
+    display/controls/controlparts/vsearchresultbuttonctrl.cpp
+    display/controls/controlparts/vwidthvariablebuttonctrl.cpp
+    display/controls/controlparts/vwithassociatectrl.cpp
     display/controls/controlparts/scrollbarcontrol.cpp
     display/controls/controlparts/vmainpagestatusline.cpp
     display/page/base/basepage.cpp

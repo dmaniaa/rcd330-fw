@@ -340,10 +340,21 @@ IgdtImageItem* ControlCreator::CreateImage(ComplexControl* parent, uint8_t scree
     return ParentAddItem(parent, CreateImage(node, node ? node->tag : 0));
 }
 
+// 0x002d78a0 ControlCreator::CreateImage
+IgdtImageItem* ControlCreator::CreateImage(uint8_t screen_id, uint32_t tag) {
+    const IgdtNode* node = GetElementRoot(screen_id, tag);
+    return ParentAddItem(0, CreateImage(node, node ? node->tag : 0));
+}
+
 // Name is ours.
 // 0x002d79b0 ControlCreator::CreateDynamicItem
 VDynamicItem* ControlCreator::CreateDynamicItem(ComplexControl* parent, uint8_t screen_id, uint32_t tag) {
     return ParentAddItem(parent, CreateDynamicItem(GetElementRoot(screen_id, tag)));
+}
+
+// 0x002d79e4 ControlCreator::CreateDynamicItem
+VDynamicItem* ControlCreator::CreateDynamicItem(uint8_t screen_id, uint32_t tag) {
+    return ParentAddItem(0, CreateDynamicItem(GetElementRoot(screen_id, tag)));
 }
 
 // Name is ours: stock inlines ParentAddItem (its log names it).
@@ -391,6 +402,12 @@ IgdtTextItem* ControlCreator::CreateText(ComplexControl* parent, uint8_t screen_
 IgdtTextItem* ControlCreator::CreateTextItem(ComplexControl* parent, uint8_t screen_id, uint32_t tag) {
     const IgdtNode* node = GetElementRoot(screen_id, tag);
     return ParentAddItem(parent, CreateText(node, node ? node->tag : 0));
+}
+
+// 0x002d7918 ControlCreator::CreateText
+IgdtTextItem* ControlCreator::CreateText(uint8_t screen_id, uint32_t tag) {
+    const IgdtNode* node = GetElementRoot(screen_id, tag);
+    return ParentAddItem(0, CreateText(node, node ? node->tag : 0));
 }
 
 // Name is ours.

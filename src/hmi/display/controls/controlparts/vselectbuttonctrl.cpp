@@ -1,6 +1,8 @@
 // Stock source: display/controls/controlparts/vselectbuttonctrl.cpp
 #include "display/controls/controlparts/vselectbuttonctrl.h"
 
+#include "display/controls/controlparts/igdttextitem.h"
+
 namespace STDPlusLogicalControlLibrary {
 
 // 0x002e0534 VSelectButtonCtrl::VSelectButtonCtrl
@@ -41,7 +43,14 @@ int VSelectButtonCtrl::GetSelectIndex() const {
     return m_status[0].GetDynIndex();
 }
 
-// TODO(phase3e): the +0xb8 setter (0x002e0744) and SetTxtPos (0x002e074c)
-// have no tuner caller.
+// 0x002e0744 VSelectButtonCtrl::SetDivider
+void VSelectButtonCtrl::SetDivider(ItemBase* divider) {
+    m_user = divider;
+}
+
+// 0x002e074c VSelectButtonCtrl::SetTxtPos
+void VSelectButtonCtrl::SetTxtPos(int32_t x) {
+    if (m_txt) m_txt->SetX(x);
+}
 
 } // namespace STDPlusLogicalControlLibrary

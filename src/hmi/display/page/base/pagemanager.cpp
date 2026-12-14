@@ -23,7 +23,34 @@
 #include "display/page/media/vmediabrwpage.h"
 #include "display/page/media/vmedia_bt_setup_device_selection.h"
 #include "display/page/media/vmedia_setup.h"
+#include "display/page/keypad/vkeypad_textspellersetup.h"
+#include "display/page/phone/vbtprofileselectionpage.h"
+#include "display/page/phone/vbtsearchresultpage.h"
+#include "display/page/phone/vphonecallstackpage.h"
+#include "display/page/phone/vphonecallstackupdatepage.h"
+#include "display/page/phone/vphonecontactpage.h"
+#include "display/page/phone/vphonecontactupdatepage.h"
+#include "display/page/phone/vphonemaindialpage.h"
 #include "display/page/phone/vphonemainpage.h"
+#include "display/page/phone/vphonesetupselection.h"
+#include "display/page/phone/vphonevoicedialpage.h"
+#include "display/page/phone_setup/veditfavoritepage.h"
+#include "display/page/phone_setup/vpaireddevicespage.h"
+#include "display/page/phone_setup/vphonesetupbluetoothsetupmainpage.h"
+#include "display/page/phone_setup/vphonesetupinternalringtonepage.h"
+#include "display/page/phone_setup/vphonesetuppage.h"
+#include "display/page/phone_setup/vphonesetupprofilepage.h"
+#include "display/page/phone_setup/vprofiledeletepage.h"
+#include "display/page/popup/vbtenablea2dppop.h"
+#include "display/page/popup/vbtswdlerrorpop.h"
+#include "display/page/popup/vconfirmbtswdlinprogress.h"
+#include "display/page/popup/vconfirmbtunableconnecta2dp.h"
+#include "display/page/popup/vconfirmprofileunableconnectpop.h"
+#include "display/page/popup/vincomingcallpop.h"
+#include "display/page/popup/vinfoscontacterrgeneralpop.h"
+#include "display/page/popup/vphoneactivecallhandoverpop.h"
+#include "display/page/popup/vphonecallextpop.h"
+#include "display/page/popup/vphonenotinstalledpop.h"
 #include "display/page/media/vmedia_btactivecall_pop.h"
 #include "display/page/media/vpopup_com.h"
 #include "display/page/popup/vconfirmmediarcperrornofiles.h"
@@ -120,9 +147,34 @@ VPageManager::VPageManager()
     // 0x00453608, 0xfa -> 0x001743cc at 0x00453614, 0xfb -> 0x0016b56c at
     // 0x00453620, 0xfc -> 0x0017375c at 0x0045362c, 0xfd -> 0x00178404 at
     // 0x00453638); ours registers them with the page manager.
-    for (unsigned screen = 0; screen < 0xff; ++screen) {
-        if (IsPhonePage(screen)) hmi_wrapper_igdt_set_screen_key_handler(screen, PhonePageIgdtKeyHandler);
-    }
+    hmi_wrapper_igdt_set_screen_key_handler(0x05, VBtProfileSelectionPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x06, VPhoneMainDialPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x07, VBtSearchResultPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x5d, VPhoneSetupBluetoothSetupMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x5e, VPhoneCallStackPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x5f, VPhoneCallStackUpdatePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x60, VPhoneContactPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x61, VPhoneContactUpdatePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x63, VPhoneMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x64, VEditFavoritePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x65, VPhoneSetupInternalRingTonePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x66, VPhoneSetupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x67, VPairedDevicesPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x68, VProfileDelPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x69, VPhoneSetupProfilePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x6a, VPhoneSetupSelection::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x6c, VPhoneVoiceDialPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x7a, vPhoneCallExt::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x8d, VInfoScontactErrGeneralPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x8e, VBTSwdlErrorPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x8f, VPhoneActiveCallHandoverPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x92, VPhoneNotInstalledPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xac, VBTEnableA2dpPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xaf, vconfirmbtswdlinprogress::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xb0, VConfirmBTUnableConnectA2dp::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xb9, VIncomingCallPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xbd, VConfirmProfileUnableConnectPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xf5, VKeypad_TextSpellerSetupPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerAutoStore, VTunerAutoStorePage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerDeletePreset, VTunerDeletePresetPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTuner, VTunerMainPage::IgdtKeyHandler);
@@ -367,12 +419,119 @@ void VPageManager::ShowPage(uint8_t scr_id) {
     case kScrUsbDeviceError:
         page = new VSystemMediaUSBDeviceErrorPopupPage();
         break;
+    case 0x05:
+        if (FindPage(scr_id)) return;
+        page = new VBtProfileSelectionPage();
+        break;
+    case 0x06:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneMainDialPage();
+        break;
+    case 0x07:
+        if (FindPage(scr_id)) return;
+        page = new VBtSearchResultPage();
+        break;
+    case 0x5d:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneSetupBluetoothSetupMainPage();
+        break;
+    case 0x5e:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneCallStackPage();
+        break;
+    case 0x5f:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneCallStackUpdatePage();
+        break;
+    case 0x60:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneContactPage();
+        break;
+    case 0x61:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneContactUpdatePage();
+        break;
+    case 0x63:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneMainPage();
+        break;
+    case 0x64:
+        if (FindPage(scr_id)) return;
+        page = new VEditFavoritePage();
+        break;
+    case 0x65:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneSetupInternalRingTonePage();
+        break;
+    case 0x66:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneSetupPage();
+        break;
+    case 0x67:
+        if (FindPage(scr_id)) return;
+        page = new VPairedDevicesPage();
+        break;
+    case 0x68:
+        if (FindPage(scr_id)) return;
+        page = new VProfileDelPage();
+        break;
+    case 0x69:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneSetupProfilePage();
+        break;
+    case 0x6a:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneSetupSelection();
+        break;
+    case 0x6c:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneVoiceDialPage();
+        break;
+    case 0x7a:
+        if (FindPage(scr_id)) return;
+        page = new vPhoneCallExt();
+        break;
+    case 0x8d:
+        if (FindPage(scr_id)) return;
+        page = new VInfoScontactErrGeneralPop();
+        break;
+    case 0x8e:
+        if (FindPage(scr_id)) return;
+        page = new VBTSwdlErrorPop();
+        break;
+    case 0x8f:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneActiveCallHandoverPop();
+        break;
+    case 0x92:
+        if (FindPage(scr_id)) return;
+        page = new VPhoneNotInstalledPop();
+        break;
+    case 0xac:
+        if (FindPage(scr_id)) return;
+        page = new VBTEnableA2dpPop();
+        break;
+    case 0xaf:
+        if (FindPage(scr_id)) return;
+        page = new vconfirmbtswdlinprogress();
+        break;
+    case 0xb0:
+        if (FindPage(scr_id)) return;
+        page = new VConfirmBTUnableConnectA2dp();
+        break;
+    case 0xb9:
+        if (FindPage(scr_id)) return;
+        page = new VIncomingCallPop();
+        break;
+    case 0xbd:
+        if (FindPage(scr_id)) return;
+        page = new VConfirmProfileUnableConnectPop();
+        break;
+    case 0xf5:
+        if (FindPage(scr_id)) return;
+        page = new VKeypad_TextSpellerSetupPage();
+        break;
     default:
-        if (IsPhonePage(scr_id)) {
-            if (FindPage(scr_id)) return;
-            page = CreatePhonePage(scr_id);
-            break;
-        }
         // A screen in kPhase2PageScreens without a case here is a bug.
         log_simple("ERROR", " ==== HMI ==== ERROR: VPageManager::ShowPage: no page class for phase-2 screen %d",
                    scr_id);
