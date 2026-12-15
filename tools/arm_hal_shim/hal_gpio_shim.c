@@ -108,8 +108,16 @@ static int is_mtd5_fd(int fd) {
     return found;
 }
 
-static int mtd5_fill_ff(int fd, uint64_t offset, uint64_t length) {
-    uint8_t ff_buf[4096];
+/* Keep the cold open_*() helpers out of line and their scratch data off the stack:
+ * open()/open64() wrap every open in every firmware process, including threads with very
+ * small stacks. opt/pss opens its /pss1 block files from a 12 KiB thread stack with about
+ * 3.2 KiB left; when GCC inlined mtd5_fill_ff()'s 4 KiB buffer into shim_open_impl() the
+ * wrapper's frame grew to 4.4 KiB and pss died with SIGSEGV in the guard page. */
+#define SHIM_COLD __attribute__((noinline))
+
+/* Caller holds g_mtd5_init_lock, which also serialises use of the static buffer. */
+static SHIM_COLD int mtd5_fill_ff(int fd, uint64_t offset, uint64_t length) {
+    static uint8_t ff_buf[4096];
     memset(ff_buf, 0xFF, sizeof(ff_buf));
     uint64_t done = 0;
     while (done < length) {
@@ -401,7 +409,7 @@ static int alps_uart_passthrough_enabled(void) {
     return v && strcmp(v, "1") == 0;
 }
 
-static int open_virtual_bt_uart(void) {
+static SHIM_COLD int open_virtual_bt_uart(void) {
     int pfd[2];
     if (pipe(pfd) != 0) return -1;
     pthread_mutex_lock(&g_shim_lock);
@@ -418,7 +426,7 @@ static int open_virtual_bt_uart(void) {
     return pfd[0];
 }
 
-static int open_virtual_event0(int (*real_open)(const char *, int, ...)) {
+static SHIM_COLD int open_virtual_event0(int (*real_open)(const char *, int, ...)) {
     int pfd[2];
     if (pipe(pfd) != 0) return -1;
     pthread_mutex_lock(&g_shim_lock);
@@ -438,7 +446,7 @@ static int open_virtual_event0(int (*real_open)(const char *, int, ...)) {
     return pfd[0];
 }
 
-static int open_v850srq(int (*real_open)(const char *, int, ...), int flags) {
+static SHIM_COLD int open_v850srq(int (*real_open)(const char *, int, ...), int flags) {
     int fd = real_open("/dev/v850srq", flags);
     if (fd >= 0) {
         g_v850srq_fd = fd;
@@ -639,7 +647,7 @@ int close(int fd) {
     return real_close(fd);
 }
 
-static int open_gpio_emu(int (*real_open_fn)(const char *, int, ...), const char *mapped_path) {
+static SHIM_COLD int open_gpio_emu(int (*real_open_fn)(const char *, int, ...), const char *mapped_path) {
     int fd = real_open_fn(mapped_path, O_RDWR | O_CREAT, 0666);
     if (fd >= 0 && strstr(mapped_path, "gpio176_value") && alps_uart_passthrough_enabled()) {
         /* opt/bt bt_hw_init (0x51a38) drives the C210 reset line through here */
@@ -676,7 +684,7 @@ ssize_t write(int fd, const void *buf, size_t count) {
     return real_write(fd, buf, count);
 }
 
-static int open_virtual_mtd5(int (*real_open_fn)(const char *, int, ...), int flags) {
+static SHIM_COLD int open_virtual_mtd5(int (*real_open_fn)(const char *, int, ...), int flags) {
     pthread_mutex_lock(&g_mtd5_init_lock);
     (void)mkdir("/pss2", 0755);
     int fd = real_open_fn("/pss2/mtd5.bin", O_RDWR | O_CREAT | (flags & O_CLOEXEC), 0666);
@@ -726,7 +734,7 @@ static int open_virtual_mtd5(int (*real_open_fn)(const char *, int, ...), int fl
     return fd;
 }
 
-static int open_optional_mtd0(int (*real_open_fn)(const char *, int, ...),
+static SHIM_COLD int open_optional_mtd0(int (*real_open_fn)(const char *, int, ...),
                               const char *pathname, int flags, int has_mode, int mode) {
     int fd = real_open_fn("/pss2/mtd0.bin", O_RDONLY | (flags & O_CLOEXEC));
     if (fd < 0) {
@@ -743,7 +751,7 @@ static int open_optional_mtd0(int (*real_open_fn)(const char *, int, ...),
     return fd;
 }
 
-static int shim_open_impl(int (*real_open_fn)(const char *, int, ...),
+static SHIM_COLD int shim_open_impl(int (*real_open_fn)(const char *, int, ...),
                           const char *pathname, int flags, int has_mode, int mode) {
     char buf[128];
     const char *p = map_gpio_path(pathname, buf, sizeof(buf));
@@ -777,9 +785,27 @@ static int shim_open_impl(int (*real_open_fn)(const char *, int, ...),
     return fd;
 }
 
+/* Fast path. Only /dev/... and /sys/... paths are ever redirected, so every other open
+ * goes straight to libc with no extra frame beyond this wrapper's own (about 32 bytes).
+ * The real symbols are looked up on first use, not in a constructor: the firmware's
+ * glibc 2.13 loader crashes running .init_array from a zig/lld-built shim. */
+static int (*g_real_open)(const char *, int, ...) = NULL;
+static int (*g_real_open64)(const char *, int, ...) = NULL;
+
+static inline int shim_path_is_special(const char *path) {
+    /* volatile: open() is declared nonnull, so the compiler would otherwise drop the NULL
+     * check; a NULL path must still reach libc and fail with EFAULT. */
+    const char *volatile vp = path;
+    const char *p = vp;
+    if (!p || p[0] != '/') return 0;
+    if (p[1] == 'd') return p[2] == 'e' && p[3] == 'v' && p[4] == '/';
+    if (p[1] == 's') return p[2] == 'y' && p[3] == 's' && p[4] == '/';
+    return 0;
+}
+
 int open(const char *pathname, int flags, ...) {
-    static int (*real_open)(const char *, int, ...) = NULL;
-    if (!real_open) real_open = dlsym(RTLD_NEXT, "open");
+    int (*real_open)(const char *, int, ...) = g_real_open;
+    if (!real_open) real_open = g_real_open = dlsym(RTLD_NEXT, "open");
     int has_mode = (flags & O_CREAT) != 0;
     int mode = 0;
     if (has_mode) {
@@ -788,12 +814,15 @@ int open(const char *pathname, int flags, ...) {
         mode = va_arg(ap, int);
         va_end(ap);
     }
+    if (!shim_path_is_special(pathname)) {
+        return real_open(pathname, flags, mode);
+    }
     return shim_open_impl(real_open, pathname, flags, has_mode, mode);
 }
 
 int open64(const char *pathname, int flags, ...) {
-    static int (*real_open64)(const char *, int, ...) = NULL;
-    if (!real_open64) real_open64 = dlsym(RTLD_NEXT, "open64");
+    int (*real_open64)(const char *, int, ...) = g_real_open64;
+    if (!real_open64) real_open64 = g_real_open64 = dlsym(RTLD_NEXT, "open64");
     int has_mode = (flags & O_CREAT) != 0;
     int mode = 0;
     if (has_mode) {
@@ -801,6 +830,9 @@ int open64(const char *pathname, int flags, ...) {
         va_start(ap, flags);
         mode = va_arg(ap, int);
         va_end(ap);
+    }
+    if (!shim_path_is_special(pathname)) {
+        return real_open64(pathname, flags, mode);
     }
     return shim_open_impl(real_open64, pathname, flags, has_mode, mode);
 }
