@@ -1,6 +1,6 @@
 # SW5515 (`7.4.8.2`) Firmware Package Comparison
 
-This report compares:
+This report compares the following builds.
 1. The three official `SW5515` (`7.4.8.2`) USB firmware packages against each other (`VW_MQB_ROW`, `VW_PQ_ROW_HS`, `VW_PQ_ROW_LS`).
 2. `SW5515` (`VW_PQ_ROW_LS`) against our primary decompiled baseline `5624_vw`, and cross-matches differing binaries against `5532_280b`, `5606_skoda`, and `8599_cr222`.
 
@@ -82,6 +82,6 @@ Out of `3,443` regular files in `SW5515 (vw_pq_ls)`:
 
 ### Why No Full Binary Re-Decompilation Was Needed
 1. All **29 other core HOST ELF binaries** in `SW5515` are **100% byte-identical** to `5624_vw` (already fully decompiled in `docs/decompiled/5624/`).
-2. `opt/hmi` (`-0.077%` `.text`) and `opt/bt` (`-0.076%` `.text`) are merely slightly earlier revisions of `5624_vw` prior to the `VW216` graphics patch and `slRemainNum` phonebook fix, with identical dynamic symbol tables (`.dynsym`/`.dynstr`).
+2. `opt/hmi` (`-0.077%` `.text`) and `opt/bt` (`-0.076%` `.text`) are merely slightly earlier revisions of `5624_vw` before the `VW216` graphics patch and `slRemainNum` phonebook fix, with identical dynamic symbol tables (`.dynsym`/`.dynstr`).
 3. `AAP_Application`, `aap_service`, and `libCarPlayAudio.so` are byte-identical to builds already archived (`8599_cr222` and `5532_280b`).
 4. For the three `vipImage.bin` binaries (`PQ_LS`, `PQ_HS`, `MQB`), the package provides the **complete Renesas Optimizing Linker symbol maps** (`18,323` symbols across Bootloader + all 3 variants) exported to [catalogs/](catalogs/) and analyzed in [vip-architecture-and-memory-maps.md](vip-architecture-and-memory-maps.md).

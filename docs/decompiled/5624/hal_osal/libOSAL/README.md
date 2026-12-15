@@ -3,12 +3,13 @@
 # `opt/lib/libOSAL.so.1.0.0` — OS Abstraction & Logging Library (`5624_vw`)
 
 - **Target binary**: `opt/lib/libOSAL.so.1.0.0` (`55,656` bytes, ARMv7-A shared library, SHA-256 `8f349666c02aa2a778e9e031dd39260e1e977006e623f1dc8712696e5f1f3d3f`)
-- **Decompiled**: `396` written / `523` total / `127` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md)
+- **Decompilation results**. Ghidra wrote `396` functions out of `523` total. The total includes `127` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md)
 
 ## Overview
 
-Common POSIX OS abstraction layer linked by nearly all Visteon infotainment services (`opt/hmi`, `opt/vgw`, `opt/pwr_agent`, `opt/pss`, `opt/diag`, `opt/audio_proc`, `opt/bt`, etc.). Provides:
+Nearly all Visteon infotainment services link to this common POSIX OS abstraction layer (`opt/hmi`, `opt/vgw`, `opt/pwr_agent`, `opt/pss`, `opt/diag`, `opt/audio_proc`, `opt/bt`, etc.). Provides:
 - **Threads, mutexes, events, barriers, and internal message queues** (`os_task_*`, `os_mutex_*`, `os_event_*`, `os_barrier_*`, `os_message_queue_*`)
 - **Millisecond and tick timers** (`os_timer_create`, one-shot/periodic timers, `os_delay_milliseconds`)
 - **Structured trace logging** (`os_trace.cpp` → `printlog`, `log_optional`, `log_simple`), configured per-service via `/pss1/config/<service>.conf`

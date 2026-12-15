@@ -3,12 +3,13 @@
 # `opt/exlap` — VW Exlap Vehicle Telemetry Server (`5624_vw`)
 
 - **Target binary**: `opt/exlap` (`751,740` bytes, ARMv7-A Linux ELF, SHA-256 `3e3bc1d7cbf4bc7f180601cf604495b2f3baf4273884aca13757575f364d7587`)
-- **Decompiled**: `1,977` written / `2,212` total / `235` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [coding.md](../../../../coding.md)
+- **Decompilation results**. Ghidra wrote `1,977` functions out of `2,212` total. The total includes `235` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [coding.md](../../../../coding.md)
 
 ## Overview
 
-Volkswagen **Exlap** (Extensible Lightweight Application Protocol) telemetry server spawned by `opt/pwr_agent` (gated by Feature Manager `EXLAP_ATTR`, index `6`). Exposes vehicle state, coding identity, and CAN/BAP telemetry from `opt/vmf` to connected smartphone apps (e.g., MirrorLink / VW companion apps) over TCP/XML, with logging configured via `/opt/exlap_clog.conf` (`zlog`):
+`opt/pwr_agent` starts the Volkswagen **Exlap** (Extensible Lightweight Application Protocol) telemetry server (gated by Feature Manager `EXLAP_ATTR`, index `6`). It exposes vehicle state, coding identity, and CAN/BAP telemetry from `opt/vmf` to connected smartphone apps (e.g., MirrorLink / VW companion apps) over TCP/XML, with logging configured via `/opt/exlap_clog.conf` (`zlog`):
 - Reads 25-byte MQB Long Coding from PSS Block `0x50` (`DIAG_PSS_CODING.pss`) to populate `Car_Brand`, `Car_Class`, `Car_Generation`, `Car_Derivative`, `Car_Variant` (Bytes `0..2`), and startup screen identity (Byte `18`).
 
 ## Recovered Source Files

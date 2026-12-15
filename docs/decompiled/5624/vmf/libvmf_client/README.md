@@ -3,12 +3,13 @@
 # `opt/lib/libvmf_client.so` — VMF Client IPC Library (`5624_vw`)
 
 - **Target binary**: `opt/lib/libvmf_client.so` (`57,880` bytes, ARMv7-A shared library, SHA-256 `dcb110b772a38b0dc7b3e044e1252fcad92cc83a588a226e3a17074dacc938f5`)
-- **Decompiled**: `212` written / `258` total / `46` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
+- **Decompilation results**. Ghidra wrote `212` functions out of `258` total. The total includes `46` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
 
 ## Overview
 
-Client-side shared library linked by every VMF-speaking service (`opt/hmi`, `opt/vgw`, `opt/pwr_agent`, `opt/pss`, `opt/audio_proc`, `opt/bt`, `opt/media`, `opt/diag`, `opt/sysupdate`, projection daemons, and `vmf_send`/`vmf_rcv`). Implements client registration with `opt/vmf` (`/tmp/127.0.0.1`), group subscription (`nw_vmf_register_msg_group`), blocking/timed receive, synchronous & asynchronous basic packet transmit (`nw_vmf_send_basic`), and internal VMF timers.
+Every service that uses VMF links to this client library (`opt/hmi`, `opt/vgw`, `opt/pwr_agent`, `opt/pss`, `opt/audio_proc`, `opt/bt`, `opt/media`, `opt/diag`, `opt/sysupdate`, projection daemons, and `vmf_send`/`vmf_rcv`). It implements client registration with `opt/vmf` (`/tmp/127.0.0.1`), group subscription (`nw_vmf_register_msg_group`), blocking/timed receive, synchronous & asynchronous basic packet transmit (`nw_vmf_send_basic`), and internal VMF timers.
 
 ## Recovered Source Files
 

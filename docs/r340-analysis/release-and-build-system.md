@@ -1,6 +1,6 @@
 # Release Metadata, Component Versions & Build System (`SW5515` / `7.4.8.2`)
 
-Source artifacts:
+This guide uses these source files.
 - `2016_MIBG2_STDPLUS_6.5_INCH_RELEASE_NOTES_7.4.8.2(ROW_5515).xlsx`
 - `2016_MIBG2_STDPLUS_6.5_INCH_Release_Readiness_Checklist.xls`
 - `ROW SOP1 task_7482.csv`

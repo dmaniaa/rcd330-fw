@@ -2,7 +2,7 @@
 
 # Decompiled RCD 330 Firmware Archive (`5624_vw`)
 
-Complete Ghidra 12.2 decompilation archive for **all 31 core ARMv7-A Linux ELF binaries and libraries** (`rea` `decompile_all`, `24,598` `.c` files) **plus the Renesas RH850 VIP MCU firmware** (`vipImage.bin`, `2,824` `.c` files) from `extracted-fw/5624_vw/` — **`27,422` decompiled `.c` function files total**.
+This Ghidra 12.2 archive contains the complete decompilation of **all 31 core ARMv7-A Linux ELF binaries and libraries** (`rea` `decompile_all`, `24,598` `.c` files) **plus the Renesas RH850 VIP MCU firmware** (`vipImage.bin`, `2,824` `.c` files) from `extracted-fw/5624_vw/` — **`27,422` decompiled `.c` function files total**.
 
 Every binary subdirectory has its own `README.md` summarizing its role, IPC/hardware interfaces, recovered source files, and key verified functions, alongside its `decompile-index.json`, `decompile-journal.jsonl`, and `functions/<addr>.c` exports.
 

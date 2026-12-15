@@ -3,8 +3,9 @@
 # `opt/hmi` — Main Headunit UI Application (RCD 780 / `8.5.9.7` CR222 + `5814` DE Overlay)
 
 - **Target binary**: `opt/hmi` (`9,874,228` B vs. `5624` `9,832,364` B, `.text +21,176` B, `.rodata +20,960` B, ARMv7-A ELF, SHA-256 `593bb4de8eeef35ffe0bcac4436c3c21871e96e02fdb19b03fb31461b6abfcd5`)
-- **Decompiled**: `9,606` written / `10,091` total / `484` external / `1` failed (`_INIT_3` @ `0x11658`) in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../diff-5624-vs-rcd780.md#5-opthmi-deep-dive-official-cr222-8597-changes-vs-aftermarket-german-overlay)
+- **Decompilation results**. Ghidra wrote `9,606` functions out of `10,091` total. The total includes `484` external functions. Failures: `1` (`_INIT_3` @ `0x11658`).
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../diff-5624-vs-rcd780.md#5-opthmi-deep-dive-official-cr222-8597-changes-vs-aftermarket-german-overlay)
 
 ## Behavioral Differences vs. `5624_vw`
 
@@ -20,4 +21,4 @@
 ### Aftermarket German + `5814` Overlay (`.rodata` In-Place Hex-Patch)
 - Renames `Português (BR)` (`VA 0x3d0b1c`) to `Deutsch (DE)\x01)`.
 - Hex-patches `pBtnLangBRAZIL`'s Qt `SLOT(...)` string (`VA 0x426130`, wired in `VSystemSetupLanguageSelectPage` [`0x16b790`](functions/0x16b790.c)) from `1OnBtnLangBRAZILClicked(...)` to `1OnBtnLangChineseClicked(...)` so tapping "Deutsch (DE)" activates Slot 1 (`zh_CN`).
-- Replaces Slot 1 (`zh_CN`) with German (overflowing long strings into Slot 2 `pt_BR` while preserving Slots 3/4) and references 41 custom whole-word `U+FFxx` glyphs embedded in `FZHT_GB18030.ttf` (`253` occurrences vs. `3` in `5624`).
+- This version replaces Slot 1 (`zh_CN`) with German (overflowing long strings into Slot 2 `pt_BR` while preserving Slots 3/4) and references 41 custom whole-word `U+FFxx` glyphs embedded in `FZHT_GB18030.ttf` (`253` occurrences vs. `3` in `5624`).

@@ -3,12 +3,13 @@
 # `opt/diag_eol` — End-of-Line (Factory) Test Service (`5624_vw`)
 
 - **Target binary**: `opt/diag_eol` (`19,568` bytes, ARMv7-A Linux ELF, SHA-256 `c28eee25dbf349a34816e99fd3f9f6b7cb4a836d3919170251f5634817c5a368`)
-- **Decompiled**: `85` written / `108` total / `23` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [coding.md](../../../../coding.md)
+- **Decompilation results**. Ghidra wrote `85` functions out of `108` total. The total includes `23` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [coding.md](../../../../coding.md)
 
 ## Overview
 
-Factory End-of-Line (EOL) manufacturing test daemon spawned by `opt/pwr_agent`. Bridges VIP EOL commands (`opt/vgw`) onto VMF to exercise hardware subsystems on the assembly line:
+`opt/pwr_agent` starts the factory End-of-Line (EOL) manufacturing test daemon. The daemon bridges VIP EOL commands (`opt/vgw`) onto VMF to exercise hardware subsystems on the assembly line:
 - Audio test tones & routing (`diag_eol_deal_audio_handler`)
 - Media / USB / SD checks (`diag_eol_deal_CDOther_media_handler`)
 - Physical faceplate button & bezel checks (`diag_eol_deal_button_bezel_test_handler`)

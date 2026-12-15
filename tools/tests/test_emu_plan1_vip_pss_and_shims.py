@@ -627,11 +627,13 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
         self.assertIn("#ifndef _GNU_SOURCE", shim_c)
 
         msgsnd_body = shim_c.split("int msgsnd(")[1].split("\n}\n")[0]
-        self.assertIn("kill(getpid(), SIGIO)", msgsnd_body)
+        self.assertIn("pthread_kill(g_srq_thread, SIGIO)", msgsnd_body)
+        self.assertNotIn("kill(getpid(), SIGIO)", shim_c)
         self.assertIn("__atomic_load_n(&g_srq_thread_started, __ATOMIC_ACQUIRE)", msgsnd_body)
 
         fcntl_body = shim_c.split("int fcntl(")[1].split("\n}\n")[0]
         self.assertIn("g_srq_thread_created", fcntl_body)
+        self.assertIn("arg &= ~O_ASYNC", fcntl_body)
         idx_mmio = fcntl_body.find("get_vip_mmio(real_open)")
         idx_create = fcntl_body.find("pthread_create(")
         idx_unlock = fcntl_body.find("pthread_mutex_unlock(&g_shim_lock)")
@@ -642,6 +644,7 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
         self.assertGreater(idx_store, idx_unlock)
 
         srq_body = shim_c.split("v850srq_sigio_thread(")[1].split("\n}\n")[0]
+        self.assertIn("raise(SIGIO)", srq_body)
         self.assertIn("usleep(5000)", srq_body)
         self.assertNotIn("usleep(20000)", srq_body)
 

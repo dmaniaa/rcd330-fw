@@ -1,6 +1,8 @@
 # HMI Recreation — Phase 2 (Qt moc, IGDT Runtime, VMF, Tasks, Filters, Controls, PageManager, Interactive Start/App-Connect) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Build the complete stock `opt/hmi` application framework — host-built Qt 4.7.4 `moc`, dynamic multi-layer IGDT runtime with touch hit-testing, `VBaseTask`/`VmfThread`/`VBaseProxy` VMF IPC, boot/status-bar subsystem proxies, `VControlTask` + notify filter chain, input drivers (`VKeyDriver`/`VKnobDriver`/`VMultiTouch`), core widget hierarchy + `ControlCreator`, `VDisplayTask`/`VPageManager`/`VBasePage`, and live interactive start/App-Connect screens (`VTunerMainPage` boot shell `0xf9`, `vAppNoConnection` `0x04`, `vAppConnectInfo` `0x03`, `VStatusLine` `0xfe`) — removing the Phase 1 `HMI_DEV_SCREEN` hook and parity masks so the recreated HMI boots under `pwr_agent` and interacts with hardkeys, touchscreen, and tune knob identically to stock in QEMU.
 
@@ -120,7 +122,7 @@ src/hmi/TRACE.json, src/hmi/README.md, docs/hmi-internals.md
 
 **Files:**
 - Create: `src/hmi/tools/moc/CMakeLists.txt`, `src/hmi/tools/moc/host_qconfig.h`, `src/hmi/service/utility/vbasetask.h`, `src/hmi/service/utility/vbasetask.cpp`
-- Modify: `tools/build_hmi.sh`, `src/hmi/CMakeLists.txt`, `tools/tests/test_hmi_build.py`
+- Change: `tools/build_hmi.sh`, `src/hmi/CMakeLists.txt`, `tools/tests/test_hmi_build.py`
 
 **Interfaces:**
 - Consumes: Cached `build/hmi/third_party/downloads/qt-everywhere-opensource-src-4.7.4.tar.gz` (from Phase 0-1 `tools/build_hmi.sh`), staged sysroot `libvmf_client.so` and `libts-1.0.so.0`.
@@ -172,10 +174,11 @@ class TestHmiMoc(unittest.TestCase):
         self.assertNotIn("qt_static_metacall", out)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v`
-Expected: FAIL in `TestHmiMoc::test_moc_revision_62` with `build/hmi/host-tools/moc missing`.
+Run `RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v`.
+
+**Expected result** — FAIL in `TestHmiMoc::test_moc_revision_62` with `build/hmi/host-tools/moc missing`.
 
 - [ ] **Step 3: Create `src/hmi/tools/moc/host_qconfig.h` and `src/hmi/tools/moc/CMakeLists.txt`**
 
@@ -291,9 +294,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 ```
-Expected: `build/hmi/host-tools/moc` builds cleanly; `moc_vbasetask.cpp` compiles and links into `build/hmi/hmi`; all `TestHmiMoc`, `TestHmiBuild` (including `test_qt_imports_subset_of_stock` and `test_symbol_versions_within_device`), and `TestHmiTrace` tests PASS.
 
-- [ ] **Step 6: Commit**
+**Expected result** — `build/hmi/host-tools/moc` builds cleanly; `moc_vbasetask.cpp` compiles and links into `build/hmi/hmi`; all `TestHmiMoc`, `TestHmiBuild` (including `test_qt_imports_subset_of_stock` and `test_symbol_versions_within_device`), and `TestHmiTrace` tests PASS.
+
+- [ ] **Step 6: Commit the changes**
 
 ```bash
 git add tools/build_hmi.sh src/hmi/CMakeLists.txt src/hmi/tools/moc/ \
@@ -307,7 +311,7 @@ git commit -m "hmi: host-built Qt 4.7.4 moc, hmi_wrap_cpp, VBaseTask, and vmf/ts
 ### Task 2: Full IGDT Scene-Graph Tables & Dynamic Multi-Layer Runtime
 
 **Files:**
-- Modify: `src/hmi/tools/gen_igdt_tables.py`, `src/hmi/display/igdt/igdt_tables.h`, `src/hmi/display/igdt/igdt_gl.h`, `src/hmi/display/igdt/igdt_gl.cpp`, `src/hmi/display/igdt/igdt_scene.h`, `src/hmi/display/igdt/igdt_scene.cpp`, `src/hmi/tests/test_igdt_textbuf.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`, `tools/tests/test_hmi_tables.py`
+- Change: `src/hmi/tools/gen_igdt_tables.py`, `src/hmi/display/igdt/igdt_tables.h`, `src/hmi/display/igdt/igdt_gl.h`, `src/hmi/display/igdt/igdt_gl.cpp`, `src/hmi/display/igdt/igdt_scene.h`, `src/hmi/display/igdt/igdt_scene.cpp`, `src/hmi/tests/test_igdt_textbuf.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`, `tools/tests/test_hmi_tables.py`
 - Create: `src/hmi/display/igdt/igdt_runtime.h`, `src/hmi/display/igdt/igdt_runtime.cpp`, `src/hmi/tests/test_igdt_runtime.cpp`
 
 **Interfaces:**
@@ -437,14 +441,15 @@ Add `test_scene_graph_and_touch_paths` to `tools/tests/test_hmi_tables.py` asser
 
 Register `test_igdt_runtime` in `src/hmi/tests/CMakeLists.txt` (linking `igdt_runtime.cpp` + generated `igdt_tables_vw.cpp` when `RCD330_GEN_DIR` is present).
 
-- [ ] **Step 2: Run tests to verify failure**
+- [ ] **Step 2: Run tests to check failure**
 
 Run:
 ```bash
 python3 -m unittest tools/tests/test_hmi_tables.py -v
 ./tools/build_hmi.sh --host-tests
 ```
-Expected: FAIL (`load_scene_graph` not defined; `igdt_runtime.h` missing).
+
+**Expected result** — FAIL (`load_scene_graph` not defined; `igdt_runtime.h` missing).
 
 - [ ] **Step 3: Extend `gen_igdt_tables.py` & `igdt_tables.h` to emit the full scene graph and init tables**
 
@@ -453,7 +458,7 @@ Expected: FAIL (`load_scene_graph` not defined; `igdt_runtime.h` missing).
    - Performs BFS/DFS over all 255 screens' `root` pointers (`SCR_TABLE + sid * 16`, reading `layer_group`, `root_count`, `touch_count` at `+3`, `touch_ptr` at `+4`, `bg_color` at `+8`, `root_va` at `+0xc`), emitting a contiguous `kNodes[]` table preserving contiguous child slices (`child_first`, `child_count`) exactly as stock's `cptr[0..ccnt-1]`.
    - Reads every screen's `touch_count` path pointers at `touch_ptr` (`uint32_t` array of pointers to `0xff`-terminated or depth-walked byte index sequences; inspect `0x324b90`: each step byte indexes `puVar10[1]` children until reaching the target node where `step >= child_count`, so stop storing bytes once `step >= node.child_count`, keeping that sentinel byte too, capped at 32 bytes).
    - Emits `kStaticGrps[]` (`0x875c14`), `kDynGrps[]` (`0x47f97c`, `0x30ba` entries, including `+0` alpha, `+2` group key, `+4/+6` x/y, `+8..+0x2b` 3×3 float matrix, `+0x2c/+0x30` pivot), `kStaticImgs[]` (`0x896d38`), `kDynImgs[]` (`0x51df44`, `0x6cfd` entries, `+0` alpha, `+4/+6` x/y, `+8` tint, `+0x0c..+0x2f` 3×3 matrix, `+0x30` pivot), `kStaticTxts[]` (`0x874b70`), `kDynTxts[]` (`0x759eec`, `0xe2a` entries, `+0` alpha, `+4/+6` x/y, `+8` fg, `+0xc` bg, `+0x10..+0x33` 3×3 matrix, `+0x34` pivot), `kStaticRects[]` (`0x896cd0` + `0x8a4be8`), `kGrpFlags[]` (`0x454694`), `kClipTable[]` (`0x45cca0`), `kBranchInit[0x10f0]` (`0x78f0c4`), `kStateInit[0x1b11]` (`0x7912a4`), and `kTextLayouts[0xe3f]` (`0x46d6a0`: `off`, `width`, `max_chars`, `font`, `align`, `flags`).
-   - Note: `0x0047f97c` / `0x0051df44` / `0x00759eec` 3×3 matrices are 9 little-endian `float`s; verify offsets against `0x3202c4.c`, `0x31f0a0.c`, and `0x31f41c.c` (record sizes `0x34`, `0x38`, `0x3c`) before emitting.
+   - Note: `0x0047f97c` / `0x0051df44` / `0x00759eec` 3×3 matrices are 9 little-endian `float`s. Check offsets against `0x3202c4.c`, `0x31f0a0.c`, and `0x31f41c.c` (record sizes `0x34`, `0x38`, `0x3c`) before emitting.
 
 - [ ] **Step 4: Implement `igdt_runtime.{h,cpp}`, `igdt_gl.{h,cpp}` updates, and live `igdt_scene.{h,cpp}`**
 
@@ -464,7 +469,7 @@ Expected: FAIL (`load_scene_graph` not defined; `igdt_runtime.h` missing).
 2. Update `src/hmi/display/igdt/igdt_gl.{h,cpp}`:
    - Add `IgdtDrawRect(uint16_t w, uint16_t h, uint32_t color)` (`// 0x0032749c`) using the already-compiled fill shader program (`fillColor`, `Alpha`, `MVPMatrix`).
    - Apply `state.matrix[9]` and `state.pivot_x/pivot_y` when computing the 4×4 `MVPMatrix` in `IgdtDrawImage` (`0x326ee8`) and `IgdtDrawTextCoverage` (`0x3278e0`), matching stock's column-major 2D affine transform around `(pivot_x, pivot_y)` so 3-slice stretched images (`IgdtSetScale`) render at exact pixel widths!
-   - Ensure `v_skin_color` in `IgdtDrawImage` uses `state.tint` (`0xffffffff` = untinted white, otherwise ARGB tint set via `IgdtSetColor` on a dynamic group or dynamic image — `// 0x0031dad0 ApplyTint`).
+   - Make sure `v_skin_color` in `IgdtDrawImage` uses `state.tint` (`0xffffffff` = untinted white, otherwise ARGB tint set via `IgdtSetColor` on a dynamic group or dynamic image — `// 0x0031dad0 ApplyTint`).
 3. Update `src/hmi/display/igdt/igdt_scene.{h,cpp}`:
    - Replace flattened-array loop with the live recursive walker mirroring `0x32072c` (`IgdtSceneDrawLayers`), `0x31f8e4` (`WalkNodes`), `0x3202c4` (`WalkGroup`: saves/restores `IgdtDrawState` on stack, applies static/dynamic translation, tint, alpha, clip intersection, matrix, pivot; for `KIND_BRANCH`, reads `rt.branch[node.eidx]`!), `0x31f0a0` (`DrawImageNode`), `0x31f41c` (`DrawTextNode`), `KIND_STATE` (reads `rt.state[node.eidx]`, draws img child only), and `KIND_RECT` (`IgdtDrawRect`).
    - Keep `IgdtSceneDraw(t, screen_id)` initializing a temporary runtime showing only `screen_id` so existing `main.cpp` continues compiling until Task 9 removes `HMI_DEV_SCREEN`.
@@ -478,9 +483,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh --host-tests
 python3 -m unittest tools/tests/test_hmi_tables.py tools/tests/test_hmi_build.py -v
 ```
-Expected: All host tests (`test_igdt_strings`, `test_igdt_ovg`, `test_igdt_textbuf`, `test_igdt_runtime`), `test_hmi_tables.py`, and `test_hmi_build.py` PASS.
 
-- [ ] **Step 6: Commit**
+**Expected result** — All host tests (`test_igdt_strings`, `test_igdt_ovg`, `test_igdt_textbuf`, `test_igdt_runtime`), `test_hmi_tables.py`, and `test_hmi_build.py` PASS.
+
+- [ ] **Step 6: Commit the changes**
 
 ```bash
 git add src/hmi/tools/gen_igdt_tables.py src/hmi/display/igdt/ \
@@ -494,7 +500,7 @@ git commit -m "hmi: full IGDT scene graph, dynamic runtime state, 29-layer walk,
 
 **Files:**
 - Create: `src/hmi/display/igdt/igdt_touch.h`, `src/hmi/display/igdt/igdt_touch.cpp`, `src/hmi/tests/test_igdt_touch.cpp`
-- Modify: `src/hmi/display/igdt/extend/igdt_wrapper.h`, `src/hmi/display/igdt/extend/igdt_wrapper.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/display/igdt/extend/igdt_wrapper.h`, `src/hmi/display/igdt/extend/igdt_wrapper.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Consumes: `IgdtSkinTables`, `IgdtRuntime`, `IgdtSceneDrawLayers`, `IgdtGlInit`, `IgdtSwap`, `IgdtTextInit`, `IgdtSetRuntimeText`, `IgdtSetRuntimeTextId`, `hmi_wrap_cpp`.
@@ -635,10 +641,11 @@ int main() {
 
 Register `test_igdt_touch` in `src/hmi/tests/CMakeLists.txt`.
 
-- [ ] **Step 2: Run host tests to verify failure**
+- [ ] **Step 2: Run the host tests. Check for the expected failure**
 
-Run: `./tools/build_hmi.sh --host-tests`
-Expected: FAIL (`igdt_touch.h` not found).
+Run `./tools/build_hmi.sh --host-tests`.
+
+**Expected result** — FAIL (`igdt_touch.h` not found).
 
 - [ ] **Step 3: Implement `igdt_touch.{h,cpp}`**
 
@@ -662,7 +669,7 @@ Implement `src/hmi/display/igdt/igdt_touch.cpp` directly from `0x324aec` and `0x
 3. Wire `hmi_wrapper_igdt_show()` (`0x60f54`): on first call init GL + FreeType; on every call drain `IgdtTouchProcessQueue` under mutex (invoking callback outside or safely with recursive mutex), then if `IgdtConsumeDirty()` is true, draw `IgdtSceneDrawLayers(g_igdtTablesVw, rt)` and `IgdtSwap()`.
 4. Implement `hmi_wrapper_igdt_insert_page` (`0x610a8`), `hmi_wrapper_igdt_remove_page` (`0x611bc`), `hmi_wrapper_igdt_touch_event` (`0x612d4`), all setter/getter wrappers (`0x61510..0x61b70`), permit flags (`0x62a28..0x62d70`), and `VReflash` (`0x62e60..0x632bc`, `hmi_wrap_cpp` on `igdt_wrapper.h`).
 
-- [ ] **Step 5: Run host tests and cross-build + ABI gate**
+- [ ] **Step 5: Run the host tests. Cross-compile the code. Run the ABI checks**
 
 Run:
 ```bash
@@ -671,9 +678,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh --host-tests
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 ```
-Expected: All host tests including `test_igdt_touch` PASS; `build/hmi/hmi` builds and passes ABI + Qt-import + trace gates.
 
-- [ ] **Step 6: Commit**
+**Expected result** — All host tests including `test_igdt_touch` PASS; `build/hmi/hmi` builds and passes ABI + Qt-import + trace gates.
+
+- [ ] **Step 6: Commit the changes**
 
 ```bash
 git add src/hmi/display/igdt/igdt_touch.h src/hmi/display/igdt/igdt_touch.cpp \
@@ -689,7 +697,7 @@ git commit -m "hmi: IGDT touch hit-testing queue, full igdt_wrapper API, and VRe
 
 **Files:**
 - Create: `src/hmi/service/vmf/vmf_api.h`, `src/hmi/service/vmf/vmf_frame.h`, `src/hmi/service/vmf/vmf_frame.cpp`, `src/hmi/service/vmf/VmfThread.h`, `src/hmi/service/vmf/VmfThread.cpp`, `src/hmi/service/utility/vbaseproxy.h`, `src/hmi/service/utility/vbaseproxy.cpp`, `src/hmi/tests/test_vmf_core.cpp`
-- Modify: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Consumes: `rcd330_vmf_client` (`libvmf_client.so`), `osal_api.h`.
@@ -808,10 +816,11 @@ int main() {
 
 Register `test_vmf_core` in `src/hmi/tests/CMakeLists.txt`.
 
-- [ ] **Step 2: Run host test to verify failure**
+- [ ] **Step 2: Run host test to check failure**
 
-Run: `./tools/build_hmi.sh --host-tests`
-Expected: FAIL (`service/vmf/vmf_frame.h` not found).
+Run `./tools/build_hmi.sh --host-tests`.
+
+**Expected result** — FAIL (`service/vmf/vmf_frame.h` not found).
 
 - [ ] **Step 3: Implement `vmf_api.h`, `vmf_frame.{h,cpp}`, `VmfThread.{h,cpp}`, `vbaseproxy.{h,cpp}`**
 
@@ -826,7 +835,7 @@ Expected: FAIL (`service/vmf/vmf_frame.h` not found).
 3. `vbaseproxy.cpp`: implements `RegisterVmfGroup` (`// 0x0005fdd4`), `PackMsg` (`// 0x0005fe68`), `SendVmfMsg` (`// 0x0005ff4c`, skipping `Send` when `PackMsg` returns false — Review Focus 2!), and `OnVmfPacket` unpacking `(group, sub, payload, len)` into `RecieveVmfMsg`.
 4. Add `VmfThread.h` to `hmi_wrap_cpp` and link `rcd330_vmf_client` in `src/hmi/CMakeLists.txt`.
 
-- [ ] **Step 4: Run host tests and cross-build + ABI gate**
+- [ ] **Step 4: Run the host tests. Cross-compile the code. Run the ABI checks**
 
 Run:
 ```bash
@@ -835,9 +844,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh --host-tests
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 ```
-Expected: `test_vmf_core` PASS; `build/hmi/hmi` links `libvmf_client.so` cleanly and passes all ABI/DT_NEEDED/Qt/trace checks.
 
-- [ ] **Step 5: Commit**
+**Expected result** — `test_vmf_core` PASS; `build/hmi/hmi` links `libvmf_client.so` cleanly and passes all ABI/DT_NEEDED/Qt/trace checks.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/hmi/service/vmf/ src/hmi/service/utility/vbaseproxy.h src/hmi/service/utility/vbaseproxy.cpp \
@@ -864,7 +874,7 @@ git commit -m "hmi: VmfThread and VBaseProxy VMF framing/routing core with host 
   - `src/hmi/control_logic/subsystem/diag/vdiagproxy.{h,cpp}`
   - `src/hmi/control_logic/subsystem/phase3_stubs.{h,cpp}`
   - `src/hmi/tests/test_proxies.cpp`
-- Modify: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Consumes: `VBaseProxy`, `VmfThread`, `osal_api.h`.
@@ -954,14 +964,15 @@ int main() {
 
 Register `test_proxies` in `src/hmi/tests/CMakeLists.txt`.
 
-- [ ] **Step 2: Run host tests to verify failure**
+- [ ] **Step 2: Run the host tests. Check for the expected failure**
 
-Run: `./tools/build_hmi.sh --host-tests`
-Expected: FAIL (`proxy_decoders.h` not found).
+Run `./tools/build_hmi.sh --host-tests`.
+
+**Expected result** — FAIL (`proxy_decoders.h` not found).
 
 - [ ] **Step 3: Implement `proxy_decoders.{h,cpp}` and all subsystem proxies**
 
-1. Verify `VAppConnectProxy` `0x3474a8` payload byte offsets from `docs/decompiled/hmi/functions/0x3474a8.c` and `VPowerProxy` `0x5bab4` sub-IDs (`0x0C` `PA_OUT_MODE_CHG`, `PA_OUT_DEV_STS`, `PA_OUT_WAKE_UP_REASON`, `PA_OUT_VRM_INFO`; `0x74:0x01` VIP audio mode `0x81`) and `VBAPProxy` `0xA2:0x05` / `0x70:0x01` from `docs/decompiled/hmi/functions/` before writing `proxy_decoders.cpp`.
+1. Check `VAppConnectProxy` `0x3474a8` payload byte offsets from `docs/decompiled/hmi/functions/0x3474a8.c` and `VPowerProxy` `0x5bab4` sub-IDs (`0x0C` `PA_OUT_MODE_CHG`, `PA_OUT_DEV_STS`, `PA_OUT_WAKE_UP_REASON`, `PA_OUT_VRM_INFO`; `0x74:0x01` VIP audio mode `0x81`) and `VBAPProxy` `0xA2:0x05` / `0x70:0x01` from `docs/decompiled/hmi/functions/` before writing `proxy_decoders.cpp`.
 2. Implement `VPowerProxy`:
    - Subscribes to `{0x6e, 0x0d, 0x0e, 0x74, 0x0c}` (`0x969958`).
    - `SendWakeStateToPowerAgent(1)` (`// 0x00056040`) sends `{0x0b, 0x01, 0x00, 0x02, 0x6e, 0x01}` and logs stock banner.
@@ -972,7 +983,7 @@ Expected: FAIL (`proxy_decoders.h` not found).
 5. Implement boot/status-bar proxies (`VAudioProxy`, `VBAPProxy`, `VAMFMProxy`, `VMediaProxy`, `VSystemTimeCalendarProxy`, `VPSSProxy`, `VDiagProxy`) and `phase3_stubs.{h,cpp}` registering the exact stock VMF groups from `docs/hmi-internals.md` §4 so `VmfThread::Connect` registers the complete stock group list with `opt/vmf` on boot.
 6. Register all `.cpp` files in `src/hmi/CMakeLists.txt`.
 
-- [ ] **Step 4: Run host tests and cross-build + ABI gate**
+- [ ] **Step 4: Run the host tests. Cross-compile the code. Run the ABI checks**
 
 Run:
 ```bash
@@ -981,9 +992,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh --host-tests
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 ```
-Expected: `test_proxies` PASS; `build/hmi/hmi` builds and passes ABI + Qt + trace checks.
 
-- [ ] **Step 5: Commit**
+**Expected result** — `test_proxies` PASS; `build/hmi/hmi` builds and passes ABI + Qt + trace checks.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/hmi/control_logic/subsystem/ src/hmi/tests/test_proxies.cpp \
@@ -1006,7 +1018,7 @@ git commit -m "hmi: VPowerProxy, VDisplayProxy, VAppConnectProxy, and boot/statu
   - `src/hmi/control_logic/mode/camera/vcameranotifyfilter.{h,cpp}`
   - `src/hmi/control_logic/vcontroltask.{h,cpp}`
   - `src/hmi/tests/test_filters.cpp`
-- Modify: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Consumes: `VBaseTask`, all proxies from Task 5, `hmi_wrap_cpp`.
@@ -1107,19 +1119,20 @@ int main() {
 
 Register `test_filters` in `src/hmi/tests/CMakeLists.txt`.
 
-- [ ] **Step 2: Run host tests to verify failure**
+- [ ] **Step 2: Run the host tests. Check for the expected failure**
 
-Run: `./tools/build_hmi.sh --host-tests`
-Expected: FAIL (`vbasefilter.h` not found).
+Run `./tools/build_hmi.sh --host-tests`.
+
+**Expected result** — FAIL (`vbasefilter.h` not found).
 
 - [ ] **Step 3: Implement the filter chain and `VControlTask`**
 
 1. Implement `vbasefilter.{h,cpp}` (`// 0x00039780 VBaseFilter::AddNextFilter`), `vpowernotifyfilter.{h,cpp}` (`// 0x00045ea4`, `// 0x00046054`, `// 0x00045ec4`), `vdisplaycmdfilter.{h,cpp}` (`// 0x00040e18`, `// 0x00040e38`), `vipclnotifyfilter.{h,cpp}` (`// 0x0004398c`, `// 0x00041c40`, `// 0x00042934`, `// 0x00041990`, `// 0x00041ab8`, `// 0x00041b74`), and stub chain nodes `vaudionotifyfilter`, `vmedianotifyfilter`, `vcameranotifyfilter` (`// TODO(phase3):`).
-   - Note on stock hardkey press/release semantics: in `VKeyDriver` (`0xaa77c`), `EV_KEY` `value == 1` is key-down and `value == 0` is key-up; `VControlTask::PostKeyEvent` (`0x322bc`) translates key-up into short-press release (`4`) / long-press release (`6`) on `VIPCLNotifyFilter`! Verify `docs/decompiled/hmi/functions/0x322bc.c` and reproduce that exact state machine (short-press on release `< long_press_ms` dispatches `RADIO` / `APP` immediately on key release, matching `qemu.vip("BTN APP 1"); sleep(0.3); qemu.vip("BTN APP 0")` in `test_hmi_parity.py`!).
+   - Note on stock hardkey press/release semantics: in `VKeyDriver` (`0xaa77c`), `EV_KEY` `value == 1` is key-down and `value == 0` is key-up; `VControlTask::PostKeyEvent` (`0x322bc`) translates key-up into short-press release (`4`) / long-press release (`6`) on `VIPCLNotifyFilter`! Check `docs/decompiled/hmi/functions/0x322bc.c` and reproduce that exact state machine (short-press on release `< long_press_ms` dispatches `RADIO` / `APP` immediately on key release, matching `qemu.vip("BTN APP 1"); sleep(0.3); qemu.vip("BTN APP 0")` in `test_hmi_parity.py`!).
 2. Implement `vcontroltask.{h,cpp}` (`// 0x0002fd18`, `// 0x00030054`, `// 0x00033c68`, `// 0x0003399c`, `// 0x00030064`, `// 0x000322bc`, `// 0x00036270`), connecting `VControlTask` `IFilterActions` implementation to `VDisplayProxy`, `VAudioProxy`, `VAMFMProxy`, and `VAppConnectProxy`.
 3. Add `control_logic/vcontroltask.h` to `hmi_wrap_cpp` and all filter `.cpp` files to `src/hmi/CMakeLists.txt`.
 
-- [ ] **Step 4: Run host tests and cross-build + ABI gate**
+- [ ] **Step 4: Run the host tests. Cross-compile the code. Run the ABI checks**
 
 Run:
 ```bash
@@ -1128,9 +1141,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh --host-tests
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 ```
-Expected: `test_filters` PASS; `build/hmi/hmi` builds cleanly and passes all gates.
 
-- [ ] **Step 5: Commit**
+**Expected result** — `test_filters` PASS; `build/hmi/hmi` builds cleanly and passes all gates.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/hmi/control_logic/mode/ src/hmi/control_logic/vcontroltask.h \
@@ -1151,7 +1165,7 @@ git commit -m "hmi: notify filter chain and VControlTask with host unit tests"
   - `src/hmi/control_logic/input/vknobdriver.{h,cpp}`
   - `src/hmi/display/multitouch/vmultitouch.{h,cpp}`
   - `src/hmi/tests/test_input_drivers.cpp`
-- Modify: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Consumes: `VBaseTask`, `VControlTask::PostKeyEvent`, `hmi_wrapper_igdt_*_permit`, `rcd330_ts` (`libts-1.0.so.0`), `hmi_wrap_cpp`.
@@ -1280,10 +1294,11 @@ int main() {
 
 Register `test_input_drivers` in `src/hmi/tests/CMakeLists.txt`.
 
-- [ ] **Step 2: Run host tests to verify failure**
+- [ ] **Step 2: Run the host tests. Check for the expected failure**
 
-Run: `./tools/build_hmi.sh --host-tests`
-Expected: FAIL (`input_decoders.h` / `tslib_api.h` not found).
+Run `./tools/build_hmi.sh --host-tests`.
+
+**Expected result** — FAIL (`input_decoders.h` / `tslib_api.h` not found).
 
 - [ ] **Step 3: Implement `tslib_api.h`, `input_decoders.{h,cpp}`, `VKeyDriver`, `VKnobDriver`, `VMultiTouch`**
 
@@ -1294,7 +1309,7 @@ Expected: FAIL (`input_decoders.h` / `tslib_api.h` not found).
 5. Implement `VMultiTouch` (`// 0x000238d4`, `// 0x00023aec`, `// 0x00023dbc`), registering `VMULTITOUCH_DATA` with `QMetaType`, retrying `ts_open` up to 15 times, calling `ts_config`, and reading `ts_read(m_ts, samples, 3)` in its `InitializeSlot()` thread loop, emitting `SigTouchEvent(data)`!
 6. Add `vkeydriver.h`, `vknobdriver.h`, `vmultitouch.h` to `hmi_wrap_cpp` and link `rcd330_ts` in `src/hmi/CMakeLists.txt`.
 
-- [ ] **Step 4: Run host tests and cross-build + ABI gate**
+- [ ] **Step 4: Run the host tests. Cross-compile the code. Run the ABI checks**
 
 Run:
 ```bash
@@ -1303,9 +1318,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh --host-tests
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 ```
-Expected: `test_input_drivers` PASS; `build/hmi/hmi` links `libts-1.0.so.0` cleanly and passes all ABI/DT_NEEDED/Qt/trace checks.
 
-- [ ] **Step 5: Commit**
+**Expected result** — `test_input_drivers` PASS; `build/hmi/hmi` links `libts-1.0.so.0` cleanly and passes all ABI/DT_NEEDED/Qt/trace checks.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/hmi/service/tslib/ src/hmi/control_logic/input/ src/hmi/display/multitouch/ \
@@ -1335,7 +1351,7 @@ git commit -m "hmi: VKeyDriver, VKnobDriver, and VMultiTouch (24-byte ts_sample)
   - `src/hmi/display/base/controlcreator.{h,cpp}`
   - `src/hmi/display/base/control_layout.{h,cpp}` (portable, host-testable 1/3/9-slice sizing + node lookup + button state machine)
   - `src/hmi/tests/test_controls.cpp`
-- Modify: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Consumes: `IgdtSkinTables`, `IgdtRuntime`, `IgdtTouchEvent`, `igdt_wrapper.h`, `hmi_wrap_cpp`.
@@ -1436,21 +1452,22 @@ int main() {
 
 Register `test_controls` in `src/hmi/tests/CMakeLists.txt`.
 
-- [ ] **Step 2: Run host tests to verify failure**
+- [ ] **Step 2: Run the host tests. Check for the expected failure**
 
-Run: `./tools/build_hmi.sh --host-tests`
-Expected: FAIL (`control_layout.h` not found).
+Run `./tools/build_hmi.sh --host-tests`.
+
+**Expected result** — FAIL (`control_layout.h` not found).
 
 - [ ] **Step 3: Implement `control_layout.{h,cpp}`, `controlbase/*`, `controlparts/*`, and `controlcreator.{h,cpp}`**
 
-1. Before implementing `IgdtApplyCompositeSize` (`0x2c82c4` `CompositeBackground::SetSize`) and `CreateButton` (`0x2dd4e0`), read `docs/decompiled/hmi/functions/0x2c82c4.c` and `0x2dd4e0.c` completely to verify the exact child ordering (left/mid/right 3-slice child offsets and scale factors, and how `CreateButton` identifies the state-branch node such as `0x01000045` on `VBtnInfo` and `m_btn_back` on `vAppConnectInfo`!).
+1. Before implementing `IgdtApplyCompositeSize` (`0x2c82c4` `CompositeBackground::SetSize`) and `CreateButton` (`0x2dd4e0`), read `docs/decompiled/hmi/functions/0x2c82c4.c` and `0x2dd4e0.c` completely to check the exact child ordering (left/mid/right 3-slice child offsets and scale factors, and how `CreateButton` identifies the state-branch node such as `0x01000045` on `VBtnInfo` and `m_btn_back` on `vAppConnectInfo`!).
 2. Implement `control_layout.cpp` (`// 0x002d6884`, `// 0x002d690c`, `// 0x002c82c4` helper, `EvalButtonTouch`).
 3. Implement `controlbase/{vvisibilitybase,vmoveablebase,vdynamicbase,itembase,complexcontrol,buttonbase,igdtbuttonbase}.{h,cpp}` and `controlparts/{igdttextitem,compositebackground,compositeitem,igdtbutton,vstatusline}.{h,cpp}` and `base/controlcreator.{h,cpp}`.
    - Pay special attention to `IgdtButton::SetState` (`// 0x002cd50c`): when `CreateButton` finishes constructing `VBtnInfo` (`0x40100166`), it initializes state to `BTN_NORMAL` (`0`), which sets branch `0x01000045` to child `0` (clearing the stock `.rodata` initial glow!) and switches it to `1` while pressed.
    - Pay special attention to `VStatusLine` (`// 0x002e61f8`): read `0x2e61f8.c` and `0x2ad60.c` to populate the exact `StatusBar` (`0xfe`) text IDs (clock `HH:MM`, exterior temp string + unit) and status icon branch/state IDs!
 4. Add `itembase.h` and `buttonbase.h` (and any `Q_OBJECT` control headers) to `hmi_wrap_cpp` and all `.cpp` files to `src/hmi/CMakeLists.txt`.
 
-- [ ] **Step 4: Run host tests and cross-build + ABI gate**
+- [ ] **Step 4: Run the host tests. Cross-compile the code. Run the ABI checks**
 
 Run:
 ```bash
@@ -1459,9 +1476,10 @@ python3 src/hmi/tools/gen_trace.py
 ./tools/build_hmi.sh --host-tests
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 ```
-Expected: `test_controls` PASS; `build/hmi/hmi` builds and passes all ABI/Qt/trace checks.
 
-- [ ] **Step 5: Commit**
+**Expected result** — `test_controls` PASS; `build/hmi/hmi` builds and passes all ABI/Qt/trace checks.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/hmi/display/controls/ src/hmi/display/base/ \
@@ -1482,7 +1500,7 @@ git commit -m "hmi: core display control hierarchy, VStatusLine, and ControlCrea
   - `src/hmi/display/page/appconnect/vappnoconnection.{h,cpp}`
   - `src/hmi/display/page/appconnect/vappconnectinfo.{h,cpp}`
   - `src/hmi/display/page/tuner/vtunermainpage.{h,cpp}`
-- Modify: `src/hmi/main.cpp`, `src/hmi/CMakeLists.txt`
+- Change: `src/hmi/main.cpp`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - Consumes: `VBaseTask`, `VmfThread`, all proxies (Task 5), `VControlTask` (Task 6), `VKeyDriver`/`VKnobDriver`/`VMultiTouch` (Task 7), `ControlCreator` + controls + `VStatusLine` (Task 8), `igdt_wrapper` + `VReflash` (Task 3).
@@ -1495,7 +1513,7 @@ git commit -m "hmi: core display control hierarchy, VStatusLine, and ControlCrea
   - `class VTunerMainPage : public VBasePage` (`Q_OBJECT`, `eScrId 0xf9`, Phase-2 boot shell: shows `0xf9` + `StatusBar` `0xfe` on `Start()`, removes on `Stop()`, `// TODO(phase3): full tuner page`).
   - `main.cpp`: `logo_black_avoid_handle()` (`// 0x00023514`), stock startup sequence (`VControlTask`, `VDisplayTask`, `VKeyDriver`, `VKnobDriver`, `VmfThread::start()`, `VPowerProxy::SendWakeStateToPowerAgent(1)`, boot queries `VAMFMProxy`, `VMediaProxy`, `VBAPProxy`, `VAudioProxy`, `VAppConnectProxy`), and removal of `HMI_DEV_SCREEN`.
 
-- [ ] **Step 1: Verify boot-screen & page expectations in `tools/tests/test_hmi_boot.py`**
+- [ ] **Step 1: Check boot-screen & page expectations in `tools/tests/test_hmi_boot.py`**
 
 Extend `tools/tests/test_hmi_boot.py::HmiBootTest::test_recreated_hmi_boots_and_stays_up` to assert that the recreated HMI not only prints `[HMI_START]HMI main start` once without segfaults, but also completes VMF handshake and renders the initial screen (`VPageManager::ShowPage 249` AND `gl_fb_shim: eglSwapBuffers #1`) just like stock!
 
@@ -1515,7 +1533,7 @@ Extend `tools/tests/test_hmi_boot.py::HmiBootTest::test_recreated_hmi_boots_and_
 
 - [ ] **Step 2: Implement `VBasePage`, `VPageManager`, `VDisplayTask`, the three pages, and full `main.cpp`**
 
-1. `display/page/base/basepage.{h,cpp}`: implement `VBasePage` (`0x2a7d0`, `0x2a8fc`, `0x2ad60`, `0x2adf0`, `0x2aaa8`). Ensure `VBasePage::DispatchIgdtTouch` walks registered child `IgdtButtonBase` widgets and forwards `(x, y, type)` to the child whose `GetTouchId() == tag`.
+1. `display/page/base/basepage.{h,cpp}`: implement `VBasePage` (`0x2a7d0`, `0x2a8fc`, `0x2ad60`, `0x2adf0`, `0x2aaa8`). Make sure `VBasePage::DispatchIgdtTouch` walks registered child `IgdtButtonBase` widgets and forwards `(x, y, type)` to the child whose `GetTouchId() == tag`.
 2. `display/page/base/pagemanager.{h,cpp}`: implement `VPageManager` (`0x2b2a4`, `0x2b398`, `0x2b8b8`, `0x2ba34`, `0x2bb60`, `0x2c1b4`, `0x2c34c`):
    - `OnShowPage(scr_id)` logs exact stock format `" ==== HMI ==== INFO: ##########################VPageManager::ShowPage %d"`, instantiates `vAppConnectInfo` (`case 3`), `vAppNoConnection` (`case 4`), `VTunerMainPage` (`case 249`), or logs `"Phase-3 page %d not yet implemented"` and returns cleanly without touching active layers for unimplemented Phase-3 IDs (Review Focus 5).
    - When switching main pages (`0xf9` <-> `0x04`), stops and removes the replaced lower-layer main page cleanly; when pushing overlay page `0x03` (`layer 2`) over `0x04` (`layer 1`), pauses `0x04`'s status line (`0xfe`) and restores `0x04` + `0xfe` when `ClosePage(3)` runs!
@@ -1536,9 +1554,10 @@ python3 src/hmi/tools/gen_trace.py
 RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v
 RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_hmi_boot.py -v
 ```
-Expected: All build/ABI/trace checks PASS; `test_recreated_hmi_boots_and_stays_up` logs `VPageManager::ShowPage 249` + `gl_fb_shim: eglSwapBuffers #1`, stays up 60 s with banner count == 1 and zero segfaults!
 
-- [ ] **Step 4: Commit**
+**Expected result** — All build/ABI/trace checks PASS; `test_recreated_hmi_boots_and_stays_up` logs `VPageManager::ShowPage 249` + `gl_fb_shim: eglSwapBuffers #1`, stays up 60 s with banner count == 1 and zero segfaults!
+
+- [ ] **Step 4: Commit the changes**
 
 ```bash
 git add src/hmi/display/page/ src/hmi/display/vdisplaytask.h src/hmi/display/vdisplaytask.cpp \
@@ -1551,7 +1570,7 @@ git commit -m "hmi: VBasePage, VPageManager, VDisplayTask, interactive App-Conne
 ### Task 10: Remove Phase-1 Parity Masks, End-to-End Interactive QEMU Suite, Traceability & Docs Sync
 
 **Files:**
-- Modify: `tools/run_rcd330.sh`, `tools/hmi_qemu.py`, `tools/tests/test_hmi_parity.py`, `src/hmi/README.md`, `docs/hmi-internals.md`, `src/hmi/TRACE.json`
+- Change: `tools/run_rcd330.sh`, `tools/hmi_qemu.py`, `tools/tests/test_hmi_parity.py`, `src/hmi/README.md`, `docs/hmi-internals.md`, `src/hmi/TRACE.json`
 - Create: `tools/tests/test_hmi_interactive.py`
 
 **Interfaces:**
@@ -1612,11 +1631,11 @@ git commit -m "hmi: VBasePage, VPageManager, VDisplayTask, interactive App-Conne
 
 - [ ] **Step 2: Update `tools/tests/test_hmi_parity.py` to remove Phase-1 masks & `HMI_DEV_SCREEN` and test `AppNoConn` (`0x04`) + `AppConnectInfo` (`0x03`)**
 
-1. Remove `HMI_DEV_SCREEN` from `HmiParityTest.setUpClass`: boot our recreated `build/hmi/hmi` with the exact same sequence as stock:
+1. Remove `HMI_DEV_SCREEN` from `HmiParityTest.setUpClass`: boot our recreated `build/hmi/hmi` with the same sequence as stock:
    - Wait for `BANNER`, then `VPageManager::ShowPage 249[\s\S]*gl_fb_shim: eglSwapBuffers #1`.
    - Send `qemu.vip("TIME 2026 11 24 12 00 00")` (syncing wall clock on both stock and recreated runs).
-   - Send `BTN APP 1`, sleep 0.3 s, `BTN APP 0`; wait for `VPageManager::ShowPage 4\b` + settle + `screendump_stable(appnoconn_ppm)`.
-   - Tap `VBtnInfo`: `qemu.touch(400, 438)`; wait for `VPageManager::ShowPage 3\b` + settle + `screendump_stable(appinfo_ppm)`.
+   - Send `BTN APP 1`, sleep 0.3 s, `BTN APP 0`. Wait for `VPageManager::ShowPage 4\b` + settle + `screendump_stable(appnoconn_ppm)`.
+   - Tap `VBtnInfo`: `qemu.touch(400, 438)`. Wait for `VPageManager::ShowPage 3\b` + settle + `screendump_stable(appinfo_ppm)`.
 2. **Delete `dynamic_image_boxes()` and `button_state_boxes()`**! Compare the **entire 800×480 frame** (`boxes = []`) for both `test_appnoconn_full_unmasked` and `test_appconnectinfo_full_unmasked` at `>= 99.5 %` within `±4` per channel (retaining the all-black negative control so the check can never become vacuous!). If live `TIME` propagation has a 1-minute drift between boots, assert at least that only the clock digit sub-box `(350, 0, 450, 40)` differs — never re-mask dynamic images or button glow!
 
 - [ ] **Step 3: Create `tools/tests/test_hmi_interactive.py`**
@@ -1703,7 +1722,7 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 4: Run full verification suites and sync docs & `TRACE.json`**
+- [ ] **Step 4: Run the full verification suites and sync docs & `TRACE.json`**
 
 1. Regenerate `src/hmi/TRACE.json`: `python3 src/hmi/tools/gen_trace.py`.
 2. Update `src/hmi/README.md` (Phase 2 status, host `moc` note, updated directory table, mask-free parity status) and `docs/hmi-internals.md` (newly verified Phase 2 facts: 24-byte Visteon `struct ts_sample`, 29-layer IGDT table `0xe5128c`/`0x7948c8`, `VReflash` thread `0x62e60`, `ControlCreator` 3-slice layout). Keep all doc links repo-relative (no `file://` or machine-specific paths).
@@ -1714,9 +1733,10 @@ if __name__ == "__main__":
 python3 -m unittest discover -s tools/tests -p "test_hmi_*.py" -v
 RCD330_QEMU_TESTS=1 python3 -m unittest discover -s tools/tests -p "test_hmi_*.py" -v
 ```
-Expected: Every host test, Python ABI/table/trace test, QEMU boot test, mask-free `AppNoConn`/`AppConnectInfo` pixel-parity test, and interactive hardkey/touch/knob test PASSES.
 
-- [ ] **Step 5: Commit**
+**Expected result** — Every host test, Python ABI/table/trace test, QEMU boot test, mask-free `AppNoConn`/`AppConnectInfo` pixel-parity test, and interactive hardkey/touch/knob test PASSES.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/run_rcd330.sh tools/hmi_qemu.py tools/tests/test_hmi_parity.py \

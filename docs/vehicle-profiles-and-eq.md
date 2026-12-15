@@ -1,8 +1,8 @@
 # RCD 330 Vehicle Profiles, Sister-Car Cross-Checks & DSP Frequency Response (EQ)
 
-Reference mapping all **26 PQ vehicle codes** (`Long Coding Byte 6 = 0x01..0x1A`), their **ODIS Engineering project identifiers**, **VW ↔ Škoda sister-car relationships**, **decoded NXP TEF663x 7-band parametric EQ curves**, **European VW & Škoda retrofit recommendations**, and **custom-firmware cross-linking addresses** (`vipImage.bin` + `opt/hmi`).
+This reference maps all **26 PQ vehicle codes** (`Long Coding Byte 6 = 0x01..0x1A`), their **ODIS Engineering project identifiers**, and **VW ↔ Škoda sister-car relationships**. It also lists **decoded NXP TEF663x 7-band parametric EQ curves**, **European VW & Škoda retrofit recommendations**, and **custom-firmware cross-linking addresses** (`vipImage.bin` + `opt/hmi`).
 
-All firmware facts below are verified against the Ghidra 12.2 decompilation archives in [docs/decompiled/](decompiled/README.md) (`5624_vw`, `5606_skoda`, `5532_280b`, `8599_cr222`) and cross-checked against VW Group ODIS Engineering project catalogs (`xdiag.by`), Chropynská Škoda BiW line specs, SAIC-VW supplier filings, and Indian Zauba import logs.
+We checked all firmware details against the Ghidra 12.2 decompilation archives in [docs/decompiled/](decompiled/README.md) (`5624_vw`, `5606_skoda`, `5532_280b`, `8599_cr222`). We also checked them against VW Group ODIS Engineering project catalogs (`xdiag.by`), Chropynská Škoda BiW line specs, SAIC-VW supplier filings, and Indian Zauba import logs.
 
 ---
 
@@ -81,9 +81,9 @@ Several vehicle codes in the table are direct mechanical and acoustic twins shar
 
 | Platform / Architecture | Volkswagen Codes | Škoda Codes | Shared Evidence & Notes |
 |---|---|---|---|
-| **A-Entry (PQ25+) Sedan / Liftback** (~2,603 mm WB) | `0x03` `VW351/1` (New Santana, SAIC-VW)<br>`0x08` `VW351/2` (Jetta A2 NF, FAW-VW) | `0x14` `SK351/1` (Rapid China)<br>*(EU twin: Rapid NH3 `SK351/3EU`, SEAT Toledo KG3)* | Direct sister cars built on the exact same A-Entry notchback/liftback architecture. `VW351/1` (**Profile 1**) is the closest factory EQ to any Rapid NH3 or Toledo KG3. |
+| **A-Entry (PQ25+) Sedan / Liftback** (~2,603 mm WB) | `0x03` `VW351/1` (New Santana, SAIC-VW)<br>`0x08` `VW351/2` (Jetta A2 NF, FAW-VW) | `0x14` `SK351/1` (Rapid China)<br>*(EU twin: Rapid NH3 `SK351/3EU`, SEAT Toledo KG3)* | Direct sister cars built on the same A-Entry notchback/liftback architecture. `VW351/1` (**Profile 1**) is the closest factory EQ to any Rapid NH3 or Toledo KG3. |
 | **A-Entry (PQ25+) Hatchback** (~2,603 mm WB) | `0x04` `VW350/1` (Gran Santana, SAIC-VW) | `0x06` `SK350/3` (Rapid Spaceback China)<br>*(EU twin: Rapid Spaceback NH1 `SK350/3EU`)* | **Verified in `vipImage.bin` `0x55318`:** `VW350/1` (`M0 2-5-3`) and `SK350/3` (`M3 2-5-3`) carry the **exact same `2-5-3` chassis fingerprint**, differing only by brand byte (`0` = VW vs `3` = Škoda). `VW350/1` (**Profile 0**) is the direct twin of Rapid Spaceback NH1. |
-| **PQ25 Subcompact Sedan** (~2,552 mm WB) | `0x10` `VW251/0` (Vento / Polo Sedan)<br>`0x17` `VW251/2` (Ameo, truncated boot) | `0x16` `SK251/0` (Rapid India) | **Verified in `0x55318`:** `VW251/0` (`M0 2-5-1`) and `SK251/0` (`M3 2-5-1`) are the exact same Polo-derived sedan (India's Rapid is a rebadged Vento, *not* the European `SK351` Rapid). |
+| **PQ25 Subcompact Sedan** (~2,552 mm WB) | `0x10` `VW251/0` (Vento / Polo Sedan)<br>`0x17` `VW251/2` (Ameo, truncated boot) | `0x16` `SK251/0` (Rapid India) | **Verified in `0x55318`:** `VW251/0` (`M0 2-5-1`) and `SK251/0` (`M3 2-5-1`) are the same Polo-derived sedan (India's Rapid is a rebadged Vento, *not* the European `SK351` Rapid). |
 | **PQ25 / PQ26 Subcompact Hatch** (~2,470 mm WB) | `0x0F` `VW250/0` (Polo 6R/6C) | `0x15` `SK260/0` (Fabia Mk3 NJ)<br>*(also Fabia Mk2 5J PQ24/25, SEAT Ibiza 6J)* | Very similar small hatchback cabin volume and 4-door speaker geometry. |
 | **PQ34 Long-Wheelbase Compact** (~2,610 mm WB) | `0x01` `VW321/4` (Lavida) ↔ `0x09` `VW321/5` (New Bora)<br>`0x02` `VW310/4` (Gran Lavida) ↔ `0x0C` `VW320/5` (C-Trek) | *(no Škoda PQ34 model in table; closest cabin to Octavia Mk2 `1Z`)* | SAIC-VW (`4`) and FAW-VW (`5`) sibling pairs: Lavida/New Bora are sedans, Gran Lavida/C-Trek are hatch/wagon derivatives. |
 | **PQ35 Compact** (~2,578 mm WB) | `0x0A`/`0x11` `VW361/0` (Jetta Mk6)<br>*(EU siblings: Golf Mk5/6, Tiguan 5N, Touran 1T, Scirocco, Caddy 2K)* | `0x07` `SK316/0` (Yeti LWB)<br>*(EU siblings: Octavia Mk2 1Z, Yeti 5L)* | Closest stock EQ matches are `VW321/4` (**Profile 2/3**, sedan/SUV 8-spk) and `VW310/4` (**Profile 4**, hatch/wagon 8-spk). |
@@ -241,4 +241,12 @@ Because `5606_skoda`'s 5-slot PEQ bank (`0x57e30`, `5 × 232 = 1,160 B`) only ho
 > Remember that `vipImage.bin` carries an application integrity checksum verified by the Stage 0/1 RH850 bootloader before jumping to `APP` (and `sysupdate` verifies tar/image metadata during update). Always test modified `vipImage.bin` images in dual-QEMU (`./tools/run_rcd330.sh --vip-image ...`) before flashing real hardware.
 
 ### 7.3 Unlocking Region-Gated Silhouettes in `opt/hmi`
-On EU/ROW units (`VAppConnectProxy::GetRegionMode() == 1`), `opt/hmi` blocks `Byte 6 = 0x07` (`SK316` Yeti), `0x08` (`VW351/2` Jetta CN), `0x09` (`VW321/5` Bora), `0x0B` (`VW463/0` Passat CC), and `0x0C` (`VW320/5` C-Trek) by falling back to `0x13` in [`0x5ab8c`](decompiled/5624/hmi/functions/0x5ab8c.c) (and [`0x5add4`](decompiled/5624/hmi/functions/0x5add4.c) / `5606` [`0x5a354`](decompiled/diff-5624vs5606/hmi/functions/0x5a354.c)). Returning `param_2` directly in `0x5ab8c` (for `1..0x1a`) removes the region restriction so European Yeti and Passat CC owners can use their native `0x07` and `0x0B` graphics too.
+On EU/ROW units (`VAppConnectProxy::GetRegionMode() == 1`), `opt/hmi` blocks these coding values.
+
+- `Byte 6 = 0x07` (`SK316` Yeti)
+- `0x08` (`VW351/2` Jetta CN)
+- `0x09` (`VW321/5` Bora)
+- `0x0B` (`VW463/0` Passat CC)
+- `0x0C` (`VW320/5` C-Trek)
+
+The HMI falls back to `0x13` in [`0x5ab8c`](decompiled/5624/hmi/functions/0x5ab8c.c) (and [`0x5add4`](decompiled/5624/hmi/functions/0x5add4.c) / `5606` [`0x5a354`](decompiled/diff-5624vs5606/hmi/functions/0x5a354.c)). Returning `param_2` directly in `0x5ab8c` (for `1..0x1a`) removes the region restriction. European Yeti and Passat CC owners can use their native `0x07` and `0x0B` graphics too.

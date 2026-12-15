@@ -3,8 +3,9 @@
 # `opt/carplayd` — CarPlay Core IPC Daemon (`5606_skoda` / `7.1.2.2`)
 
 - **Target binary**: `opt/carplayd` (`84,820` B vs. `5624` `83,340` B, Δ `+1,480` B, ARMv7-A ELF, SHA-256 `203a9a56c2c30515f6de4f5fdf8bc33742cfe4b802450c7bfb0e990054a030e7`)
-- **Decompiled**: `398` written / `550` total / `152` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-5606.md](../../../../diff-5624-vs-5606.md)
+- **Decompilation results**. Ghidra wrote `398` functions out of `550` total. The total includes `152` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-5606.md](../../../../diff-5624-vs-5606.md)
 
 ## Behavioral Differences vs. `5624_vw`
 

@@ -1,6 +1,10 @@
 # Firmware & Hardware Forensics: Personal RCD 360 Pro 2 (`5606` Škoda Dump) vs. Stock `5606_skoda` & `5624_vw`
 
-Complete byte-level forensic comparison of a live read-only NAND + filesystem dump (`rcd360-pro2-skoda_dump`, captured via our `VW_PQ` dumper script) from an aftermarket headunit sold as **"RCD 360 Pro 2" (Škoda variant)** against both the community Škoda firmware tarball [`5606_skoda`](diff-5624-vs-5606.md) (`std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`) and stock VW [`5624_vw`](decompiled/5624/README.md) (`std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar`), plus the [RCD 780 dump](diff-5624-vs-rcd780.md).
+We used the `VW_PQ` dumper script to capture a live, read-only NAND and filesystem dump (`rcd360-pro2-skoda_dump`). The aftermarket head unit carried the name **"RCD 360 Pro 2" (Škoda variant)**. The forensic analysis compares the dump byte by byte with three sources.
+
+- The community Škoda firmware tarball [`5606_skoda`](diff-5624-vs-5606.md) (`std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`)
+- Stock VW [`5624_vw`](decompiled/5624/README.md) (`std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar`)
+- The [RCD 780 dump](diff-5624-vs-rcd780.md).
 
 ---
 
@@ -101,4 +105,4 @@ All personal device identifiers (paired phone IDs, Android Auto vehicle ID, CPU 
 
 ## 4. Relationship to `5624_vw`
 
-Because the entire Linux filesystem, bootloader, and kernel are **100% byte-identical** to `5606_skoda`, every binary, UI, CarPlay (`CD30`), Android Auto (`5.2.2`), Bluetooth (`PhoneBook_Rel_1.0.23`), and `DE_CV` German localization difference vs. `5624_vw` is completely identical to [docs/diff-5624-vs-5606.md](diff-5624-vs-5606.md) and [docs/decompiled/diff-5624vs5606/](decompiled/diff-5624vs5606/README.md). The sole hardware-level caveat on this unit is its `VIPAP_VER=5.4.6.6` (`VIPBL 2.0.3.0`, blank `PARTSTR`) RH850 VIP MCU, which sits slightly behind `5606_skoda`'s bundled `6.5.5.1` and `5624_vw`'s `5.5.6.1` VIP images (both `VIPBL 2.0.4.0`; the `7.1.1.0` / `8.8.9.2` values in `opt/stdplus.ini` `[Version]` are package metadata, not image versions) (and notably precedes `5624`'s BAP date sync, expanded 19-entry part-number table, and AM `0x26b` retry handler).
+The entire Linux filesystem, bootloader and kernel are **100% byte-identical** to `5606_skoda`. All binary, UI, CarPlay (`CD30`), Android Auto (`5.2.2`), Bluetooth (`PhoneBook_Rel_1.0.23`), and `DE_CV` German localization differences from `5624_vw` match [docs/diff-5624-vs-5606.md](diff-5624-vs-5606.md) and [docs/decompiled/diff-5624vs5606/](decompiled/diff-5624vs5606/README.md). The sole hardware-level caveat on this unit is its `VIPAP_VER=5.4.6.6` (`VIPBL 2.0.3.0`, blank `PARTSTR`) RH850 VIP MCU. It predates `5606_skoda`'s bundled `6.5.5.1` and `5624_vw`'s `5.5.6.1` VIP images (both `VIPBL 2.0.4.0`). The `7.1.1.0` / `8.8.9.2` values in `opt/stdplus.ini` `[Version]` describe the packages only. The MCU firmware also predates `5624`'s BAP date sync, expanded 19-entry part-number table, and AM `0x26b` retry handler.

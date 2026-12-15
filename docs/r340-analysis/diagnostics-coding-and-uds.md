@@ -1,6 +1,6 @@
 # Diagnostics, UDS/KWP2000 DIDs & Adaptation Coding (`fdiag` + Car BAP)
 
-Reconstructed from:
+This reconstruction uses these sources.
 - `UTReport_DIAGNETWORK.html` (`286 / 286` PASS, `97%` statement / `94%` branch coverage on `ai-network-diagnostics-stdplus.vip/diagnostic_MQB/Appl/fdiag.c`, exposing all **162 `fdiag_*` handler functions**)
 - `2016_MIB2-G_STD_PLUS_6.5inch_FTP_Car.xls` (exact `0B3C`, `0B3D`, and `0B5B` adaptation channel semantics and `Dia_Anp_*` IDs)
 - `2016_MIBG2_STDPLUS_6.5_INCH_RELEASE_NOTES_7.4.8.2(ROW_5515).xlsx` (DEH `V1.3.0` PQ / `V2.3.3` MQB, KWP2000 `V3.00`, UDS `V2.1.10`, EOL `V5.9`)

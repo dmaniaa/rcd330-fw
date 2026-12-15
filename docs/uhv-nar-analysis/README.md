@@ -1,6 +1,6 @@
 # VW UHV-NAR / UHV High (`7P6 035 730 J/K/L`, SW `4000`) Engineering Analysis
 
-This directory documents the complete reverse-engineering and technical analysis of the `code_composer_build` firmware workspace (locally archived under `extracted-fw/fis_related_maybe/code_composer_build`, gitignored).
+These guides document the reverse engineering and technical analysis of the `code_composer_build` firmware workspace. Git ignores the local archive at `extracted-fw/fis_related_maybe/code_composer_build`.
 
 ---
 

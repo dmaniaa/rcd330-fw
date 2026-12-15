@@ -3,12 +3,13 @@
 # `opt/diag` — UDS / KWP2000 Diagnostics & Coding Bridge (`5624_vw`)
 
 - **Target binary**: `opt/diag` (`70,328` bytes, ARMv7-A Linux ELF, SHA-256 `e6ae6c9b51aacd7fbf98b9a1c369bc0f3fb17559195f7d2385ccbb33fb90f4ca`)
-- **Decompiled**: `148` written / `177` total / `29` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [coding.md](../../../../coding.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
+- **Decompilation results**. Ghidra wrote `148` functions out of `177` total. The total includes `29` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [coding.md](../../../../coding.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
 
 ## Overview
 
-Linux-side diagnostic companion to the Renesas RH850 VIP MCU's CAN UDS/KWP2000 stack. Bridges `IPCL(0x07, 0x01)` ← `VMF 0xA5:0x02` requests from VIP and sends responses back on `VMF 0x8F:0x21` → `IPCL(0x07, 0x00)`:
+This Linux service supports diagnostics for the Renesas RH850 VIP MCU's CAN UDS/KWP2000 stack. It bridges `IPCL(0x07, 0x01)` ← `VMF 0xA5:0x02` requests from VIP and sends responses back on `VMF 0x8F:0x21` → `IPCL(0x07, 0x00)`:
 - **Long Coding (`DID 0x0600`)**: Receives validated PQ (7-byte) or MQB (25-byte) coding from VIP (`actionId=5`), updates `opt/pwr_agent` (`VMF 0x0B:0x04` → `/pss1/stdplus.ini` & `PA_OUT_CODING`), persists Block `0x50` (`DIAG_PSS_CODING.pss`) via `opt/pss`, and notifies `VDiagProxy` (MQB Byte 18 bootlogo via `0xA1:0x0E`).
 - **Adaptation Channels**: Dispatches PQ channels (`Ch 10/11/16/17`, `Ch 36` Threshold_High, `Ch 47` MirrorLink country code, `Ch 50` Engineering/Developer Mode → `VMF 0xA1:0x0A`) and the full MQB adaptation table (`VA 0x14cac`, including BT On/Off, PBAP priority, telephony audio dataset, HMI version, and car menu lists).
 - **Actuator Tests, MVBs & DTCs**: Relays speaker-count sync (`actionId=1` → `VMF 0x73:0x13`), touchscreen/key tests, BT paired/connected device queries, and DTC status between VIP and Linux services (`0x73`, `0xA0`, `0xA1`).

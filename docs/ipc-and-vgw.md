@@ -1,6 +1,6 @@
 # IPC (`opt/vmf`) & Vehicle Gateway (`opt/vgw`) Protocol
 
-All infotainment services communicate over the Visteon Message Framework (**VMF**) daemon (`opt/vmf`) using `libvmf_client.so` (and optional `libvmf_trace.so`). Vehicle CAN traffic never reaches Linux directly; it passes through the **Renesas RH850 VIP MCU** over SPI IPCL (`libHAL.so.1.0.0`, `/dev/spidev0.0` + `/dev/v850srq` + GPIO 83), terminated by `opt/vgw`.
+All infotainment services use the Visteon Message Framework (**VMF**) daemon (`opt/vmf`) through `libvmf_client.so`. They can also use `libvmf_trace.so`. Vehicle CAN traffic never reaches Linux directly. It passes through the **Renesas RH850 VIP MCU** over SPI IPCL (`libHAL.so.1.0.0`, `/dev/spidev0.0` + `/dev/v850srq` + GPIO 83). The SPI IPCL connection ends at `opt/vgw`.
 
 ---
 
@@ -33,8 +33,24 @@ For CLI testing on the target or inside QEMU, [`opt/tools/vmf_send`](decompiled/
 
 `opt/vgw` registers with `opt/vmf` using `libvmf_client.so` and runs three threads:
 1. **Main VMF RX Thread**: Subscribes to VMF groups **`[0x8f, 0x8d, 0x7c]`**, looks up `(vmf_grp, vmf_sub)` in a **44-entry TX routing table** ([`0x8b78`](decompiled/5624/vgw/pseudocode/functions/0x8b78.c)..[`0xa320`](decompiled/5624/vgw/pseudocode/functions/0xa320.c)), translates the header, and calls `spi_ipcl_write` in `libHAL.so.1.0.0`.
-2. **SPI IPCL RX Thread**: Reads frames via `spi_ipcl_read` ([`0x1439c`](decompiled/5624/hal_osal/libHAL/functions/0x1439c.c)) from the Renesas RH850 VIP MCU, maps `(ipcl_grp, ipcl_sub)` through a **36-entry RX routing table**, and publishes VMF events back onto the bus for `opt/hmi`, `opt/pwr_agent`, and `opt/diag`.
+2. **SPI IPCL RX Thread**: Reads frames via `spi_ipcl_read` (`0x14880`) from the Renesas RH850 VIP MCU, maps `(ipcl_grp, ipcl_sub)` through a **36-entry RX routing table**, and publishes VMF events back onto the bus for `opt/hmi`, `opt/pwr_agent`, and `opt/diag`.
 3. **Power Thread (`0x8e`)**: Dedicated fast-path forwarding `(0x8e, 0xd9) -> (0x8f, 0xfe, len=4)` power management handshakes.
+
+### Dual-QEMU transport
+
+The [ARM bridge](../qemu/hw/misc/rcd330_vip.c) rejects vehicle commands when the RH850 socket is closed. An `OK` reply means local acceptance. It does not confirm that the firmware applied the command.
+
+Stock `libHAL` installs the SIGIO handler at `0x1439c`. The handler at `0x13dd4` checks all five ACK bytes (`00 05 01 23 48`). The bridge retains the outgoing frame until that ACK arrives. Each SPI wait has a 250 ms watchdog. After a timeout, the next service request starts a new data exchange. The automatic boot sequence waits for the first successful exchange.
+
+PQ coding also requires `PA_INFO_HOST_START_COMPLETE` (IPCL `01:03`, command `04`). The bridge waits for its ACK before sending automatic PQ coding. On 5624, `pa_host_start_complete` at `0x14ee8` sets bit 1 at `0xFEDEA22F`. The EOL coding handler at `0x25a68` checks this bit through `0x149f2`. The home screen can appear before the flag changes. The earlier CarIf request `0C:01 57` does not set the flag.
+
+The [RH850 bridge](../qemu/hw/rh850/f1l_csih_dmac.c) sends one CAN frame per guest millisecond. It retries the oldest frame when the RSCAN FIFO is full. It warns if all 320 pending slots fill. The [UART model](../qemu/hw/rh850/f1l_periph.c) holds each byte until the firmware reads LURDR at channel offset `0x26` (5624 ISR helper `0x1a77a`). The EOL parser at `0x26110` checks frame length and checksum.
+
+### PSS health checks on 5624
+
+The PSS service requests a 4 KiB VMF worker stack at `0x9854`. OSAL passes the stack size to pthreads at `0x15b88`. In the previous Zig ARM build, inlining the flash erase buffer made `shim_open_impl` use 4,384 bytes and `ioctl` use 4,200 bytes. A guest trace showed SIGSEGV in `strncmp` with the stack pointer inside the guard page. The [HAL shim](../tools/arm_hal_shim/hal_gpio_shim.c) now keeps the erase buffer in read-only storage.
+
+The `pwr_agent` client table at `0x1b630` identifies client 2 as `./pss` (VMF group `0x8c`). PSS handles the `0xd9` health request at `0x9a78`. After ten missed responses, `pa_app_health_monitor_periodic_handler` (`0xcdcc`) sends `02 <counter> 03 <state>` through VMF `0x8f:03`. In a failed boot, CAN transmission stopped after this report while the SPI link continued to exchange ACKs. Check the guest process list for a defunct `pss` if the serial log reports `pwr client 2 didn't response 10 times`.
 
 ### SPI IPCL Frame Wire Format (`libHAL.so.1.0.0`)
 Each VIP -> SoC IPCL frame transferred over `/dev/spidev0.0` (with chip-select / handshake on GPIO 83 and interrupt notifications on `/dev/v850srq`) has the structure:
@@ -113,7 +129,14 @@ Derived from `VBaseProxy::RegisterVmfGroup` ([`0x5fdd4`](decompiled/5624/hmi/fun
 
 ## 5. AM/FM Tuner Protocol (`IPCL 0x05:0x01` <-> `0x05:0x00` / `VMF 0x8F:0x22` <-> `0x6F:0x00`)
 
-Verified directly against `5624_vw` `opt/hmi` `VAMFMProxy` ([`0xae28c`](decompiled/5624/hmi/functions/0xae28c.c)), `VTunerData` ([`0x199278`](decompiled/5624/hmi/functions/0x199278.c)), `VTunerMainPage` ([`0x121ad8`](decompiled/5624/hmi/functions/0x121ad8.c), [`0x12226c`](decompiled/5624/hmi/functions/0x12226c.c), [`0x1232e4`](decompiled/5624/hmi/functions/0x1232e4.c)), `VTunerStationList` ([`0x16d160`](decompiled/5624/hmi/functions/0x16d160.c)), volume-permit check ([`0x4aed0`](decompiled/5624/hmi/functions/0x4aed0.c)), and RH850 `vipImage.bin` ([`0x3185e`](decompiled/5624/vip/functions/0x3185e.c), [`0x31af8`](decompiled/5624/vip/functions/0x31af8.c), [`0x32126`](decompiled/5624/vip/functions/0x32126.c), [`0x34adc`](decompiled/5624/vip/functions/0x34adc.c), [`0x366b0`](decompiled/5624/vip/functions/0x366b0.c)).
+We checked the tuner behavior against these functions in `5624_vw`.
+
+- `opt/hmi` `VAMFMProxy` ([`0xae28c`](decompiled/5624/hmi/functions/0xae28c.c))
+- `VTunerData` ([`0x199278`](decompiled/5624/hmi/functions/0x199278.c))
+- `VTunerMainPage` ([`0x121ad8`](decompiled/5624/hmi/functions/0x121ad8.c), [`0x12226c`](decompiled/5624/hmi/functions/0x12226c.c), [`0x1232e4`](decompiled/5624/hmi/functions/0x1232e4.c))
+- `VTunerStationList` ([`0x16d160`](decompiled/5624/hmi/functions/0x16d160.c))
+- Volume-permit check ([`0x4aed0`](decompiled/5624/hmi/functions/0x4aed0.c))
+- RH850 `vipImage.bin` ([`0x3185e`](decompiled/5624/vip/functions/0x3185e.c), [`0x31af8`](decompiled/5624/vip/functions/0x31af8.c), [`0x32126`](decompiled/5624/vip/functions/0x32126.c), [`0x34adc`](decompiled/5624/vip/functions/0x34adc.c), [`0x366b0`](decompiled/5624/vip/functions/0x366b0.c)).
 
 ### VIP -> HMI Notifications (`IPCL 0x05:0x00` -> `VMF 0x6F:0x00`)
 
@@ -338,3 +361,21 @@ send while leaving the mute in effect. The power-handover notice uses
 `0x6e:0x01` when timestamp bytes 1–4 are nonzero, ACC is on, ignition is
 off and an HFP call is active. [Stock steering handler](decompiled/5624/hmi/functions/0x576b0.c) ·
 [Stock power receiver](decompiled/5624/hmi/functions/0x5bab4.c)
+
+### Sound settings and source selection (5624 VW)
+
+The [audio proxy](../src/hmi/control_logic/subsystem/audio/vaudioproxy.cpp) registers for connection group `0x3d` and audio status group `0x3f`. The selector is the **first payload byte**, independent of the VMF sub-ID. The display task queues type 6 messages containing group, sub-ID and payload. The separate two-byte mute notification is `01 mute`.
+
+Stock PQ and MQB captures using `/opt/tools/vmf_rcv 60 61 62 63` show the following payloads. VMF pads short requests to four bytes on the receiving side.
+
+| Group | Payload (hex) | Meaning |
+|---|---|---|
+| 3c | c2 3d 02 00 | Connect tuner source 2. Removal uses c3 or c4. |
+| 3d | c0 03 02 00 00 | Source connection state. Selector c1 reports the build result. |
+| 3e | 02 3f 01 00 | Start maximum switch-on volume preview. Operation 00 ends it. |
+| 3e | 02 3f 04 0f | Set maximum switch-on volume to 15. |
+| 3e | 0e 3f 04 0a | Set bass to 10, one step above centre. |
+| 3e | 15 3f 00 00 | Touch feedback tone. |
+| 3f | 02 0e 00 00 | Maximum switch-on volume status, 14. |
+
+The [portable encoder and decoders](../src/hmi/control_logic/subsystem/proxy_decoders.cpp) distinguish absolute adjustments (operation 4), relative adjustments (2 and 3), single-value settings and queries. The [queue](../src/hmi/control_logic/subsystem/audio/audio_queue.cpp) models current and previous sources for the 17 registered IDs. Phone modes 9, 14 and 17 consult the underlying source. Queue removal and tuner fallback are exercised by [host tests](../src/hmi/tests/test_audio_queue.cpp).

@@ -1,9 +1,10 @@
 # Android Auto Bluetooth Call Echo Bug (ALPS ECNR State-Machine Defects)
 
-Reverse-engineering root-cause analysis of the well-known RCD 330 **Android Auto phone-call echo bug**, where the remote party hears loud echo of their own voice during Bluetooth HFP calls after Android Auto Voice Recognition (Google Assistant) has been used.
+After you use Android Auto Voice Recognition (Google Assistant), the other caller hears a loud echo of their voice during Bluetooth HFP calls. This analysis uses reverse engineering to identify the cause of the RCD 330 **Android Auto phone-call echo bug**.
 
 - **Verified against**: `5624_vw` (full Ghidra 12.2 decompilation + ARM machine-code verification of `opt/hmi`, `opt/bt`, `opt/AndroidAuto/bin/AAP_Application`, `opt/audio_proc`, and `vipImage.bin`); same control paths confirmed present in `5606_skoda`.
-- **Root cause summary**: **Android Auto VR (`mode=5`) is the only code path in the entire firmware that disables Echo Cancellation & Noise Reduction (ECNR) on the ALPS Bluetooth module's Vocle DSP (`0x0331 00`).** Missing state resets and missing completion handshakes in `opt/hmi` (`VAndroidAutoProxy` / `VBTProxy` / `VAudioProxy`), compounded by an unsynchronized multi-step UART state machine in `opt/bt`, allow the ALPS chip to remain stuck with ECNR disabled when a Bluetooth HFP phone call runs.
+- **Only Android Auto VR (`mode=5`) disables Echo Cancellation & Noise Reduction (ECNR).** It sends `0x0331 00` to the Vocle DSP in the ALPS Bluetooth module.
+- The `opt/hmi` proxies (`VAndroidAutoProxy` / `VBTProxy` / `VAudioProxy`) omit state resets and completion handshakes. The multi-step UART state machine in `opt/bt` also lacks synchronization. Together, these defects can leave ECNR off on the ALPS chip during a Bluetooth HFP call.
 
 ---
 

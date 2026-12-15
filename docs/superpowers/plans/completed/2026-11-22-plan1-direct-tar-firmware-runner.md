@@ -1,6 +1,8 @@
 # Direct `.tar` Firmware Runner & Factory Base Layer Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Enable the RCD 330 emulator (`./tools/run_rcd330.sh` and `./tools/build_rootfs.sh`) to accept any unmodified original Noname/Visteon `.tar` firmware file (such as `original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar` or `original-fw/std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`) or extracted firmware directory, stage a clean Factory Base Layer (`build/factory_base.cpio.gz`) separate from the firmware payload, stub the i.MX6 USB PHY1 MMIO block (`0x020c9000`) used by `5606_skoda/opt/launch.sh`, and drop redundant 512 MB `.ext2` rebuilds by default.
 
@@ -30,7 +32,7 @@
 ### Task 1: Map i.MX6 USB PHY1/PHY2 Stub (`0x020c9000`) in `qemu/hw/arm/rcd330.c`
 
 **Files:**
-- Modify: `qemu/hw/arm/rcd330.c:258-268`
+- Change: `qemu/hw/arm/rcd330.c:258-268`
 - Test: `tools/tests/test_plan1_tar_runner.py`
 
 **Interfaces:**
@@ -59,10 +61,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan1_tar_runner.py -v`
-Expected: FAIL (`"0x020c9000" not found in rcd330_c`)
+Run `python3 tools/tests/test_plan1_tar_runner.py -v`.
+
+**Expected result** — FAIL (`"0x020c9000" not found in rcd330_c`)
 
 - [ ] **Step 3: Add the `rcd330-usbphy-stub` region in `qemu/hw/arm/rcd330.c` and rebuild QEMU**
 
@@ -83,12 +86,13 @@ In `qemu/hw/arm/rcd330.c`, immediately after mapping `rcd330-mxs-stub` at `0x001
 
 Then run `./tools/build_qemu.sh` to compile `qemu/build/qemu-system-arm`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 4: Run the test. Check that it passes**
 
-Run: `python3 tools/tests/test_plan1_tar_runner.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_plan1_tar_runner.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/arm/rcd330.c
@@ -100,9 +104,9 @@ git -C qemu commit -m "hw/arm/rcd330: map i.MX6 USBPHY1/2 register block at 0x02
 ### Task 2: Refactor `tools/build_rootfs.sh` and `tools/run_rcd330.sh` to Accept Any `.tar` Firmware or Extracted Directory
 
 **Files:**
-- Modify: `tools/build_rootfs.sh`
-- Modify: `tools/run_rcd330.sh`
-- Modify: `tools/tests/test_plan1_tar_runner.py`
+- Change: `tools/build_rootfs.sh`
+- Change: `tools/run_rcd330.sh`
+- Change: `tools/tests/test_plan1_tar_runner.py`
 
 **Interfaces:**
 - Consumes: `original-fw/*.tar` or `extracted-fw/<dir>`, `tools/build_shims.sh`, `tools/prebuilt/busybox-armv5l`, `tools/prebuilt/libQtCore.so.4`.
@@ -171,10 +175,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan1_tar_runner.py -v`
-Expected: FAIL (`build_rootfs.sh` does not yet accept `--fw` or generate `build/factory_base.cpio.gz`).
+Run `python3 tools/tests/test_plan1_tar_runner.py -v`.
+
+**Expected result** — FAIL (`build_rootfs.sh` does not yet accept `--fw` or generate `build/factory_base.cpio.gz`).
 
 - [ ] **Step 3: Update `tools/build_rootfs.sh` and `tools/run_rcd330.sh`**
 
@@ -195,12 +200,13 @@ Update `tools/run_rcd330.sh` so that:
 2. It resolves `FW_ID`, invokes `tools/build_rootfs.sh --fw "$FW_SRC"` if the cached `zImage` or `rootfs.cpio.gz` is missing (or `--rebuild` is set).
 3. If `--dry-run` is passed, it prints the resolved `FW_ID`, `ZIMAGE`, `ROOTFS`, and the exact `qemu-system-arm` command line and exits `0`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 4: Run the test. Check that it passes**
 
-Run: `python3 tools/tests/test_plan1_tar_runner.py -v`
-Expected: PASS (3/3 tests passing).
+Run `python3 tools/tests/test_plan1_tar_runner.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (3/3 tests passing).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/build_rootfs.sh tools/run_rcd330.sh tools/tests/test_plan1_tar_runner.py

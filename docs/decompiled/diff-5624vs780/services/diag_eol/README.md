@@ -3,8 +3,9 @@
 # `opt/diag_eol` — End-of-Line Factory Diagnostics (RCD 780 / `8.5.9.7` CR222)
 
 - **Target binary**: `opt/diag_eol` (`24,956` B vs. `5624` `19,568` B, `.text +3,720` B, ARMv7-A ELF)
-- **Decompiled**: `106` written / `137` total / `31` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#2-optdiag_eol-3720-b-text)
+- **Decompilation results**. Ghidra wrote `106` functions out of `137` total. The total includes `31` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#2-optdiag_eol-3720-b-text)
 
 ## Behavioral Differences vs. `5624_vw`
 

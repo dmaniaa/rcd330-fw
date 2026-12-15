@@ -1,13 +1,13 @@
 # MQB Car Page & Bidirectional BAP Emulation Design
 
 **Date:** 2026-12-06  
-**Scope:** End-to-end MQB Car page support (Driving Data, Vehicle Status, Climate/Heaters, Driving Profile/FPA, Personalization, and all interactive Car Settings submenus) via genuine RH850 CAN/BAP hardware inputs + new Qt6 GUI controls.
+**Scope**. Use genuine RH850 CAN/BAP hardware inputs and new Qt6 GUI controls for end-to-end MQB Car page support. Include Driving Data, Vehicle Status, Climate/Heaters, Driving Profile/FPA, Personalization and all interactive Car Settings submenus.
 
 ---
 
 ## 1. Goals & Non-Negotiable Principles
 
-1. **Zero RH850 bypass / zero hot-wiring**: The i.MX6 Linux guest (`opt/vgw` + `opt/hmi`) never receives synthetic IPCL or VMF packets. Every Car screen value, warning, status, and setting enters the RH850 strictly through its real peripherals (`RSCAN0` CAN bus for BAP/vehicle frames, `RLIN30` EOL UART / UDS `0x773` for adaptations) and reaches Linux exclusively over the RH850's own `CSIH3`+`DMAC` SPI IPCL link. Custom RH850 `vipImage.bin` builds will see the exact same authentic MQB CAN bus.
+1. **Zero RH850 bypass / zero hot-wiring**: The i.MX6 Linux guest (`opt/vgw` + `opt/hmi`) never receives synthetic IPCL or VMF packets. Every Car screen value, warning, status, and setting enters the RH850 strictly through its real peripherals (`RSCAN0` CAN bus for BAP/vehicle frames, `RLIN30` EOL UART / UDS `0x773` for adaptations) and reaches Linux exclusively over the RH850's own `CSIH3`+`DMAC` SPI IPCL link. Custom RH850 `vipImage.bin` builds will see the same authentic MQB CAN bus.
 2. **Keep it minimal and table-driven**: No extra daemons, no new socket bridges, and no 25 hand-coded ECU state machines. Extend the existing `VipBridgeMsg` socket with the missing CAN-TX direction (~25 lines in `f1l_periph.c` + `f1l_csih_dmac.c`), and implement one compact, data-driven MQB BAP FSG responder (`rcd330_mqb_bap.{c,h}`) backed by a generic `(lsg, fct) -> bytes` property store.
 3. **Full MQB Car suite**: Make all MQB Car main views (Driving Data & Range, Vehicle Status / Warnings / Start-Stop / TPMS / Personalization, Climate / Aux Heater) and all Car Settings submenus (ESC, Tires, Driver Assistance, Parking & Maneuvering, Lights, Mirrors & Wipers, Opening & Closing, Seats, Instrument Cluster / MFA, Time & Date, Units, Service, Driving Profile / FPA, Personalization, Factory Reset) work interactively on `5532`, `8.5.9.9`, and `SW5515_MQB`.
 4. **Zero PQ regression**: PQ (`5624_vw`, `5606_skoda`) behavior, CAN tables, and `VehicleTab` controls remain completely unchanged.
@@ -65,7 +65,7 @@ Files:
 - `qemu/hw/rh850/f1l.c`
 
 Changes:
-1. **Bridge message type**: Add `VIP_BRIDGE_CAN_TX = 11` to `enum VipBridgeType` with the exact same 13-byte wire layout as `VIP_BRIDGE_CAN_RX`: `LE u32 can_id` (bits 28:0) + `u8 dlc` (`0..8`) + `u8 data[dlc]`.
+1. **Bridge message type**: Add `VIP_BRIDGE_CAN_TX = 11` to `enum VipBridgeType` with the same 13-byte wire layout as `VIP_BRIDGE_CAN_RX`: `LE u32 can_id` (bits 28:0) + `u8 dlc` (`0..8`) + `u8 data[dlc]`.
 2. **Enlarge `RSCAN0` RX FIFO**: Increase `RH850_F1L_RSCAN_FIFO_DEPTH` from `16` to `256` (updating `vmstate` cleanly).
 3. **`RSCAN0` TX IRQ & callback**:
    - Define `RH850_F1L_RSCAN_TX_IRQ = 18` (`INTRCAN0TRX`, verified in both `5532` `0x10248` and `8.5.9.9` `0x40248`) and wire `rscan-tx` GPIO from `f1l_periph` to `intc` channel `18` in `f1l.c`.
@@ -193,7 +193,7 @@ Add a 4th dock tab **`"MQB Car (BAP)"`** in `MainWindow` (leaving `VehicleTab` u
 ## 5. Testing & Verification Strategy
 
 1. **RH850 `RSCAN0` TX & Bridge Unit Test** (`tools/tests/test_rh850_vip_boot.py`):
-   - Verify `qemu-system-rh850` running stock MQB `vipImage.bin` (`5532` / `8.5.9.9`) emits `VIP_BRIDGE_CAN_TX` frames (`NMH 0x1B000073`, `KN 0x17F00073`, `0x650`, and BAP `0x1733xx00` requests) and receives TX-complete IRQ 18 without stalling.
+   - Check `qemu-system-rh850` running stock MQB `vipImage.bin` (`5532` / `8.5.9.9`) emits `VIP_BRIDGE_CAN_TX` frames (`NMH 0x1B000073`, `KN 0x17F00073`, `0x650`, and BAP `0x1733xx00` requests) and receives TX-complete IRQ 18 without stalling.
 2. **MQB BAP Protocol & State Persistence Tests** (new `tools/tests/test_mqb_car_bap.py`):
    - Headless dual-QEMU test booting an MQB firmware (`5532` or `8.5.9.9`, skipped cleanly if firmware tarball/cache absent):
      - Confirms `0x0B3C` & `0x0B3D` adaptations propagate from RH850 to `opt/hmi`.

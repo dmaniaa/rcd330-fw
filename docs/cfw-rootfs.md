@@ -1,7 +1,7 @@
 # PQ development rootfs
 
-The development image uses **5624 VW PQ ROW** as its base and takes five
-targeted service and library updates from the official **8.5.9.9 CR222**
+The development image uses **5624 VW PQ ROW** as its base.
+It takes five specific service and library updates from the official **8.5.9.9 CR222**
 package. The stock reference is the original 5624 HMI with its 5624 assets.
 The same staged rootfs also runs the recreated HMI through the existing
 `--hmi` overlay. Both boots use the 5624 Linux kernel and PQ RH850 firmware.
@@ -40,11 +40,12 @@ Evidence covers the [5624 vs 5606 diff](diff-5624-vs-5606.md),
 
 ## Build and run
 
-The [builder](../tools/build_cfw_rootfs.py) checks the source archive and each
-donor SHA-256, preserves the base member metadata and writes the generated
-archive atomically. Stage the official 8.5.9.9 extraction at
-`extracted-fw/8599_cr222/` and keep the original 5624 archive in `original-fw/`.
-The generated archive is an input to the emulator's rootfs builder.
+The [builder](../tools/build_cfw_rootfs.py) checks the source archive and each donor SHA-256.
+It keeps the metadata for each base archive member and writes the new archive atomically.
+The emulator’s rootfs builder uses the new archive as input.
+
+Put the extracted official 8.5.9.9 files in `extracted-fw/8599_cr222/`.
+Keep the original 5624 archive in `original-fw/`.
 
 ```sh
 python3 tools/build_cfw_rootfs.py

@@ -1,6 +1,8 @@
 # 32-Bit Direct Scanout, NEON GLES2 Rasterizer & Dirty-Frame Notification Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Eliminate the double color conversion (`RGBA8888 -> RGB565 -> XRGB8888`) and redundant per-tick `768 KB` DMA + `memcmp` polling between `tools/arm_gl/gl_fb_shim.c` and `qemu/hw/display/imx6_ipu.c`, and enable ARMv7 Cortex-A9 NEON vectorization in `tools/build_shims.sh`.
 
@@ -38,7 +40,7 @@
 ### Task 1: Precomputed `rgb565_lut[65536]` & Partial Dirty-Row Scanout in `qemu/hw/display/imx6_ipu.c`
 
 **Files:**
-- Modify: `qemu/hw/display/imx6_ipu.c:50-64,217-303`
+- Change: `qemu/hw/display/imx6_ipu.c:50-64,217-303`
 - Test: `tools/tests/test_plan4_display_performance.py`
 
 **Interfaces:**
@@ -69,10 +71,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan4_display_performance.py -v`
-Expected: FAIL (`rgb565_lut` not found in `imx6_ipu.c`).
+Run `python3 tools/tests/test_plan4_display_performance.py -v`.
+
+**Expected result** — FAIL (`rgb565_lut` not found in `imx6_ipu.c`).
 
 - [ ] **Step 3: Implement `rgb565_lut[65536]` and dirty-row bounding rect in `qemu/hw/display/imx6_ipu.c`**
 
@@ -96,10 +99,11 @@ In `qemu/hw/display/imx6_ipu.c`:
 
 - [ ] **Step 4: Build QEMU and run the test**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_plan4_display_performance.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_plan4_display_performance.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/display/imx6_ipu.c
@@ -111,9 +115,9 @@ git -C qemu commit -m "hw/display/imx6_ipu: use precomputed RGB565 LUT and dirty
 ### Task 2: Dirty-Row Tracking, Paired 32-Bit RGB565 Scanout & Cortex-A9 NEON Vectorization in `tools/arm_gl/gl_fb_shim.c`
 
 **Files:**
-- Modify: `tools/arm_gl/gl_fb_shim.c`
-- Modify: `tools/build_shims.sh`
-- Modify: `tools/tests/test_plan4_display_performance.py`
+- Change: `tools/arm_gl/gl_fb_shim.c`
+- Change: `tools/build_shims.sh`
+- Change: `tools/tests/test_plan4_display_performance.py`
 
 **Interfaces:**
 - Consumes: `glClear`, `draw_quad`, and `eglSwapBuffers` in `tools/arm_gl/gl_fb_shim.c`.
@@ -136,10 +140,11 @@ Append to `TestPlan4DisplayPerformance` in `tools/tests/test_plan4_display_perfo
         self.assertIn("-ftree-vectorize", shims_sh)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan4_display_performance.py -v`
-Expected: FAIL (`dirty_y0` not found in `gl_fb_shim.c`).
+Run `python3 tools/tests/test_plan4_display_performance.py -v`.
+
+**Expected result** — FAIL (`dirty_y0` not found in `gl_fb_shim.c`).
 
 - [ ] **Step 3: Implement `mark_backbuf_dirty`, paired 32-bit RGB565 writes in `eglSwapBuffers`, and NEON compiler flags**
 
@@ -160,12 +165,13 @@ Expected: FAIL (`dirty_y0` not found in `gl_fb_shim.c`).
    - Add `-mcpu=cortex-a9 -mfpu=neon -ftree-vectorize -ffast-math` to the `arm-linux-gnueabi-gcc` and `zig cc` (`-mcpu=cortex_a9+neon -ftree-vectorize -ffast-math`) commands for `gl_fb_shim.c`.
    - Rebuild the shims and update `tools/prebuilt/` (`./tools/build_shims.sh --force --update-prebuilt`) and refresh the rootfs (`./tools/build_rootfs.sh --force`).
 
-- [ ] **Step 4: Run all tests to verify they pass**
+- [ ] **Step 4: Run all tests to check they pass**
 
-Run: `python3 -m unittest discover -s tools/tests -v`
-Expected: PASS (all tests across Plans 1, 2, 3, and 4 passing).
+Run `python3 -m unittest discover -s tools/tests -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (all tests across Plans 1, 2, 3, and 4 passing).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_gl/gl_fb_shim.c tools/build_shims.sh tools/prebuilt/ tools/tests/test_plan4_display_performance.py

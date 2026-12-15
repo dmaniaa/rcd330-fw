@@ -1,8 +1,20 @@
 # R340 / VW MIB2-G STD+ 6.5" (`SW5515` / `7.4.8.2`) Engineering Knowledge Base
 
-This directory consolidates the complete technical knowledge extracted from the **YanFeng Visteon** formal customer release package for **VW MIB2-G STD+ 6.5 inch** (commonly known as **R340** / **RCD 330 Noname `6RD 035 187 B`**, RoW variant, Customer SW **`5515`**, Internal SW **`7.4.8.2`**, Customer HW **`555`**, RTC Project `AI EAGLE2` / Project ID `22914`, released **2017-04-21**).
+These guides describe the technical contents of the **YanFeng Visteon** formal customer release package for **VW MIB2-G STD+ 6.5 inch** (also known as **R340** / **RCD 330 Noname `6RD 035 187 B`**, RoW variant).
 
-Unlike retail firmware tarballs alone, this release bundle includes the official **release notes, release readiness checklist, SOP1 defect list, AP & VIP ROM/RAM reports, startup timing benchmarks, Renesas RH850 linker map files for all three VIP variants + bootloader, Coverity & QAC static analysis reports, compiler warnings, source-code file lists, VectorCAST unit test reports, 1,210 integration test cases, 9 functional test plans (~1,080 test cases), and all three USB firmware packages (`VW_MQB_ROW`, `VW_PQ_ROW_HS`, `VW_PQ_ROW_LS`)**.
+- Customer SW **`5515`**
+- Internal SW **`7.4.8.2`**
+- Customer HW **`555`**
+- RTC Project `AI EAGLE2` / Project ID `22914`
+- Release date **2017-04-21**
+
+The release bundle includes official engineering records in addition to the retail firmware archives.
+
+- **Release records** — release notes, release readiness checklist and SOP1 defect list
+- **Memory and timing** — AP and VIP ROM/RAM reports, startup benchmarks and Renesas RH850 linker maps for all three VIP variants and the bootloader
+- **Source and build records** — Coverity and QAC static analysis reports, compiler warnings and source file lists
+- **Tests** — VectorCAST unit test reports, 1,210 integration test cases and 9 functional test plans (~1,080 test cases)
+- **USB firmware** — all three packages (`VW_MQB_ROW`, `VW_PQ_ROW_HS`, `VW_PQ_ROW_LS`)
 
 ---
 
@@ -14,7 +26,7 @@ Unlike retail firmware tarballs alone, this release bundle includes the official
    - Across the three `SW5515` variants (`MQB`, `PQ_HS`, `PQ_LS`), **every single user-space ELF binary is 100% byte-identical**; `PQ_HS` vs `PQ_LS` differ in only **2 files** (`vipImage.bin` and `opt/stdplus.ini`).
 2. **Complete RH850 VIP Linker Symbol Maps (`18,323` symbols across 4 builds):**
    - The three VIP memory spreadsheets contain literal **Renesas Optimizing Linker (`V1.01.01`)** section & symbol maps for **Bootloader** (`270` symbols / `178` functions), **PQ_LS** (`4,734` symbols / `2,930` functions), **PQ_HS** (`4,582` symbols / `2,803` functions), and **MQB** (`8,737` symbols / `4,087` functions).
-   - **102 / 178** bootloader functions match `5624_vw`'s `vipImage.bin` at the **exact same address and byte size**, and application functions follow the exact same `.obj` link order (shifted by `-0x0c` bytes at `0x106a0` and small piecewise deltas downstream), unlocking full symbol recovery for the otherwise stripped `vipImage.bin`.
+   - **102 / 178** bootloader functions match `5624_vw`'s `vipImage.bin` at the **exact same address and byte size**, and application functions follow the same `.obj` link order (shifted by `-0x0c` bytes at `0x106a0` and small piecewise deltas downstream), unlocking full symbol recovery for the otherwise stripped `vipImage.bin`.
 3. **Complete Visteon HOST & VIP Source Trees and Function Catalogs:**
    - **1,881 HOST source files (`660,047` LOC)** and **10,760 mangled `ai-hmi-igdt-stdplus` C++ functions** mapped to their exact `.cpp`/`.h` source files (line count + cyclomatic complexity) from Coverity, plus **4,590 C functions** across 18 HOST services from QAC and **253 VIP source files (`116,748` LOC)** across 11 `ai-*.vip` repositories.
 4. **Authoritative VMF / IPCL / BAP / UDS / Behavioral Specifications:**

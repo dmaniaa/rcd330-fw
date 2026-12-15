@@ -1,6 +1,6 @@
 # Decompiled RCD 330 / RCD 780 Firmware Archive
 
-Complete Ghidra 12.2 decompilation archives organized by firmware baseline and binary-diff delta:
+Use the firmware baseline to find the complete Ghidra 12.2 archive. Each comparison archive lists the binaries that differ from the baseline.
 
 | Archive | Target Firmware | Scope | Index |
 |---|---|---|---|

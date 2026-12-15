@@ -3,7 +3,8 @@
 # `opt/pwr_agent` — Power & Process Supervisor (`5532` / `5.7.9.2`)
 
 - **Target binary**: `opt/pwr_agent` (`49,296` B vs. `5624` `49,316` B, `.text −20` B, ARMv7-A ELF)
-- **Decompiled**: `227` written / `303` total / `76` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `227` functions out of `303` total. The total includes `76` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 
 ## Behavioral Differences vs. `5624_vw`
 

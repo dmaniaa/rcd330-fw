@@ -3,12 +3,13 @@
 # `opt/lib/mirrorlink/libmlc_iface.so` — MirrorLink Client Stack Library (`5624_vw`)
 
 - **Target binary**: `opt/lib/mirrorlink/libmlc_iface.so` (`1,266,543` bytes, ARMv7-A shared library, SHA-256 `3512fb88894d07d5474daf589f7d70fa94f80c3816f0d4b061efc80709742b02`)
-- **Decompiled**: `1,994` written / `2,233` total / `239` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
+- **Decompilation results**. Ghidra wrote `1,994` functions out of `2,233` total. The total includes `239` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
 
 ## Overview
 
-Full MirrorLink client stack shared library linked directly into `opt/hmi` (`VMirrorLinkProxy`, VMF groups `0xA4`, `0xC4`, `0xD2`, gated by Feature Manager `MLINK_ATTR`, index `4`). Implements the complete MirrorLink client stack with 761 exported symbols across:
+`opt/hmi` links directly to the shared library for the full MirrorLink client stack (`VMirrorLinkProxy`, VMF groups `0xA4`, `0xC4`, `0xD2`, gated by Feature Manager `MLINK_ATTR`, index `4`). It implements the complete MirrorLink client stack with 761 exported symbols across:
 - **Device & Network Discovery**: UPnP/CDC-NCM interface management (`mlciface_nwiface_*`, `mlc_devmgr_*`, `/tmp/mirrorlink_notify_upnp`, `/tmp/mirrorlink_client_notify`, `/tmp/device_path`).
 - **Display / VNC Framebuffer Projection**: `dispmgr_*` rendering onto `/dev/fb0` and touch/key input forwarding.
 - **Data Services & DAP Certification**: `mlc_dataservmgr_*`, `dapc_read_write_cert`, OpenSSL RSA/SHA-256/HMAC/X.509 certificate validation (`ales_osal_crypto_*`) for Drive-Mode / App Certification checks.

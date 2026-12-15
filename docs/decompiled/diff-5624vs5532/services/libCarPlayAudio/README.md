@@ -3,7 +3,8 @@
 # `opt/lib/libCarPlayAudio.so` — CarPlay ALSA Audio Plugin (`5532` / `5.7.9.2`)
 
 - **Target binary**: `opt/lib/libCarPlayAudio.so` (`20,240` B vs. `5624` `20,160` B, `.text +48` B, `.rodata +30` B, ARMv7-A ELF)
-- **Decompiled**: `150` written / `212` total / `62` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `150` functions out of `212` total. The total includes `62` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 
 ## Behavioral Differences vs. `5624_vw`
 

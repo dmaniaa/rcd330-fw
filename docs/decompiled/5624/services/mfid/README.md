@@ -3,12 +3,13 @@
 # `opt/mfid` — Apple MFi Authentication Coprocessor Daemon (`5624_vw`)
 
 - **Target binary**: `opt/mfid` (`31,360` bytes, ARMv7-A Linux ELF, SHA-256 `97718cbefe5913cb52c582c8667500a12a44d906fea9cd41ec05196d3189f44f`)
-- **Decompiled**: `252` written / `329` total / `77` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `252` functions out of `329` total. The total includes `77` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 - **Related**: [iap2d/README.md](../iap2d/README.md) · [carplayd/README.md](../carplayd/README.md) · [architecture.md](../../../../architecture.md)
 
 ## Overview
 
-Apple MFi hardware authentication daemon started directly by `/opt/launch.sh`. Accepts CLI flags for the Apple Auth Coprocessor transport type (`i2c` / `dln`), I2C device path and address, and reset GPIO (`/sys/class/gpio/...`), reads/caches the coprocessor certificate, and exposes a protobuf RPC server (`MFIIPCServer.c` / `rpcmessage.pb-c.c`) used by `opt/iap2d` and `opt/carplayd` to sign challenge-response authentication exchanges with connected iPhones.
+`/opt/launch.sh` starts the Apple MFi hardware authentication daemon directly. The daemon accepts CLI flags for the Apple Auth Coprocessor transport type (`i2c` / `dln`), I2C device path and address, and reset GPIO (`/sys/class/gpio/...`), reads/caches the coprocessor certificate, and exposes a protobuf RPC server (`MFIIPCServer.c` / `rpcmessage.pb-c.c`) used by `opt/iap2d` and `opt/carplayd` to sign challenge-response authentication exchanges with connected iPhones.
 
 ## Recovered Source Files
 

@@ -1,6 +1,8 @@
 # Emulator Plan 2: GLES2 Software Shim (`gl_fb_shim.c`) IGDT Rendering Fidelity
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Close all four rendering gaps in `tools/arm_gl/gl_fb_shim.c` exposed by decompiling IGDT (`0x31b000..0x32a500`) — `GL_REPEAT` tiling, rotated/skewed quad rasterization, `glBlendFuncSeparate` alpha blending, and the `PROG_BLUR` text-glow shader — verified by a fast host C pixel-test harness before rebuilding the ARMv7 NEON prebuilt shim.
 
@@ -15,7 +17,7 @@
 - Never commit `original-fw/`, `extracted-fw/`, or `build/`.
 - `tools/arm_gl/gl_fb_shim.c` must remain a single self-contained C file compiling cleanly with both host `cc`/`clang` (for unit tests) and ARMv7 Cortex-A9 NEON softfp (`tools/build_shims.sh`, zero external library dependencies beyond libc/libm, zero softfloat calls in `tools/tests/test_plan4_display_performance.py`).
 - Preserve the existing `dirty_y0`/`dirty_y1` tracking and fast paths (`PROG_SOLID`, `PROG_FONT`, 1:1 `PROG_TEX_SKIN`) for axis-aligned quads so frame rate never regresses on the common case.
-- Rebuild and update `tools/prebuilt/libEGL.so.1` and `tools/prebuilt/libGLESv2.so.2` via `./tools/build_shims.sh --force --update-prebuilt` after final edits, and ensure `test_plan4_display_performance.py` still passes.
+- Rebuild and update `tools/prebuilt/libEGL.so.1` and `tools/prebuilt/libGLESv2.so.2` via `./tools/build_shims.sh --force --update-prebuilt` after final edits, and make sure `test_plan4_display_performance.py` still passes.
 
 ## Review Focus
 
@@ -30,7 +32,7 @@
 ### Task 1: Add Host C Pixel-Test Harness for `tools/arm_gl/gl_fb_shim.c`
 
 **Files:**
-- Modify: `tools/arm_gl/gl_fb_shim.c:10-25,209-239`
+- Change: `tools/arm_gl/gl_fb_shim.c:10-25,209-239`
 - Create: `tools/tests/test_gl_fb_shim.c`
 - Create: `tools/tests/test_emu_plan2_gl_fb_shim.py`
 
@@ -97,10 +99,11 @@ int main(void) {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: FAIL (`<linux/fb.h>` missing on macOS or `gl_fb_shim_test_reset` undefined).
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
+
+**Expected result** — FAIL (`<linux/fb.h>` missing on macOS or `gl_fb_shim_test_reset` undefined).
 
 - [ ] **Step 3: Add `GL_FB_SHIM_HOST_TEST` guard and test hooks to `tools/arm_gl/gl_fb_shim.c`**
 
@@ -138,10 +141,11 @@ const uint32_t *gl_fb_shim_test_backbuf(void) {
 
 - [ ] **Step 4: Run host pixel test harness**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_gl/gl_fb_shim.c tools/tests/test_gl_fb_shim.c tools/tests/test_emu_plan2_gl_fb_shim.py
@@ -153,8 +157,8 @@ git commit -m "tools/arm_gl: add host-compiled C pixel test harness for gl_fb_sh
 ### Task 2: Honor `glTexParameteri` Wrap Modes (`GL_REPEAT` `0x2901` vs `GL_CLAMP_TO_EDGE` `0x812F`)
 
 **Files:**
-- Modify: `tools/arm_gl/gl_fb_shim.c:30-37,696-730,1040-1186`
-- Modify: `tools/tests/test_gl_fb_shim.c`
+- Change: `tools/arm_gl/gl_fb_shim.c:30-37,696-730,1040-1186`
+- Change: `tools/tests/test_gl_fb_shim.c`
 
 **Interfaces:**
 - Consumes: `glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S[0x2802] / GL_TEXTURE_WRAP_T[0x2803], GL_REPEAT[0x2901] / GL_CLAMP_TO_EDGE[0x812F])`.
@@ -162,12 +166,13 @@ git commit -m "tools/arm_gl: add host-compiled C pixel test harness for gl_fb_sh
 
 - [ ] **Step 1: Add failing `GL_REPEAT` tiling and negative-UV tests to `tools/tests/test_gl_fb_shim.c`**
 
-Add `test_tex_wrap_repeat()` that uploads a 2×2 checkerboard texture (`[RED, GREEN; BLUE, WHITE]`), sets `GL_TEXTURE_WRAP_S = GL_REPEAT` (`0x2901`) and `GL_TEXTURE_WRAP_T = GL_REPEAT`, draws a 4×4 quad with UVs `[-1.0, 1.0]` (`u` spanning 2 full periods including negative UVs), and asserts pixel `(0,0)` matches `(2,0)` and `(0,2)` (repeating pattern rather than clamped edge color). Also verify `GL_CLAMP_TO_EDGE` (`0x812F`) clamps UVs `> 1.0` to the edge texel.
+Add `test_tex_wrap_repeat()` that uploads a 2×2 checkerboard texture (`[RED, GREEN; BLUE, WHITE]`), sets `GL_TEXTURE_WRAP_S = GL_REPEAT` (`0x2901`) and `GL_TEXTURE_WRAP_T = GL_REPEAT`, draws a 4×4 quad with UVs `[-1.0, 1.0]` (`u` spanning 2 full periods including negative UVs), and asserts pixel `(0,0)` matches `(2,0)` and `(0,2)` (repeating pattern rather than clamped edge color). Also check `GL_CLAMP_TO_EDGE` (`0x812F`) clamps UVs `> 1.0` to the edge texel.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: FAIL (clamped pixels instead of repeated pattern).
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
+
+**Expected result** — FAIL (clamped pixels instead of repeated pattern).
 
 - [ ] **Step 3: Implement `wrap_s`/`wrap_t` in `tools/arm_gl/gl_fb_shim.c`**
 
@@ -194,12 +199,13 @@ static inline int wrap_coord(int c, int size, uint32_t mode) {
 ```
 4. In `draw_quad`, disable Fast Path D (`can_direct_x`) whenever `tex->wrap_s == 0x2901u && (sx0 < 0 || sx0 + span_w > tw)`, and use `wrap_coord(v_fp >> 16, th, tex->wrap_t)` and `wrap_coord(u_fp >> 16, tw, tex->wrap_s)` in Path E (and Path D's `sy`).
 
-- [ ] **Step 4: Run host pixel test suite**
+- [ ] **Step 4: Run the host pixel test suite**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_gl/gl_fb_shim.c tools/tests/test_gl_fb_shim.c
@@ -211,8 +217,8 @@ git commit -m "tools/arm_gl: implement GL_REPEAT and GL_CLAMP_TO_EDGE texture wr
 ### Task 3: Affine Triangle/Quad Rasterizer Fallback for Rotated & Skewed Quads
 
 **Files:**
-- Modify: `tools/arm_gl/gl_fb_shim.c:973-1186`
-- Modify: `tools/tests/test_gl_fb_shim.c`
+- Change: `tools/arm_gl/gl_fb_shim.c:973-1186`
+- Change: `tools/tests/test_gl_fb_shim.c`
 
 **Interfaces:**
 - Consumes: `fetch_vertex(idx, &x, &y, &u, &v)`, `clip_scissor()`, `wrap_coord()`, `blend_pixel()`.
@@ -227,10 +233,11 @@ Add `test_rotated_quad_and_degenerate()`:
 2. Draw a textured 90°-rotated quad with distinct colors at each corner and assert the texture rotated 90° rather than remaining upright.
 3. Draw a collinear (zero-area) quad and assert no crash and zero pixels modified.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: FAIL (AABB bounding box corner is erroneously filled red).
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
+
+**Expected result** — FAIL (AABB bounding box corner is erroneously filled red).
 
 - [ ] **Step 3: Implement `is_axis_aligned_quad` and `draw_triangle_affine` in `tools/arm_gl/gl_fb_shim.c`**
 
@@ -243,12 +250,13 @@ Expected: FAIL (AABB bounding box corner is erroneously filled red).
    - Check if the 4 projected vertices are axis-aligned (`x` values all within `1e-3f` of `minx` or `maxx`, and `y` values all within `1e-3f` of `miny` or `maxy`, and `u` only varies along `x` while `v` only varies along `y`).
    - If NOT axis-aligned (rotated/skewed/UV-rotated), dispatch two calls to `draw_triangle_affine` (`(0,1,2)` and `(1,3,2)` for `GL_TRIANGLE_STRIP`, or pass triangle vertices directly from `GL_TRIANGLES`).
 
-- [ ] **Step 4: Run host pixel test suite**
+- [ ] **Step 4: Run the host pixel test suite**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_gl/gl_fb_shim.c tools/tests/test_gl_fb_shim.c
@@ -260,8 +268,8 @@ git commit -m "tools/arm_gl: add affine triangle rasterizer fallback for rotated
 ### Task 4: Honor `glBlendFunc` / `glBlendFuncSeparate` Alpha Blend Factors
 
 **Files:**
-- Modify: `tools/arm_gl/gl_fb_shim.c:95-145,453-457,959-975`
-- Modify: `tools/tests/test_gl_fb_shim.c`
+- Change: `tools/arm_gl/gl_fb_shim.c:95-145,453-457,959-975`
+- Change: `tools/tests/test_gl_fb_shim.c`
 
 **Interfaces:**
 - Consumes: `glBlendFunc(sfactor, dfactor)` and `glBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha)`.
@@ -273,12 +281,13 @@ Add `test_blend_func_separate()`:
 1. Clear FBO texture to RGBA `(0, 0, 0, 128)`.
 2. Call `glEnable(0x0BE2)` and `glBlendFuncSeparate(0x0302, 0x0303, 0x0001, 0x0001)` (`SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE`).
 3. Draw a solid quad with `fillColor = (1.0, 0.0, 0.0, 0.5)` (`a = 128`). Assert destination alpha saturates to `255` (`128 + 128`, clamped to `255`), NOT `192` (`128 + 128*127/255`).
-4. Draw a second quad with `a = 200` over `ba = 200` and verify saturation at `255` (no 8-bit wrap).
+4. Draw a second quad with `a = 200` over `ba = 200` and check saturation at `255` (no 8-bit wrap).
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: FAIL (alpha equals `192` instead of `255`).
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
+
+**Expected result** — FAIL (alpha equals `192` instead of `255`).
 
 - [ ] **Step 3: Implement `glBlendFunc` / `glBlendFuncSeparate` tracking in `tools/arm_gl/gl_fb_shim.c`**
 
@@ -302,12 +311,13 @@ static inline uint32_t blend_alpha_channel(uint32_t a, uint32_t ba) {
 ```
 Use `blend_alpha_channel(a, ba)` inside `blend_pixel()`.
 
-- [ ] **Step 4: Run host pixel test suite**
+- [ ] **Step 4: Run the host pixel test suite**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_gl/gl_fb_shim.c tools/tests/test_gl_fb_shim.c
@@ -319,9 +329,9 @@ git commit -m "tools/arm_gl: honor glBlendFuncSeparate alpha blend factors (IGDT
 ### Task 5: Implement `PROG_BLUR` Text-Glow Shader (`blur_fs @ 0x8d4bc0`) & Rebuild ARM Prebuilts
 
 **Files:**
-- Modify: `tools/arm_gl/gl_fb_shim.c:62-74,607-653,1074-1097`
-- Modify: `tools/tests/test_gl_fb_shim.c`
-- Modify: `tools/prebuilt/libEGL.so.1`, `tools/prebuilt/libGLESv2.so.2` (via `tools/build_shims.sh`)
+- Change: `tools/arm_gl/gl_fb_shim.c:62-74,607-653,1074-1097`
+- Change: `tools/tests/test_gl_fb_shim.c`
+- Change: `tools/prebuilt/libEGL.so.1`, `tools/prebuilt/libGLESv2.so.2` (via `tools/build_shims.sh`)
 
 **Interfaces:**
 - Consumes: Uniforms emitted by IGDT `blur_fs @ 0x8d4bc0`: `textureSize` (`vec2`), `kernel_radius` (`float`), `kernel_data` (`mat4[30]` = `480` floats via `glUniformMatrix4fv`), and `texture` (`sampler2D`).
@@ -338,12 +348,13 @@ Add `test_prog_blur_glow()`:
 3. Render full-screen NDC quad into a second 16×16 FBO. Assert adjacent pixel `(7, 8)` now has non-zero glow (`> 0`) instead of remaining `0`, while far corner `(0, 0)` remains `0`.
 4. Also set `kernel_radius = 99.0f` and `kernel_radius = 0.0f` and assert clean clamping without out-of-bounds memory access.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`
-Expected: FAIL (neighbor pixel `(7, 8)` is `0` under pass-through).
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v`.
 
-- [ ] **Step 3: Implement `blur_fs` uniforms and convolution in `tools/arm_gl/gl_fb_shim.c`, then rebuild ARM prebuilts**
+**Expected result** — FAIL (neighbor pixel `(7, 8)` is `0` under pass-through).
+
+- [ ] **Step 3: Implement `blur_fs` uniforms and convolution in `tools/arm_gl/gl_fb_shim.c`. Rebuild ARM prebuilts**
 
 1. Add to `GlProg`:
 ```c
@@ -367,10 +378,11 @@ Expected: FAIL (neighbor pixel `(7, 8)` is `0` under pass-through).
 
 - [ ] **Step 4: Run host pixel tests and ARM NEON/softfloat verification tests**
 
-Run: `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v && python3 tools/tests/test_plan4_display_performance.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan2_gl_fb_shim.py -v && python3 tools/tests/test_plan4_display_performance.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_gl/gl_fb_shim.c tools/tests/test_gl_fb_shim.c tools/prebuilt/libEGL.so.1 tools/prebuilt/libGLESv2.so.2

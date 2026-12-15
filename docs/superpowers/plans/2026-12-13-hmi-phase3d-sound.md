@@ -1,6 +1,6 @@
 # Phase 3d implementation plan — Sound
 
-Target the 5624 VW HMI with the retail `opt/audio_proc` daemon, `opt/bt` ringtone preview integration (`VPhoneSetupInternalRingTonePage` `0x65` is already ported on its stock IGDT scene graph from Phase 3c), and the existing dual-QEMU RH850/SoC setup. Start from the [HMI design](../specs/2026-11-24-hmi-recreation-design.md) and the [Phase 3c Phone and Bluetooth handoffs](completed/2026-12-09-hmi-phase3c-phone-bt.md). Keep the C++98/QtCore ABI, stock VMF byte vectors, and function origin tags. Use the existing decompilation archive (`docs/decompiled/5624/hmi/functions/`).
+Use the retail `opt/audio_proc` daemon with the 5624 VW HMI. Integrate the `opt/bt` ringtone preview. Phase 3c already ported `VPhoneSetupInternalRingTonePage` `0x65` with its stock IGDT scene graph. Use the existing dual-QEMU RH850/SoC setup. Start from the [HMI design](../specs/2026-11-24-hmi-recreation-design.md) and the [Phase 3c Phone and Bluetooth handoffs](completed/2026-12-09-hmi-phase3c-phone-bt.md). Keep the C++98/QtCore ABI, stock VMF byte vectors, and function origin tags. Use the existing decompilation archive (`docs/decompiled/5624/hmi/functions/`).
 
 ### Task 1 — Stock traces, screen inventory, and control audit
 
@@ -41,8 +41,8 @@ Target the 5624 VW HMI with the retail `opt/audio_proc` daemon, `opt/bt` rington
 
 - [ ] Port `VExpandButtonCtrl` (`0x2f4090`), `VIgdtExpandSliderCtrl` (`0x2e7e18`), and `VIgdtListExpandSliderCtrl` (`0x2e8ba8`) under `src/hmi/display/controls/controlparts/` and wire any required `ControlCreator` helpers.
 - [ ] Port `VSoundSetupData` (`vsoundsetupdata.{h,cpp}`), `VSoundSetupMain` (`vsoundsetupmain.{h,cpp}`), `VSoundVolumeSetup` (`vsoundvolumesetup.{h,cpp}`), `VToneSetupFaderBalance` (`vtonesetupfaderbalance.{h,cpp}`), `VToneSetupTMB` (`vtonesetuptmb.{h,cpp}`), and `VSoundNormalVolumePopupPage` (`vsoundnormalvolumepopuppage.{h,cpp}`) under `src/hmi/display/page/sound/`.
-- [ ] Register all five page factories in `VPageManager` (`pagemanager.cpp`), wire their IGDT key/focus/present handlers (including `0xfe` / `0x1b6ad8` knob-count integration with `VKnobDriver`, and `// Stock 0x... (no decompile export)` comments on the 8-byte stub key handlers `0x1bffd0`, `0x1be808`, `0x14b9ec`), and verify rotary-knob focus, touch sliders, 2D balance/fader crosshair dragging and centre pause, EQ preset dropdown, TMB reset, and volume popup auto-dismissal.
-- [ ] Verify PQ (red) and MQB (blue) accent styling (`0x61758` color overrides) matches stock `opt/hmi` pixel-for-pixel across every screen.
+- [ ] Register all five page factories in `VPageManager` (`pagemanager.cpp`), wire their IGDT key/focus/present handlers (including `0xfe` / `0x1b6ad8` knob-count integration with `VKnobDriver`, and `// Stock 0x... (no decompile export)` comments on the 8-byte stub key handlers `0x1bffd0`, `0x1be808`, `0x14b9ec`), and check rotary-knob focus, touch sliders, 2D balance/fader crosshair dragging and centre pause, EQ preset dropdown, TMB reset, and volume popup auto-dismissal.
+- [ ] Check PQ (red) and MQB (blue) accent styling (`0x61758` color overrides) matches stock `opt/hmi` pixel-for-pixel across every screen.
 
 ### Task 4 — Close `TODO(phase3d)` handoffs across Tuner, Media, Display, Audio, and Control
 
@@ -53,4 +53,4 @@ Target the 5624 VW HMI with the retail `opt/audio_proc` daemon, `opt/bt` rington
 
 - [ ] Add `tools/tests/test_hmi_sound.py` exercising `0xe6`, `0xfe`, `0xf6`, `0xf7`, and `0xde` (entering from Tuner Setup & Media Setup, EQ presets, TMB sliders & reset, Balance/Fader crosshair & centre/arrows, Volume Setup rows, volume knob/VIP `0x3f` popup, and Back navigation) with pixel parity (`>= 99.5%`) and exact VMF `0x3e`/`0x3c` trace verification under both PQ and MQB coding.
 - [ ] Regenerate and check `src/hmi/TRACE.json`. Run the cross-build ABI gate (`./tools/build_hmi.sh`), host tests with assets (`./tools/build_hmi.sh --host-tests`), and offline Python discovery. Run `test_hmi_sound`, `test_hmi_tuner`, `test_hmi_media`, `test_hmi_phone`, `test_hmi_boot`, `test_hmi_interactive`, and `test_hmi_parity` sequentially under PQ and MQB coding, and restore the default PQ rootfs (`./tools/build_rootfs.sh --force`).
-- [ ] Document the verified `0x3c`/`0x3d`/`0x3e`/`0x3f` Sound protocol, priority queue notes, screen coverage, and parity results in `docs/ipc-and-vgw.md`, `docs/hmi-internals.md`, `src/hmi/README.md`, `README.md`, and `AGENTS.md`, then archive this plan under `docs/superpowers/plans/completed/`.
+- [ ] Document the verified `0x3c`/`0x3d`/`0x3e`/`0x3f` Sound protocol, priority queue notes, screen coverage, and parity results in `docs/ipc-and-vgw.md`, `docs/hmi-internals.md`, `src/hmi/README.md`, `README.md`, and `AGENTS.md`. Archive this plan under `docs/superpowers/plans/completed/`.

@@ -3,12 +3,13 @@
 # `opt/audio_proc` — Audio Manager & Connection Master (`5624_vw`)
 
 - **Target binary**: `opt/audio_proc` (`168,636` bytes, ARMv7-A Linux ELF, SHA-256 `8d94e46c43806d68d5372fd5c8b6d6c3d429194eaa992b36a1b54fe0b93d872e`)
-- **Decompiled**: `693` written / `833` total / `140` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [architecture.md](../../../../architecture.md) · [Android Auto ECNR Echo Bug](../../../../bugs/android-auto-echo-ecnr.md) · [VIP DSP & Audio Architecture](../../../../r340-analysis/vip-architecture-and-memory-maps.md)
+- **Decompilation results**. Ghidra wrote `693` functions out of `833` total. The total includes `140` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [architecture.md](../../../../architecture.md) · [Android Auto ECNR Echo Bug](../../../../bugs/android-auto-echo-ecnr.md) · [VIP DSP & Audio Architecture](../../../../r340-analysis/vip-architecture-and-memory-maps.md)
 
 ## Overview
 
-Central Linux Audio Manager (`audio_master`) and Connection Master (`connection_master`) daemon coordinating volume, mute, EQ/fader/balance, audio focus arbitration, MirrorLink ALSA playback, and NXP `TEF663x` ("HERO") DSP control over the VIP MCU:
+The central Linux Audio Manager (`audio_master`) and Connection Master (`connection_master`) daemon coordinates volume, mute, EQ/fader/balance, audio focus arbitration, MirrorLink ALSA playback, and NXP `TEF663x` ("HERO") DSP control over the VIP MCU:
 - **VMF Interfaces**:
   - Receives audio requests from `opt/hmi` (`VAudioProxy`, `VMirrorLinkProxy`) and projection services on groups `0x3C`, `0x3E`, `0x47`.
   - Publishes primary volume (`0..30`, entertainment/phone/ring/SDS), mute state, and channel grants on `0x3D`, `0x3F`, `0x45` (e.g., `0x3F:0x01` `AUDIO_AM_PRIMARY_VOLUME_STATUS` & `AUDIO_AM_HMI_MUTE_STATUS`).

@@ -3,12 +3,13 @@
 # `opt/lib/libHAL.so.1.0.0` — Hardware Abstraction Library (`5624_vw`)
 
 - **Target binary**: `opt/lib/libHAL.so.1.0.0` (`34,836` bytes, ARMv7-A shared library, SHA-256 `b6b57963f5e7ddf7eb1e02781016e4ec0e8beee921fb14e5ebad7a98727b8899`)
-- **Decompiled**: `187` written / `237` total / `50` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [firmware-packaging-and-update.md](../../../../firmware-packaging-and-update.md)
+- **Decompilation results**. Ghidra wrote `187` functions out of `237` total. The total includes `50` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [firmware-packaging-and-update.md](../../../../firmware-packaging-and-update.md)
 
 ## Overview
 
-Shared hardware abstraction library initialized at boot by `opt/hal_init` and linked by `opt/vgw` and hardware-facing services. Provides uniform Linux userspace wrappers for:
+`opt/hal_init` initializes the shared hardware abstraction library at boot. Its users include `opt/vgw` and hardware-facing services. It provides uniform Linux userspace wrappers for:
 - **Sysfs GPIO & PWM/VBUS** (`/sys/class/gpio/export`, `unexport`, `gpio%d/direction`, `gpio%d/value`)
 - **SPI IPCL** to the Renesas RH850 VIP MCU over `/dev/spidev0.0`, `/dev/v850srq` (`SIGIO` interrupt line, `GPIO2_8`), and GPIO 83 chip-select/handshake, using framed CRC-16/CCITT-FALSE packets (`[total_be, sub_len_be, grp, sub, payload..., crc16_be]`)
 - **I2C** (`/dev/i2c-%d`) and **UART** serial interfaces

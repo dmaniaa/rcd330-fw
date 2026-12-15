@@ -3,12 +3,13 @@
 # `opt/carplayd` — Apple CarPlay Core Session Daemon (`5624_vw`)
 
 - **Target binary**: `opt/carplayd` (`83,340` bytes, ARMv7-A Linux ELF, SHA-256 `92b66daeca6e9bf689e2b1ced947c5aed9fc5dc20a3def5a24033df9e36607bc`)
-- **Decompiled**: `397` written / `549` total / `152` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `397` functions out of `549` total. The total includes `152` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 - **Related**: [carplay_App/README.md](../carplay_App/README.md) · [libCarPlayAudio/README.md](../libCarPlayAudio/README.md) · [libCarPlayPlatformSystem/README.md](../libCarPlayPlatformSystem/README.md) · [iap2d/README.md](../iap2d/README.md)
 
 ## Overview
 
-Apple CarPlay core session daemon launched by `opt/start_carplay.sh`. Daemonizes, initializes the platform layer via `libCarPlayPlatformSystem.so` (`CarPlaySystemInit`), starts the POSIX CarPlay IPC server (`CarPlayIPCServerInitialize`), and enters a CoreFoundation `CFRunLoopRun()` serving `opt/carplay_App`. Manages AirPlay/CarPlay session setup, H.264 video streaming, audio stream lifecycles (via `libCarPlayAudio.so`), HID/touch forwarding, and property queries.
+`opt/start_carplay.sh` starts the Apple CarPlay core session process. The process becomes a daemon, initializes the platform layer via `libCarPlayPlatformSystem.so` (`CarPlaySystemInit`), starts the POSIX CarPlay IPC server (`CarPlayIPCServerInitialize`), and enters a CoreFoundation `CFRunLoopRun()` serving `opt/carplay_App`. It manages AirPlay/CarPlay session setup, H.264 video streaming, audio stream lifecycles (via `libCarPlayAudio.so`), HID/touch forwarding, and property queries.
 
 ## Recovered Source Files
 

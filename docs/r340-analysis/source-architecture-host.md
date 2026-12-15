@@ -1,6 +1,6 @@
 # HOST (i.MX6 Linux AP) Source Architecture & Symbol Catalog
 
-Reconstructed from:
+This reconstruction uses these sources.
 - `STD+6.5INCH_SourceCode_FileList_7.4.8.2.xlsx` (`1,867` HOST source files across 20 subsystems)
 - Coverity `FileMatrix_HOST.csv` (`1,881` files, **`660,047` LOC**, `630` outstanding defects)
 - Coverity `FunctionMatrci_HOST.csv` (`16,013` unique `(symbol, file)` pairs, including **`10,760`** in `ai-hmi-igdt-stdplus`)

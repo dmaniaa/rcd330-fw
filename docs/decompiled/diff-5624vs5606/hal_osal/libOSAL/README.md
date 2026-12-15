@@ -3,8 +3,9 @@
 # `opt/lib/libOSAL.so.1.0.0` — OS Abstraction & Trace Logging Library (`5606_skoda` / `7.1.2.2`)
 
 - **Target binary**: `opt/lib/libOSAL.so.1.0.0` (`55,656` B vs. `5624` `55,656` B, Δ `+0` B, ARMv7-A ELF, SHA-256 `0194d47182987dfeca2891dd8ee05995c70f9deb6b8e81f75f5c7ee26c131a2d`)
-- **Decompiled**: `396` written / `523` total / `127` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-5606.md](../../../../diff-5624-vs-5606.md)
+- **Decompilation results**. Ghidra wrote `396` functions out of `523` total. The total includes `127` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-5606.md](../../../../diff-5624-vs-5606.md)
 
 ## Behavioral Differences vs. `5624_vw`
 

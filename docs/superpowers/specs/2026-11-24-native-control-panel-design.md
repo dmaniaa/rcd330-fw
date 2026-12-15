@@ -1,7 +1,7 @@
 # Native Unified Qt6 Control Panel & Hardware Long-Press Support — Design Spec
 
 **Date:** 2026-11-24  
-**Scope:** Replace `tools/rcd330_panel.py` (browser HTTP control panel) with a cross-platform (macOS + Linux) native **Qt6 Widgets** application (`tools/rcd330_gui/`) that embeds QEMU's 800×480 display inside a unified VW RCD 330 bezel window, adds true press-and-hold and quick-hold long-press hardware button semantics, and upgrades QEMU's `rcd330-vip` device model for `POWER` 10 s cold reboot and non-volatile coding EEPROM persistence across resets.
+**Scope:** Replace `tools/rcd330_panel.py` (browser HTTP control panel) with a cross-platform (macOS + Linux) native **Qt6 Widgets** application (`tools/rcd330_gui/`). Show QEMU's 800×480 display in the same window as the VW RCD 330 bezel. Support both press-and-hold and quick-hold actions for long hardware button presses. Update QEMU's `rcd330-vip` device model. Start a cold reboot when the user holds `POWER` for 10 s. Keep the coding in non-volatile EEPROM across resets.
 
 ---
 
@@ -218,7 +218,7 @@ This guarantees 100% parity between `rcd330_gui`, `build_rootfs.sh`, and Python 
      - `tools/run_rcd330.sh` `--dry-run` outputting `-display none -vnc` and `rcd330_gui` invocation (and confirming `tools/rcd330_panel.py` is removed).
 3. **Live QEMU + Firmware Integration Verification (`5624_vw`):**
    - Build QEMU (`./tools/build_qemu.sh`) and GUI (`./tools/build_gui.sh --test`).
-   - Boot `5624_vw` via QEMU (`-display none -vnc 127.0.0.1:...` + VIP TCP), verify via live RFB framebuffer capture:
+   - Boot `5624_vw` via QEMU (`-display none -vnc 127.0.0.1:...` + VIP TCP), check via live RFB framebuffer capture:
      - `SETUP` 4.5 s hold opens **Service Mode / Software Update**.
      - `SETUP` 10.0 s hold (with `eng_mode=true`) opens **Engineering Testmode**.
      - `POWER` short tap (100 ms) toggles standby/clock screen.

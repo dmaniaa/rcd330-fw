@@ -2,7 +2,7 @@
 
 # Decompiled Diff Archive: `5624_vw` vs. `5606_skoda` (`7.1.2.2` GP + `DE_CV` Overlay)
 
-Complete Ghidra 12.2 decompilation exports for **all `20` differing core binaries** (`19` ARMv7-A ELFs + Renesas RH850 `vipImage.bin` — a strict subset of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md)) from `extracted-fw/5606_skoda/` (`std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`) — **`23,776` decompiled `.c` function files total** (`1` failure: `_INIT_3` @ `0x11680` in `opt/hmi`, matching `5624_vw`).
+The Ghidra 12.2 exports contain the complete decompilation of **all `20` differing core binaries** (`19` ARMv7-A ELFs + Renesas RH850 `vipImage.bin` — a strict subset of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md)) from `extracted-fw/5606_skoda/` (`std_plus_pss-6.5inch_5606_SKODA_DE_CV.tar`) — **`23,776` decompiled `.c` function files total** (`1` failure: `_INIT_3` @ `0x11680` in `opt/hmi`, matching `5624_vw`).
 
 The remaining `12` core binaries tracked in `5624/` (`opt/vmf`, `opt/hal_init`, `opt/lib/libHAL.so.1.0.0`, `opt/lib/libvmf_*`, `opt/tools/vmf_*`, `opt/camera`, `opt/diag`, `opt/diag_eol`, `opt/screenshot`, `opt/lib/mirrorlink/libmlc_iface.so`) are **100% byte-identical** to `5624_vw`. Non-core third-party SDK/helper binaries (`aap_service`, `libAirPlay*.so`, `libCarPlay*.so`, `libiap2.so`, `libcidb_sdk.so`, `md_adapter`, `mdnsd`, `librace_iface.so`, etc.) are intentionally omitted from raw decompilation archives per `AGENTS.md` §4 and documented in [docs/diff-5624-vs-5606.md](../../diff-5624-vs-5606.md).
 

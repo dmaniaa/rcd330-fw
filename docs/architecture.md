@@ -1,6 +1,6 @@
 # RCD 330 Firmware & Hardware Architecture
 
-Technical reference derived from direct Ghidra 12.2 decompilation of all 31 core ARMv7 ELF binaries and libraries plus the RH850 VIP firmware in `5624_vw` (`6RD 035 187 B/C/E/F`, Noname/Visteon) and `5606_skoda` firmware images ([docs/decompiled/README.md](decompiled/README.md)), cross-checked against the official YanFeng Visteon `SW5515` (`7.4.8.2`) engineering package ([docs/r340-analysis/README.md](r340-analysis/README.md)) and community hardware analysis ([online-sources-summary.md](online-sources-summary.md)).
+This reference uses the Ghidra 12.2 output for all 31 core ARMv7 ELF binaries and libraries plus the RH850 VIP firmware. The source images are `5624_vw` (`6RD 035 187 B/C/E/F`, Noname/Visteon) and `5606_skoda` ([docs/decompiled/README.md](decompiled/README.md)). We checked the results against the official YanFeng Visteon `SW5515` (`7.4.8.2`) engineering package ([docs/r340-analysis/README.md](r340-analysis/README.md)) and community hardware analysis ([online-sources-summary.md](online-sources-summary.md)).
 
 ---
 
@@ -25,7 +25,7 @@ Technical reference derived from direct Ghidra 12.2 decompilation of all 31 core
 ## 2. Flash & Filesystem Layout
 
 On the target Linux system (`/etc/rc.d/rcS` & `/opt/launch.sh`):
-- **`/` (`ubi0:rootfs` on `mtd2`)**: UBIFS root filesystem holding Linux system libraries (`/lib`, `/usr/lib`, `/usr/local/qte4.7.4`), certificates (`/etc`), MirrorLink kernel modules (`/mirrorlink`), and the `/opt` application tree. Remounted read-only (`mount -o remount,ro /`) by `rcS` prior to launching `/opt/launch.sh`.
+- **`/` (`ubi0:rootfs` on `mtd2`)**: UBIFS root filesystem holding Linux system libraries (`/lib`, `/usr/lib`, `/usr/local/qte4.7.4`), certificates (`/etc`), MirrorLink kernel modules (`/mirrorlink`), and the `/opt` application tree. Remounted read-only (`mount -o remount,ro /`) by `rcS` before launching `/opt/launch.sh`.
 - **`/opt`**: All infotainment binaries, shared libraries (`opt/lib/`), UI bitmap packs (`opt/gresfiles/`), TTF fonts (`opt/data/sysupdate_source/`), shell scripts, and Android Auto / CarPlay / CarLife / MirrorLink components.
 - **`/pss1` & `/pss2` (`ubi1:pss1` on `mtd3`, `ubi2:pss2` on `mtd4`)**: Persistent Vehicle Settings Store (10 MB primary + 10 MB backup with automatic mutual recovery in `rcS` `pss_handle_with_recovery`) containing `stdplus.ini`, `hmi_autotest.ini`, `config/*.conf`, coding (`DIAG_PSS_CODING.pss`), feature flags (`FEATURE_MANAGER_PSS_BLK.pss`), BT state, safecode lock state, and `/pss2/app_data`.
 

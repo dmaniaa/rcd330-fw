@@ -3,7 +3,8 @@
 # `opt/audio_proc` — Audio Master & DSP Router (`5532` / `5.7.9.2`)
 
 - **Target binary**: `opt/audio_proc` (`168,628` B vs. `5624` `168,636` B, `.text −12` B, ARMv7-A ELF)
-- **Decompiled**: `693` written / `833` total / `140` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `693` functions out of `833` total. The total includes `140` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 
 ## Behavioral Differences vs. `5624_vw`
 

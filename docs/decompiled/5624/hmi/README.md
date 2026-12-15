@@ -3,13 +3,14 @@
 # `opt/hmi` — Main Infotainment HMI Application (`5624_vw`)
 
 - **Target binary**: `opt/hmi` (`9,832,364` bytes, ARMv7-A Linux ELF, SHA-256 `44ccad4211fc8f2fb21f2db46a04271155b8d894735427802baee7467630a6f2`)
-- **Decompiled**: `9,580` written / `10,065` total / `484` external / `1` failed (`_INIT_3` @ `0x11658`) in [functions/](functions)
+- **Decompilation results**. Ghidra wrote `9,580` functions out of `10,065` total. The total includes `484` external functions. Failures: `1` (`_INIT_3` @ `0x11658`).
+- **Output**: [functions/](functions)
 - **VA → File Offset**: `PT_LOAD[0]` (`0x8000..0x95efa0`) `file_off = va - 0x8000`; `PT_LOAD[1]` (`0x967000..`) `file_off = va - 0x10000`
-- **Deep specs**: [hmi-internals.md](../../../hmi-internals.md) · [assets-and-localization.md](../../../assets-and-localization.md) · [Android Auto ECNR Echo Bug](../../../bugs/android-auto-echo-ecnr.md)
+- **Technical references**: [hmi-internals.md](../../../hmi-internals.md) · [assets-and-localization.md](../../../assets-and-localization.md) · [Android Auto ECNR Echo Bug](../../../bugs/android-auto-echo-ecnr.md)
 
 ## Overview
 
-Primary 800×480 infotainment UI and state-machine application spawned by `opt/pwr_agent`. Links `libQtCore.so.4` (no `libQtGui`) solely for its event loop, signals/slots, timers, and threads; all rendering is performed via Visteon's proprietary **IGDT** OpenGL ES 2.0 engine (`0x31b000..0x32a500`) over Vivante EGL/GLES2 + FreeType + CxImage (`libximage.so.1`). Communicates with every background service over `opt/vmf` via 18 `VBaseProxy` subsystem proxies.
+`opt/pwr_agent` starts the main 800×480 infotainment UI and state machine. The application links `libQtCore.so.4` (no `libQtGui`) solely for its event loop, signals/slots, timers, and threads; all rendering is performed via Visteon's proprietary **IGDT** OpenGL ES 2.0 engine (`0x31b000..0x32a500`) over Vivante EGL/GLES2 + FreeType + CxImage (`libximage.so.1`). Communicates with every background service over `opt/vmf` via 18 `VBaseProxy` subsystem proxies.
 
 ## Companion Reference Artifacts in This Folder
 

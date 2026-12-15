@@ -1,10 +1,12 @@
 # MQB Car Page & Bidirectional BAP Emulation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Make the MQB **Car** page (Driving Data & Range, Vehicle Status / Warnings / Start-Stop / TPMS, Climate / Heaters, Driving Profile / FPA, Personalization, and all interactive Car Settings submenus) work end-to-end strictly through the emulated Renesas RH850 VIP MCU (`RSCAN0` CAN TX/RX + `RLIN30` EOL) and add a `"MQB Car (BAP)"` tab to `rcd330_gui`.
 
-**Architecture:** Add hardware-accurate `RSCAN0` TX completion (`TMCp`/`TMSTSp`/`TMTCSTS0` + EIINT ch `18`) and `VIP_BRIDGE_CAN_TX` to `qemu-system-rh850` (enlarging the RX FIFO to `256`), implement a pure-C, table-driven MQB BAP 2.x/3.x virtual car engine (`rcd330_mqb_bap.{c,h}`) plugged into `rcd330_vip.c` with full `0x0B3C`/`0x0B3D` adaptations and `CAR_*` control commands, and expose telemetry controls in a new `MqbCarTab` dock tab in `tools/rcd330_gui`. All data enters Linux (`opt/vgw`/`opt/hmi`) exclusively via the running RH850 `vipImage.bin` — zero IPCL/VMF bypasses.
+**Architecture:** Add hardware-accurate `RSCAN0` TX completion (`TMCp`/`TMSTSp`/`TMTCSTS0` + EIINT ch `18`) and `VIP_BRIDGE_CAN_TX` to `qemu-system-rh850` (enlarging the RX FIFO to `256`), implement a pure-C, table-driven MQB BAP 2.x/3.x virtual car engine (`rcd330_mqb_bap.{c,h}`) plugged into `rcd330_vip.c` with full `0x0B3C`/`0x0B3D` adaptations and `CAR_*` control commands, and expose telemetry controls in a new `MqbCarTab` dock tab in `tools/rcd330_gui`. All data enters Linux (`opt/vgw`/`opt/hmi`) exclusively through the running RH850 `vipImage.bin` — zero IPCL/VMF bypasses.
 
 **Tech Stack:** C11 (QEMU 11.1 QOM/MemoryRegion/Chardev + standalone pure-C BAP engine), Meson/Ninja, C++20 / Qt6 Widgets & Test (`rcd330_gui`), Python 3 `unittest`.
 
@@ -16,7 +18,7 @@
 - **Zero PQ regression:** PQ (`5624_vw`, `5606_skoda`) CAN tables, `VehicleTab`, and `test_rh850_vip_boot.py` PQ tests must continue passing identically; `CAR_*` commands are gated to MQB (`platform == 2`).
 - **QEMU submodule branch discipline:** All changes under `qemu/` are developed and committed on `qemu/` branch `rcd330-rh850`.
 - **Standalone testability:** `rcd330_mqb_bap.{c,h}` uses only standard C headers (`<stdint.h>`, `<stdbool.h>`, `<stddef.h>`, `<string.h>`) and a `send_can` callback so unit tests compile and run in `<1 s` without QEMU headers.
-- **Public-clone & git hygiene:** Never commit `original-fw/`, `extracted-fw/`, or `build/`; keep all committed doc links repo-relative; tests that require `extracted-fw/*` skip cleanly with `unittest.skipUnless` when firmware is absent.
+- **Public-clone & git hygiene:** Never commit `original-fw/`, `extracted-fw/`, or `build/`. Keep all committed doc links repo-relative; tests that require `extracted-fw/*` skip cleanly with `unittest.skipUnless` when firmware is absent.
 
 ## Review Focus
 
@@ -32,22 +34,22 @@
 
 | File | Action | Responsibility |
 |---|---|---|
-| `qemu/include/hw/misc/rcd330_vip_bridge.h` | Modify | Add `VIP_BRIDGE_CAN_TX = 11` to `enum VipBridgeType`. |
-| `qemu/include/hw/rh850/f1l_periph.h` | Modify | Define `RH850_F1L_RSCAN_TX_IRQ = 18`, bump `RH850_F1L_RSCAN_FIFO_DEPTH` to `256`, add `rscan_tx_irq` + TX callback API. |
-| `qemu/hw/rh850/f1l_periph.c` | Modify | Handle `RSCAN0` TX buffers `0..15` (`TMCp`/`TMSTSp`/`TMTCSTS0`/`TMIDp..TMDF1p`), fire IRQ 18, invoke TX callback; update `vmstate`. |
-| `qemu/include/hw/rh850/f1l_csih_dmac.h` | Modify | Declare `rh850_f1l_csih_send_can_tx(DeviceState *dev, uint32_t can_id, const uint8_t *data, uint8_t dlc)`. |
-| `qemu/hw/rh850/f1l_csih_dmac.c` | Modify | Implement `rh850_f1l_csih_send_can_tx()` sending `VIP_BRIDGE_CAN_TX`. |
-| `qemu/hw/rh850/f1l.c` | Modify | Wire `rscan-tx` IRQ to `intc` ch 18 and register `rh850_f1l_csih_send_can_tx` as `f1l_periph` CAN TX callback. |
+| `qemu/include/hw/misc/rcd330_vip_bridge.h` | Change | Add `VIP_BRIDGE_CAN_TX = 11` to `enum VipBridgeType`. |
+| `qemu/include/hw/rh850/f1l_periph.h` | Change | Define `RH850_F1L_RSCAN_TX_IRQ = 18`, bump `RH850_F1L_RSCAN_FIFO_DEPTH` to `256`, add `rscan_tx_irq` + TX callback API. |
+| `qemu/hw/rh850/f1l_periph.c` | Change | Handle `RSCAN0` TX buffers `0..15` (`TMCp`/`TMSTSp`/`TMTCSTS0`/`TMIDp..TMDF1p`), fire IRQ 18, invoke TX callback; update `vmstate`. |
+| `qemu/include/hw/rh850/f1l_csih_dmac.h` | Change | Declare `rh850_f1l_csih_send_can_tx(DeviceState *dev, uint32_t can_id, const uint8_t *data, uint8_t dlc)`. |
+| `qemu/hw/rh850/f1l_csih_dmac.c` | Change | Implement `rh850_f1l_csih_send_can_tx()` sending `VIP_BRIDGE_CAN_TX`. |
+| `qemu/hw/rh850/f1l.c` | Change | Wire `rscan-tx` IRQ to `intc` ch 18 and register `rh850_f1l_csih_send_can_tx` as `f1l_periph` CAN TX callback. |
 | `qemu/include/hw/misc/rcd330_mqb_bap.h` | Create | Pure-C public API & state struct for the MQB BAP virtual car engine (zero QEMU header dependencies). |
 | `qemu/hw/misc/rcd330_mqb_bap.c` | Create | Generic BAP 2.x/3.x framing/segmentation, 24-LSG ROM-verified schema table, `(lsg,fct)` property store, special handlers (Trip Reset, TPMS SET, Factory Reset, BAP arrays, Clock, Live-Drive integrator), and paced CAN-RX outbox. |
-| `qemu/hw/misc/meson.build` | Modify | Add `rcd330_mqb_bap.c` to `CONFIG_RCD330_VIP` sources. |
-| `qemu/hw/misc/rcd330_vip.c` | Modify | Embed `Rcd330MqbBapState`, handle `VIP_BRIDGE_CAN_TX`, push full `0x0B3C`/`0x0B3D` (`0x03:0x55` + `0x03:0x57`) + `0x16A9540A`, drain BAP outbox on 10 ms timer, tick live-drive on 500 ms timer, and dispatch `CAR_*` control commands. |
+| `qemu/hw/misc/meson.build` | Change | Add `rcd330_mqb_bap.c` to `CONFIG_RCD330_VIP` sources. |
+| `qemu/hw/misc/rcd330_vip.c` | Change | Embed `Rcd330MqbBapState`, handle `VIP_BRIDGE_CAN_TX`, push full `0x0B3C`/`0x0B3D` (`0x03:0x55` + `0x03:0x57`) + `0x16A9540A`, drain BAP outbox on 10 ms timer, tick live-drive on 500 ms timer, and dispatch `CAR_*` control commands. |
 | `tools/rcd330_gui/src/mqb_car_tab.h` | Create | `MqbCarTab` QWidget header for the 4th dock tab `"MQB Car (BAP)"`. |
 | `tools/rcd330_gui/src/mqb_car_tab.cpp` | Create | Driving Data, Live Drive toggle, Vehicle Status/Warnings/Start-Stop/TPMS, Service Intervals, Climatronic/Heaters, and FPA Driving Profile UI controls + `resetForReboot()`. |
-| `tools/rcd330_gui/src/main_window.h` & `.cpp` | Modify | Mount `MqbCarTab` as 4th dock tab, wire `commandRequested` to `VipClient`, call `resetForReboot()`. |
-| `tools/rcd330_gui/CMakeLists.txt` | Modify | Add `src/mqb_car_tab.h` and `src/mqb_car_tab.cpp` to `rcd330_gui_core`. |
-| `tools/rcd330_gui/tests/test_rcd330_gui.cpp` | Modify | Add QtTest cases verifying every `MqbCarTab` widget command and `resetForReboot()` signal silence. |
-| `tools/tests/test_rh850_vip_boot.py` | Modify | Add RH850 `RSCAN0` TX (`VIP_BRIDGE_CAN_TX` + ch 18 IRQ + `TMTCSTS0` clear) and 256-entry RX FIFO tests. |
+| `tools/rcd330_gui/src/main_window.h` & `.cpp` | Change | Mount `MqbCarTab` as 4th dock tab, wire `commandRequested` to `VipClient`, call `resetForReboot()`. |
+| `tools/rcd330_gui/CMakeLists.txt` | Change | Add `src/mqb_car_tab.h` and `src/mqb_car_tab.cpp` to `rcd330_gui_core`. |
+| `tools/rcd330_gui/tests/test_rcd330_gui.cpp` | Change | Add QtTest cases verifying every `MqbCarTab` widget command and `resetForReboot()` signal silence. |
+| `tools/tests/test_rh850_vip_boot.py` | Change | Add RH850 `RSCAN0` TX (`VIP_BRIDGE_CAN_TX` + ch 18 IRQ + `TMTCSTS0` clear) and 256-entry RX FIFO tests. |
 | `tools/tests/test_mqb_bap_engine.c` | Create | Standalone C unit test exercising BAP segmentation/reassembly, malformed frames, all 24 LSGs, `SetGet` persistence, Trip Reset, TPMS SET, Factory Reset, BAP arrays, and Live-Drive integration. |
 | `tools/tests/test_mqb_car_bap.py` | Create | Automated test runner for `test_mqb_bap_engine.c`, PQ `CAR_*` gating check, and optional headless dual-QEMU MQB Car round-trip test (`RCD330_QEMU_TESTS=1`). |
 
@@ -56,12 +58,12 @@
 ### Task 1: RH850 `RSCAN0` TX Completion, EIINT ch 18 IRQ, Enlarged RX FIFO (`256`), and `VIP_BRIDGE_CAN_TX`
 
 **Files:**
-- Modify: `qemu/include/hw/misc/rcd330_vip_bridge.h:18-30`
-- Modify: `qemu/include/hw/rh850/f1l_periph.h:45-175`
-- Modify: `qemu/hw/rh850/f1l_periph.c:401-575,1255-1435`
-- Modify: `qemu/include/hw/rh850/f1l_csih_dmac.h`
-- Modify: `qemu/hw/rh850/f1l_csih_dmac.c:295-315`
-- Modify: `qemu/hw/rh850/f1l.c:367-425`
+- Change: `qemu/include/hw/misc/rcd330_vip_bridge.h:18-30`
+- Change: `qemu/include/hw/rh850/f1l_periph.h:45-175`
+- Change: `qemu/hw/rh850/f1l_periph.c:401-575,1255-1435`
+- Change: `qemu/include/hw/rh850/f1l_csih_dmac.h`
+- Change: `qemu/hw/rh850/f1l_csih_dmac.c:295-315`
+- Change: `qemu/hw/rh850/f1l.c:367-425`
 - Test: `tools/tests/test_rh850_vip_boot.py`
 
 **Interfaces:**
@@ -155,10 +157,11 @@ class TestRh850RscanCanTx(unittest.TestCase):
                 srv.close()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850RscanCanTx -v`
-Expected: FAIL (`expected >=5 CAN TX frames, got []`, because `VIP_BRIDGE_CAN_TX` is not yet emitted).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850RscanCanTx -v`.
+
+**Expected result** — FAIL (`expected >=5 CAN TX frames, got []`, because `VIP_BRIDGE_CAN_TX` is not yet emitted).
 
 - [ ] **Step 3: Add `VIP_BRIDGE_CAN_TX` to `rcd330_vip_bridge.h` and implement `RSCAN0` TX + IRQ 18 + 256-deep RX FIFO**
 
@@ -268,8 +271,9 @@ void rh850_f1l_csih_send_can_tx(DeviceState *dev, uint32_t can_id,
 
 - [ ] **Step 4: Build QEMU and run RH850 tests**
 
-Run: `./tools/build_qemu.sh && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS (all existing PQ tests + new `TestRh850RscanCanTx` pass).
+Run `./tools/build_qemu.sh && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
+
+**Expected result** — PASS (all existing PQ tests + new `TestRh850RscanCanTx` pass).
 
 - [ ] **Step 5: Commit Task 1**
 
@@ -287,7 +291,7 @@ git commit -m "tests: verify RH850 RSCAN0 CAN TX bridge emission and RX burst ha
 **Files:**
 - Create: `qemu/include/hw/misc/rcd330_mqb_bap.h`
 - Create: `qemu/hw/misc/rcd330_mqb_bap.c`
-- Modify: `qemu/hw/misc/meson.build:185`
+- Change: `qemu/hw/misc/meson.build:185`
 - Test: `tools/tests/test_mqb_bap_engine.c`
 
 **Interfaces:**
@@ -352,10 +356,11 @@ Create `tools/tests/test_mqb_bap_engine.c` covering:
 7. Special handlers: `StartResult(0x0F, 0x11, [0x01])` zeroes Since Start trip bank and sends `Result(0x0F, 0x11)` + updated `Status(0x0F, 0x18)`; `SetGet(0x0E, 0x10)` clears TPMS warning; `GetArray` on `0x27:0x10` and `0x0D:0x24` returns valid `StatusArray` header matching `TAID`; Factory Reset restores defaults.
 8. Live-drive integrator: `mqb_bap_set_live_drive(true)` + 4 ticks at `speed_kmh=100, rpm=2500` increments Since Start/Long-Term/Refueling distance and decrements range; `drain_outbox(st, 12)` respects the 12-frame pacing limit (Review Focus #3).
 
-- [ ] **Step 2: Run compiler to verify test fails**
+- [ ] **Step 2: Run compiler to check test fails**
 
-Run: `cc -std=c11 -Wall -Wextra -Iqemu/include tools/tests/test_mqb_bap_engine.c qemu/hw/misc/rcd330_mqb_bap.c -o /tmp/test_mqb_bap_engine`
-Expected: FAIL (`rcd330_mqb_bap.h` / `rcd330_mqb_bap.c` not found).
+Run `cc -std=c11 -Wall -Wextra -Iqemu/include tools/tests/test_mqb_bap_engine.c qemu/hw/misc/rcd330_mqb_bap.c -o /tmp/test_mqb_bap_engine`.
+
+**Expected result** — FAIL (`rcd330_mqb_bap.h` / `rcd330_mqb_bap.c` not found).
 
 - [ ] **Step 3: Implement `qemu/include/hw/misc/rcd330_mqb_bap.h` and `qemu/hw/misc/rcd330_mqb_bap.c`, and register in `qemu/hw/misc/meson.build`**
 
@@ -376,8 +381,9 @@ Key implementation details (all verified directly from `5532` & `8.5.9.9` ROM):
 
 - [ ] **Step 4: Compile and run standalone C unit tests**
 
-Run: `cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iqemu/include tools/tests/test_mqb_bap_engine.c qemu/hw/misc/rcd330_mqb_bap.c -o /tmp/test_mqb_bap_engine && /tmp/test_mqb_bap_engine`
-Expected: PASS (0 ASan/UBSan errors, all assertions pass).
+Run `cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Iqemu/include tools/tests/test_mqb_bap_engine.c qemu/hw/misc/rcd330_mqb_bap.c -o /tmp/test_mqb_bap_engine && /tmp/test_mqb_bap_engine`.
+
+**Expected result** — PASS (0 ASan/UBSan errors, all assertions pass).
 
 - [ ] **Step 5: Commit Task 2**
 
@@ -393,7 +399,7 @@ git commit -m "tests: add standalone C unit tests for MQB BAP virtual car engine
 ### Task 3: Integrate `rcd330_mqb_bap` into `rcd330_vip.c` (Adaptations, `VIP_BRIDGE_CAN_TX`, Outbox Timer & `CAR_*` Commands)
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:106-212,517-657,1054-1220,1472-1588,2372-2445,2700-2855`
+- Change: `qemu/hw/misc/rcd330_vip.c:106-212,517-657,1054-1220,1472-1588,2372-2445,2700-2855`
 - Create: `tools/tests/test_mqb_car_bap.py`
 
 **Interfaces:**
@@ -407,10 +413,11 @@ Create `tools/tests/test_mqb_car_bap.py`:
 2. `test_car_commands_rejected_on_pq`: boots `qemu-system-arm -M rcd330` with default PQ (`platform=1`) + dummy bridge socket, sends `CAR_RANGE 500`, `CAR_CLIM ...`, `CAR_FPA 2`, `CAR_DRIVE 1` over VIP control socket, asserts each returns `ERR MQB_ONLY` (Review Focus #4).
 3. `test_mqb_car_bap_end_to_end` (guarded by `RCD330_QEMU_TESTS=1` and `VIP_5532.is_file()`): launches `qemu-system-rh850` (`5532/vipImage.bin`) + `qemu-system-arm` (`platform=2`) over a Unix bridge socket, waits for MQB boot phases + `0x0B3C`/`0x0B3D` EOL + BAP handshakes, sends `CAR_RANGE 640`, `CAR_TRIP 0 1250 95 780 64`, `CAR_WARN WASHER`, `CAR_SVC 12000 300 24000 600`, `CAR_CLIM 44 42 4 3 2 1`, `CAR_FPA 2` and verifies `OK CAR_*` replies and that `rcd330-vip` queues genuine RH850 SPI IPCL `0x0C:0x02` updates (`0x70` 0B3C adaptation, `0x53` Range = `640`, `0x56` Since Start trip, `0x1B..0x1E` Service, `0x49` FPA)!
 
-- [ ] **Step 2: Run the new non-slow tests to verify they fail**
+- [ ] **Step 2: Run the new non-slow tests to check they fail**
 
-Run: `python3 -m unittest tools/tests/test_mqb_car_bap.py -v`
-Expected: `test_mqb_bap_c_unit_suite` PASSES, `test_car_commands_rejected_on_pq` FAILS (`ERR unknown command` instead of `ERR MQB_ONLY`).
+Run `python3 -m unittest tools/tests/test_mqb_car_bap.py -v`.
+
+**Expected result** — `test_mqb_bap_c_unit_suite` PASSES, `test_car_commands_rejected_on_pq` FAILS (`ERR unknown command` instead of `ERR MQB_ONLY`).
 
 - [ ] **Step 3: Wire `rcd330_mqb_bap` into `qemu/hw/misc/rcd330_vip.c`**
 
@@ -428,11 +435,13 @@ Expected: `test_mqb_bap_c_unit_suite` PASSES, `test_car_commands_rejected_on_pq`
 
 - [ ] **Step 4: Build QEMU and run both MQB and PQ test suites**
 
-Run: `./tools/build_qemu.sh && python3 -m unittest tools/tests/test_mqb_car_bap.py tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS.
+Run `./tools/build_qemu.sh && python3 -m unittest tools/tests/test_mqb_car_bap.py tools/tests/test_rh850_vip_boot.py -v`.
+
+**Expected result** — PASS.
 Also run slow end-to-end test:
-Run: `RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_mqb_car_bap.py -v`
-Expected: PASS (live `5532/vipImage.bin` receives `0x0B3C`/`0x0B3D` + BAP handshakes + `CAR_*` updates and produces genuine SPI IPCL `0x0C:0x02` notifications!).
+Run `RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_mqb_car_bap.py -v`.
+
+**Expected result** — PASS (live `5532/vipImage.bin` receives `0x0B3C`/`0x0B3D` + BAP handshakes + `CAR_*` updates and produces genuine SPI IPCL `0x0C:0x02` notifications!).
 
 - [ ] **Step 5: Commit Task 3**
 
@@ -450,10 +459,10 @@ git commit -m "tests: add MQB Car BAP engine, PQ gating, and dual-QEMU round-tri
 **Files:**
 - Create: `tools/rcd330_gui/src/mqb_car_tab.h`
 - Create: `tools/rcd330_gui/src/mqb_car_tab.cpp`
-- Modify: `tools/rcd330_gui/src/main_window.h:1-60`
-- Modify: `tools/rcd330_gui/src/main_window.cpp:146-190`
-- Modify: `tools/rcd330_gui/CMakeLists.txt:10-31`
-- Modify: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
+- Change: `tools/rcd330_gui/src/main_window.h:1-60`
+- Change: `tools/rcd330_gui/src/main_window.cpp:146-190`
+- Change: `tools/rcd330_gui/CMakeLists.txt:10-31`
+- Change: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
 
 **Interfaces:**
 - Consumes: `VipClient::sendCommand(const QString &)` in `MainWindow`; `CAR_*` VIP commands from Task 3.
@@ -475,10 +484,11 @@ Add tests checking:
 - FPA mode buttons (`Eco`, `Normal`, `Sport`, `Comfort`, `Individual`) emit `CAR_FPA 3` / `1` / `2` / `0` / `4`.
 - `resetForReboot()` restores all default visual states while emitting **zero** `commandRequested` signals (Review Focus #5).
 
-- [ ] **Step 2: Run GUI build & tests to verify failure**
+- [ ] **Step 2: Run GUI build & tests to check failure**
 
-Run: `./tools/build_gui.sh --test`
-Expected: FAIL (`mqb_car_tab.h: No such file or directory`).
+Run `./tools/build_gui.sh --test`.
+
+**Expected result** — FAIL (`mqb_car_tab.h: No such file or directory`).
 
 - [ ] **Step 3: Implement `MqbCarTab`, mount in `MainWindow`, and update `CMakeLists.txt`**
 
@@ -496,8 +506,9 @@ Expected: FAIL (`mqb_car_tab.h: No such file or directory`).
 
 - [ ] **Step 4: Build GUI and run Qt6 unit tests**
 
-Run: `./tools/build_gui.sh --test`
-Expected: PASS (all existing `test_rcd330_gui` tests + all new `MqbCarTab` tests pass).
+Run `./tools/build_gui.sh --test`.
+
+**Expected result** — PASS (all existing `test_rcd330_gui` tests + all new `MqbCarTab` tests pass).
 
 - [ ] **Step 5: Commit Task 4**
 
@@ -511,8 +522,8 @@ git commit -m "gui: add MQB Car (BAP) dock tab with Driving Data, Status, Servic
 ### Task 5: Full End-to-End Verification & Documentation Sync
 
 **Files:**
-- Modify: `tools/tests/test_mqb_car_bap.py` (add `8.5.9.9` VIP test coverage alongside `5532` if extracted)
-- Modify: `docs/cluster-integration.md` (document verified `INTRCAN0TRX` EIINT ch `18` and ROM `BAP_Config` table addresses if not yet noted)
+- Change: `tools/tests/test_mqb_car_bap.py` (add `8.5.9.9` VIP test coverage alongside `5532` if extracted)
+- Change: `docs/cluster-integration.md` (document verified `INTRCAN0TRX` EIINT ch `18` and ROM `BAP_Config` table addresses if not yet noted)
 
 **Interfaces:**
 - Consumes: Built `qemu-system-arm`, `qemu-system-rh850`, and `build/gui/rcd330_gui` from Tasks 1–4.
@@ -525,7 +536,7 @@ Extend `test_mqb_car_bap.py` so the end-to-end test runs against both `extracted
 - `CAR_RANGE 640` → RH850 emits IPCL `0x0C:0x02` sub `0x53` with `0x02 0x80` (`640`).
 - Touchscreen `SetGet` simulation (`HOSTCMD 0c 01 ...` e.g. changing UnitMaster Distance unit or MFA checkbox) → RH850 transmits BAP `SetGet` on `0x1733xx00` → `rcd330_mqb_bap` stores & replies `Status` on `0x1733xx10` → RH850 emits updated IPCL `0x0C:0x02` back to Linux!
 
-- [ ] **Step 2: Run full verification suite**
+- [ ] **Step 2: Run the full verification suite**
 
 Run:
 ```bash
@@ -534,11 +545,12 @@ Run:
 python3 -m unittest tools/tests/test_rh850_vip_boot.py tools/tests/test_mqb_car_bap.py -v
 RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_mqb_car_bap.py -v
 ```
-Expected: 100% PASS with zero regressions on PQ (`5624_vw`) and full green MQB Car BAP round-trip on both `5532` and `8.5.9.9`.
 
-- [ ] **Step 3: Sync documentation & verify repo hygiene**
+**Expected result** — 100% PASS with zero regressions on PQ (`5624_vw`) and full green MQB Car BAP round-trip on both `5532` and `8.5.9.9`.
 
-- Verify no `file://` or machine-specific paths in `docs/superpowers/specs/2026-12-06-mqb-car-bap-emulation-design.md` or `docs/superpowers/plans/2026-12-06-mqb-car-bap-emulation.md`.
+- [ ] **Step 3: Sync documentation & check repo hygiene**
+
+- Check no `file://` or machine-specific paths in `docs/superpowers/specs/2026-12-06-mqb-car-bap-emulation-design.md` or `docs/superpowers/plans/2026-12-06-mqb-car-bap-emulation.md`.
 - Run `python3 src/hmi/tools/gen_trace.py --check` to confirm nothing in `src/hmi` was touched or regressed.
 - Commit final test/doc updates:
 ```bash

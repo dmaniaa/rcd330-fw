@@ -3,12 +3,13 @@
 # `opt/lib/libCarPlayPlatformSystem.so` — CarPlay Platform Thread & Watchdog Library (`5624_vw`)
 
 - **Target binary**: `opt/lib/libCarPlayPlatformSystem.so` (`7,096` bytes, ARMv7-A shared library, SHA-256 `75c983c2ede364c3417add958951b2d68bd44e0c54b3149f86b3fd7f1bbf6bf9`)
-- **Decompiled**: `71` written / `97` total / `26` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `71` functions out of `97` total. The total includes `26` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 - **Related**: [carplayd/README.md](../carplayd/README.md) · [libCarPlayAudio/README.md](../libCarPlayAudio/README.md)
 
 ## Overview
 
-Small platform-support shared library linked by `opt/carplayd` and `libCarPlayAudio.so`. Provides Linux thread registration, heartbeat watchdog monitoring (`CarPlaySystemHeartbeatThread`), and lightweight VMF helper wrappers for the CarPlay runtime.
+`opt/carplayd` and `libCarPlayAudio.so` link to this small shared platform library. It provides Linux thread registration, heartbeat watchdog monitoring (`CarPlaySystemHeartbeatThread`), and lightweight VMF helper wrappers for the CarPlay runtime.
 
 ## Recovered Source Files
 

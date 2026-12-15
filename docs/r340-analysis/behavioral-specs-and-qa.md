@@ -1,6 +1,6 @@
 # Behavioral Specifications, Memory/Boot Budgets & QA Architecture
 
-Distilled from:
+The QA requirements come from these sources.
 - `2016_MIBG2_STDPLUS_6.5_INCH_ROM_RAM_AP_VW_{MQB,PQ}_7482.xlsx`
 - `2016_MIBG2_STDPLUS_6.5INCH_START_TIME_7482.xlsx`
 - All 9 Functional Test Plans (`2016_MIBG2_STDPLUS_6.5_INCH_7.4.8.2_FT_Report.zip`: Android Auto, BT-Audio, BT-Phone, Car, CarPlay, Climate, Power, RVC&OPS, Safe)

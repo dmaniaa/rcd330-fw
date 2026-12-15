@@ -1,6 +1,8 @@
 # Hardware GPIO/IRQ Wiring (`v850srq`, `tuner_knob`, `matrix-keypad`) & Factory `atmel_mxt` Calibration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Wire the exact i.MX6 GPIO and IRQ lines expected by the Visteon Eagle Linux 3.0.35/3.1.15 kernel (`v850srq` on `GPIO2_8`/GPIO 40, `tuner_knob` quadrature encoder on `GPIO3_24` & `GPIO3_25`/GPIO 88 & 89, `matrix-keypad` on `GPIO3_20..21`, `GPIO2_21..22`, `GPIO5_2`), transform `atmel_mxt` T100 coordinates to match the untouched factory `/etc/pointercal` and `/lib/firmware/maxtouch.cfg`, and remove the polling threads and `/etc/pointercal` overrides from the guest.
 
@@ -30,8 +32,8 @@
 ### Task 1: Wire `v850srq` (`GPIO2_8`) and `tuner_knob` (`GPIO3_24`, `GPIO3_25`) Between `rcd330-vip` and `FslIMX6State`
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:40-48,129-140,388-401,603-635`
-- Modify: `qemu/hw/arm/rcd330.c:297-310`
+- Change: `qemu/hw/misc/rcd330_vip.c:40-48,129-140,388-401,603-635`
+- Change: `qemu/hw/arm/rcd330.c:297-310`
 - Test: `tools/tests/test_plan2_hardware_gpio_input.py`
 
 **Interfaces:**
@@ -70,10 +72,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`
-Expected: FAIL (`"srq"` not wired in `rcd330.c`).
+Run `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`.
+
+**Expected result** — FAIL (`"srq"` not wired in `rcd330.c`).
 
 - [ ] **Step 3: Implement active-low `srq` and quadrature `knob-a`/`knob-b` on `rcd330-vip` and connect them in `qemu/hw/arm/rcd330.c`**
 
@@ -133,10 +136,11 @@ Connect `vip`'s `"srq"`, `"knob-a"`, and `"knob-b"` outputs:
 
 - [ ] **Step 4: Build QEMU and run the test**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_plan2_hardware_gpio_input.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_plan2_hardware_gpio_input.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/arm/rcd330.c hw/misc/rcd330_vip.c
@@ -148,9 +152,9 @@ git -C qemu commit -m "hw/arm/rcd330: wire v850srq (GPIO2_8) and tuner_knob (GPI
 ### Task 2: Support Unmodified Factory `/etc/pointercal` and `/lib/firmware/maxtouch.cfg` in `qemu/hw/input/atmel_mxt.c`
 
 **Files:**
-- Modify: `qemu/hw/input/atmel_mxt.c:124-227`
-- Modify: `tools/build_rootfs.sh:85-115`
-- Modify: `tools/tests/test_plan2_hardware_gpio_input.py`
+- Change: `qemu/hw/input/atmel_mxt.c:124-227`
+- Change: `tools/build_rootfs.sh:85-115`
+- Change: `tools/tests/test_plan2_hardware_gpio_input.py`
 
 **Interfaces:**
 - Consumes: Factory `/etc/pointercal` (`775 -66330 53052216 -67001 -250 31844040 65536 800 480`) and `/lib/firmware/maxtouch.cfg`.
@@ -175,10 +179,11 @@ Append to `TestPlan2HardwareGpioInput` in `tools/tests/test_plan2_hardware_gpio_
         self.assertNotIn('> "$STAGE_DIR/etc/pointercal"', build_sh)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`
-Expected: FAIL (`mxt_screen_to_raw` not in `atmel_mxt.c` and `build_rootfs.sh` still overwrites `pointercal`).
+Run `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`.
+
+**Expected result** — FAIL (`mxt_screen_to_raw` not in `atmel_mxt.c` and `build_rootfs.sh` still overwrites `pointercal`).
 
 - [ ] **Step 3: Implement `mxt_screen_to_raw` and `mxt_enforce_t100_range` in `qemu/hw/input/atmel_mxt.c` and remove overrides from `tools/build_rootfs.sh`**
 
@@ -231,10 +236,11 @@ Use `mxt_screen_to_raw(s->cur_x, s->cur_y, &raw_x, &raw_y)` in `mxt_push_touch_m
 
 - [ ] **Step 4: Build QEMU and run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_plan2_hardware_gpio_input.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_plan2_hardware_gpio_input.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/input/atmel_mxt.c
@@ -248,10 +254,10 @@ git commit -m "tools/build_rootfs: preserve unmodified factory pointercal and ma
 ### Task 3: Replace Unconditional 50 ms `SIGIO` Polling in `hal_gpio_shim.c` with Event-Driven Delivery & Matrix-Keypad GPIO Wiring
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c`
-- Modify: `qemu/hw/arm/rcd330.c`
-- Modify: `tools/arm_hal_shim/hal_gpio_shim.c`
-- Modify: `tools/tests/test_plan2_hardware_gpio_input.py`
+- Change: `qemu/hw/misc/rcd330_vip.c`
+- Change: `qemu/hw/arm/rcd330.c`
+- Change: `tools/arm_hal_shim/hal_gpio_shim.c`
+- Change: `tools/tests/test_plan2_hardware_gpio_input.py`
 
 **Interfaces:**
 - Consumes: Kernel `/dev/v850srq` (wired to `GPIO2_8` in Task 1) and `rcd330-vip` MMIO `0x021fc000`.
@@ -272,10 +278,11 @@ Append to `TestPlan2HardwareGpioInput` in `tools/tests/test_plan2_hardware_gpio_
         self.assertIn("0x18 / 4", shim_c)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`
-Expected: FAIL (`offset == 0x18` not found in `rcd330_vip.c`).
+Run `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`.
+
+**Expected result** — FAIL (`offset == 0x18` not found in `rcd330_vip.c`).
 
 - [ ] **Step 3: Add queue status register `0x18` in `rcd330_vip.c` and gate `hal_gpio_shim.c` on `mmio[0x18 / 4]`**
 
@@ -295,12 +302,13 @@ Also, when a host frame is committed in `vip_mmio_write` (`offset == 0x08`), cal
    - In `event0_poll_thread`, check `uint32_t st = mmio[0x18 / 4];` first before reading `0x20` or `0x24`.
 3. Rebuild QEMU (`./tools/build_qemu.sh`) and rebuild guest shims (`./tools/build_shims.sh --force --update-prebuilt`).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [ ] **Step 4: Run the tests. Check that they pass**
 
-Run: `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`
-Expected: PASS (4/4 tests passing).
+Run `python3 tools/tests/test_plan2_hardware_gpio_input.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (4/4 tests passing).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c

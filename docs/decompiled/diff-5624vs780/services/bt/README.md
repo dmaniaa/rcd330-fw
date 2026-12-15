@@ -3,8 +3,9 @@
 # `opt/bt` — Bluetooth Service (RCD 780 / `8.5.9.7` CR222)
 
 - **Target binary**: `opt/bt` (`678,596` B vs. `5624` `680,932` B, `.text −2,064` B, ARMv7-A ELF)
-- **Decompiled**: `1,524` written / `1,680` total / `156` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#5-optbt-2064-b-text--6-optmedia-516-b-text)
+- **Decompilation results**. Ghidra wrote `1,524` functions out of `1,680` total. The total includes `156` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#5-optbt-2064-b-text--6-optmedia-516-b-text)
 
 ## Behavioral Differences vs. `5624_vw`
 

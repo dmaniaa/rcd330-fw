@@ -1,6 +1,8 @@
 # Emulator Plan 1: VIP PSS Warm-RAM Backup, Deterministic Language & Protocol/Shim Bugfixes
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Eliminate the `opt/pss` boot-time stall and non-deterministic language race in QEMU, fix verified protocol/truncation/logging bugs in `rcd330_vip.c` and `hal_gpio_shim.c`, and sync headless VIP coding defaults with `--coding-file` / `--fw`.
 
@@ -14,8 +16,8 @@
 
 - Never commit `original-fw/`, `extracted-fw/`, or `build/`.
 - All QEMU device edits live in the `qemu/` submodule (`rcd330` branch) and are committed there separately before updating the submodule pointer in the superproject.
-- Keep `tools/prebuilt/` (`libhal_gpio_shim.so`) updated via `./tools/build_shims.sh --force --update-prebuilt` whenever `tools/arm_hal_shim/hal_gpio_shim.c` changes, and verify glibc 2.13 compatibility.
-- Maintain backwards compatibility with existing VIP socket commands (`LIGHTS` continues to be accepted alongside `HANDBRAKE`; `RAW` keeps working with 2-byte invocations as well as longer hex payloads).
+- Keep `tools/prebuilt/` (`libhal_gpio_shim.so`) updated via `./tools/build_shims.sh --force --update-prebuilt` whenever `tools/arm_hal_shim/hal_gpio_shim.c` changes, and check glibc 2.13 compatibility.
+- Maintain backwards compatibility with existing VIP socket commands (`LIGHTS` continues to be accepted alongside `HANDBRAKE`; `RAW` keeps working with 2-byte invocations and longer hex payloads).
 - Existing tests (`python3 -m unittest discover -s tools/tests -p "test_*.py" -v` and `./tools/build_gui.sh --test`) must continue to pass.
 
 ## Review Focus
@@ -31,7 +33,7 @@
 ### Task 1: Implement VIP PSS Warm-RAM Backup Protocol (`IPCL 0x0A:0x04` / `0x0A:0x05` / `0x0A:0x06` → `0x0A:0x02`)
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:112-135,618-843,1514-1595`
+- Change: `qemu/hw/misc/rcd330_vip.c:112-135,618-843,1514-1595`
 - Create: `tools/tests/test_emu_plan1_vip_pss_and_shims.py`
 
 **Interfaces:**
@@ -71,10 +73,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`
-Expected: FAIL (`pss_warm_ram` not found in `rcd330_vip.c`).
+Run `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`.
+
+**Expected result** — FAIL (`pss_warm_ram` not found in `rcd330_vip.c`).
 
 - [ ] **Step 3: Implement VIP PSS warm-RAM backup in `qemu/hw/misc/rcd330_vip.c`**
 
@@ -125,12 +128,13 @@ Expected: FAIL (`pss_warm_ram` not found in `rcd330_vip.c`).
 ```
 Do **not** clear `s->pss_warm_ram` in `vip_reset_hold` so warm RAM persists across `POWER 10s` SoC resets.
 
-- [ ] **Step 4: Build QEMU and run tests**
+- [ ] **Step 4: Build QEMU. Run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c
@@ -144,9 +148,9 @@ git commit -m "tests: add Plan 1 VIP PSS warm-RAM backup test"
 ### Task 2: Deterministic Boot Language via Optional Block `0x4b` Seeding & VIP `LANG` Control
 
 **Files:**
-- Modify: `tools/rcd330_coding.py:180-275,513-535`
-- Modify: `qemu/hw/misc/rcd330_vip.c:95-105,307-335,1218-1230,1565-1575`
-- Modify: `tools/tests/test_emu_plan1_vip_pss_and_shims.py`
+- Change: `tools/rcd330_coding.py:180-275,513-535`
+- Change: `qemu/hw/misc/rcd330_vip.c:95-105,307-335,1218-1230,1565-1575`
+- Change: `tools/tests/test_emu_plan1_vip_pss_and_shims.py`
 
 **Interfaces:**
 - Consumes: `build_pss_block(payload, data_len, client_tag, counter)` in `tools/rcd330_coding.py`; `vip_send_bem_car_info(Rcd330VipState *s)` in `qemu/hw/misc/rcd330_vip.c`.
@@ -193,10 +197,11 @@ Append to `TestEmuPlan1VipPssAndShims` in `tools/tests/test_emu_plan1_vip_pss_an
         self.assertIn('sscanf(line, "LANG %d %d"', src)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`
-Expected: FAIL (`KeyError: 'language'` and `can_lang_valid` not in `rcd330_vip.c`).
+Run `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`.
+
+**Expected result** — FAIL (`KeyError: 'language'` and `can_lang_valid` not in `rcd330_vip.c`).
 
 - [ ] **Step 3: Implement block `0x4b` seeding in `tools/rcd330_coding.py` and `LANG` in `qemu/hw/misc/rcd330_vip.c`**
 
@@ -242,12 +247,13 @@ Expected: FAIL (`KeyError: 'language'` and `can_lang_valid` not in `rcd330_vip.c
          vip_notify_host(s, "OK LANG\n");
      ```
 
-- [ ] **Step 4: Build QEMU and run tests**
+- [ ] **Step 4: Build QEMU. Run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c
@@ -261,9 +267,9 @@ git commit -m "tools/rcd330_coding: support optional block 0x4b language pre-see
 ### Task 3: Fix `HANDBRAKE` (`0x06:0x03`), Arbitrary-Length `RAW`, and Headless VIP qdev Defaults
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:95-125,1239-1246,1372-1376,1514-1536,1605-1610`
-- Modify: `tools/run_rcd330.sh:170-265`
-- Modify: `tools/tests/test_emu_plan1_vip_pss_and_shims.py`
+- Change: `qemu/hw/misc/rcd330_vip.c:95-125,1239-1246,1372-1376,1514-1536,1605-1610`
+- Change: `tools/run_rcd330.sh:170-265`
+- Change: `tools/tests/test_emu_plan1_vip_pss_and_shims.py`
 
 **Interfaces:**
 - Consumes: `vip_parse_hex_bytes(const char *hex, uint8_t *out, int max_len)` in `qemu/hw/misc/rcd330_vip.c`; `tools/rcd330_coding.py load` JSON output in `tools/run_rcd330.sh`.
@@ -297,10 +303,11 @@ Append to `TestEmuPlan1VipPssAndShims` in `tools/tests/test_emu_plan1_vip_pss_an
         self.assertIn("rcd330-vip.coding-hex=", out)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`
-Expected: FAIL (`HANDBRAKE`, `ERR RAW`, and `rcd330-vip.platform=` missing).
+Run `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`.
+
+**Expected result** — FAIL (`HANDBRAKE`, `ERR RAW`, and `rcd330-vip.platform=` missing).
 
 - [ ] **Step 3: Implement `HANDBRAKE`, variable-length `RAW`, and qdev properties in `rcd330_vip.c` + `run_rcd330.sh`**
 
@@ -361,12 +368,13 @@ Expected: FAIL (`HANDBRAKE`, `ERR RAW`, and `rcd330-vip.platform=` missing).
 2. In `tools/run_rcd330.sh`:
    - Query `python3 "$ROOT_DIR/tools/rcd330_coding.py" load --coding-file "$CODING_FILE" --fw-id "$FW_ID"` once and append `-global rcd330-vip.platform=...`, `brand=...`, `vehicle=...`, `can-speed=...`, `speakers=...`, `eng-mode=...`, `part-num=...`, `coding-hex=...` to `QEMU_CMD`.
 
-- [ ] **Step 4: Build QEMU and run tests**
+- [ ] **Step 4: Build QEMU. Run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c
@@ -380,9 +388,9 @@ git commit -m "tools/run_rcd330: pass coding defaults to rcd330-vip for headless
 ### Task 4: Fix `hal_gpio_shim.c` (`g_rx_stash` 1024 B, 10-Arg `log_simple` + `QEMU_LOG_TAGS`, Immediate TX `SIGIO`)
 
 **Files:**
-- Modify: `tools/arm_hal_shim/hal_gpio_shim.c:35-95,140-175,565-579`
-- Modify: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
-- Modify: `tools/tests/test_emu_plan1_vip_pss_and_shims.py`
+- Change: `tools/arm_hal_shim/hal_gpio_shim.c:35-95,140-175,565-579`
+- Change: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
+- Change: `tools/tests/test_emu_plan1_vip_pss_and_shims.py`
 
 **Interfaces:**
 - Consumes: `IPCL_MAX_FRAME = 1024` from `rcd330_vip.c`; `QEMU_LOG_TAGS` optional comma-separated substring list in environment (unset defaults to `"==== HMI ===="`).
@@ -405,10 +413,11 @@ Append to `TestEmuPlan1VipPssAndShims` in `tools/tests/test_emu_plan1_vip_pss_an
         self.assertIn("kill(getpid(), SIGIO)", msgsnd_body)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`
-Expected: FAIL (`g_rx_stash[1024]` and `QEMU_LOG_TAGS` not found).
+Run `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v`.
+
+**Expected result** — FAIL (`g_rx_stash[1024]` and `QEMU_LOG_TAGS` not found).
 
 - [ ] **Step 3: Apply fixes in `tools/arm_hal_shim/hal_gpio_shim.c` and rebuild prebuilt shims**
 
@@ -479,12 +488,13 @@ void log_simple(const char *tag, const char *fmt,
 5. Rebuild shims and update `tools/prebuilt/`:
    Run: `./tools/build_shims.sh --force --update-prebuilt`
 
-- [ ] **Step 4: Run tests to verify**
+- [ ] **Step 4: Run tests to check**
 
-Run: `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v && python3 -m unittest discover -s tools/tests -p "test_plan*.py" -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan1_vip_pss_and_shims.py -v && python3 -m unittest discover -s tools/tests -p "test_plan*.py" -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_hal_shim/hal_gpio_shim.c tools/prebuilt/libhal_gpio_shim.so tools/tests/test_emu_plan1_vip_pss_and_shims.py
@@ -496,9 +506,9 @@ git commit -m "tools/arm_hal_shim: 1024B SPI RX stash, immediate TX SIGIO, 10-ar
 ### Task 5: Expose Handbrake & CAN Language Controls in Native Qt6 Control Panel
 
 **Files:**
-- Modify: `tools/rcd330_gui/src/vehicle_tab.h`
-- Modify: `tools/rcd330_gui/src/vehicle_tab.cpp:155-205,301-335`
-- Modify: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
+- Change: `tools/rcd330_gui/src/vehicle_tab.h`
+- Change: `tools/rcd330_gui/src/vehicle_tab.cpp:155-205,301-335`
+- Change: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
 
 **Interfaces:**
 - Consumes: `HANDBRAKE <0|1>` and `LANG <valid> <code>` commands added to `rcd330_vip.c` in Tasks 2–3.
@@ -531,10 +541,11 @@ void TestRcd330Gui::testHandbrakeAndCanLanguageControls() {
 }
 ```
 
-- [ ] **Step 2: Run GUI test to verify it fails**
+- [ ] **Step 2: Run the GUI test. Check that it fails**
 
-Run: `./tools/build_gui.sh --test`
-Expected: FAIL (`handbrakeBtn` / `canLangCombo` missing).
+Run `./tools/build_gui.sh --test`.
+
+**Expected result** — FAIL (`handbrakeBtn` / `canLangCombo` missing).
 
 - [ ] **Step 3: Add `handbrakeBtn` and `canLangCombo` to `VehicleTab`**
 
@@ -572,10 +583,11 @@ Expected: FAIL (`handbrakeBtn` / `canLangCombo` missing).
 
 - [ ] **Step 4: Build and run GUI tests + Python test suite**
 
-Run: `./tools/build_gui.sh --test && python3 -m unittest discover -s tools/tests -p "test_emu_plan1*.py" -v`
-Expected: PASS
+Run `./tools/build_gui.sh --test && python3 -m unittest discover -s tools/tests -p "test_emu_plan1*.py" -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/rcd330_gui/src/vehicle_tab.h tools/rcd330_gui/src/vehicle_tab.cpp tools/rcd330_gui/tests/test_rcd330_gui.cpp

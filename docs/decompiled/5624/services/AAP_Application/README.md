@@ -3,12 +3,13 @@
 # `opt/AndroidAuto/bin/AAP_Application` — Android Auto HMI/VMF Projection App (`5624_vw`)
 
 - **Target binary**: `opt/AndroidAuto/bin/AAP_Application` (`154,596` bytes, ARMv7-A Linux ELF, SHA-256 `dc80403b0426f8f88e1042f00e5f078ece8306dfecf95ea49934662d22470a1e`)
-- **Decompiled**: `198` written / `264` total / `66` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [Android Auto ECNR Echo Bug](../../../../bugs/android-auto-echo-ecnr.md)
+- **Decompilation results**. Ghidra wrote `198` functions out of `264` total. The total includes `66` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [Android Auto ECNR Echo Bug](../../../../bugs/android-auto-echo-ecnr.md)
 
 ## Overview
 
-Android Auto headunit application launched by `opt/launch_aa.sh` alongside `aap_service` (gated by Feature Manager `ANDAUTO_ATTR`, index `10`). Reads headunit capabilities and audio device mapping (including 16 kHz mono mic capture on ALSA `hw:0,4`) from `/etc/aap_system_attributes.xml`, drives an 8-state (`0..7`) projection state machine (`AAA_StateMachine`), and bridges Google's AAP SDK callbacks to `opt/hmi` (`VAndroidAutoProxy`) over VMF groups **`0xDC`** (AA → HMI) and **`0xDD`** (HMI → AA), as well as `opt/pwr_agent` and `opt/audio_proc`.
+`opt/launch_aa.sh` starts the Android Auto head unit application alongside `aap_service` (gated by Feature Manager `ANDAUTO_ATTR`, index `10`). It reads headunit capabilities and audio device mapping (including 16 kHz mono mic capture on ALSA `hw:0,4`) from `/etc/aap_system_attributes.xml`, drives an 8-state (`0..7`) projection state machine (`AAA_StateMachine`), and bridges Google's AAP SDK callbacks to `opt/hmi` (`VAndroidAutoProxy`) over VMF groups **`0xDC`** (AA → HMI) and **`0xDD`** (HMI → AA), and `opt/pwr_agent` and `opt/audio_proc`.
 
 ## Recovered Source Files
 

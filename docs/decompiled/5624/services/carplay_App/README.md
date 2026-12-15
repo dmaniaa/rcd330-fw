@@ -3,12 +3,13 @@
 # `opt/carplay_App` — Apple CarPlay HMI/VMF Integration App (`5624_vw`)
 
 - **Target binary**: `opt/carplay_App` (`116,508` bytes, ARMv7-A Linux ELF, SHA-256 `2c7feb949b18b769d097c2641f646fca4d585af5c02fbfb8cb138d20e2b7d8b3`)
-- **Decompiled**: `229` written / `306` total / `77` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
+- **Decompilation results**. Ghidra wrote `229` functions out of `306` total. The total includes `77` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
 
 ## Overview
 
-Application-layer Apple CarPlay controller launched by `opt/start_carplay.sh` (gated by Feature Manager `CARPLAY_ATTR`, index `2`, and `BT_ATTR`, index `0`). Bridges the low-level CarPlay protocol daemon (`opt/carplayd`) to the rest of the headunit over VMF:
+`opt/start_carplay.sh` starts the application-layer Apple CarPlay controller (gated by Feature Manager `CARPLAY_ATTR`, index `2`, and `BT_ATTR`, index `0`). It bridges the low-level CarPlay protocol daemon (`opt/carplayd`) to the rest of the headunit over VMF:
 - **VMF Interfaces**: Communicates with `opt/hmi` (`VCarPlayProxy`) on groups `0x81`, `0xC2`, `0xC3`, with `opt/audio_proc` for media/call/Siri/ducking focus (`HandleVmfMsgFromAudio`), and with `opt/pwr_agent` (`HandleVmfMsgFromPA`).
 - **Display & State Machine**: Runs the CarPlay Application state machine (`CPA_StateMachine.c`) managing foreground/background transitions, video overlay (`/dev/fb1`), screen/audio resource requests (`_ResourceRequest`), touch/key forwarding, and health monitoring.
 

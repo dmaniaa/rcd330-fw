@@ -3,12 +3,13 @@
 # `opt/connect_mgr` — USB Device Detection & Projection Session Coordinator (`5624_vw`)
 
 - **Target binary**: `opt/connect_mgr` (`55,560` bytes, ARMv7-A Linux ELF, SHA-256 `4395e72e96d6a8d6ee9eba94d4f2f1e2ffd49b4222606067f964d4503b2dc804`)
-- **Decompiled**: `233` written / `308` total / `75` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [coding.md](../../../../coding.md)
+- **Decompilation results**. Ghidra wrote `233` functions out of `308` total. The total includes `75` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [coding.md](../../../../coding.md)
 
 ## Overview
 
-USB smartphone connection manager spawned by `opt/pwr_agent`. Monitors USB hotplug uevents on the i.MX6 EHCI port (`/sys/devices/platform/fsl-ehci.0/usb1/1-1/...`, `/dev/ipodout0`, `/tmp/devlist.txt`), queries Feature Manager flags (`VMF 0x8C:0x08`) to determine which projection protocols are enabled, identifies attached phones, triggers USB role switching for Apple CarPlay (`/proc/driver/usbroleswitch/0/mode`), negotiates Android Open Accessory Protocol (AOAP) for Android Auto, activates CDC-NCM for MirrorLink, and coordinates active sessions over VMF groups `0x8D`, `0xC8`, and `0xC9` with `opt/hmi` (`VAppConnectProxy`, `VCarPlayProxy`, `VAndroidAutoProxy`, `VCarLifeProxy`, `VMirrorLinkProxy`).
+`opt/pwr_agent` starts the USB smartphone connection manager. The manager monitors USB hotplug uevents on the i.MX6 EHCI port (`/sys/devices/platform/fsl-ehci.0/usb1/1-1/...`, `/dev/ipodout0`, `/tmp/devlist.txt`), queries Feature Manager flags (`VMF 0x8C:0x08`) to determine which projection protocols are enabled, identifies attached phones, triggers USB role switching for Apple CarPlay (`/proc/driver/usbroleswitch/0/mode`), negotiates Android Open Accessory Protocol (AOAP) for Android Auto, activates CDC-NCM for MirrorLink, and coordinates active sessions over VMF groups `0x8D`, `0xC8`, and `0xC9` with `opt/hmi` (`VAppConnectProxy`, `VCarPlayProxy`, `VAndroidAutoProxy`, `VCarLifeProxy`, `VMirrorLinkProxy`).
 
 ## Recovered Source Files
 

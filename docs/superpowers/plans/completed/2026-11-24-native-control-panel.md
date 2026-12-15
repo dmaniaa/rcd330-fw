@@ -1,6 +1,8 @@
 # Native Unified Qt6 Control Panel & Hardware Long-Press Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Replace `tools/rcd330_panel.py` with a cross-platform (macOS + Linux) native Qt6 Widgets application (`tools/rcd330_gui/`) embedding QEMU's 800×480 touchscreen inside a unified VW RCD 330 faceplate window with true hardware button press-and-hold / quick-hold long-press support, `POWER` 10 s cold reboot, and non-volatile VIP coding EEPROM persistence.
 
@@ -16,7 +18,7 @@
 - Remove `tools/rcd330_panel.py` completely; no browser HTTP server fallback.
 - Single source of truth for VW Long Coding (`tools/rcd330_coding.py`): all bitfield encoding/decoding, `vipImage.bin 0x1f48a` validation, JSON persistence, and VIP command generation live exclusively in `tools/rcd330_coding.py`.
 - Exact firmware hardkey hold thresholds (`5624_vw` `opt/hmi` `0x3c564` / `0x42088`): `2.0 s` Long Press, `4.0 s` Extended Long / Service Mode, `9.0 s` Ultra-Long / Engineering Testmode; `POWER` knob: `< 10 s` release = standby toggle, `10.0 s` continuous hold = `qemu_system_reset_request(SHUTDOWN_CAUSE_GUEST_RESET)`.
-- Never commit `build/`, `original-fw/`, or `extracted-fw/`; keep `qemu/` submodule and root repo commits clean and synchronized.
+- Never commit `build/`, `original-fw/`, or `extracted-fw/`. Keep `qemu/` submodule and root repo commits clean and synchronized.
 
 ## Review Focus
 
@@ -32,9 +34,9 @@
 
 | Path | Action | Responsibility |
 |---|---|---|
-| `qemu/hw/misc/rcd330_vip.c` | Modify | `POWER` 10 s hold timer + `qemu_system_reset_request`, `held_keys_mask` + `CHR_EVENT_CLOSED` cleanup, move EEPROM defaults to `vip_realize` so coding survives reboot |
-| `qemu/hw/display/imx6_ipu.c` | Modify | Zero `DisplaySurface` & emit `qemu_console_update` inside `imx6_ipu_reset` so reboot visibly blanks screen |
-| `tools/rcd330_coding.py` | Modify | Add `load`, `apply`, and `reset` JSON CLI subcommands returning normalized config, decoded fields, lookup maps, and VIP commands |
+| `qemu/hw/misc/rcd330_vip.c` | Change | `POWER` 10 s hold timer + `qemu_system_reset_request`, `held_keys_mask` + `CHR_EVENT_CLOSED` cleanup, move EEPROM defaults to `vip_realize` so coding survives reboot |
+| `qemu/hw/display/imx6_ipu.c` | Change | Zero `DisplaySurface` & emit `qemu_console_update` inside `imx6_ipu_reset` so reboot visibly blanks screen |
+| `tools/rcd330_coding.py` | Change | Add `load`, `apply`, and `reset` JSON CLI subcommands returning normalized config, decoded fields, lookup maps, and VIP commands |
 | `tools/build_gui.sh` | Create | Cross-platform (macOS Homebrew Qt6 + Linux system Qt6) CMake build + `--test` headless `ctest` runner staging `build/gui/rcd330_gui` |
 | `tools/rcd330_gui/CMakeLists.txt` | Create | C++20 Qt6 build for `rcd330_gui_core`, `rcd330_gui`, and `test_rcd330_gui` |
 | `tools/rcd330_gui/src/rfb_protocol.{h,cpp}` | Create | Pure RFB 3.8 protocol state machine (`Raw`, `CopyRect`, `DesktopSize`, 32bpp XRGB → `QImage::Format_RGB32`) |
@@ -49,19 +51,19 @@
 | `tools/rcd330_gui/src/main_window.{h,cpp}` | Create | Unified VW RCD 330 faceplate + collapsible tabbed dock + QEMU PID liveness monitor |
 | `tools/rcd330_gui/src/main.cpp` | Create | CLI parser, automotive dark QSS theme, `MainWindow` entrypoint |
 | `tools/rcd330_gui/tests/test_rcd330_gui.cpp` | Create | Headless Qt Test suite (`QT_QPA_PLATFORM=offscreen`) |
-| `tools/run_rcd330.sh` | Modify | Auto-build `build/gui/rcd330_gui`, launch QEMU with `-display none -vnc 127.0.0.1:<port>`, run `rcd330_gui` in foreground with QEMU cleanup trap |
+| `tools/run_rcd330.sh` | Change | Auto-build `build/gui/rcd330_gui`, launch QEMU with `-display none -vnc 127.0.0.1:<port>`, run `rcd330_gui` in foreground with QEMU cleanup trap |
 | `tools/rcd330_panel.py` | Delete | Remove obsolete browser HTTP control panel |
-| `tools/tests/test_bugfixes_and_coding.py` | Modify | Replace HTTP panel tests with `rcd330_coding.py` JSON CLI, VIP reboot/EEPROM/disconnect, IPU blank-on-reset, and `run_rcd330.sh` GUI integration tests |
-| `tools/tests/test_plan3_rcs_boot_and_tuner.py` | Modify | Replace `rcd330_panel` import test with verification of `rcd330_gui` tuner controls and `VipClient` hardening |
-| `AGENTS.md`, `README.md` | Modify | Document native Qt6 window, `tools/build_gui.sh`, Qt6 host prerequisites, and hardware button long-press support |
+| `tools/tests/test_bugfixes_and_coding.py` | Change | Replace HTTP panel tests with `rcd330_coding.py` JSON CLI, VIP reboot/EEPROM/disconnect, IPU blank-on-reset, and `run_rcd330.sh` GUI integration tests |
+| `tools/tests/test_plan3_rcs_boot_and_tuner.py` | Change | Replace `rcd330_panel` import test with verification of `rcd330_gui` tuner controls and `VipClient` hardening |
+| `AGENTS.md`, `README.md` | Change | Document native Qt6 window, `tools/build_gui.sh`, Qt6 host prerequisites, and hardware button long-press support |
 
 ---
 
 ### Task 1: QEMU VIP `POWER` 10 s Hold/Reboot, Disconnect Key Release, EEPROM Persistence & IPU Blank-on-Reset
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:15-138`, `qemu/hw/misc/rcd330_vip.c:943-966`, `qemu/hw/misc/rcd330_vip.c:1200-1394`
-- Modify: `qemu/hw/display/imx6_ipu.c:325-332`
+- Change: `qemu/hw/misc/rcd330_vip.c:15-138`, `qemu/hw/misc/rcd330_vip.c:943-966`, `qemu/hw/misc/rcd330_vip.c:1200-1394`
+- Change: `qemu/hw/display/imx6_ipu.c:325-332`
 - Test: `tools/tests/test_bugfixes_and_coding.py`
 
 **Interfaces:**
@@ -114,10 +116,11 @@ Add a test method inside `TestBugfixesAndCoding` in `tools/tests/test_bugfixes_a
         self.assertIn("qemu_console_update", ipu_reset)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools.tests.test_bugfixes_and_coding.TestBugfixesAndCoding.test_vip_power_long_press_reboot_and_eeprom_persistence -v`
-Expected: FAIL (`AssertionError: '#include "system/runstate.h"' not found`).
+Run `python3 -m unittest tools.tests.test_bugfixes_and_coding.TestBugfixesAndCoding.test_vip_power_long_press_reboot_and_eeprom_persistence -v`.
+
+**Expected result** — FAIL (`AssertionError: '#include "system/runstate.h"' not found`).
 
 - [ ] **Step 3: Implement `rcd330_vip.c` and `imx6_ipu.c` changes**
 
@@ -266,10 +269,11 @@ static void imx6_ipu_reset(DeviceState *dev)
 }
 ```
 
-- [ ] **Step 4: Build QEMU and run tests to verify they pass**
+- [ ] **Step 4: Build QEMU. Run the tests. Check that they pass**
 
-Run: `./tools/build_qemu.sh && python3 -m unittest discover -s tools/tests -v`
-Expected: `qemu-system-arm` builds cleanly with zero warnings/errors and all Python tests PASS.
+Run `./tools/build_qemu.sh && python3 -m unittest discover -s tools/tests -v`.
+
+**Expected result** — `qemu-system-arm` builds cleanly with zero warnings/errors and all Python tests PASS.
 
 - [ ] **Step 5: Commit QEMU submodule changes**
 
@@ -283,7 +287,7 @@ git -C qemu commit -m "rcd330: add POWER 10s hold reboot, disconnect key cleanup
 ### Task 2: `tools/rcd330_coding.py` JSON CLI Subcommands (`load`, `apply`, `reset`)
 
 **Files:**
-- Modify: `tools/rcd330_coding.py:530-551`
+- Change: `tools/rcd330_coding.py:530-551`
 - Test: `tools/tests/test_bugfixes_and_coding.py`
 
 **Interfaces:**
@@ -363,10 +367,11 @@ Add a test method inside `TestBugfixesAndCoding`:
             self.assertEqual(data_reset["decoded"]["validation_warnings"], [])
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools.tests.test_bugfixes_and_coding.TestBugfixesAndCoding.test_coding_cli_json_load_apply_and_reset -v`
-Expected: FAIL (`invalid choice: 'load'`).
+Run `python3 -m unittest tools.tests.test_bugfixes_and_coding.TestBugfixesAndCoding.test_coding_cli_json_load_apply_and_reset -v`.
+
+**Expected result** — FAIL (`invalid choice: 'load'`).
 
 - [ ] **Step 3: Implement `build_coding_payload` and `load`/`apply`/`reset` CLI subcommands in `tools/rcd330_coding.py`**
 
@@ -447,12 +452,13 @@ def main() -> int:
 
 Also update the docstring at top of `tools/rcd330_coding.py` from `tools/rcd330_panel.py` to `tools/rcd330_gui` so comments stay accurate.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [ ] **Step 4: Run the tests. Check that they pass**
 
-Run: `python3 -m unittest tools.tests.test_bugfixes_and_coding.TestBugfixesAndCoding.test_coding_cli_json_load_apply_and_reset -v`
-Expected: PASS.
+Run `python3 -m unittest tools.tests.test_bugfixes_and_coding.TestBugfixesAndCoding.test_coding_cli_json_load_apply_and_reset -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/rcd330_coding.py tools/tests/test_bugfixes_and_coding.py
@@ -738,7 +744,7 @@ QTEST_MAIN(TestRcd330Gui)
 #include "test_rcd330_gui.moc"
 ```
 
-- [ ] **Step 2: Write `rfb_protocol.{h,cpp}` and `rfb_widget.{h,cpp}` minimal stubs, verify tests fail (or write stubs that return false), then implement full protocol & widget**
+- [ ] **Step 2: Write `rfb_protocol.{h,cpp}` and `rfb_widget.{h,cpp}` minimal stubs, check tests fail (or write stubs that return false), then implement full protocol & widget**
 
 Create `tools/rcd330_gui/src/rfb_protocol.h`:
 
@@ -1414,10 +1420,11 @@ void RfbScreenWidget::paintEvent(QPaintEvent *) {
 
 - [ ] **Step 3: Build & run headless Qt6 unit tests**
 
-Run: `./tools/build_gui.sh --test`
-Expected: `rcd330_gui_core` and `test_rcd330_gui` build cleanly and `ctest` PASSES (`testRfbHandshakeFragmentedRawAndCopyRect`, `testRfbPointerCoordinateClamping`).
+Run `./tools/build_gui.sh --test`.
 
-- [ ] **Step 4: Commit**
+**Expected result** — `rcd330_gui_core` and `test_rcd330_gui` build cleanly and `ctest` PASSES (`testRfbHandshakeFragmentedRawAndCopyRect`, `testRfbPointerCoordinateClamping`).
+
+- [ ] **Step 4: Commit the changes**
 
 ```bash
 git add tools/build_gui.sh tools/rcd330_gui/CMakeLists.txt \
@@ -1440,8 +1447,8 @@ git commit -m "gui: scaffold Qt6 project, build_gui.sh, and RFB 3.8 800x480 touc
 - Create: `tools/rcd330_gui/src/bezel_button.cpp`
 - Create: `tools/rcd330_gui/src/rotary_knob_widget.h`
 - Create: `tools/rcd330_gui/src/rotary_knob_widget.cpp`
-- Modify: `tools/rcd330_gui/CMakeLists.txt`
-- Modify: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
+- Change: `tools/rcd330_gui/CMakeLists.txt`
+- Change: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
 
 **Interfaces:**
 - Consumes: `tools/rcd330_coding.py` (`load`, `apply`, `reset` CLI subcommands from Task 2), QEMU VIP TCP protocol (`127.0.0.1:4444`).
@@ -2456,10 +2463,11 @@ Update `tools/rcd330_gui/CMakeLists.txt` to add the new sources to `rcd330_gui_c
 
 - [ ] **Step 3: Build & run headless Qt6 unit tests**
 
-Run: `./tools/build_gui.sh --test`
-Expected: All 5 Qt tests PASS (`testRfbHandshakeFragmentedRawAndCopyRect`, `testRfbPointerCoordinateClamping`, `testVipClientProtocolHardening`, `testCodingBridgeRoundTrip`, `testBezelButtonLongPressAndSafetyGuards`).
+Run `./tools/build_gui.sh --test`.
 
-- [ ] **Step 4: Commit**
+**Expected result** — All 5 Qt tests PASS (`testRfbHandshakeFragmentedRawAndCopyRect`, `testRfbPointerCoordinateClamping`, `testVipClientProtocolHardening`, `testCodingBridgeRoundTrip`, `testBezelButtonLongPressAndSafetyGuards`).
+
+- [ ] **Step 4: Commit the changes**
 
 ```bash
 git add tools/rcd330_gui/CMakeLists.txt \
@@ -2485,8 +2493,8 @@ git commit -m "gui: add hardened VipClient, CodingBridge, hold-aware BezelButton
 - Create: `tools/rcd330_gui/src/main_window.h`
 - Create: `tools/rcd330_gui/src/main_window.cpp`
 - Create: `tools/rcd330_gui/src/main.cpp`
-- Modify: `tools/rcd330_gui/CMakeLists.txt`
-- Modify: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
+- Change: `tools/rcd330_gui/CMakeLists.txt`
+- Change: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
 
 **Interfaces:**
 - Consumes: `RfbScreenWidget`, `VipClient`, `CodingBridge`, `BezelButton`, `RotaryKnobWidget` from Tasks 3–4.
@@ -3681,10 +3689,11 @@ Update `tools/rcd330_gui/CMakeLists.txt` to include `vehicle_tab.{h,cpp}`, `codi
 
 - [ ] **Step 3: Build full `rcd330_gui` binary and run all Qt6 tests**
 
-Run: `./tools/build_gui.sh --test && ls -lh build/gui/rcd330_gui`
-Expected: `build/gui/rcd330_gui` exists and is executable; all 6 Qt6 unit tests PASS under `QT_QPA_PLATFORM=offscreen`.
+Run `./tools/build_gui.sh --test && ls -lh build/gui/rcd330_gui`.
 
-- [ ] **Step 4: Commit**
+**Expected result** — `build/gui/rcd330_gui` exists and is executable; all 6 Qt6 unit tests PASS under `QT_QPA_PLATFORM=offscreen`.
+
+- [ ] **Step 4: Commit the changes**
 
 ```bash
 git add tools/rcd330_gui/CMakeLists.txt \
@@ -3701,12 +3710,12 @@ git commit -m "gui: implement unified VW RCD 330 faceplate window and collapsibl
 ### Task 6: Launcher Integration (`tools/run_rcd330.sh`), Delete `tools/rcd330_panel.py`, Update Tests & Docs, Live Verification
 
 **Files:**
-- Modify: `tools/run_rcd330.sh`
+- Change: `tools/run_rcd330.sh`
 - Delete: `tools/rcd330_panel.py`
-- Modify: `tools/tests/test_bugfixes_and_coding.py`
-- Modify: `tools/tests/test_plan3_rcs_boot_and_tuner.py`
-- Modify: `AGENTS.md`
-- Modify: `README.md`
+- Change: `tools/tests/test_bugfixes_and_coding.py`
+- Change: `tools/tests/test_plan3_rcs_boot_and_tuner.py`
+- Change: `AGENTS.md`
+- Change: `README.md`
 
 **Interfaces:**
 - Consumes: `build/gui/rcd330_gui`, `tools/build_gui.sh`, `tools/rcd330_coding.py`, `qemu/build/qemu-system-arm`.
@@ -3747,10 +3756,11 @@ In `tools/tests/test_plan3_rcs_boot_and_tuner.py`:
         self.assertIn("cmd.contains('\\r')", vip_cpp)
 ```
 
-- [ ] **Step 2: Run Python tests to verify they fail before removing `rcd330_panel.py` and updating `run_rcd330.sh`**
+- [ ] **Step 2: Run Python tests to check they fail before removing `rcd330_panel.py` and updating `run_rcd330.sh`**
 
-Run: `python3 -m unittest discover -s tools/tests -v`
-Expected: FAIL (`rcd330_panel.py` still exists, `run_rcd330.sh` still references `rcd330_panel.py`).
+Run `python3 -m unittest discover -s tools/tests -v`.
+
+**Expected result** — FAIL (`rcd330_panel.py` still exists, `run_rcd330.sh` still references `rcd330_panel.py`).
 
 - [ ] **Step 3: Delete `tools/rcd330_panel.py` and update `tools/run_rcd330.sh`**
 
@@ -3823,13 +3833,14 @@ Run:
 ```bash
 ./tools/build_gui.sh --test && python3 -m unittest discover -s tools/tests -v
 ```
-Expected: All Qt6 tests (`ctest`) AND all Python unit tests PASS.
+
+**Expected result** — All Qt6 tests (`ctest`) AND all Python unit tests PASS.
 
 - [ ] **Step 6: Live End-to-End QEMU Verification (`5624_vw`)**
 
 Write and run a one-off live verification script in scratch (never committed) that:
 1. Boots `qemu/build/qemu-system-arm` with `5624_vw` (`-display none -vnc 127.0.0.1:1 -chardev socket,id=vipctl,host=127.0.0.1,port=4445,server=on,wait=off`).
-2. Connects a live RFB 3.8 client + VIP TCP client (and also launches `build/gui/rcd330_gui` briefly under `QT_QPA_PLATFORM=offscreen` to verify real live TCP connect + framebuffer receipt without crash).
+2. Connects a live RFB 3.8 client + VIP TCP client (and also launches `build/gui/rcd330_gui` briefly under `QT_QPA_PLATFORM=offscreen` to check real live TCP connect + framebuffer receipt without crash).
 3. Captures framebuffer PNGs and verifies visually via `read_file`:
    - Initial HMI screen booted on `CL_15`.
    - `SETUP` real 4.5 s hold (`BTN SETUP 1` -> sleep 4.5 s -> `BTN SETUP 0`) opens **Service Mode / Software Update**.

@@ -2,7 +2,7 @@
 
 # Decompiled Diff Archive: `5624_vw` vs. `8.5.9.9` CR222 (`5GD035280C` / `5712`)
 
-Complete Ghidra 12.2 decompilation archive for the **newly differing core binaries** of the official RSA-2048-signed Visteon VW MQB `CR222` GP update `std_plus_pss-6.5inch_190410-8.5.9.9_VW_MQB_CR222_sig.tar` (`AP_VER=8.5.9.9`, `CUSTM_MQB=5712`, `VIPAP_VER=8.5.9.9`, `VIPBL_VER=2.0.6.0`) — **`13,501` newly archived `.c` function files** across `2` unique differing core binaries (`opt/hmi` + RH850 `vipImage.bin`), with the remaining `11` differing core binaries deduplicated against [`docs/decompiled/diff-5624vs780/`](../diff-5624vs780/README.md) (100% byte-identical).
+This Ghidra 12.2 archive contains the complete decompilation of the **newly differing core binaries** of the official RSA-2048-signed Visteon VW MQB `CR222` GP update `std_plus_pss-6.5inch_190410-8.5.9.9_VW_MQB_CR222_sig.tar` (`AP_VER=8.5.9.9`, `CUSTM_MQB=5712`, `VIPAP_VER=8.5.9.9`, `VIPBL_VER=2.0.6.0`) — **`13,501` newly archived `.c` function files** across `2` unique differing core binaries (`opt/hmi` + RH850 `vipImage.bin`), with the remaining `11` differing core binaries deduplicated against [`docs/decompiled/diff-5624vs780/`](../diff-5624vs780/README.md) (100% byte-identical).
 
 Of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md):
 - **`17` core binaries** (`opt/vgw`, `opt/lib/libHAL.so.1.0.0`, `opt/lib/libOSAL.so.1.0.0`, `opt/hal_init`, `opt/vmf`, `opt/lib/libvmf_client.so`, `opt/lib/libvmf_trace.so`, `opt/pwr_agent`, `opt/camera`, `opt/diag`, `opt/screenshot`, `opt/connect_mgr`, `opt/carplayd`, `opt/iap2d`, `opt/mfid`, `opt/lib/libCarPlayAudio.so`, `opt/lib/libCarPlayPlatformSystem.so`) are **100% byte-identical** to `5624_vw`.
@@ -26,7 +26,7 @@ Of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md
 
 ## Deduplicated Differing Core Binaries (`11` Byte-Identical to `diff-5624vs780/`)
 
-Every binary below has an identical SHA-256 hash to [`docs/decompiled/diff-5624vs780/`](../diff-5624vs780/README.md) (`8.5.9.7` CR222); see the linked summaries and function archives there rather than duplicating `.c` dumps:
+Every binary below has an identical SHA-256 hash to [`docs/decompiled/diff-5624vs780/`](../diff-5624vs780/README.md) (`8.5.9.7` CR222). See the linked summaries and function archives there rather than duplicating `.c` dumps:
 
 | # | Binary | Size (B) | Shared Decompilation Archive |
 |---:|---|---:|---|

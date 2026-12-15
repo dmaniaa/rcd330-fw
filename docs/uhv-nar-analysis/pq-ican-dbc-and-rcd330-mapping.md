@@ -1,6 +1,6 @@
 # PQ35/PQ46 Infotainment CAN DBC & RCD 330 Cross-Reference
 
-This document analyzes the authoritative VW **PQ35/PQ46 Infotainment CAN** database ([PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc](../references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc), extracted from `MOD/MOD_CAN_DYN/cfg/` along with its Vector CANdb++ companion files `.ext`, `.fms`, `.ini`, `.msg`, `.sig`, `UHV_NAR_CanCfg.ccf`, and generated `UHV_NAR.h`/`UHV_NAR.c`) and cross-references it against the RCD 330 (`5624_vw`) Renesas RH850 PQ VIP CAN tables.
+This document analyzes the authoritative VW **PQ35/PQ46 Infotainment CAN** database ([PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc](../references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc)). The database comes from `MOD/MOD_CAN_DYN/cfg/` along with its Vector CANdb++ companion files `.ext`, `.fms`, `.ini`, `.msg`, `.sig`, `UHV_NAR_CanCfg.ccf`, and generated `UHV_NAR.h`/`UHV_NAR.c`. This guide compares the database with the RCD 330 (`5624_vw`) Renesas RH850 PQ VIP CAN tables.
 
 For the full machine-readable tables, see [catalogs/pq_ican_messages.tsv](catalogs/pq_ican_messages.tsv) (`235` messages) and [catalogs/pq_ican_signals.tsv](catalogs/pq_ican_signals.tsv) (`2,084` signals).
 

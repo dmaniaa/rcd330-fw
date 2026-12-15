@@ -2,7 +2,7 @@
 
 # Decompiled RH850 MQB VIP Firmware (`8.5.9.9` CR222 / `vipImage.bin`)
 
-Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`V850:LE:32:v850e3v5`) MQB Vehicle Interface Processor firmware from `extracted-fw/8599_cr222/vipImage.bin` (`1,049,344` bytes = `0x100300`, SHA-256 `9b01034106684ffab660ee2e31717f926a4d23ee893f7ca9349aa98fdcbee33e`, `VIPAP_VER=8.5.9.9`, `VIPBL_VER=2.0.6.0`, `BAP_VER=V2.26.321.143`).
+This archive contains the complete output from Ghidra 12.2 in headless mode. The input was the Renesas RH850/F1x (`V850:LE:32:v850e3v5`) MQB Vehicle Interface Processor firmware from `extracted-fw/8599_cr222/vipImage.bin` (`1,049,344` bytes = `0x100300`, SHA-256 `9b01034106684ffab660ee2e31717f926a4d23ee893f7ca9349aa98fdcbee33e`, `VIPAP_VER=8.5.9.9`, `VIPBL_VER=2.0.6.0`, `BAP_VER=V2.26.321.143`).
 
 - **Exported**: `3,897` functions (`3,897` decompiled, `0` failed; `BM=155`, `FL=124`, `APP=3,618`) in [functions/](functions), indexed in [functions_index.json](functions_index.json) and [strings.json](strings.json).
 - **Reproducible command**:
@@ -13,7 +13,7 @@ Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`V850:
       appBase=0x40000 appEnd=0xd3000 bmMain=0 appMain=0 rodataStart=0xa2b00 rodataEnd=0xcd920 \
     -postScript VipExport.java out=docs/decompiled/diff-5624vs8599/vip
   ```
-- **Full diff**: [diff-5624-vs-8599.md](../../../diff-5624-vs-8599.md#5-rh850-mqb-vip-firmware-vipimagebin-deep-dive)
+- **Full comparison**: [diff-5624-vs-8599.md](../../../diff-5624-vs-8599.md#5-rh850-mqb-vip-firmware-vipimagebin-deep-dive)
 - **Official Visteon Renesas MQB VIP linker map (`SW5515` `7.4.8.2`)**: [vip-architecture-and-memory-maps.md](../../../r340-analysis/vip-architecture-and-memory-maps.md) · [vip_symbols_mqb.tsv](../../../r340-analysis/catalogs/vip_symbols_mqb.tsv) (`8,737` symbols, `CC-RH V1.01.00`)
 
 ---

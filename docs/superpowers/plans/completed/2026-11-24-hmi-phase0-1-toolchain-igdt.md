@@ -1,6 +1,8 @@
 # HMI Recreation — Phase 0–1 (Toolchain, Skeleton, IGDT Static Screen) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** A cross-compiled `src/hmi` binary that drops into the stock 5624 rootfs in place of `/opt/hmi`, boots under `pwr_agent` without breaking the system, and renders the stock `AppNoConn` screen (`eScrId 0x04`, static images + static text) pixel-matching stock in QEMU.
 
@@ -85,12 +87,12 @@ src/hmi/tools/gen_trace.py
 - [ ] **Step 5: `qconfig.h`**: minimal Qt Embedded 4.7.4 QtCore config (`QT_EDITION_OPENSOURCE`, `Q_WS_QWS`, little-endian ARM; `QT_NO_*` only as needed to compile). Correctness proven by Step 6 linking.
 - [ ] **Step 6: Probe `main.cpp`**: uses `std::string`, `std::map`, `std::vector`, a thrown+caught exception, `QCoreApplication`, `QString`, `QTextCodec::codecForName("utf8")`, `QTimer::singleShot`, `QThread::currentThread()`; links against device `libQtCore.so.4` with unresolved symbols treated as errors (unresolved Qt symbol = qconfig/ABI mismatch → fix qconfig, never stub).
 - [ ] **Step 7: Run** `tools/build_hmi.sh && RCD330_REQUIRE_HMI=1 python3 -m unittest tools/tests/test_hmi_build.py -v` → 4 PASS. If clang cannot use the GCC 4.6 headers after 3 attempts, stop and report.
-- [ ] **Step 8: Commit** `build: add zig cross toolchain and ABI gate for src/hmi`.
+- [ ] **Step 8: Commit the changes** `build: add zig cross toolchain and ABI gate for src/hmi`.
 
 ### Task 2: Stock-shaped skeleton that boots under pwr_agent
 
 **Files:**
-- Modify: `src/hmi/main.cpp` (replace probe), `tools/build_rootfs.sh` (`--hmi <path>`), `tools/run_rcd330.sh` (`--hmi <path>`, `--headless`, `--monitor <unix-socket>`)
+- Change: `src/hmi/main.cpp` (replace probe), `tools/build_rootfs.sh` (`--hmi <path>`), `tools/run_rcd330.sh` (`--hmi <path>`, `--headless`, `--monitor <unix-socket>`)
 - Create: `src/hmi/service/osal/osal_api.h`, `tools/hmi_qemu.py`, `tools/tests/test_hmi_boot.py`
 
 **Interfaces:**
@@ -98,19 +100,19 @@ src/hmi/tools/gen_trace.py
 - Produces: `tools/hmi_qemu.py`: `class Rcd330Qemu(hmi: str | None = None, env: dict | None = None)` context manager (`hmi=None` → stock; `env` → extra exports appended to staged `/etc/profile`); methods `wait_serial(pattern: str, timeout: float) -> str`, `serial_text() -> str`, `vip(cmd: str) -> None` (one text line to the VIP TCP port, e.g. `"BTN APP 1"`, protocol in `qemu/hw/misc/rcd330_vip.c` `vip_process_cmd`), `screendump(path: str) -> None` (QEMU monitor `screendump`, PPM), `close()`.
 
 - [ ] **Step 1: Failing test** `tools/tests/test_hmi_boot.py` (skipped unless `RCD330_QEMU_TESTS=1`):
-  - `test_recreated_hmi_boots_and_stays_up`: `Rcd330Qemu(hmi="build/hmi/hmi")`; `wait_serial(r"\[HMI_START\]HMI main start", 180)`; wait 60 s; banner count == 1; no `Segmentation fault`.
+  - `test_recreated_hmi_boots_and_stays_up`: `Rcd330Qemu(hmi="build/hmi/hmi")`; `wait_serial(r"\[HMI_START\]HMI main start", 180)`. Wait 60 s; banner count == 1; no `Segmentation fault`.
   - `test_stock_hmi_still_boots`: same with `hmi=None`.
 - [ ] **Step 2: Run** `RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_hmi_boot.py -v` → FAIL.
 - [ ] **Step 3: Rootfs/run options**: `build_rootfs.sh --hmi <path>` copies the file over `$STAGE_DIR/opt/hmi` (mode 755) before cpio and writes a separate cpio (`rootfs_hmi.cpio.gz`) so the stock cache stays intact; `--profile-env KEY=VAL` (repeatable) appends to `/etc/profile`. `run_rcd330.sh --headless` skips the GUI; `--monitor <sock>` adds `-monitor unix:<sock>,server,nowait`; `--hmi` forwards to `build_rootfs.sh`.
 - [ ] **Step 4: `main.cpp`** — `// 0x00010e58 main`: replicate the stock prologue in order: banner via `log_simple` + `printlog(3, …, "main.cpp", …, 0x73, …)` with text `" ==== HMI ==== INFO: [HMI_START]HMI main start\n"`; `ini_getl("AUTOTEST","ENABLE",0,"/pss1/hmi_autotest.ini")`; `ini_getl("CODING","CODINGS",-1,"/pss1/stdplus.ini") >> 1` RVC check with the same log lines; `QCoreApplication`; utf8 codec set for tr / C strings / locale; `app.exec()`. Remaining stock calls become ordered placeholders `// TODO(phase2): 0x000de600 …` so phase 2 fills them 1:1. Declare libOSAL functions in `osal_api.h` from the actual exports of `extracted-fw/5624_vw/opt/lib/libOSAL.so.1` and `docs/decompiled/libOSAL`. If the libOSAL log doesn't reach the serial console, also write the banner to stderr (`// DEVIATION: test visibility`).
 - [ ] **Step 5: Run** boot tests → 2 PASS.
-- [ ] **Step 6: Commit** `hmi: stock-shaped main skeleton; --hmi rootfs staging and headless QEMU harness`.
+- [ ] **Step 6: Commit the changes** `hmi: stock-shaped main skeleton; --hmi rootfs staging and headless QEMU harness`.
 
 ### Task 3: IGDT table generator from stock `.rodata`
 
 **Files:**
 - Create: `src/hmi/tools/hmi_elf.py`, `src/hmi/tools/gen_igdt_tables.py`, `src/hmi/display/igdt/igdt_tables.h`, `tools/tests/test_hmi_tables.py`
-- Modify: `tools/build_hmi.sh`, `src/hmi/CMakeLists.txt` (compile `build/hmi/gen/igdt_tables_vw.cpp`)
+- Change: `tools/build_hmi.sh`, `src/hmi/CMakeLists.txt` (compile `build/hmi/gen/igdt_tables_vw.cpp`)
 
 **Interfaces:**
 - Produces (Python): `hmi_elf.Elf(path)` with `.read(va, n) -> bytes`, `.u8/.u16/.u32/.cstr(va)`; VA→offset per `AGENTS.md` (`PT_LOAD[0]`: `-0x8000`, `PT_LOAD[1]`: `-0x10000`). `gen_igdt_tables.load_screens(elf) -> dict[int, dict]` whose values have exactly the keys/values of `resources/scenes/scenes_5624_vw.json` screens (`screen_id, name, layer_group, root_count, element_count, elements`; elements: `type, tag, x, y, w, h, alpha, tint, asset` for img, `font, align, color` for txt). `load_textures(elf) -> list[tuple]` (24-byte `<BBHhhIHHII>`, `docs/assets-and-localization.md` §1).
@@ -130,13 +132,13 @@ src/hmi/tools/gen_trace.py
 - [ ] **Step 2: Run** `python3 -m unittest tools/tests/test_hmi_tables.py -v` → FAIL.
 - [ ] **Step 3: Implement** from `docs/hmi-internals.md` §6 (VAs/strides) and walkers `docs/decompiled/hmi/functions/0x32072c.c`, `0x31f8e4.c`; texture entries per `0x325728.c`. Emit `build/hmi/gen/igdt_tables_vw.cpp` for all 255 screens; call it from `build_hmi.sh` before cmake.
 - [ ] **Step 4: Run** → 5 PASS; Task 1 tests still pass after `tools/build_hmi.sh`.
-- [ ] **Step 5: Commit** `hmi: generate IGDT scene/texture tables from stock .rodata`.
+- [ ] **Step 5: Commit the changes** `hmi: generate IGDT scene/texture tables from stock .rodata`.
 
 ### Task 4: String block generator
 
 **Files:**
 - Create: `src/hmi/tools/gen_strings.py`, `src/hmi/display/igdt/igdt_strings.h` (ours), `src/hmi/tests/test_igdt_strings.cpp`
-- Modify: `tools/tests/test_hmi_tables.py`, `src/hmi/tools/gen_igdt_tables.py` (fill `str_id`), `tools/build_hmi.sh`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `tools/tests/test_hmi_tables.py`, `src/hmi/tools/gen_igdt_tables.py` (fill `str_id`), `tools/build_hmi.sh`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Produces (Python): `gen_strings.decode_block(elf) -> dict`, same shape as `resources/translations/strings_5624_vw.json`.
@@ -146,13 +148,13 @@ src/hmi/tools/gen_trace.py
 - [ ] **Step 2: Run** → FAIL.
 - [ ] **Step 3: Implement** per `0x23650.c` + `docs/assets-and-localization.md` §2 → `build/hmi/gen/strings_vw.cpp`; derive each txt element's `str_id` from the `static_txt` node (`0x3c` B) and fill it in the Task 3 generator.
 - [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `hmi: generate localized string tables from stock string block`.
+- [ ] **Step 5: Commit the changes** `hmi: generate localized string tables from stock string block`.
 
 ### Task 5: `_ovg.bin` decode with host unit tests
 
 **Files:**
 - Create: `src/hmi/display/igdt/igdt_ovg.h`, `src/hmi/display/igdt/igdt_ovg.cpp`, `src/hmi/tests/CMakeLists.txt`, `src/hmi/tests/test_igdt_ovg.cpp`
-- Modify: `tools/build_hmi.sh` (`--host-tests`: build `src/hmi/tests` with host clang, run ctest)
+- Change: `tools/build_hmi.sh` (`--host-tests`: build `src/hmi/tests` with host clang, run ctest)
 
 **Interfaces:**
 - Produces: `bool IgdtDecodeOvgRle(const uint8_t* src, size_t src_len, uint8_t* dst, size_t dst_len, int bpp)` (`// 0x00323dfc`), false on under/overrun; `bool IgdtLoadOvg(const IgdtTexEntry& e, const char* root, std::vector<uint8_t>& rgba_out)` (`// 0x00325728`) → RGBA8888 `w*h*4`; false + one log line with the path on missing/corrupt file. Formats: `0x41`/`0x40` RGBA8888, `0x03` RGB565, `0x44` RGBA4444, `0x45` RGBA5551, `0x0b` A8 (→ white RGB, alpha = value; tint at draw time).
@@ -165,13 +167,13 @@ src/hmi/tools/gen_trace.py
 - [ ] **Step 2: Run** `tools/build_hmi.sh --host-tests` → FAIL.
 - [ ] **Step 3: Implement** from `0x323dfc.c` / `0x325728.c` (bit layouts from decompiled code).
 - [ ] **Step 4: Run** `HMI_GRESFILES=$PWD/extracted-fw/5624_vw/opt/gresfiles tools/build_hmi.sh --host-tests` → PASS.
-- [ ] **Step 5: Commit** `hmi: IGDT _ovg.bin RLE and pixel-format decode with host tests`.
+- [ ] **Step 5: Commit the changes** `hmi: IGDT _ovg.bin RLE and pixel-format decode with host tests`.
 
 ### Task 6: GLES2 image rendering of a scene
 
 **Files:**
 - Create: `src/hmi/display/igdt/igdt_gl.{h,cpp}`, `src/hmi/display/igdt/igdt_scene.{h,cpp}`, `src/hmi/display/igdt/extend/igdt_wrapper.{h,cpp}`, `tools/tests/test_hmi_parity.py`
-- Modify: `src/hmi/main.cpp`, `src/hmi/CMakeLists.txt` (link `libEGL.so.1`, `libGLESv2.so.2`, `libGAL.so`)
+- Change: `src/hmi/main.cpp`, `src/hmi/CMakeLists.txt` (link `libEGL.so.1`, `libGLESv2.so.2`, `libGAL.so`)
 
 **Interfaces:**
 - Consumes: `g_igdtTablesVw`, `IgdtLoadOvg`, `Rcd330Qemu`.
@@ -181,13 +183,13 @@ src/hmi/tools/gen_trace.py
 - [ ] **Step 2: Run** → FAIL.
 - [ ] **Step 3: Implement.** GLSL copied verbatim from stock `.rodata` (shader setup referencing `v_skin_color`, `docs/hmi-internals.md` §1); same attribute/uniform names; blending and element `alpha`/`tint` uniforms as stock; texture root `/opt/gresfiles/`.
 - [ ] **Step 4: Run** → PASS (use the diff PNG; stop after 3 failed hypotheses on one mismatch and report).
-- [ ] **Step 5: Commit** `hmi: IGDT GLES2 image rendering and scene walk; AppNoConn image parity`.
+- [ ] **Step 5: Commit the changes** `hmi: IGDT GLES2 image rendering and scene walk; AppNoConn image parity`.
 
 ### Task 7: FreeType text rendering
 
 **Files:**
 - Create: `src/hmi/display/igdt/igdt_text.{h,cpp}`
-- Modify: `src/hmi/display/igdt/igdt_scene.cpp`, `src/hmi/CMakeLists.txt` (link `libfreetype.so.6`), `tools/tests/test_hmi_parity.py`
+- Change: `src/hmi/display/igdt/igdt_scene.cpp`, `src/hmi/CMakeLists.txt` (link `libfreetype.so.6`), `tools/tests/test_hmi_parity.py`
 
 **Interfaces:**
 - Consumes: `IgdtGetString`, `IgdtElement.font/align/color/str_id`.
@@ -197,13 +199,13 @@ src/hmi/tools/gen_trace.py
 - [ ] **Step 2: Run** → FAIL.
 - [ ] **Step 3: Implement** per stock text code (A8 glyph textures + `v_skin_color` tint, antialiasing as stock).
 - [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `hmi: IGDT FreeType text rendering; AppNoConn full parity`.
+- [ ] **Step 5: Commit the changes** `hmi: IGDT FreeType text rendering; AppNoConn full parity`.
 
 ### Task 8: Traceability index and docs
 
 **Files:**
 - Create: `src/hmi/tools/gen_trace.py`, `src/hmi/TRACE.json`, `src/hmi/README.md`
-- Modify: `AGENTS.md` (repo map `src/` row; `tools/build_hmi.sh` in §3 workflows), `docs/hmi-internals.md` (newly verified facts: font table, shader names, node fields), `tools/tests/test_hmi_build.py`
+- Change: `AGENTS.md` (repo map `src/` row; `tools/build_hmi.sh` in §3 workflows), `docs/hmi-internals.md` (newly verified facts: font table, shader names, node fields), `tools/tests/test_hmi_build.py`
 
 **Interfaces:**
 - Produces: `gen_trace.py [--check]` scans `src/hmi/**/*.{cpp,h}` for `// 0x[0-9a-f]{8} <name>` → `TRACE.json` `{"0x0005ff4c": {"name", "file", "line"}, …, "_coverage": {"recreated": N, "total": 9580}}`.
@@ -212,7 +214,7 @@ src/hmi/tools/gen_trace.py
 - [ ] **Step 2: Run** → FAIL.
 - [ ] **Step 3: Implement**; generate `TRACE.json`; `README.md`: build/run/test commands, conventions (origin tag, `DEVIATION`, `STOCK-QUIRK`, file-name note), phase status.
 - [ ] **Step 4: Run** `tools/build_hmi.sh --host-tests && python3 -m unittest discover -s tools/tests -p "test_hmi_*.py" -v`, then again with `RCD330_QEMU_TESTS=1` → all PASS.
-- [ ] **Step 5: Commit** `hmi: traceability index, README, docs sync`.
+- [ ] **Step 5: Commit the changes** `hmi: traceability index, README, docs sync`.
 
 ---
 

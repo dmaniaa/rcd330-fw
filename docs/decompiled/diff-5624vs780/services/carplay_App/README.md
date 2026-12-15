@@ -3,8 +3,9 @@
 # `opt/carplay_App` — CarPlay Session & UI Coordinator (RCD 780 / `8.5.9.7` CR222)
 
 - **Target binary**: `opt/carplay_App` (`120,060` B vs. `5624` `116,508` B, `.text +1,176` B, ARMv7-A ELF)
-- **Decompiled**: `228` written / `305` total / `77` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#4-optcarplay_app-1176-b-text)
+- **Decompilation results**. Ghidra wrote `228` functions out of `305` total. The total includes `77` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#4-optcarplay_app-1176-b-text)
 
 ## Behavioral Differences vs. `5624_vw`
 

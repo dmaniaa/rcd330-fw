@@ -1,6 +1,6 @@
 # Community & Online Sources Synthesis (`RCD 330 Noname / Visteon`)
 
-This document synthesizes the archived community articles in [docs/references/](references) and cross-references every hardware and software finding against our direct Ghidra 12.2 decompilation of `5624_vw` and `5606_skoda`.
+This review summarizes the archived community articles in [docs/references/](references). It checks each hardware and software finding against our direct Ghidra 12.2 decompilation of `5624_vw` and `5606_skoda`.
 
 Sources archived in this repo:
 - [`freebuf_129160_zh.md`](references/freebuf_129160_zh.md) — *mengxp*, "大众车机天宝187A Hack笔记" (FreeBuf, 2017-03-16)
@@ -71,3 +71,11 @@ Community members (`571Pro`, `mengxp`) documented that Noname/Visteon update `.t
 - **Our complete resolution ([`0x23650`](decompiled/5624/hmi/functions/0x23650.c), [`0x325728`](decompiled/5624/hmi/functions/0x325728.c))**:
   - Decoded 100% of the proprietary string compression opcode table (bits `[7]` = continuation, `[6:5]` = BMP page mode `0:0x00xx, 1:0x01xx, 2:0x04xx Cyrillic, 3:next-byte page`, `[4:0] == 0x1F` = 16-bit/24-bit backreference) into [resources/translations/](../resources/translations).
   - Decoded 100% of the IGDT 24-byte `_ovg.bin` descriptor table and PackBits RLE codec (`2,806/2,806` unique textures in `5624_vw`, `2,611/2,611` in `5606_skoda`) and scene-graph tables into [resources/scenes/](../resources/scenes).
+
+---
+
+## 5. External VW BAP Protocol References (`MIGINC/BAP_RE` & `revag-bap`)
+
+For PQ and MQB instrument-cluster integration (both emulator FIS simulation and future custom VIP/HMI Audio/Navigation/KPB features), we also cross-checked two external VW BAP reverse-engineering repositories and synthesized the verified wire rules into [bap-protocol-reference.md](bap-protocol-reference.md):
+- **[MIGINC/BAP_RE](https://github.com/MIGINC/BAP_RE)** (MIT License, crediting Karl Dietmann, `tmbinc/kisim`, `norly/revag-bap`, `ronaldocordeiro`, and Drive2 user `VanHighlander`): provides real Passat B7 PQ car captures (`0x66C` Audio, `0x67D` Navigation, `0x66F` Secondary Display), MIB2 bench tests, per-DF function catalogues (`LSG 0x31` `DF 3.1` vs. `4.4`, `LSG 0x32` `DF 3.0` vs. `4.4`, `LSG 0x28` `DF 4.3/4.6`, `LSG 0x0F` `DF 6.7`), and critical wire rules (per-function segmentation regardless of length, `BAP_Config` version checks, `StatusAll` vs. array string encoding, and mandatory empty `GetArray` responses).
+- **[MIGINC/revag-bap](https://github.com/MIGINC/revag-bap)** (fork of **[norly/revag-bap](https://github.com/norly/revag-bap)**, GPLv2): early Golf Mk6 RCD 310 + MDI Linux SocketCAN BAP sniffer/decoder; historical reference only (superseded by `MIGINC/BAP_RE` and our own standalone `qemu/hw/misc/rcd330_mqb_bap.c`).

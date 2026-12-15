@@ -3,7 +3,8 @@
 # `opt/AndroidAuto/bin/AAP_Application` — Android Auto Controller (`5532` / `5.7.9.2`)
 
 - **Target binary**: `opt/AndroidAuto/bin/AAP_Application` (`152,576` B vs. `5624` `154,596` B, `.text −2,320` B, `.rodata −47` B, ARMv7-A ELF)
-- **Decompiled**: `199` written / `266` total / `67` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `199` functions out of `266` total. The total includes `67` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 
 ## Behavioral Differences vs. `5624_vw`
 

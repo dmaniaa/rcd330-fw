@@ -1,6 +1,8 @@
 # HMI Recreation — Phase 3b (Media: USB / SD / AUX / BT Audio) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Make the complete stock Media area of `opt/hmi` 5624 work in the recreated HMI: full `VMediaProxy`, `VMediaNotifyFilter`, `VMediaCmdFilter`, `VIPCLNotifyFilter::HandleLPCLHardKeyMedia`, `VMediaBrowseCache`, IGDT text metrics & progress-bar clip width, media list/loading controls, all four core media pages (`0x52` Media Main Overview, `0x4f` Media Browser, `0x53` Media Setup, `0x50` BT Audio Device Selection), and all ten media popups (`0x00`, `0x51`, `0x77`, `0x7f`, `0xb5`, `0xc8`, `0xc9`, `0xca`, `0xcb`, `0xcc`). Every page must match stock pixel for pixel in QEMU driven by real `opt/media` with synthetic FAT32 SD/USB images and VIP AUX toggle, and emit the same VMF command sequence.
 
@@ -49,7 +51,7 @@ Cross-area handoffs in Media stay routed through `VPageManager::ShowPage` / `VDi
 
 ## Review Focus
 
-1. **Short/oversized group `0x2a` browse & tag messages + lock-free browse device check.** Stock `0x000d9360` checks `len < 0x29` for `MSG_MEDIA_APP_BROWSE_ENTRY_INFO_RET` (`0x12`) and then unconditionally `memcpy`s `0xd20` (`3360`) bytes from `pData + 0x29` — an over-read on every partial page (< 20 entries). Ours copies `min(len - 0x29, 0xd20)` and zero-pads the rest (`// DEVIATION:`). Likewise `0x0f` (tag info) and `0x10` (filename/foldername) must verify `header + sum(field_lens) <= len` and cap each field to `<= 256` bytes. Stock `0x000d9360` also inspects `VPageManager::FindPage(0x4f)->m_device` on `VmfThread`; ours reads an atomic `g_browse_device` written by `VMediaBrwPage` on `VDisplayTask` so `VmfThread` never takes the page mutex (`// DEVIATION:`). Pinned by `test_proxies.cpp::test_media_decoders_short_input` (Task 2).
+1. **Short/oversized group `0x2a` browse & tag messages + lock-free browse device check.** Stock `0x000d9360` checks `len < 0x29` for `MSG_MEDIA_APP_BROWSE_ENTRY_INFO_RET` (`0x12`) and then unconditionally `memcpy`s `0xd20` (`3360`) bytes from `pData + 0x29` — an over-read on every partial page (< 20 entries). Ours copies `min(len - 0x29, 0xd20)` and zero-pads the rest (`// DEVIATION:`). Likewise `0x0f` (tag info) and `0x10` (filename/foldername) must check `header + sum(field_lens) <= len` and cap each field to `<= 256` bytes. Stock `0x000d9360` also inspects `VPageManager::FindPage(0x4f)->m_device` on `VmfThread`; ours reads an atomic `g_browse_device` written by `VMediaBrwPage` on `VDisplayTask` so `VmfThread` never takes the page mutex (`// DEVIATION:`). Pinned by `test_proxies.cpp::test_media_decoders_short_input` (Task 2).
 2. **`m_ballacheIndex` stale-`PLAYTIME_RET` suppression.** Stock `VMediaProxy` (`+0x109d`) increments/sets `m_ballacheIndex` on `OnPlayOpera` (`0xd5b3c`), `OnNextOpera` (`0xd612c`), `OnPreviousOpera` (`0xd627c`), `OnDirectSeekOpera` (`0xd679c`), and `OnBrowseIn` (`0xd6a20`). In `0x000d9360` case `0x0b`, while `m_ballacheIndex != 0`, any `PLAYTIME_RET` with non-zero elapsed time (`pData[4]|pData[5]|pData[6]`) and `pData[9] != m_ballacheIndex` is dropped; when `pData[9] == m_ballacheIndex`, `m_ballacheIndex` clears to `0`. Missing this causes progress-bar snapback after seek/skip. Pinned by `test_proxies.cpp::test_media_playtime_ballache_filter` (Task 2) and `SCENARIO_MEDIA_MAIN` seek/next steps (Task 6).
 3. **`VPageManager::ShowPage(0x52)` audio-channel recreate guard.** Stock `0x0002c34c` lines 851–970 inspect `page->m_channel` (`+0x88`) against `VAudioProxy::GetActualAudioChannel()` (`0x0004aec8`) whenever screen `0x52` is already shown. When switching between USB (`5`), SD (`7`), AUX (`4`), BT Audio (`8`), and No-Media (`0x10`), `ShowPage(0x52)` destroys and recreates `VMediaMainOverview` (`RemovePage(0x52)` + `new VMediaMainOverview`) instead of no-oping. Pinned by `SCENARIO_MEDIA_MAIN` SD -> USB -> AUX -> SD source switching (Task 6).
 4. **Mount / loading popup (`0x5f` -> `0xc9`), active-medium unmount, and `No Audio Files` (`0x6e` -> `0xca`) lifecycle.** `VMediaNotifyFilter::HandleMediaMount` (`0x0004432c`) opens popup `0x5f` (`0xc9`) on mount (`p[3] == 1`) unless the source is already active or suppressed by CarPlay/App-Connect, and `HandleMediaDevice` (`0x00044854`) closes `0x5f` when the device becomes ready, fails, or is removed. Unmounting/removing the currently playing source calls `VMediaProxy::SwitchToNoMediaMode` (`0x000d832c`) or transitions cleanly to another mounted medium. Pinned by `test_filters.cpp::test_media_mount_and_remove_lifecycle` (Task 4) and `SCENARIO_MEDIA_SETUP` / `SCENARIO_MEDIA_POPUPS` (Tasks 8–9).
@@ -114,7 +116,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 **Files:**
 - Create: `src/hmi/control_logic/subsystem/media/media_cmd.h`, `src/hmi/control_logic/subsystem/media/media_cmd.cpp`, `src/hmi/tests/test_media_cmd.cpp`
-- Modify: `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
+- Change: `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - `struct MediaVmfMsg { uint8_t bytes[16]; uint16_t len; };` (same internal 4-byte `[grp, sub, len_hi, len_lo]` + payload format accepted by `VBaseProxy::SendVmfMsg`, matching `AmfmVmfMsg` in `amfm_cmd.h`).
@@ -142,7 +144,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
   - `BuildMediaPlayModeNotify(uint8_t mode)` (`0x000d75c0`: `71 01 00 01 <mode>`)
   - `BuildMediaAppConnNotify(uint8_t status)` (`0x000d7cc0`: `71 0d 00 01 <status>`)
 
-- [x] **Step 1:** Verify exact byte layouts for `0x000d63cc`..`0x000d6558` (FF/RW), `0x000d679c` (DirectSeek), `0x000d68b4` (DirectTrackPlay), and `0x000d6a20` (BrowseIn) in `docs/decompiled/5624/hmi/functions/`.
+- [x] **Step 1:** Check exact byte layouts for `0x000d63cc`..`0x000d6558` (FF/RW), `0x000d679c` (DirectSeek), `0x000d68b4` (DirectTrackPlay), and `0x000d6a20` (BrowseIn) in `docs/decompiled/5624/hmi/functions/`.
 - [x] **Step 2:** Write `src/hmi/tests/test_media_cmd.cpp` asserting exact wire bytes for every builder plus bounds validation (invalid device IDs, browse count clamped to 20, direct-seek bounds), and register `test_media_cmd` in `src/hmi/tests/CMakeLists.txt`.
 - [x] **Step 3:** Run `./tools/build_hmi.sh --host-tests --no-assets` and confirm `test_media_cmd` fails to build/pass before implementation.
 - [x] **Step 4:** Implement `src/hmi/control_logic/subsystem/media/media_cmd.{h,cpp}` (`// File name is ours; stock name unknown.`) and add `media_cmd.cpp` to `src/hmi/CMakeLists.txt`.
@@ -155,7 +157,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 **Files:**
 - Create: `src/hmi/control_logic/subsystem/media/vmedia_com_def.h`, `src/hmi/display/cache/vmediabrowsecache.{h,cpp}`, `src/hmi/display/page/media/media_format.{h,cpp}`, `src/hmi/tests/test_media_cache.cpp`
-- Modify: `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
+- Change: `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - `vmedia_com_def.h` (stock path):
@@ -173,10 +175,10 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
   - `ComputeMediaProgressWidth(uint32_t elapsed_sec, uint32_t total_sec, uint16_t bar_max_w)` matching `0x0006f27c` / `0x0006f408` / `0x0006f60c`.
   - `DecodeMediaTextBytes(const uint8_t* raw, size_t len, uint8_t encoding_hint, uint32_t* out_wstr, size_t max_wchars)` handling UTF-8, UTF-16LE/BE (with/without BOM), and Latin-1/ASCII fallback (matching `0x000665e8` / `0x00071fec`).
 
-- [x] **Step 1:** Verify exact field offsets inside `MediaBrowsePathInfo` (`0xa8` bytes) and `MediaBrowseEntry` (`0xa8` bytes) by inspecting `0x0010c39c..0x001133fc` (`vmediabrwpage.cpp`) and `0x002c1930..0x002c2f54` (`vmediabrowsecache.cpp`). Header offsets confirmed from `0x0010dfac`: level `+0`, total count `+2`, text length `+0x14`, bytes `+0x15`; item kind/encoding from `0x00116568` are at `+0`/`+8`, with item text at `+0x14`.
+- [x] **Step 1:** Check exact field offsets inside `MediaBrowsePathInfo` (`0xa8` bytes) and `MediaBrowseEntry` (`0xa8` bytes) by inspecting `0x0010c39c..0x001133fc` (`vmediabrwpage.cpp`) and `0x002c1930..0x002c2f54` (`vmediabrowsecache.cpp`). Header offsets confirmed from `0x0010dfac`: level `+0`, total count `+2`, text length `+0x14`, bytes `+0x15`; item kind/encoding from `0x00116568` are at `+0`/`+8`, with item text at `+0x14`.
 - [x] **Step 2:** Write `src/hmi/tests/test_media_cache.cpp` (covering `VMediaBrowseCache` window paging, out-of-range indices, `FormatMediaTime`, `ComputeMediaProgressWidth`, and `test_decode_id3_tags` for ASCII/UTF-8/UTF-16LE/UTF-16BE) and add `test_media_decoders_short_input` + `test_media_playtime_ballache_filter` to `src/hmi/tests/test_proxies.cpp`.
 - [x] **Step 3:** Implement `vmedia_com_def.h`, `proxy_decoders.{h,cpp}` additions, `vmediabrowsecache.{h,cpp}`, and `media_format.{h,cpp}`. Wire into `src/hmi/CMakeLists.txt` and `src/hmi/tests/CMakeLists.txt`.
-- [x] **Step 4:** Run `python3 src/hmi/tools/gen_trace.py`, `./tools/build_hmi.sh --host-tests --no-assets`, and `./tools/build_hmi.sh`. Verify 100% pass.
+- [x] **Step 4:** Run `python3 src/hmi/tools/gen_trace.py`, `./tools/build_hmi.sh --host-tests --no-assets`, and `./tools/build_hmi.sh`. Check 100% pass.
 - [x] **Step 5:** Commit: `git add ... && git commit -m "hmi: media RX decoders, formatting, and VMediaBrowseCache"`.
 
 ---
@@ -184,7 +186,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 ### Task 3: Full `VMediaProxy` Port, `VAudioProxy` Media Source Hooks & Minimal `VBTProxy` Surface
 
 **Files:**
-- Modify: `src/hmi/control_logic/subsystem/media/vmediaproxy.{h,cpp}`, `src/hmi/control_logic/subsystem/audio/vaudioproxy.{h,cpp}`, `src/hmi/control_logic/subsystem/bt/vbtproxy.{h,cpp}`, `src/hmi/control_logic/vcontroltask.{h,cpp}`, `src/hmi/display/vdisplaytask.{h,cpp}`, `src/hmi/TRACE.json`
+- Change: `src/hmi/control_logic/subsystem/media/vmediaproxy.{h,cpp}`, `src/hmi/control_logic/subsystem/audio/vaudioproxy.{h,cpp}`, `src/hmi/control_logic/subsystem/bt/vbtproxy.{h,cpp}`, `src/hmi/control_logic/vcontroltask.{h,cpp}`, `src/hmi/display/vdisplaytask.{h,cpp}`, `src/hmi/TRACE.json`
 
 **Interfaces:**
 - `VMediaProxy` (`0x000d59d0..0x000dc084`):
@@ -208,7 +210,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 **Files:**
 - Create: `src/hmi/control_logic/mode/media/vmediacmdfilter.{h,cpp}`
-- Modify: `src/hmi/control_logic/mode/media/vmedianotifyfilter.{h,cpp}`, `src/hmi/control_logic/mode/ipcl/vipclnotifyfilter.cpp`, `src/hmi/control_logic/mode/display/vdisplaycmdfilter.cpp`, `src/hmi/control_logic/mode/ifilteractions.h`, `src/hmi/control_logic/subsystem/display/vdisplayproxy.{h,cpp}`, `src/hmi/control_logic/vcontroltask.{h,cpp}`, `src/hmi/tests/test_filters.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
+- Change: `src/hmi/control_logic/mode/media/vmedianotifyfilter.{h,cpp}`, `src/hmi/control_logic/mode/ipcl/vipclnotifyfilter.cpp`, `src/hmi/control_logic/mode/display/vdisplaycmdfilter.cpp`, `src/hmi/control_logic/mode/ifilteractions.h`, `src/hmi/control_logic/subsystem/display/vdisplayproxy.{h,cpp}`, `src/hmi/control_logic/vcontroltask.{h,cpp}`, `src/hmi/tests/test_filters.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
 
 **Interfaces:**
 - `VMediaNotifyFilter` (`0x0004432c` `HandleMediaMount`, `0x000445f8` `HandleMediaError`, `0x00044854` `HandleMediaDevice`, `0x0004535c` `HandleMediaReDevice`):
@@ -221,10 +223,10 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
   - Adds media popup mappings (`0x16 -> 0x00` 2000ms, `0x17/0x62/0x63 -> 0x51`, `0x18 -> 0x77`, `0x1c -> 0x7f`, `0x1f -> 0xb5`, `0x5f -> 0xc9` 2000ms, `0x6e -> 0xca` 5000ms, `0x95 -> 0x51` 2000ms) and single-shot auto-dismiss timer on `VDisplayProxy` for popups with non-zero duration (`0x00053d94` lines 71–76).
   - `VDisplayProxy::SetMainPage` maps audio modes `3/4/5/6/7/8/0x10` -> screen `0x52` (`VMediaMainOverview`).
 
-- [x] **Step 1:** Read `0x00043c1c.c` lines 120–327, `0x000445f8.c`, and disassemble vtable slots `0x0004535c` (`HandleMediaReDevice`) and `0x000ac75c` (`VMediaCmdFilter::HandleCmdMsg`) with `xcrun llvm-objdump -d` on `extracted-fw/5624_vw/opt/hmi` (no separate `.c` exports) to verify every branch.
+- [x] **Step 1:** Read `0x00043c1c.c` lines 120–327, `0x000445f8.c`, and disassemble vtable slots `0x0004535c` (`HandleMediaReDevice`) and `0x000ac75c` (`VMediaCmdFilter::HandleCmdMsg`) with `xcrun llvm-objdump -d` on `extracted-fw/5624_vw/opt/hmi` (no separate `.c` exports) to check every branch.
 - [x] **Step 2:** Add unit tests to `src/hmi/tests/test_filters.cpp`: `test_media_hardkey_source_selection` (no media -> `0x10`, USB mounted -> `5`, SD mounted -> `7`, AUX plugged -> `4`, repeat press cycling) and `test_media_mount_and_remove_lifecycle` (Review Focus 4: mount opens `0x5f`, ready closes `0x5f`, unmount active switches away).
 - [x] **Step 3:** Implement `VMediaNotifyFilter`, `VMediaCmdFilter`, `HandleLPCLHardKeyMedia`, `VDisplayProxy` popup table + timers, and `VControlTask` wiring (`MediasubsystemNotifySlot`, `SwitchMediaSource` `0x000337cc`).
-- [x] **Step 4:** Regenerate `TRACE.json`, run `./tools/build_hmi.sh --host-tests --no-assets` and `./tools/build_hmi.sh`. Verify all tests pass.
+- [x] **Step 4:** Regenerate `TRACE.json`, run `./tools/build_hmi.sh --host-tests --no-assets` and `./tools/build_hmi.sh`. Check all tests pass.
 - [x] **Step 5:** Commit: `git add ... && git commit -m "hmi: media filter chain, MEDIA hardkey, and media popup table"`.
 
 ---
@@ -232,7 +234,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 ### Task 5: IGDT Text Metrics & Group Width + Media Controls (`VMediaBrwListBtnCtrl`, `VPopupLoading`, `ControlCreator`)
 
 **Files:**
-- Modify: `src/hmi/display/igdt/igdt_runtime.{h,cpp}`, `src/hmi/display/igdt/extend/igdt_wrapper.{h,cpp}`, `src/hmi/display/controls/controlparts/igdttextitem.{h,cpp}`, `src/hmi/display/controls/controlparts/slider.{h,cpp}`, `src/hmi/display/base/controlcreator.{h,cpp}`, `src/hmi/tests/test_igdt_text.cpp`, `src/hmi/tests/test_controls.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
+- Change: `src/hmi/display/igdt/igdt_runtime.{h,cpp}`, `src/hmi/display/igdt/extend/igdt_wrapper.{h,cpp}`, `src/hmi/display/controls/controlparts/igdttextitem.{h,cpp}`, `src/hmi/display/controls/controlparts/slider.{h,cpp}`, `src/hmi/display/base/controlcreator.{h,cpp}`, `src/hmi/tests/test_igdt_text.cpp`, `src/hmi/tests/test_controls.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
 - Create: `src/hmi/display/controls/controlparts/vmediabrwlistbtnctrl.{h,cpp}`, `src/hmi/display/controls/controlparts/vpopuploading.{h,cpp}`
 
 **Interfaces:**
@@ -250,7 +252,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 - [x] **Step 1:** Add `test_measure_text_metrics` (ASCII, CJK fallback, truncation ellipsis bit 7, and `IGDT_SetGroupWidth` clip update) to `src/hmi/tests/test_igdt_text.cpp`, and `test_media_brw_list_btn_ctrl` + `test_popup_loading` to `src/hmi/tests/test_controls.cpp`.
 - [x] **Step 2:** Implement `IGDT_MeasureText`, `IGDT_SetGroupWidth`, and the four `igdt_wrapper` helpers (`0x00061984`, `0x00061a8c`, `0x00061b9c`, `0x00062004`), and remove the `TODO(phase3b, text metrics)` fallback in `igdttextitem.cpp`.
 - [x] **Step 3:** Implement `VMediaBrwListBtnCtrl`, `VPopupLoading`, `Slider::SetLocked`, `ControlCreator` helpers (`0x002d7860`, `0x002d879c`), and `Scrollbar::CreateDefault()` (`0x002e29fc`).
-- [x] **Step 4:** Regenerate `TRACE.json`, run `./tools/build_hmi.sh --host-tests` (including full `_ovg.bin` sweep) and `./tools/build_hmi.sh`. Verify 100% pass.
+- [x] **Step 4:** Regenerate `TRACE.json`, run `./tools/build_hmi.sh --host-tests` (including full `_ovg.bin` sweep) and `./tools/build_hmi.sh`. Check 100% pass.
 - [x] **Step 5:** Commit: `git add ... && git commit -m "hmi: IGDT text metrics, group clip width, and media controls"`.
 
 ---
@@ -259,7 +261,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 **Files:**
 - Create: `src/hmi/display/page/media/vmedia_main_overview.{h,cpp}`, `tools/tests/media_fixture.py`, `tools/tests/test_hmi_media.py`
-- Modify: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
+- Change: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
 
 **Interfaces:**
 - `VMediaMainOverview` (`0x00066498..0x00074a94`, screen `0x52`, layer `0`, IGDT key handler `0x0006992c`):
@@ -279,7 +281,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
   - Unit tests for `media_fixture.py` (verifies FAT32 BPB, root dir entries, valid MP3 sync/ID3 headers) and touch centers on `0x52`.
   - Live QEMU parity test `test_media_main_frames_and_trace` (`SCENARIO_MEDIA_MAIN`): boots stock and recreated HMIs with `sd_img` + `usb_img`, presses `MEDIA` hardkey -> `0x52` (SD playing), taps Pause (deterministic frozen timestamp for 100% unmasked frame comparison, or masks ONLY the elapsed `MM:SS` + progress bar when playing), taps Next, taps Prev, drags progress slider (verifies `OnDirectSeekOpera` + Review Focus 2 no snapback), toggles Repeat & Mix, opens Source push-up -> switches to USB (Review Focus 3 recreate!) -> plugs VIP `AUX 1` -> switches to AUX -> switches back to SD -> presses `RADIO` -> `MEDIA` round-trip. Threshold: `>= 99.5%` per frame (target `99.88%–100.00%`).
 
-- [x] **Step 1:** Write `tools/tests/media_fixture.py` and verify stock `opt/media` mounts and indexes both synthetic FAT32 images cleanly in QEMU (`Rcd330Qemu(sd_img=..., usb_img=...)`), confirming `MSG_MEDIA_APP_TAG_INFO_RET` and `MSG_MEDIA_APP_PLAYTIME_RET` arrive on stock `opt/hmi`.
+- [x] **Step 1:** Write `tools/tests/media_fixture.py` and check stock `opt/media` mounts and indexes both synthetic FAT32 images cleanly in QEMU (`Rcd330Qemu(sd_img=..., usb_img=...)`), confirming `MSG_MEDIA_APP_TAG_INFO_RET` and `MSG_MEDIA_APP_PLAYTIME_RET` arrive on stock `opt/hmi`.
   Status: both fixtures mount, index, and play on stock and on the recreated
   HMI. USB is channel 5 / device 1; SD is channel 7 / device 2. The daemon
   reports real totals (`-0:15` per track). The second MEDIA press selects
@@ -297,7 +299,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 **Files:**
 - Create: `src/hmi/display/page/media/vmediabrwpage.{h,cpp}`
-- Modify: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `tools/tests/test_hmi_media.py`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
+- Change: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `tools/tests/test_hmi_media.py`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
 
 **Interfaces:**
 - `VMediaBrwPage` (`0x0010c200..0x0011d808`, screen `0x4f`, layer `1`, IGDT key handler `0x0010fdb0`):
@@ -311,7 +313,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 - [x] **Step 1:** Implement `src/hmi/display/page/media/vmediabrwpage.{h,cpp}`, wire `0x4f` and key handler `0x0010fdb0` into `pagemanager.cpp`, add `0x4f` to `kPhase2PageScreens` + `test_proxies.cpp`.
 - [x] **Step 2:** Regenerate `TRACE.json`, run `./tools/build_hmi.sh --host-tests --no-assets` and `./tools/build_hmi.sh`.
-- [x] **Step 3:** Add `SCENARIO_BROWSE` & `test_browse_frames_and_trace` to `tools/tests/test_hmi_media.py` and run `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_media.HmiMediaTest.test_browse_frames_and_trace -v`. Verify `>= 99.5%` (target `100.00%` on `0x4f` frames).
+- [x] **Step 3:** Add `SCENARIO_BROWSE` & `test_browse_frames_and_trace` to `tools/tests/test_hmi_media.py` and run `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_media.HmiMediaTest.test_browse_frames_and_trace -v`. Check `>= 99.5%` (target `100.00%` on `0x4f` frames).
 - [x] **Step 4:** Commit: `git add ... && git commit -m "hmi: media browser page (0x4f)"`.
 
 ---
@@ -320,7 +322,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 **Files:**
 - Create: `src/hmi/display/page/media/vmedia_setup.{h,cpp}`, `src/hmi/display/page/media/vmedia_bt_setup_device_selection.{h,cpp}`
-- Modify: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `tools/tests/test_hmi_media.py`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
+- Change: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `tools/tests/test_hmi_media.py`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
 
 **Interfaces:**
 - `VMediaSetup` (`0x000a65ac..0x000a7c00`, screen `0x53`, layer `1`, IGDT key handler `0x000a65ac`):
@@ -332,11 +334,11 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 - `VMediaBtSetupDeviceSelection` (`0x000770fc..0x00078a80`, screen `0x50`, layer `2`, IGDT key handler `0x000770fc`):
   - Back button + 6 paired-device item buttons (`OnItem1..OnItem6`) reading from `VBTProxy`'s Phase 3b stubbed paired list (empty state matches stock with no paired phone).
 - `tools/tests/test_hmi_media.py` (`SCENARIO_MEDIA_SETUP`):
-  - From `0x52` (USB playing, SD mounted), open the push-up and tap its BT row -> `0x50` (no A2DP device; capture frame, tap Back -> `0x52`). Then tap Setup -> `0x53`, toggle the subfolders checkbox (verify `AUTO_MODE_SCOPE`), open the "Remove safely" dropdown, tap USB unmount (verify `UMOUNT_DEVICE`, the source switch and popup `0x1d`), and tap Back -> `0x52`. The setup page's Bluetooth row pushes `0x5d` (stock `0x000a6b98`, Phase 3c) and Sound pushes `0xe6` (Phase 3d); neither is tapped.
+  - From `0x52` (USB playing, SD mounted), open the push-up and tap its BT row -> `0x50` (no A2DP device; capture frame, tap Back -> `0x52`). Then tap Setup -> `0x53`, toggle the subfolders checkbox (check `AUTO_MODE_SCOPE`), open the "Remove safely" dropdown, tap USB unmount (check `UMOUNT_DEVICE`, the source switch and popup `0x1d`), and tap Back -> `0x52`. The setup page's Bluetooth row pushes `0x5d` (stock `0x000a6b98`, Phase 3c) and Sound pushes `0xe6` (Phase 3d); neither is tapped.
 
 - [x] **Step 1:** Implement `vmedia_setup.{h,cpp}` and `vmedia_bt_setup_device_selection.{h,cpp}`, wire `0x53` (`kh 0x000a65ac`) and `0x50` (`kh 0x000770fc`) into `pagemanager.cpp`, add both to `kPhase2PageScreens` + `test_proxies.cpp`.
 - [x] **Step 2:** Regenerate `TRACE.json`, run `./tools/build_hmi.sh --host-tests --no-assets` and `./tools/build_hmi.sh`.
-- [x] **Step 3:** Add `SCENARIO_MEDIA_SETUP` & `test_media_setup_frames_and_trace` to `tools/tests/test_hmi_media.py` and run it live in QEMU. Verify `100.00%` on `0x53`/`0x50` frames.
+- [x] **Step 3:** Add `SCENARIO_MEDIA_SETUP` & `test_media_setup_frames_and_trace` to `tools/tests/test_hmi_media.py` and run it live in QEMU. Check `100.00%` on `0x53`/`0x50` frames.
 - [x] **Step 4:** Commit: `git add ... && git commit -m "hmi: media setup (0x53) and BT audio device selection (0x50)"`.
 
 ---
@@ -352,7 +354,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
   - `src/hmi/display/page/system_setup/vsystemmedia_error_popuppage.{h,cpp}` (`0x51`, `0x0020635c`, kh `0x0020540c`, plus thin subclasses `0xc8` CD `0x00160be4`, `0xcb` SD `0x00160e94`, `0xcc` USB `0x00160d38`)
   - `src/hmi/display/page/system_setup/vsystemmedialoadingpopuppage.{h,cpp}` (`0xc9`, `0x0015efc8`, kh `0x0015ee2c`, uses `VPopupLoading`)
   - `src/hmi/display/page/system_setup/vsystemmedianoaudiofilespopuppage.{h,cpp}` (`0xca`, `0x0016056c`, kh `0x0015f920`)
-- Modify: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `tools/tests/test_hmi_media.py`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
+- Change: `src/hmi/display/page/base/pagemanager.cpp`, `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `tools/tests/test_hmi_media.py`, `src/hmi/CMakeLists.txt`, `src/hmi/TRACE.json`
 
 **Interfaces:**
 - All 10 screens live on layer `18` (popup layer), wired into `VPageManager::ShowPage`, `kPhase2PageScreens`, and IGDT key handler registration (`0x00`, `0x51`, `0x77`, `0x7f`, `0xb5`, `0xc8`, `0xc9`, `0xca`, `0xcb`, `0xcc`; thunks `0x00160bdc`/`0x00160e8c`/`0x00160d30` documented as `// Stock 0x... (no decompile export).`).
@@ -365,7 +367,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 
 - [x] **Step 1:** Implement all 7 popup source pairs (covering all 10 popup screens `0x00`, `0x51`, `0x77`, `0x7f`, `0xb5`, `0xc8`, `0xc9`, `0xca`, `0xcb`, `0xcc`) and wire into `pagemanager.cpp` + `kPhase2PageScreens`.
 - [x] **Step 2:** Regenerate `TRACE.json`, run `./tools/build_hmi.sh --host-tests --no-assets` and `./tools/build_hmi.sh`.
-- [x] **Step 3:** Add `SCENARIO_MEDIA_POPUPS` & `test_media_popups_frames_and_trace` to `tools/tests/test_hmi_media.py` and run live in QEMU. Verify `>= 99.5%` on `0xca` and `0xb5` (with spinner region masked only on `0xc9` if captured mid-mount). (Done for `0xca` at 100%; `0xb5` is unreachable with stock `opt/media`, see the Task 9 report.)
+- [x] **Step 3:** Add `SCENARIO_MEDIA_POPUPS` & `test_media_popups_frames_and_trace` to `tools/tests/test_hmi_media.py` and run live in QEMU. Check `>= 99.5%` on `0xca` and `0xb5` (with spinner region masked only on `0xc9` if captured mid-mount). (Done for `0xca` at 100%; `0xb5` is unreachable with stock `opt/media`, see the Task 9 report.)
 - [x] **Step 4:** Commit: `git add ... && git commit -m "hmi: media popups (0x00, 0x51, 0x77, 0x7f, 0xb5, 0xc8-0xcc)"`.
 
 ---
@@ -373,11 +375,11 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
 ### Task 10: Area Close-Out — Docs, Trace, Full Regression (PQ + MQB) & Phase 3c Plan
 
 **Files:**
-- Modify: `docs/hmi-internals.md`, `docs/ipc-and-vgw.md`, `src/hmi/README.md`
+- Change: `docs/hmi-internals.md`, `docs/ipc-and-vgw.md`, `src/hmi/README.md`
 - Move: `docs/superpowers/plans/2026-12-07-hmi-phase3b-media.md` -> `docs/superpowers/plans/completed/2026-12-07-hmi-phase3b-media.md`
 - Create: `docs/superpowers/plans/<date>-hmi-phase3c-phone-bt.md`
 
-- [x] **Step 1:** Sweep `TODO(phase3b)` markers (`grep -rn 'TODO(phase3b)' src/hmi/` must return zero matches) and ensure any remaining deferred items name their exact target phase (`TODO(phase3c)`, `TODO(phase3d)`, etc.).
+- [x] **Step 1:** Sweep `TODO(phase3b)` markers (`grep -rn 'TODO(phase3b)' src/hmi/` must return zero matches) and make sure any remaining deferred items name their exact target phase (`TODO(phase3c)`, `TODO(phase3d)`, etc.).
 - [x] **Step 2:** Run all offline verification gates:
   - `./tools/build_hmi.sh --force` (14/14 ABI gate)
   - `python3 src/hmi/tools/gen_trace.py --check`
@@ -392,7 +394,7 @@ src/hmi/tests/{test_media_cmd,test_media_cache}.cpp, test_proxies.cpp, test_filt
   - `docs/ipc-and-vgw.md`: add **§6 Media Protocol (`opt/media` <-> `VMediaProxy`, VMF `0x28`/`0x29`/`0x2a`/`0x71`)** with verified wire table.
   - `docs/hmi-internals.md`: add **"Media Area (Phase 3b)"** subsection under §7 (all 14 screens, `VMediaBrowseCache`, `m_ballacheIndex`, `ShowPage(0x52)` channel guard, `IGDT_MeasureText` / `IGDT_SetGroupWidth`, documented deviations).
   - `src/hmi/README.md`: update Layout and Status tables with Phase 3b Media parity numbers and `test_hmi_media` commands.
-- [x] **Step 5:** Move this plan to `docs/superpowers/plans/completed/`, verify all repo-relative markdown links resolve (no `file://` or machine-specific paths), and commit `docs: phase 3b media area complete`.
+- [x] **Step 5:** Move this plan to `docs/superpowers/plans/completed/`, check all repo-relative markdown links resolve (no `file://` or machine-specific paths), and commit `docs: phase 3b media area complete`.
 - [x] **Step 6:** Draft the [Phase 3c Phone / BT plan](2026-12-09-hmi-phase3c-phone-bt.md).
 
 PQ Media passed all nine cases. MQB Media passed all nine cases across

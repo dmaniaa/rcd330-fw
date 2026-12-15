@@ -1,6 +1,8 @@
 # HMI Recreation — Phase 3a (Tuner / AM-FM Area) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Make the complete stock AM/FM tuner area of `opt/hmi` 5624 work in the recreated HMI: full `VAMFMProxy`, the tuner data store, the DISPLAY_MSG path from proxies to pages, the tuner controls, and all seven tuner pages (`0xf9` main, `0xfa` setup, `0xfb` station list, `0xfc` station update, `0xfd` store preset, `0xf8` delete preset, `0xdd` auto-store). Each page must match stock pixel for pixel in QEMU and send the same tuner command sequence.
 
@@ -100,7 +102,7 @@ src/hmi/tests/{test_amfm_cmd,test_tuner_data,test_display_msg}.cpp, test_proxies
 
 **Files:**
 - Create: `src/hmi/control_logic/subsystem/amfm/amfm_cmd.{h,cpp}`, `src/hmi/tests/test_amfm_cmd.cpp`
-- Modify: `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
+- Change: `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - Produces:
@@ -168,17 +170,17 @@ static void test_step_encoding() {
 }
 ```
 
-- [ ] **Step 2: Run it to verify it fails.** Run: `tools/build_hmi.sh --host-tests --no-assets`. Expected: FAIL (`amfm_cmd.h` missing).
+- [ ] **Step 2: Run it to check it fails.** Run: `tools/build_hmi.sh --host-tests --no-assets`. Expected: FAIL (`amfm_cmd.h` missing).
 - [ ] **Step 3: Implement `amfm_cmd.cpp`**, one builder per row, and register `test_amfm_cmd` with `hmi_add_test`.
-- [ ] **Step 4: Run it to verify it passes.** Same command; expected PASS.
-- [ ] **Step 5: Commit** `hmi: portable AM/FM command table pinned to stock senders`.
+- [ ] **Step 4: Run it to check it passes.** Same command; expected PASS.
+- [ ] **Step 5: Commit the changes** `hmi: portable AM/FM command table pinned to stock senders`.
 
 ---
 
 ### Task 2: AM/FM RX Decoders, `VTunerData`, Frequency/PS Formatting
 
 **Files:**
-- Modify: `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/control_logic/subsystem/proxy_decoders.{h,cpp}`, `src/hmi/tests/test_proxies.cpp`, `src/hmi/tests/CMakeLists.txt`
 - Create: `src/hmi/display/page/tuner/vtunerdata.{h,cpp}`, `src/hmi/display/page/tuner/tuner_format.{h,cpp}`, `src/hmi/tests/test_tuner_data.cpp`
 
 **Interfaces:**
@@ -234,10 +236,10 @@ static void test_amfm_status_drop_rule() {
   - `test_status_before_page`: set the status and presets, then read them back unchanged with `+0x62` set.
   - `test_format_freq_edges`: FM 8700, 8750, 10800; AM 531, 1602; one 9 kHz AM step. Copy the expected strings from the text that `0x0012226c` builds, and confirm them against a stock QEMU frame.
 
-- [ ] **Step 2: Run to verify fail.** `tools/build_hmi.sh --host-tests --no-assets` gives FAIL.
+- [ ] **Step 2: Run to check fail.** `tools/build_hmi.sh --host-tests --no-assets` gives FAIL.
 - [ ] **Step 3: Implement** the decoders (with `// DEVIATION:` on the bounded copy), `VTunerData` and `tuner_format`. Register `test_tuner_data`.
-- [ ] **Step 4: Run to verify pass**, then `python3 src/hmi/tools/gen_trace.py`.
-- [ ] **Step 5: Commit** `hmi: AM/FM RX decoders, tuner data store and frequency formatting`.
+- [ ] **Step 4: Run to check pass**, then `python3 src/hmi/tools/gen_trace.py`.
+- [ ] **Step 5: Commit the changes** `hmi: AM/FM RX decoders, tuner data store and frequency formatting`.
 
 ---
 
@@ -247,7 +249,7 @@ Phase 2 has no route from a proxy to a page (`vdisplaytask.cpp:46` TODO). Every 
 
 **Files:**
 - Create: `src/hmi/display/display_msg.{h,cpp}`, `src/hmi/tests/test_display_msg.cpp`
-- Modify: `src/hmi/display/vdisplaytask.{h,cpp}`, `src/hmi/display/page/base/{basepage,pagemanager}.{h,cpp}`, `src/hmi/control_logic/vcontroltask.{h,cpp}`, `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
+- Change: `src/hmi/display/vdisplaytask.{h,cpp}`, `src/hmi/display/page/base/{basepage,pagemanager}.{h,cpp}`, `src/hmi/control_logic/vcontroltask.{h,cpp}`, `src/hmi/tests/CMakeLists.txt`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - Produces:
@@ -271,17 +273,17 @@ bool PackDisplayMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t n, D
   - `n = 0xffe` gives len `0xfff` (clamped), with all `0xffe` bytes copied.
   - `n = 0x1200` copies `0xffe` bytes.
   - `data == NULL` returns false and leaves `out` untouched.
-- [ ] **Step 2: Run to verify fail** (`--host-tests --no-assets`).
+- [ ] **Step 2: Run to check fail** (`--host-tests --no-assets`).
 - [ ] **Step 3: Implement** `display_msg.cpp`, the signal/slot pair (register the metatype the way stock does, using only stock-imported Qt symbols; the build gate checks this), `DispatchMsg`, `OnReceiveMsg` and `VControlTask::PostSubsystemMsg`.
-- [ ] **Step 4: Verify.** Run `tools/build_hmi.sh` (ABI gate PASS) and `--host-tests` (PASS). Then run `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_boot tools.tests.test_hmi_interactive -v` (PASS).
-- [ ] **Step 5: Commit** `hmi: DISPLAY_MSG path from proxies to VControlTask and active pages`.
+- [ ] **Step 4: Check.** Run `tools/build_hmi.sh` (ABI gate PASS) and `--host-tests` (PASS). Then run `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_boot tools.tests.test_hmi_interactive -v` (PASS).
+- [ ] **Step 5: Commit the changes** `hmi: DISPLAY_MSG path from proxies to VControlTask and active pages`.
 
 ---
 
 ### Task 4: Full `VAMFMProxy` Port
 
 **Files:**
-- Modify: `src/hmi/control_logic/subsystem/amfm/vamfmproxy.{h,cpp}`, `src/hmi/control_logic/vcontroltask.cpp` (`:557`, `:562` getters), `src/hmi/control_logic/mode/ipcl/vipclnotifyfilter.cpp` (tuner TODOs incl. `0x000adbd0`)
+- Change: `src/hmi/control_logic/subsystem/amfm/vamfmproxy.{h,cpp}`, `src/hmi/control_logic/vcontroltask.cpp` (`:557`, `:562` getters), `src/hmi/control_logic/mode/ipcl/vipclnotifyfilter.cpp` (tuner TODOs incl. `0x000adbd0`)
 - Create: `tools/tests/test_hmi_tuner.py` (only the `vmf_trace_boot` test; Task 6 extends it)
 
 **Interfaces:**
@@ -301,10 +303,10 @@ bool PackDisplayMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t n, D
 - `0x00207dd4`/`0x00207eb4` belong to the ETM version area. Port only the accessor that `0x3b` needs, with `TODO(phase3h)`.
 
 - [ ] **Step 1: Write the failing check** `test_hmi_tuner.py::test_vmf_trace_boot`. Boot stock, then ours, each with `tuner_trace(True)` set before `wait_hmi_ready()`. The ordered `EVT TUNERCMD` payload lists must be equal, and both serial logs must show `VAMFMProxy::RecieveVmfMsg: m_uSeekModeType=` with the same value.
-- [ ] **Step 2: Run to verify fail.** `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_tuner -k vmf_trace_boot -v` gives FAIL (ours drops RX and sends fewer commands).
+- [ ] **Step 2: Run to check fail.** `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_tuner -k vmf_trace_boot -v` gives FAIL (ours drops RX and sends fewer commands).
 - [ ] **Step 3: Implement** the port. Remove the `m_logged` stub and the `TODO(phase3)` markers it resolves.
-- [ ] **Step 4: Verify.** The QEMU test passes. Run `--host-tests` and `gen_trace.py`. `test_hmi_interactive` stays green: `HandleLPCLHardKeyTuneUp/Down` still log, and they now send the same step commands as stock (compare traces if the test is extended).
-- [ ] **Step 5: Commit** `hmi: full VAMFMProxy (all senders, RX handler, getters)`.
+- [ ] **Step 4: Check.** The QEMU test passes. Run `--host-tests` and `gen_trace.py`. `test_hmi_interactive` stays green: `HandleLPCLHardKeyTuneUp/Down` still log, and they now send the same step commands as stock (compare traces if the test is extended).
+- [ ] **Step 5: Commit the changes** `hmi: full VAMFMProxy (all senders, RX handler, getters)`.
 
 ---
 
@@ -312,7 +314,7 @@ bool PackDisplayMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t n, D
 
 **Files:**
 - Create: the control files listed under `controlparts/` and `controlbase/` in the File Structure, plus `src/hmi/display/controls/list_math.{h,cpp}`
-- Modify: `src/hmi/display/base/controlcreator.{h,cpp}`, `src/hmi/display/controls/controlparts/igdtbutton.cpp` (`:55`, `:73` cursor TODOs), `src/hmi/tests/test_controls.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
+- Change: `src/hmi/display/base/controlcreator.{h,cpp}`, `src/hmi/display/controls/controlparts/igdtbutton.cpp` (`:55`, `:73` cursor TODOs), `src/hmi/tests/test_controls.cpp`, `src/hmi/CMakeLists.txt`, `src/hmi/tests/CMakeLists.txt`
 
 **Interfaces:**
 - Produces these controls at their stock VA spans (recovered file → class):
@@ -349,18 +351,18 @@ int PresetsBarIndexAt(int x, int bar_x, int slot_w, int slots);              // 
   - `test_list_scroll_math`: first, last, over-scroll, and count < visible.
   - `test_scroll_indicator_pos`: top, bottom and middle, with values worked out from `0x002e1e04` using the station-list geometry from the generated tables.
   - `test_presets_bar_index_bounds`: x left of the bar → -1, the last pixel of slot 5 → 5, past it → -1, slots = 6.
-- [ ] **Step 2: Run to verify fail** (`--host-tests`).
+- [ ] **Step 2: Run to check fail** (`--host-tests`).
 - [ ] **Step 3: Implement** the maths, the controls and the creators. These controls appear on screen only once the Task 6+ pages use them.
-- [ ] **Step 4: Verify.** `--host-tests` PASS, `tools/build_hmi.sh` PASS, `gen_trace.py`, and the boot / interactive QEMU tests still PASS.
-- [ ] **Step 5: Commit** `hmi: tuner controls (presets bar, slider, lists, cursor, dropdown) and creators`.
+- [ ] **Step 4: Check.** `--host-tests` PASS, `tools/build_hmi.sh` PASS, `gen_trace.py`, and the boot / interactive QEMU tests still PASS.
+- [ ] **Step 5: Commit the changes** `hmi: tuner controls (presets bar, slider, lists, cursor, dropdown) and creators`.
 
 ---
 
 ### Task 6: Tuner Main Page (`0xf9`) and the Tuner Parity Harness
 
 **Files:**
-- Modify: `src/hmi/display/page/tuner/vtunermainpage.{h,cpp}`, `src/hmi/display/page/base/pagemanager.cpp` (`:167` tuner refresh `0x0011e280`/`0x0011e434`), `src/hmi/display/igdt/extend/igdt_wrapper.cpp` (`:501`, the show-skip list naming `0xf9`/`0xfb`), `src/hmi/control_logic/input/vknobdriver.cpp` (tuner TODOs)
-- Modify: `tools/tests/test_hmi_parity.py` (factor out `boot_pair()`), `tools/tests/test_hmi_tuner.py`
+- Change: `src/hmi/display/page/tuner/vtunermainpage.{h,cpp}`, `src/hmi/display/page/base/pagemanager.cpp` (`:167` tuner refresh `0x0011e280`/`0x0011e434`), `src/hmi/display/igdt/extend/igdt_wrapper.cpp` (`:501`, the show-skip list naming `0xf9`/`0xfb`), `src/hmi/control_logic/input/vknobdriver.cpp` (tuner TODOs)
+- Change: `tools/tests/test_hmi_parity.py` (factor out `boot_pair()`), `tools/tests/test_hmi_tuner.py`
 
 **Interfaces:**
 - Consumes: Tasks 2–5 and Emulator Plan 3 Task 5 (`Rcd330Qemu` `tuner_trace`/`tuner_events`/`drag`).
@@ -391,10 +393,10 @@ def test_main_page_frames_and_trace(self): ...
 
   Read the tags from the page code (the `CreateButton` touch ids in `0x0012411c`) and record each with its VA in a comment.
 
-- [ ] **Step 2: Run to verify fail.** `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_tuner -v` gives FAIL at `boot`/`radio` (ours draws the empty shell).
+- [ ] **Step 2: Run to check fail.** `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_hmi_tuner -v` gives FAIL at `boot`/`radio` (ours draws the empty shell).
 - [ ] **Step 3: Implement** the page and impl, the page-manager tuner refresh, the knob routing and the wrapper show-skip for `0xf9`.
-- [ ] **Step 4: Verify.** Every scenario step passes, and so do the Phase 2 parity and interactive tests. Update `test_hmi_interactive.py` only where stock behaviour now differs from the Phase 2 shell (`assert_same_frame(tuner_ppm, radio_ppm)` may need the tuner frame taken after RADIO), and keep its review-focus checks.
-- [ ] **Step 5: Commit** `hmi: tuner main page (0xf9) and stock-vs-ours tuner scenario parity`.
+- [ ] **Step 4: Check.** Every scenario step passes, and so do the Phase 2 parity and interactive tests. Update `test_hmi_interactive.py` only where stock behaviour now differs from the Phase 2 shell (`assert_same_frame(tuner_ppm, radio_ppm)` may need the tuner frame taken after RADIO), and keep its review-focus checks.
+- [ ] **Step 5: Commit the changes** `hmi: tuner main page (0xf9) and stock-vs-ours tuner scenario parity`.
 
 ---
 
@@ -402,7 +404,7 @@ def test_main_page_frames_and_trace(self): ...
 
 **Files:**
 - Create: `src/hmi/display/page/tuner/vtunerstationlist.{h,cpp}`, `vtunerstationupdate.{h,cpp}`
-- Modify: `src/hmi/display/page/base/pagemanager.cpp` (ShowPage cases `0xfb` → `0x7c8` bytes / ctor `0x0016f310`; `0xfc` → `0x90` / `0x001738c8`), `tools/tests/test_hmi_tuner.py`, `src/hmi/CMakeLists.txt`
+- Change: `src/hmi/display/page/base/pagemanager.cpp` (ShowPage cases `0xfb` → `0x7c8` bytes / ctor `0x0016f310`; `0xfc` → `0x90` / `0x001738c8`), `tools/tests/test_hmi_tuner.py`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - Produces:
@@ -418,10 +420,10 @@ def test_main_page_frames_and_trace(self): ...
   5. Select entry 3: check the frame and the tune command in the trace.
   6. Update the list: the `0xfc` loading frame, then the list again after the VIP's `0x40`.
   7. Back.
-- [ ] **Step 2: Run to verify fail.** FAIL (ours ignores `ShowPage 251`).
+- [ ] **Step 2: Run to check fail.** FAIL (ours ignores `ShowPage 251`).
 - [ ] **Step 3: Implement** both pages and the two ShowPage cases.
-- [ ] **Step 4: Verify.** All tuner scenarios pass, and so do `--host-tests` and `gen_trace.py`.
-- [ ] **Step 5: Commit** `hmi: tuner station list (0xfb) and station update (0xfc) pages`.
+- [ ] **Step 4: Check.** All tuner scenarios pass, and so do `--host-tests` and `gen_trace.py`.
+- [ ] **Step 5: Commit the changes** `hmi: tuner station list (0xfb) and station update (0xfc) pages`.
 
 ---
 
@@ -429,7 +431,7 @@ def test_main_page_frames_and_trace(self): ...
 
 **Files:**
 - Create: `src/hmi/display/page/tuner/vtunersetup.{h,cpp}`
-- Modify: `pagemanager.cpp` (case `0xfa` → `0x90` / ctor `0x00176064`), `tools/tests/test_hmi_tuner.py`, `src/hmi/CMakeLists.txt`
+- Change: `pagemanager.cpp` (case `0xfa` → `0x90` / ctor `0x00176064`), `tools/tests/test_hmi_tuner.py`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - Produces: `VTunerSetupPage` with `hmi_tuner_setup_present_handler` (`0x00174344`), `PopFront`, `UpdateSeekModeData`, `OnBtn{Scan,Sound,Arrow,DeletePreset,PresetLists,StationList,Keypad}Clicked`, `InitiatData`, `Start`, and the ctor.
@@ -442,10 +444,10 @@ def test_main_page_frames_and_trace(self): ...
   3. Scan: frame, plus `40 00 00`. Main shows the scan state. Stop the scan with the TUNE_OK hard key, which sends `40 04 00`.
   4. Sound: both HMIs log the ShowPage request, and ours logs "not implemented" once. This step **compares the trace only**. The test names the expected frame divergence until 3d.
   5. Back.
-- [ ] **Step 2: Run to verify fail.**
+- [ ] **Step 2: Run to check fail.**
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** The scenarios pass (the Sound frame is excluded by name, with the reason in the test), and so does `--host-tests`.
-- [ ] **Step 5: Commit** `hmi: tuner setup page (0xfa)`.
+- [ ] **Step 4: Check.** The scenarios pass (the Sound frame is excluded by name, with the reason in the test), and so does `--host-tests`.
+- [ ] **Step 5: Commit the changes** `hmi: tuner setup page (0xfa)`.
 
 ---
 
@@ -453,7 +455,7 @@ def test_main_page_frames_and_trace(self): ...
 
 **Files:**
 - Create: `src/hmi/display/page/tuner/vtunerstorepreset.{h,cpp}`, `vtunerdeletepreset.{h,cpp}`, `vtunerautostore.{h,cpp}`
-- Modify: `pagemanager.cpp` (cases `0xfd` → `0xd4` / `0x0017847c`, `0xf8` → `0xf0` / `0x0017a8dc`, `0xdd` → `0xb8` / `0x001b05bc`), `tools/tests/test_hmi_tuner.py`, `src/hmi/CMakeLists.txt`
+- Change: `pagemanager.cpp` (cases `0xfd` → `0xd4` / `0x0017847c`, `0xf8` → `0xf0` / `0x0017a8dc`, `0xdd` → `0xb8` / `0x001b05bc`), `tools/tests/test_hmi_tuner.py`, `src/hmi/CMakeLists.txt`
 
 **Interfaces:**
 - Produces:
@@ -469,17 +471,17 @@ def test_main_page_frames_and_trace(self): ...
   4. Start auto-store (`0xdd` frame) and let it complete: the VIP sends the list and presets, and main shows 6 presets.
   5. Cancel auto-store mid-run (`3e 02 00`).
   6. Recall an empty slot (Review Focus 5). The frame and the trace must equal stock's, whatever stock does.
-- [ ] **Step 2: Run to verify fail.**
+- [ ] **Step 2: Run to check fail.**
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Verify.** All tuner scenarios pass, and so do `--host-tests` and `gen_trace.py`.
-- [ ] **Step 5: Commit** `hmi: tuner preset pages (store 0xfd, delete 0xf8, auto-store 0xdd)`.
+- [ ] **Step 4: Check.** All tuner scenarios pass, and so do `--host-tests` and `gen_trace.py`.
+- [ ] **Step 5: Commit the changes** `hmi: tuner preset pages (store 0xfd, delete 0xf8, auto-store 0xdd)`.
 
 ---
 
 ### Task 10: Area Close-Out — Docs, Trace, Full Regression
 
 **Files:**
-- Modify:
+- Change:
   - `docs/hmi-internals.md`: a new "Tuner area" subsection covering screens, proxy items, state codes, the DISPLAY_MSG path and the deviations taken.
   - `docs/ipc-and-vgw.md`.
   - `src/hmi/README.md`: a layout row for `display/page/tuner/`, plus the `test_hmi_tuner` / `test_vip_tuner` commands.
@@ -497,4 +499,4 @@ def test_main_page_frames_and_trace(self): ...
   - `RCD330_QEMU_TESTS=1 python3 -m unittest discover -s tools/tests -p "test_*tuner*.py" -v` and the Phase 2 QEMU suites → PASS
   - Spec §5.8, PQ and MQB: run `test_hmi_tuner` again with the MQB VRM/coding profile. Add a `RCD330_CODING_PROFILE=mqb` switch to `boot_pair()`. With Emulator Plan 1 Task 3 landed, prefer passing a temporary MQB `--coding-file` (setting `rcd330-vip` qdev `platform`/`coding-hex` at startup); otherwise apply `VRM` + `CODING` (`tools/rcd330_coding.py`) before `wait_hmi_ready`. Expected: PASS under both profiles.
 - [ ] **Step 3: Update the docs** listed above, and move this plan to `docs/superpowers/plans/completed/`.
-- [ ] **Step 4: Commit** `docs: phase 3a tuner area complete`.
+- [ ] **Step 4: Commit the changes** `docs: phase 3a tuner area complete`.

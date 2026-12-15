@@ -1,6 +1,8 @@
 # Emulator Plan 5: Fast HMI Iteration (Instant Overlay CPIO, UART2 Hot-Reload, VM Snapshots & SMP)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Cut the `src/hmi` build-and-test turnaround in QEMU from several minutes down to seconds via instant concatenated overlay initramfs, a UART2 (`ttymxc1`) non-interactive command/hot-reload channel, QEMU VM snapshot save/restore (`savevm`/`loadvm`), and optional dual-core i.MX6DL `-smp 2` execution.
 
@@ -20,10 +22,10 @@
 
 ## Review Focus
 
-- **Linux 3.0.35 `initramfs.c` duplicate regular-file overwrite**: In Linux 3.0.35, `do_name()` calls `sys_unlink(collected)` when unpacking a regular file over an existing regular file, **except** if the existing path is a directory or a read-only mode blocks unlink; the overlay archive must contain only regular files (no directory entries) and must verify overwrite in a real QEMU boot test; pinned in Task 1's test.
+- **Linux 3.0.35 `initramfs.c` duplicate regular-file overwrite**: In Linux 3.0.35, `do_name()` calls `sys_unlink(collected)` when unpacking a regular file over an existing regular file, **except** if the existing path is a directory or a read-only mode blocks unlink; the overlay archive must contain only regular files (no directory entries) and must check overwrite in a real QEMU boot test; pinned in Task 1's test.
 - **UART2 (`ttymxc1`) command framing & output isolation**: A guest command run over `ttymxc1` may print arbitrary stdout/stderr or exit non-zero; framing each command with a unique sentinel line (`__RCD330_RC__:<rc>:<nonce>`) prevents prompt/output collisions and returns the exact exit code; pinned in Task 2's test.
 - **Custom QEMU device `VMStateDescription` completeness**: Without `dc->vmsd` on `imx6.ipu`, `atmel.mxt`, and `rcd330-vip`, `savevm` either refuses to snapshot (`unmigratable`) or restores zeroed IPU `regs[]` (black screen!) and lost VIP state (`startup_synced = false`, `ign_state = 0`). Every custom device must register a valid `VMStateDescription` (and `imx6_ipu` must mark `have_prev_fb = false` in `post_load` to force an immediate full redraw); pinned in Task 3's test.
-- **MTTCG / SMP safety of `imx6_ipu`, `rcd330_vip`, and `imx_gpt`**: Under `-smp 2`, two vCPUs can touch MMIO concurrently (though QEMU BQL serializes MMIO handlers, `imx6_ipu_gfx_update` and timer callbacks run under BQL while guest memory writes happen concurrently); verify `digprog` (`0x00610000` = i.MX6DL 2-core) and `a9mpcore` SCU CPU count (`smp_cpus = 2`) bring CPU1 online cleanly in Linux 3.0.35 without `imx_gpt` timer stalls; pinned in Task 4's test.
+- **MTTCG / SMP safety of `imx6_ipu`, `rcd330_vip`, and `imx_gpt`**: Under `-smp 2`, two vCPUs can touch MMIO concurrently (though QEMU BQL serializes MMIO handlers, `imx6_ipu_gfx_update` and timer callbacks run under BQL while guest memory writes happen concurrently). Check `digprog` (`0x00610000` = i.MX6DL 2-core) and `a9mpcore` SCU CPU count (`smp_cpus = 2`) bring CPU1 online cleanly in Linux 3.0.35 without `imx_gpt` timer stalls; pinned in Task 4's test.
 - **Snapshot staleness invalidation**: A cached VM snapshot taken from an older `zImage`, `rootfs.cpio.gz`, or `coding` JSON must never be silently restored after those inputs change; `hmi_qemu.py` must key/invalidate snapshot tags by `(zImage mtime/sha, rootfs sha, coding sha)`; pinned in Task 3's test.
 
 ---
@@ -31,7 +33,7 @@
 ### Task 1: Instant Concatenated Overlay Initramfs for `--hmi` / `--profile-env`
 
 **Files:**
-- Modify: `tools/build_rootfs.sh:155-198`
+- Change: `tools/build_rootfs.sh:155-198`
 - Create: `tools/tests/test_emu_plan5_velocity.py`
 
 **Interfaces:**
@@ -61,10 +63,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan5_velocity.py -v`
-Expected: FAIL (`build_variant_cpio` still re-scans `$STAGE_DIR`).
+Run `python3 tools/tests/test_emu_plan5_velocity.py -v`.
+
+**Expected result** — FAIL (`build_variant_cpio` still re-scans `$STAGE_DIR`).
 
 - [ ] **Step 3: Switch `build_variant_cpio()` in `tools/build_rootfs.sh` to concatenated gzipped overlay**
 
@@ -78,13 +81,14 @@ In `tools/build_rootfs.sh` (`build_variant_cpio()`):
     rm -rf "$overlay"
 ```
 
-- [ ] **Step 4: Run unit test and verify in a real QEMU boot (when `RCD330_QEMU_TESTS=1`)**
+- [ ] **Step 4: Run unit test and check in a real QEMU boot (when `RCD330_QEMU_TESTS=1`)**
 
-Run: `python3 tools/tests/test_emu_plan5_velocity.py -v`
-And verify live overwrite in QEMU: `RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_hmi_boot.py -v`
-Expected: PASS (variant staging completes in `< 0.5 s` and boots recreated `build/hmi/hmi`).
+Run `python3 tools/tests/test_emu_plan5_velocity.py -v`.
+And check live overwrite in QEMU: `RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_hmi_boot.py -v`
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (variant staging completes in `< 0.5 s` and boots recreated `build/hmi/hmi`).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/build_rootfs.sh tools/tests/test_emu_plan5_velocity.py
@@ -96,11 +100,11 @@ git commit -m "tools/build_rootfs: build --hmi variant via concatenated overlay 
 ### Task 2: Non-Interactive UART2 (`ttymxc1`) Command Channel & In-Place `/opt/hmi` Hot-Reload
 
 **Files:**
-- Modify: `tools/arm_init/init.c:25-88`
-- Modify: `tools/run_rcd330.sh:20-125,245-270`
-- Modify: `tools/hmi_qemu.py:48-284`
-- Modify: `tools/prebuilt/init` (via `tools/build_shims.sh`)
-- Modify: `tools/tests/test_emu_plan5_velocity.py`
+- Change: `tools/arm_init/init.c:25-88`
+- Change: `tools/run_rcd330.sh:20-125,245-270`
+- Change: `tools/hmi_qemu.py:48-284`
+- Change: `tools/prebuilt/init` (via `tools/build_shims.sh`)
+- Change: `tools/tests/test_emu_plan5_velocity.py`
 
 **Interfaces:**
 - Consumes: `fsl-imx6` `s->soc.uart[1]` (`serial_hd(1)` → `/dev/ttymxc1` in guest Linux 3.0.35).
@@ -135,10 +139,11 @@ Append to `TestEmuPlan5Velocity` in `tools/tests/test_emu_plan5_velocity.py`:
         self.assertEqual((rc, body), (0, "hello world\n"))
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan5_velocity.py -v`
-Expected: FAIL (`--cmd-sock` unknown and `exec_guest` missing).
+Run `python3 tools/tests/test_emu_plan5_velocity.py -v`.
+
+**Expected result** — FAIL (`--cmd-sock` unknown and `exec_guest` missing).
 
 - [ ] **Step 3: Implement `/dev/ttymxc1` command shell, `--cmd-sock`, and `exec_guest` / `vmf_send`**
 
@@ -154,12 +159,13 @@ Expected: FAIL (`--cmd-sock` unknown and `exec_guest` missing).
    - Add `_parse_sentinel_output(raw, nonce)` and `exec_guest(self, cmd, timeout=30.0)`: connects to `self.cmd_path`, sends `f"({cmd}) 2>&1; printf '\\n__RCD330_RC__:%d:{nonce}\\n' $?\n"`, reads until `__RCD330_RC__:<rc>:<nonce>\n`, returns `(rc, output)`.
    - Add `vmf_send(self, group, sub, *payload_bytes)` calling `self.exec_guest(...)` with `/opt/tools/vmf_send` (checking for executable presence and raising a clear error on firmware dumps like RCD 780 that omit `/opt/tools/vmf_send`).
 
-- [ ] **Step 4: Run tests**
+- [ ] **Step 4: Run the tests**
 
-Run: `python3 tools/tests/test_emu_plan5_velocity.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan5_velocity.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_init/init.c tools/prebuilt/init tools/run_rcd330.sh tools/hmi_qemu.py tools/tests/test_emu_plan5_velocity.py
@@ -171,20 +177,20 @@ git commit -m "tools: add UART2 (/dev/ttymxc1) non-interactive guest exec channe
 ### Task 3: QEMU VMState Support (`savevm` / `loadvm`) for Sub-2-Second Boot Restore
 
 **Files:**
-- Modify: `qemu/hw/display/imx6_ipu.c:50-66,320-358`
-- Modify: `qemu/hw/input/atmel_mxt.c:40-56,350-375`
-- Modify: `qemu/hw/misc/rcd330_vip.c:44-146,1605-1638`
-- Modify: `qemu/hw/arm/rcd330.c:130-195,255-280`
-- Modify: `tools/run_rcd330.sh:20-125,245-270`
-- Modify: `tools/hmi_qemu.py:48-284`
-- Modify: `tools/tests/test_emu_plan5_velocity.py`
+- Change: `qemu/hw/display/imx6_ipu.c:50-66,320-358`
+- Change: `qemu/hw/input/atmel_mxt.c:40-56,350-375`
+- Change: `qemu/hw/misc/rcd330_vip.c:44-146,1605-1638`
+- Change: `qemu/hw/arm/rcd330.c:130-195,255-280`
+- Change: `tools/run_rcd330.sh:20-125,245-270`
+- Change: `tools/hmi_qemu.py:48-284`
+- Change: `tools/tests/test_emu_plan5_velocity.py`
 
 **Interfaces:**
 - Consumes: QEMU `migration/vmstate.h` (`VMStateDescription`, `VMSTATE_*`, `dc->vmsd`).
 - Produces:
   - `VMStateDescription` (`vmstate_imx6_ipu`, `vmstate_atmel_mxt`, `vmstate_rcd330_vip`, `vmstate_adv7182`) registered on each custom device's `DeviceClass::vmsd` (with `imx6_ipu_post_load` setting `s->have_prev_fb = false` so the display refreshes immediately on `loadvm`, and `rcd330_vip_post_load` preserving `pss_warm_ram`, `coding`, `ign_state`, `startup_synced`, and timers).
   - `--snapshot-img <qcow2>` flag in `tools/run_rcd330.sh` attaching a tiny 16 MB qcow2 block device (`-drive if=none,id=vmstate,file=<qcow2>,format=qcow2`) so QEMU `savevm <tag>` / `loadvm <tag>` works cleanly with `-initrd`.
-  - `Rcd330Qemu.save_snapshot(tag)` and `Rcd330Qemu.load_snapshot(tag)` via the QEMU monitor socket, plus `snapshot_cache_key(zimage, rootfs, coding_file)` invalidation helper.
+  - `Rcd330Qemu.save_snapshot(tag)` and `Rcd330Qemu.load_snapshot(tag)` through the QEMU monitor socket, plus `snapshot_cache_key(zimage, rootfs, coding_file)` invalidation helper.
 
 - [ ] **Step 1: Add failing tests for `VMStateDescription` registration and snapshot helpers**
 
@@ -208,10 +214,11 @@ Append to `TestEmuPlan5Velocity` in `tools/tests/test_emu_plan5_velocity.py`:
         self.assertIn("id=vmstate,file=/tmp/snap.qcow2,format=qcow2", out)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan5_velocity.py -v`
-Expected: FAIL (`vmstate_*` and `--snapshot-img` missing).
+Run `python3 tools/tests/test_emu_plan5_velocity.py -v`.
+
+**Expected result** — FAIL (`vmstate_*` and `--snapshot-img` missing).
 
 - [ ] **Step 3: Add `VMStateDescription` to all 4 custom devices and snapshot helpers to `run_rcd330.sh` / `hmi_qemu.py`**
 
@@ -233,12 +240,13 @@ Expected: FAIL (`vmstate_*` and `--snapshot-img` missing).
 6. In `tools/hmi_qemu.py`:
    - Add `monitor_cmd(cmd)` helper, `save_snapshot(tag)` (`savevm <tag>`), `load_snapshot(tag)` (`loadvm <tag>`), and `snapshot_cache_key(paths...)` computing a short SHA-256 fingerprint across `zImage`, `rootfs`, and `coding_file`.
 
-- [ ] **Step 4: Build QEMU and run tests**
+- [ ] **Step 4: Build QEMU. Run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan5_velocity.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan5_velocity.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/display/imx6_ipu.c hw/input/atmel_mxt.c hw/misc/rcd330_vip.c hw/arm/rcd330.c
@@ -252,9 +260,9 @@ git commit -m "tools: add --snapshot-img and Rcd330Qemu save_snapshot/load_snaps
 ### Task 4: Optional Dual-Core i.MX6DL SMP Bring-Up (`--smp 2`)
 
 **Files:**
-- Modify: `qemu/hw/arm/rcd330.c:215-240,371-383`
-- Modify: `tools/run_rcd330.sh:15-130,235-245`
-- Modify: `tools/tests/test_emu_plan5_velocity.py`
+- Change: `qemu/hw/arm/rcd330.c:215-240,371-383`
+- Change: `tools/run_rcd330.sh:15-130,235-245`
+- Change: `tools/tests/test_emu_plan5_velocity.py`
 
 **Interfaces:**
 - Consumes: Existing `TYPE_IMX6_SRC` (`s->soc.src`) and `TYPE_A9MPCORE_PRIV` (`s->soc.a9mpcore`) in `FslIMX6State` (`qemu/hw/arm/fsl-imx6.c`), plus `SMP PREEMPT` in stock `5624`/`5606` Linux 3.0.35 kernels.
@@ -277,10 +285,11 @@ Append to `TestEmuPlan5Velocity` in `tools/tests/test_emu_plan5_velocity.py`:
         self.assertIn("-smp 2", out)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan5_velocity.py -v`
-Expected: FAIL (`mc->max_cpus = 2;` and `--smp` not present).
+Run `python3 tools/tests/test_emu_plan5_velocity.py -v`.
+
+**Expected result** — FAIL (`mc->max_cpus = 2;` and `--smp` not present).
 
 - [ ] **Step 3: Cap `rcd330` at 2 cores (i.MX6DL) and expose `--smp <1|2>` in `tools/run_rcd330.sh`**
 
@@ -295,13 +304,14 @@ Expected: FAIL (`mc->max_cpus = 2;` and `--smp` not present).
    - Pass `-smp "$SMP_CPUS"` in `QEMU_CMD`.
 3. Rebuild QEMU and validate dual-core Linux boot (`CPU1: Booted secondary processor` + `test_hmi_boot.py` under `QEMU_SMP=2 RCD330_QEMU_TESTS=1`).
 
-- [ ] **Step 4: Build QEMU and run tests**
+- [ ] **Step 4: Build QEMU. Run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan5_velocity.py -v`
+Run `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan5_velocity.py -v`.
 And slow verification: `QEMU_SMP=2 RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_hmi_boot.py -v`
-Expected: PASS
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/arm/rcd330.c

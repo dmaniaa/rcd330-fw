@@ -90,6 +90,7 @@ if [[ $FORCE -eq 1 ]] || [[ ! -f "$GL_OUT" ]] || [[ "$GL_SRC" -nt "$GL_OUT" ]]; 
 fi
 
 # 2. HAL / VIP MMIO / virtual /dev/event0 LD_PRELOAD shim (hal_gpio_shim.c)
+# Stock PSS requests a 4 KiB worker stack. Leave space for its callers and libc.
 HAL_SRC="$ROOT_DIR/tools/arm_hal_shim/hal_gpio_shim.c"
 HAL_OUT="$BUILD_DIR/arm_hal_shim/libhal_gpio_shim.so"
 if [[ $FORCE -eq 1 ]] || [[ ! -f "$HAL_OUT" ]] || [[ "$HAL_SRC" -nt "$HAL_OUT" ]]; then
@@ -99,12 +100,13 @@ if [[ $FORCE -eq 1 ]] || [[ ! -f "$HAL_OUT" ]] || [[ "$HAL_SRC" -nt "$HAL_OUT" ]
             -march=armv7-a -mfpu=vfpv3 -mfloat-abi=softfp \
             -U_TIME_BITS -U_FILE_OFFSET_BITS \
             -shared -fPIC -nostdlib -Wl,-s \
-            -o "$HAL_OUT" "$HAL_SRC" \
+            -Werror=frame-larger-than=1024 -o "$HAL_OUT" "$HAL_SRC" \
             "$FW_LIB/libdl.so.2" "$FW_LIB/libpthread.so.0" "$FW_LIB/libc.so.6" -lgcc
     elif [[ $HAVE_ZIG -eq 1 ]]; then
         echo "Building hal_gpio_shim with zig cc..."
         zig cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -O2 -g0 \
             -ffile-prefix-map="$ROOT_DIR=." \
+            -Wframe-larger-than=1024 -Werror=frame-larger-than \
             -shared -fPIC -Wl,-s -o "$HAL_OUT" "$HAL_SRC" -ldl -lpthread
     elif [[ -f "$PREBUILT_DIR/libhal_gpio_shim.so" ]]; then
         echo "Using prebuilt libhal_gpio_shim.so from tools/prebuilt/..."

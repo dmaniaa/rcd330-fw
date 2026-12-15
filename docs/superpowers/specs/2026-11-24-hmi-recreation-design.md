@@ -4,12 +4,12 @@ Date: 2026-11-24 · Status: draft for approval · Location: `src/hmi/`
 
 ## 1. Intent
 
-Rebuild the stock `5624_vw` `opt/hmi` (ARMv7, 9,580 functions, stripped) as readable, buildable C++ source that:
+Rebuild the stock `5624_vw` `opt/hmi` (ARMv7, 9,580 functions, stripped) as readable C++ source that you can build.
 
-1. **Matches stock look, feel and function exactly** — same screens, transitions, input behavior, VMF traffic.
-2. **Is a drop-in replacement** for `/opt/hmi` on a stock `5624` rootfs — same process name, same launcher (`pwr_agent`), same shared libraries, same IPC. Eventually flashed onto real cars.
-3. **Serves as a readable reference** to the decompilation: every recreated function traceable to its `docs/decompiled/hmi/functions/0x*.c` origin.
-4. **Is the base of the user's future alternative headunit software** — new screens and features get added on top later.
+1. **Match the stock appearance and behavior exactly.** Keep the same screens, transitions, input behavior and VMF traffic.
+2. **Make the application a drop-in replacement** for `/opt/hmi` on a stock `5624` rootfs. Keep the same process name, launcher (`pwr_agent`), shared libraries and IPC. The long-term goal is to flash it onto real cars.
+3. **Make the source a readable reference** for the decompilation. Link each recreated function to its `docs/decompiled/hmi/functions/0x*.c` origin.
+4. **Use the source as the base for the user's alternative head unit software.** Add new screens and features later.
 
 Why: the user wants a platform they fully own for future alternative software, but starting from proven, exact stock behavior rather than a redesign.
 
@@ -102,7 +102,7 @@ Scene/layout tables are always the 5624 ones; a skin is an asset/color/font over
 ### 5.4 Skin and language selection
 
 - **Skin** chosen at startup from the VRM brand byte (`docs/coding.md` §5.1: `1 = SKODA`, `2 = VW`), overridable for development (env var or PSS key — builder's call). Default VW.
-- **Language**: a generated language table (one entry per `resources/translations/<locale>.json`: locale, display name, font, outward code) replaces the fixed 5-slot array; adding a language = dropping in a translation file and rebuilding. Selector UI scrolls if entries exceed one page. Internally the HMI uses its own index; **outward** (VMF, PSS, BAP) it sends only stock-valid codes via the table's outward-code column (languages unknown to stock map to a safe stock code, e.g. `en_US`) — `// DEVIATION:`. Before implementing, the decompilation must be checked for every consumer of the slot value to confirm the mapping is safe. Own persisted index stored separately from the stock slot. Language switch path otherwise identical to stock (`VSystemSetupMainPage::UpdateAllText`, media notify, glyph cache refresh).
+- **Language**: a generated language table (one entry per `resources/translations/<locale>.json`: locale, display name, font, outward code) replaces the fixed 5-slot array; adding a language = dropping in a translation file and rebuilding. Selector UI scrolls if entries exceed one page. Internally the HMI uses its own index; **outward** (VMF, PSS, BAP) it sends only stock-valid codes through the table's outward-code column (languages unknown to stock map to a safe stock code, e.g. `en_US`) — `// DEVIATION:`. Before implementing, the decompilation must be checked for every consumer of the slot value to confirm the mapping is safe. Own persisted index stored separately from the stock slot. Language switch path otherwise identical to stock (`VSystemSetupMainPage::UpdateAllText`, media notify, glyph cache refresh).
 
 ### 5.5 Rendering (IGDT reimplementation)
 
@@ -120,7 +120,7 @@ Same threads/tasks as stock (`VControlTask`, `VDisplayTask`, `VmfThread`, `VCame
 ### 5.8 Verification
 
 - **Host unit tests** for pure-data code (RLE decode, string block decode, scene table generation, VMF pack/unpack) — run on macOS without Qt/GL.
-- **Parity in QEMU**: boot stock vs recreated HMI in `-M rcd330`, drive identical input sequences, compare framebuffer screenshots (pixel diff with tolerance) and VMF message traces per screen. Run under both PQ and MQB VRM/coding setups (simulated via the existing CAN/coding tooling).
+- **Parity in QEMU**: boot stock vs recreated HMI in `-M rcd330`, drive identical input sequences, compare framebuffer screenshots (pixel diff with tolerance) and VMF message traces per screen. Run under both PQ and MQB VRM/coding setups (simulated through the existing CAN/coding tooling).
 - **Skoda look reference**: boot stock 5606 in QEMU and compare pages visually against the Skoda skin (look comparison, not pixel diff — layouts differ by design).
 - **On-car**: only after QEMU parity of the touched area; recoverability first (stock `hmi` restorable via update package / `pwr_agent` fallback — builder to confirm mechanism before first flash).
 

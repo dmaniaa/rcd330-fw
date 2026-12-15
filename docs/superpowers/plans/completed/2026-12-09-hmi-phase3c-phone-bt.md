@@ -1,6 +1,6 @@
 # Phase 3c implementation plan — Phone and Bluetooth
 
-Target the 5624 VW HMI with the retail `opt/bt` daemon and the existing QEMU ALPS UART peripheral. Start from the [HMI design](../../specs/2026-11-24-hmi-recreation-design.md) and the [Phase 3b Media handoffs](2026-12-07-hmi-phase3b-media.md). Keep the C++98/QtCore ABI, stock VMF byte vectors and function origin tags. Use the existing decompilation archive.
+Use the retail `opt/bt` daemon with the 5624 VW HMI. Use the existing QEMU ALPS UART peripheral. Start from the [HMI design](../../specs/2026-11-24-hmi-recreation-design.md) and the [Phase 3b Media handoffs](2026-12-07-hmi-phase3b-media.md). Keep the C++98/QtCore ABI, stock VMF byte vectors and function origin tags. Use the existing decompilation archive.
 
 ### Task 1 — Establish stock traces and screen inventory
 
@@ -46,7 +46,7 @@ Stock PQ captures are under the ignored `build/hmi/phone/` directory (`stock-pq*
 
 - [x] Trace `VBTProxy::Init` (0xbf780) and its receiver (0xcb140) against the daemon for groups `0x20`, `0x1f`, `0x27` and `0x26`. Record sub-ID, direction, length, byte order and device identity for each consumed indication and each outbound command in groups `0x22` and `0x1e`.
 - [x] Add host-tested decoders and exact TX vectors for power, discovery, paired devices, A2DP/AVRCP, contacts and call state. Test truncated records, empty lists, duplicate indications and disconnect during an active call. Replace the disconnected getters in `control_logic/subsystem/bt/vbtproxy.cpp` as their backing records become available.
-- [x] Route notifications through the existing control/display queues. Verify the platform-2 availability predicate at 0xc89a8 against the PSS and coding inputs.
+- [x] Route notifications through the existing control/display queues. Check the platform-2 availability predicate at 0xc89a8 against the PSS and coding inputs.
 
 The portable `bt_state.{h,cpp}` and `test_bt_state.cpp` are the current implementation seam. Re-run the focused decoder tests from the current checkout and confirm CMake integration before relying on them. The stock receiver forwards through control at `0x31250` and display at `0x63f28` (display message type `9`). `0xc32e0` reads call count. `0xc32d0` reads radio on/off. Carry that distinction into the existing Media Setup busy gate. Both availability checks require coding bit 0. On platform 2, `0xc89a8` also requires the PSS check and the proxy flag at `+4`, while `0xc89f8` checks proxy flags `+4` and `+5`. [Stock receiver](../../../decompiled/5624/hmi/functions/0xcb140.c) · [BT availability](../../../decompiled/5624/hmi/functions/0xc89a8.c) · [Phone availability](../../../decompiled/5624/hmi/functions/0xc89f8.c)
 
@@ -73,8 +73,8 @@ QEMU replay of valid guest VMF records exercises incoming and active HFP, Answer
 
 ### Task 5 — Regression and close-out
 
-- [x] Add phone/BT scenarios alongside the existing media suite. Verify screen transitions and match outbound command traces. Record host-only coverage for triggers the retail emulator cannot produce.
-- [x] Regenerate and check `TRACE.json`. Run the cross-build ABI gate, host tests with assets, and offline Python discovery. Run phone/BT and media live tests sequentially under PQ and MQB coding, restore the default PQ rootfs, then run tuner, boot, interactive and parity suites.
+- [x] Add phone/BT scenarios alongside the existing media suite. Check screen transitions and match outbound command traces. Record host-only coverage for triggers the retail emulator cannot produce.
+- [x] Regenerate and check `TRACE.json`. Run the cross-build ABI gate, host tests with assets, and offline Python discovery. Run phone/BT and media live tests sequentially under PQ and MQB coding, restore the default PQ rootfs. Run tuner, boot, interactive and parity suites.
 - [x] Publish verified wire layouts, screen coverage, parity results and remaining handoffs in the protocol, HMI internals and source guides. Review the phase diff before archiving the plan.
 
 #### Close-out verification (2026-12-13)

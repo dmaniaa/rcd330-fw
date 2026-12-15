@@ -3,8 +3,9 @@
 # `opt/sysupdate` — Software Update & Flash Manager (RCD 780 / `8.5.9.7` CR222)
 
 - **Target binary**: `opt/sysupdate` (`728,396` B vs. `5624` `724,208` B, `.text +960` B, ARMv7-A ELF)
-- **Decompiled**: `2,310` written / `2,699` total / `389` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#1-optsysupdate-960-b-text-build-string-12-30-2014--06-08-2017)
+- **Decompilation results**. Ghidra wrote `2,310` functions out of `2,699` total. The total includes `389` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#1-optsysupdate-960-b-text-build-string-12-30-2014--06-08-2017)
 
 ## Behavioral Differences vs. `5624_vw`
 

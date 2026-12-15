@@ -1,6 +1,8 @@
 # Custom RH850/F1L VIP Firmware (`src/vip/`) Build & Test Pipeline Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Build a reproducible open-source C/assembly firmware project (`src/vip/` + `tools/build_vip.sh`) using `open-rh850/rh850-gcc-toolchain` (`v850-elf-gcc`) that compiles, packs, and tests custom RH850/F1L `vipImage.bin` images (both standalone 1 MiB images and Stage 2 `APP` splices) inside our dual-QEMU emulator (`qemu-system-rh850` ↔ `qemu-system-arm`).
 
@@ -21,7 +23,7 @@
 ## Review Focus
 
 1. **Stage 2 splice clobbering Boot Manager (`0x00000..0x0FFFF`) or exceeding Flash (`0x100000`):** Splicing custom Stage 2 code into a stock `vipImage.bin` must preserve bytes `0x00000..0x0FFFF` byte-for-byte, fail loudly if Stage 2 exceeds `0x0EFFFC` bytes, and never overwrite the `0x0FFFFC` version word (pinned in Task 2 test).
-2. **Interrupt handler prologue/epilogue register clobber & `eiret`:** Missing `__attribute__((interrupt))` or incorrect `EBASE`/`INTBP` alignment (512-byte boundary) silently corrupts foreground registers on the very first `OSTM0` tick. Startup must align `EIINT` tables to `0x200` and verify register preservation across 10+ timer interrupts (pinned in Task 3 test).
+2. **Interrupt handler prologue/epilogue register clobber & `eiret`:** Missing `__attribute__((interrupt))` or incorrect `EBASE`/`INTBP` alignment (512-byte boundary) silently corrupts foreground registers on the very first `OSTM0` tick. Startup must align `EIINT` tables to `0x200` and check register preservation across 10+ timer interrupts (pinned in Task 3 test).
 3. **SPI IPCL 3-phase desynchronization & malformed frame length:** If the ARM host sends `host_len > 1020` or an unexpected CS pulse mid-frame, the VIP SPI slave must clamp/drop the frame, re-arm `CSIH3`+`DMAC` cleanly for the next `HDR` phase, and never write past its 1024-byte RX buffer (pinned in Task 4 & Task 5 tests).
 4. **CSIH3 byte-0 priming vs DMAC offset `+1`:** Just like stock `5624_vw/vipImage.bin` (`0x1c712`), byte 0 of every MISO burst must be written directly to `CSIH3TX0H` (`0xFFD8700C`) while DMAC ch 1 starts at `tx_buf + 1` with count `len - 1`; getting this off by 1 shifts every IPCL header byte (pinned in Task 4 test).
 5. **macOS Apple Silicon vs Linux x86_64 toolchain provisioning:** Prebuilt `open-rh850/rh850-gcc-toolchain` tarballs target `x86_64` Linux; on macOS, `setup_rh850_toolchain.sh` must support either `$RH850_TOOLCHAIN_PATH` (user-provided/Homebrew/built) or a Docker/source build path with clear actionable error messages rather than silently downloading an incompatible ELF binary (pinned in Task 1 test).
@@ -32,7 +34,7 @@
 
 | File | Action | Responsibility |
 |---|---|---|
-| `tools/setup_rh850_toolchain.sh` | Create | Locate, install (Linux x86_64 tarball or Docker/source build on macOS), and verify `v850-elf-gcc` / `v850-elf-objcopy` / `v850-elf-gdb` in `build/toolchains/v850-elf`. |
+| `tools/setup_rh850_toolchain.sh` | Create | Locate, install (Linux x86_64 tarball or Docker/source build on macOS), and check `v850-elf-gcc` / `v850-elf-objcopy` / `v850-elf-gdb` in `build/toolchains/v850-elf`. |
 | `src/vip/linker/r7f7010253.ld` | Create | GNU ld linker script supporting both standalone (`BASE=0x00000000`) and Stage 2 APP (`BASE=0x00010000`) layouts on `R7F7010253` (1 MiB Flash, 96 KiB Local RAM, 32 KiB Retained RAM). |
 | `src/vip/tools/pack_vip_image.py` | Create | Pad/assemble `1,048,588`-byte `vipImage.bin` with `VIPAP` version word (`0x0FFFFC`), optional `--splice-stage2 <stock.bin>`, and bounds verification. |
 | `src/vip/startup/crt0.S` | Create | RH850 G3K/v850e3v5 reset/exception vector table, 288-entry `EIINT` table at `+0x200`, stack (`0xFEDFFFFC`), `gp=0`/`ep=0`, `EBASE`/`INTBP`, `.data` copy, `.bss` zero, call `vip_main`. |
@@ -56,7 +58,7 @@
 - Consumes: `RH850_TOOLCHAIN_PATH` env var (optional) or `build/toolchains/v850-elf/bin/v850-elf-gcc` or `v850-elf-gcc` on `$PATH`.
 - Produces: `tools/setup_rh850_toolchain.sh --check` (prints resolved `V850_GCC` path and exits 0 if usable, exits 1 with exact install instructions otherwise) and `--install` (Linux x86_64 release tarball download or macOS Docker/source build invocation).
 
-- [ ] **Step 1: Write failing test for `setup_rh850_toolchain.sh --check` behavior**
+- [ ] **Step 1: Write a test that fails for `setup_rh850_toolchain.sh --check` behavior**
 
 Create `tools/tests/test_vip_custom.py`:
 
@@ -88,10 +90,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py -v`
-Expected: FAIL (`missing .../tools/setup_rh850_toolchain.sh`).
+Run `python3 -m unittest tools/tests/test_vip_custom.py -v`.
+
+**Expected result** — FAIL (`missing .../tools/setup_rh850_toolchain.sh`).
 
 - [ ] **Step 3: Implement `tools/setup_rh850_toolchain.sh`**
 
@@ -157,12 +160,13 @@ esac
 
 Make executable: `chmod +x tools/setup_rh850_toolchain.sh`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 4: Run the test. Check that it passes**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py -v`
-Expected: PASS.
+Run `python3 -m unittest tools/tests/test_vip_custom.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/setup_rh850_toolchain.sh tools/tests/test_vip_custom.py
@@ -185,7 +189,7 @@ git commit -m "tools: add RH850 GCC toolchain detection and setup script"
     `python3 src/vip/tools/pack_vip_image.py --input <raw.bin> --output <vipImage.bin> [--version 9.0.0.1] [--splice-stage2 <stock_vipImage.bin>]`
   - Exact `1,048,588`-byte (`0x10000C`) image with `0xFF`-padded unused Flash, 4-byte `VIPAP` version at `0x0FFFFC`, and 12-byte trailer at `0x100000..0x10000B`.
 
-- [ ] **Step 1: Write failing unit tests for full-image packing, Stage 2 splicing, and overflow rejection**
+- [ ] **Step 1: Write unit tests that fail for full-image packing, Stage 2 splicing, and overflow rejection**
 
 Append to `tools/tests/test_vip_custom.py`:
 
@@ -246,10 +250,11 @@ class TestPackVipImage(unittest.TestCase):
             self.assertNotEqual(res.returncode, 0)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py::TestPackVipImage -v`
-Expected: FAIL (`pack_vip_image.py` not found).
+Run `python3 -m unittest tools/tests/test_vip_custom.py::TestPackVipImage -v`.
+
+**Expected result** — FAIL (`pack_vip_image.py` not found).
 
 - [ ] **Step 3: Create `src/vip/linker/r7f7010253.ld` and `src/vip/tools/pack_vip_image.py`**
 
@@ -377,12 +382,13 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [ ] **Step 4: Run the tests. Check that they pass**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py -v`
-Expected: PASS.
+Run `python3 -m unittest tools/tests/test_vip_custom.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/vip/linker/r7f7010253.ld src/vip/tools/pack_vip_image.py tools/tests/test_vip_custom.py
@@ -455,10 +461,11 @@ class TestCustomVipBuildAndTick(unittest.TestCase):
         self.assertNotIn(f"{tick_addr:08x}: 0x00000000", out.lower())
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py::TestCustomVipBuildAndTick -v`
-Expected: FAIL (or SKIP if toolchain not yet installed; FAIL once toolchain is installed because `tools/build_vip.sh` does not exist yet).
+Run `python3 -m unittest tools/tests/test_vip_custom.py::TestCustomVipBuildAndTick -v`.
+
+**Expected result** — FAIL (or SKIP if toolchain not yet installed; FAIL once toolchain is installed because `tools/build_vip.sh` does not exist yet).
 
 - [ ] **Step 3: Implement `crt0.S`, `f1l_regs.h`, `f1l_hal.{h,c}`, `main.c`, and `tools/build_vip.sh`**
 
@@ -474,10 +481,11 @@ Key details to write verbatim:
 
 - [ ] **Step 4: Build and run tests**
 
-Run: `./tools/build_vip.sh && python3 -m unittest tools/tests/test_vip_custom.py -v`
-Expected: PASS (`build/vip/vipImage.bin` is `1,048,588` bytes and `g_vip_tick_ms` advances in `qemu-system-rh850`).
+Run `./tools/build_vip.sh && python3 -m unittest tools/tests/test_vip_custom.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (`build/vip/vipImage.bin` is `1,048,588` bytes and `g_vip_tick_ms` advances in `qemu-system-rh850`).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/vip/startup/crt0.S src/vip/drivers/f1l_regs.h src/vip/drivers/f1l_hal.h src/vip/drivers/f1l_hal.c src/vip/main.c tools/build_vip.sh tools/tests/test_vip_custom.py
@@ -491,7 +499,7 @@ git commit -m "vip: add bare-metal RH850/F1L startup, clock/INTC/OSTM0 HAL, and 
 **Files:**
 - Create: `src/vip/drivers/csih3_spi.h`
 - Create: `src/vip/drivers/csih3_spi.c`
-- Modify: `src/vip/main.c`, `tools/build_vip.sh`
+- Change: `src/vip/main.c`, `tools/build_vip.sh`
 - Test: `tools/tests/test_vip_custom.py`
 
 **Interfaces:**
@@ -557,10 +565,11 @@ class TestCustomVipSpiTransport(unittest.TestCase):
                 srv.close()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py::TestCustomVipSpiTransport -v`
-Expected: FAIL (`csih3_spi` not wired yet).
+Run `python3 -m unittest tools/tests/test_vip_custom.py::TestCustomVipSpiTransport -v`.
+
+**Expected result** — FAIL (`csih3_spi` not wired yet).
 
 - [ ] **Step 3: Implement `csih3_spi.h`, `csih3_spi.c`, and wire into `main.c` and `tools/build_vip.sh`**
 
@@ -602,10 +611,11 @@ void csih3_spi_arm(const uint8_t *tx_buf, uint8_t *rx_buf, uint16_t max_len)
 
 - [ ] **Step 4: Build and run loopback test**
 
-Run: `./tools/build_vip.sh && python3 -m unittest tools/tests/test_vip_custom.py -v`
-Expected: PASS.
+Run `./tools/build_vip.sh && python3 -m unittest tools/tests/test_vip_custom.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/vip/drivers/csih3_spi.h src/vip/drivers/csih3_spi.c src/vip/main.c tools/build_vip.sh tools/tests/test_vip_custom.py
@@ -619,7 +629,7 @@ git commit -m "vip: implement CSIH3+DMAC+PORT SPI slave transport driver"
 **Files:**
 - Create: `src/vip/ipcl/ipcl_proto.h`
 - Create: `src/vip/ipcl/ipcl_proto.c`
-- Modify: `src/vip/main.c`, `tools/build_vip.sh`
+- Change: `src/vip/main.c`, `tools/build_vip.sh`
 - Test: `tools/tests/test_vip_custom.py`
 
 **Interfaces:**
@@ -695,10 +705,11 @@ class TestCustomVipIpclResponder(unittest.TestCase):
                 srv.close()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py::TestCustomVipIpclResponder -v`
-Expected: FAIL (`vip_len == 0`, no IPCL responder implemented yet).
+Run `python3 -m unittest tools/tests/test_vip_custom.py::TestCustomVipIpclResponder -v`.
+
+**Expected result** — FAIL (`vip_len == 0`, no IPCL responder implemented yet).
 
 - [ ] **Step 3: Implement `src/vip/ipcl/ipcl_proto.h`, `src/vip/ipcl/ipcl_proto.c`, and update `src/vip/main.c` + `tools/build_vip.sh`**
 
@@ -708,10 +719,11 @@ Implement the 3-phase slave FSM in `ipcl_proto.c`:
 
 - [ ] **Step 4: Build and run tests**
 
-Run: `./tools/build_vip.sh && python3 -m unittest tools/tests/test_vip_custom.py -v`
-Expected: PASS (oversized length rejected safely, `IPCL(0x0E, 0x02)` reply returns `6RD035187B`).
+Run `./tools/build_vip.sh && python3 -m unittest tools/tests/test_vip_custom.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (oversized length rejected safely, `IPCL(0x0E, 0x02)` reply returns `6RD035187B`).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/vip/ipcl/ipcl_proto.h src/vip/ipcl/ipcl_proto.c src/vip/main.c tools/build_vip.sh tools/tests/test_vip_custom.py
@@ -724,7 +736,7 @@ git commit -m "vip: implement 3-phase SPI IPCL slave and pwr/VRM/diag responders
 
 **Files:**
 - Create: `src/vip/README.md`
-- Modify: `tools/tests/test_vip_custom.py`
+- Change: `tools/tests/test_vip_custom.py`
 
 **Interfaces:**
 - Consumes: `tools/build_vip.sh`, `tools/run_rcd330.sh --vip-image build/vip/vipImage.bin --vip-gdb <port>`.
@@ -766,10 +778,11 @@ class TestCustomVipCoSim(unittest.TestCase):
         self.assertIn("Linux version", joined)
 ```
 
-- [ ] **Step 2: Run fast tests to verify everything stays green**
+- [ ] **Step 2: Run fast tests to check everything stays green**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py -v`
-Expected: PASS (fast tests pass; slow test runs when `RCD330_QEMU_TESTS=1`).
+Run `python3 -m unittest tools/tests/test_vip_custom.py -v`.
+
+**Expected result** — PASS (fast tests pass; slow test runs when `RCD330_QEMU_TESTS=1`).
 
 - [ ] **Step 3: Write `src/vip/README.md` documenting build, Stage 2 splice, co-sim, and GDB debugging**
 
@@ -779,12 +792,13 @@ Document:
 - Running live against stock Linux (`./tools/run_rcd330.sh --vip-image build/vip/vipImage.bin`).
 - Live GDB debugging (`./tools/run_rcd330.sh --vip-image build/vip/vipImage.bin --vip-gdb 1234`, then `v850-elf-gdb build/vip/vip.elf -ex "target remote :1234"`).
 
-- [ ] **Step 4: Run full verification suite**
+- [ ] **Step 4: Run the full verification suite**
 
-Run: `python3 -m unittest tools/tests/test_vip_custom.py tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS.
+Run `python3 -m unittest tools/tests/test_vip_custom.py tools/tests/test_rh850_vip_boot.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add src/vip/README.md tools/tests/test_vip_custom.py

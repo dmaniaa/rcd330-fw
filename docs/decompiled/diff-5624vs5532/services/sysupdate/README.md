@@ -3,7 +3,8 @@
 # `opt/sysupdat` (Renamed `opt/sysupdate`) — Software Update Manager (`5532` / `5.7.9.2`)
 
 - **Target binary**: `opt/sysupdat` (`724,208` B, `0` B file delta vs. `5624` `opt/sysupdate`, `.text −148` B, `.rodata −80` B, ARMv7-A ELF, SHA-256 `d2251f927d88181103eebe1a0f1fbb744e39f79778ed12ab7f828f9970a5e476`)
-- **Decompiled**: `2,265` written / `2,635` total / `370` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `2,265` functions out of `2,635` total. The total includes `370` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 
 ## Behavioral Differences vs. `5624_vw` & Vendor Lock-In
 

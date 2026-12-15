@@ -3,12 +3,13 @@
 # `opt/lib/libCarPlayAudio.so` — CarPlay ALSA Audio & VMF Bridge Library (`5624_vw`)
 
 - **Target binary**: `opt/lib/libCarPlayAudio.so` (`20,160` bytes, ARMv7-A shared library, SHA-256 `ace54b29e7659c6baa1858fe001719a4bfe22c28568b9ac0d3d887e10cdcee02`)
-- **Decompiled**: `150` written / `212` total / `62` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `150` functions out of `212` total. The total includes `62` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 - **Related**: [carplayd/README.md](../carplayd/README.md) · [libCarPlayPlatformSystem/README.md](../libCarPlayPlatformSystem/README.md) · [audio_proc/README.md](../audio_proc/README.md)
 
 ## Overview
 
-Platform audio plugin library loaded by `opt/carplayd`. Implements CarPlay audio stream setup, ALSA PCM playback/capture (`snd_pcm_*`, using `/etc/asound.conf` devices including `carplay_defcapture` / `hw:0,4`), and VMF notifications to coordinate CarPlay audio state with the headunit's audio manager.
+`opt/carplayd` loads the platform audio plugin library. The library implements CarPlay audio stream setup, ALSA PCM playback/capture (`snd_pcm_*`, using `/etc/asound.conf` devices including `carplay_defcapture` / `hw:0,4`), and VMF notifications to coordinate CarPlay audio state with the headunit's audio manager.
 
 ## Recovered Source Files
 

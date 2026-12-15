@@ -2,9 +2,9 @@
 
 # Decompiled RH850 VIP Firmware (`5624_vw/vipImage.bin`)
 
-Full Ghidra 12.2 headless decompilation archive of the Renesas RH850/F1x (`R7F7010253`, `V850:LE:32:v850e3v5`) Vehicle Interface Processor firmware from `extracted-fw/5624_vw/vipImage.bin` (`1,048,588` bytes, SHA-256 `16cdd521976589eaaffe8eb86815fa87ac897a41a7f75318dae1a882e5b7980e`).
+This archive contains the complete output from Ghidra 12.2 in headless mode. The input was the Renesas RH850/F1x (`R7F7010253`, `V850:LE:32:v850e3v5`) Vehicle Interface Processor firmware from `extracted-fw/5624_vw/vipImage.bin` (`1,048,588` bytes, SHA-256 `16cdd521976589eaaffe8eb86815fa87ac897a41a7f75318dae1a882e5b7980e`).
 
-- **Exported**: `2,824` functions (`2,824` decompiled, `0` failed) in [functions/](functions), indexed in [functions_index.json](functions_index.json) and [strings.json](strings.json).
+- Ghidra exported `2,824` functions (`2,824` decompiled, `0` failed) to [functions/](functions). See the indexes in [functions_index.json](functions_index.json) and [strings.json](strings.json).
 - **Reproducible scripts**: [tools/ghidra/vip_headless.sh](../../../../tools/ghidra/vip_headless.sh), [tools/ghidra/VipSetup.java](../../../../tools/ghidra/VipSetup.java), [tools/ghidra/VipExport.java](../../../../tools/ghidra/VipExport.java).
 - **Official Visteon Renesas linker maps & symbols (`SW5515` `7.4.8.2`)**: [vip-architecture-and-memory-maps.md](../../../r340-analysis/vip-architecture-and-memory-maps.md) · [vip_symbols_bootloader.tsv](../../../r340-analysis/catalogs/vip_symbols_bootloader.tsv) · [vip_symbols_pq_ls.tsv](../../../r340-analysis/catalogs/vip_symbols_pq_ls.tsv) · [vip_symbols_pq_hs.tsv](../../../r340-analysis/catalogs/vip_symbols_pq_hs.tsv) · [vip_symbols_mqb.tsv](../../../r340-analysis/catalogs/vip_symbols_mqb.tsv).
 

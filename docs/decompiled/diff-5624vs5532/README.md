@@ -2,7 +2,7 @@
 
 # Decompiled Diff Archive: `5624_vw` vs. `5532` (`280B` / `5.7.9.2` MQB `SOP2_GP` + `rcd330plus.com` Mod)
 
-Complete Ghidra 12.2 decompilation archive for **all `13` differing core binaries** (`12` ARMv7-A ELFs + Renesas RH850 unsigned MQB `vipImage.bin` — a strict subset of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md)) from `std_plus_pss-6.5inch_280B_5532_rcd330pluscom(1).tar` (`extracted-fw/5532_280b/`) — **`21,183` decompiled `.c` function files total** (`1` failure: `_INIT_3` @ `0x11658` in `opt/hmi`, matching `5624_vw`).
+This Ghidra 12.2 archive contains the complete decompilation of **all `13` differing core binaries** (`12` ARMv7-A ELFs + Renesas RH850 unsigned MQB `vipImage.bin` — a strict subset of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md)) from `std_plus_pss-6.5inch_280B_5532_rcd330pluscom(1).tar` (`extracted-fw/5532_280b/`) — **`21,183` decompiled `.c` function files total** (`1` failure: `_INIT_3` @ `0x11658` in `opt/hmi`, matching `5624_vw`).
 
 Of the `32` core binaries tracked in `5624/`:
 - **`17` core binaries** (`opt/lib/libHAL.so.1.0.0`, `opt/lib/libOSAL.so.1.0.0`, `opt/hal_init`, `opt/vmf`, `opt/lib/libvmf_client.so`, `opt/lib/libvmf_trace.so`, `opt/pss`, `opt/camera`, `opt/diag_eol`, `opt/screenshot`, `opt/exlap`, `opt/connect_mgr`, `opt/carplayd`, `opt/iap2d`, `opt/mfid`, `opt/lib/libCarPlayPlatformSystem.so`, `opt/lib/mirrorlink/libmlc_iface.so`) are **100% byte-identical** to `5624_vw`.

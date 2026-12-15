@@ -1,6 +1,8 @@
 # RH850/F1L Full VIP Emulation & Dual-QEMU SPI IPCL Bridge Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Boot unmodified stock `5624_vw/vipImage.bin` (Renesas RH850/F1L `R7F7010253`) past Stage 0/2 initialization into its main OS scheduler loop inside `qemu-system-rh850`, and bridge its `CSIH3`+`DMAC`+`PORT` SPI IPCL link over a Unix socket to `qemu-system-arm`'s `rcd330-vip` device so stock or custom `vipImage.bin` firmware talks live to Linux `opt/vgw` and `opt/hmi`.
 
@@ -16,7 +18,7 @@
 - **Zero regression on HLE default:** When `rcd330-vip.bridge-chr` is unset (and `--vip-image` is not passed to `tools/run_rcd330.sh`), `qemu-system-arm -M rcd330` must behave identically to today's HLE VIP.
 - **No regression on upstream U2x RH850 machines:** Any change to shared `hw/intc/rh850_intc.c` must preserve U2A/U2B/U2C defaults (`intc2-imr-offset = 0x1000`).
 - **Offline / cached-venv build support:** `tools/build_qemu.sh` must continue to work on both macOS (Apple Silicon / Intel) and Linux x86_64 without breaking existing `qemu/build` incremental builds.
-- **Public-clone & git hygiene:** Never commit `original-fw/`, `extracted-fw/`, or `build/`; keep all committed doc links repo-relative; tests that require `extracted-fw/5624_vw/vipImage.bin` must `unittest.skipUnless` cleanly if firmware is absent.
+- **Public-clone & git hygiene:** Never commit `original-fw/`, `extracted-fw/`, or `build/`. Keep all committed doc links repo-relative; tests that require `extracted-fw/5624_vw/vipImage.bin` must `unittest.skipUnless` cleanly if firmware is absent.
 
 ## Review Focus
 
@@ -32,9 +34,9 @@
 
 | File | Action | Responsibility |
 |---|---|---|
-| `tools/build_qemu.sh` | Modify | Configure `--target-list=arm-softmmu,rh850-softmmu` and build both `qemu-system-arm` and `qemu-system-rh850` (with `--arm-only` / `--rh850-only` convenience flags). |
-| `qemu/include/hw/intc/rh850_intc.h` | Modify | Add `uint32_t intc2_imr_offset` field to `RH850INTCState`. |
-| `qemu/hw/intc/rh850_intc.c` | Modify | Parameterize `INTC2_IMR` via `"intc2-imr-offset"` qdev property (default `0x1000`). |
+| `tools/build_qemu.sh` | Change | Configure `--target-list=arm-softmmu,rh850-softmmu` and build both `qemu-system-arm` and `qemu-system-rh850` (with `--arm-only` / `--rh850-only` convenience flags). |
+| `qemu/include/hw/intc/rh850_intc.h` | Change | Add `uint32_t intc2_imr_offset` field to `RH850INTCState`. |
+| `qemu/hw/intc/rh850_intc.c` | Change | Parameterize `INTC2_IMR` via `"intc2-imr-offset"` qdev property (default `0x1000`). |
 | `qemu/include/hw/rh850/f1l_faci.h` | Create | Public state & type declarations for `TYPE_RH850_F1L_FACI`. |
 | `qemu/hw/rh850/f1l_faci.c` | Create | RH850/F1L FACI DataFlash controller (`0xFFA00000`, `0xFFA10000`, `0xFFA20000`) operating on the `32 KiB` DataFlash RAM/file buffer. |
 | `qemu/include/hw/rh850/f1l_periph.h` | Create | Public types & GPIO/IRQ indices for `PORT`, `TAUD/TAUB/TAUJ`, `WDTA0`, `ADCA0`, `RIIC0`, and `RSCAN0`. |
@@ -42,10 +44,10 @@
 | `qemu/include/hw/misc/rcd330_vip_bridge.h` | Create | Shared binary framing protocol (`VipBridgeHeader`, message types, max frame size) shared by RH850 and ARM QEMU builds. |
 | `qemu/include/hw/rh850/f1l_csih_dmac.h` | Create | Public state & type declarations for `TYPE_RH850_F1L_CSIH_DMAC`. |
 | `qemu/hw/rh850/f1l_csih_dmac.c` | Create | `CSIH3` (`0xFFD86000`/`0xFFD87000`) + `DMAC` (`0xFFFF8300`/`0xFFFF8B00`) + `Chardev` socket bridge for full-duplex SPI bursts and SRQ/CS GPIO edges. |
-| `qemu/hw/rh850/f1l.c` | Modify | Assemble full `-M rh850-f1l` board with `f1l_faci`, `f1l_periph`, `f1l_csih_dmac`, `intc2-imr-offset=0x400`, `dflash-file`, and `bridge-chr` machine properties. |
-| `qemu/hw/rh850/Kconfig` & `meson.build` | Modify | Register `f1l_faci.c`, `f1l_periph.c`, and `f1l_csih_dmac.c` under `CONFIG_RH850_F1L`. |
-| `qemu/hw/misc/rcd330_vip.c` | Modify | Add `bridge-chr` property + pass-through SPI/GPIO bridge handler alongside existing HLE implementation. |
-| `tools/run_rcd330.sh` | Modify | Add `--vip-image <path>`, `--vip-dflash <path>`, `--vip-gdb <port>` flags to co-launch `qemu-system-rh850` and `qemu-system-arm` over a Unix socket. |
+| `qemu/hw/rh850/f1l.c` | Change | Assemble full `-M rh850-f1l` board with `f1l_faci`, `f1l_periph`, `f1l_csih_dmac`, `intc2-imr-offset=0x400`, `dflash-file`, and `bridge-chr` machine properties. |
+| `qemu/hw/rh850/Kconfig` & `meson.build` | Change | Register `f1l_faci.c`, `f1l_periph.c`, and `f1l_csih_dmac.c` under `CONFIG_RH850_F1L`. |
+| `qemu/hw/misc/rcd330_vip.c` | Change | Add `bridge-chr` property + pass-through SPI/GPIO bridge handler alongside existing HLE implementation. |
+| `tools/run_rcd330.sh` | Change | Add `--vip-image <path>`, `--vip-dflash <path>`, `--vip-gdb <port>` flags to co-launch `qemu-system-rh850` and `qemu-system-arm` over a Unix socket. |
 | `tools/tests/test_rh850_vip_boot.py` | Create | Automated unit & integration tests covering image loading, INTC2 F1L IMR, FACI/FDL init, OS tick & SPI arming, socket bridge loopback, launcher `--dry-run`, and optional dual-QEMU handshake (`RCD330_QEMU_TESTS=1`). |
 
 ---
@@ -53,8 +55,8 @@
 ### Task 1: Unify QEMU Build for `arm-softmmu` + `rh850-softmmu` and Pin F1L Machine Loader
 
 **Files:**
-- Modify: `tools/build_qemu.sh:1-97`
-- Modify: `qemu/hw/rh850/f1l.c` (verify/clean minimal loader & clock stub already on `rcd330-rh850`)
+- Change: `tools/build_qemu.sh:1-97`
+- Change: `qemu/hw/rh850/f1l.c` (verify/clean minimal loader & clock stub already on `rcd330-rh850`)
 - Test: `tools/tests/test_rh850_vip_boot.py`
 
 **Interfaces:**
@@ -140,14 +142,15 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: FAIL with `missing .../qemu/build/qemu-system-rh850` (because `tools/build_qemu.sh` only configures `arm-softmmu`).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
+
+**Expected result** — FAIL with `missing .../qemu/build/qemu-system-rh850` (because `tools/build_qemu.sh` only configures `arm-softmmu`).
 
 - [ ] **Step 3: Update `tools/build_qemu.sh` to build both `arm-softmmu` and `rh850-softmmu`**
 
-Modify `tools/build_qemu.sh`:
+Change `tools/build_qemu.sh`:
 - Change `TARGET_LIST="arm-softmmu,rh850-softmmu"` (always configure both targets in `qemu/build`, reuse `qemu/build/pyvenv/bin/python3` if present so reconfigures work offline).
 - Build both targets at step 5: `ninja -C "$BUILD_DIR" qemu-system-arm qemu-system-rh850` and print both paths.
 - Remove the temporary prototype directory `qemu/build-rh850` once `qemu/build/qemu-system-rh850` succeeds.
@@ -186,10 +189,11 @@ echo "Ready: $QEMU_RH850_BIN"
 
 - [ ] **Step 4: Build QEMU and run the test suite**
 
-Run: `./tools/build_qemu.sh --reconfigure && rm -rf qemu/build-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS (3 tests pass: both binaries exist, short raw binary runs, `5624_vw/vipImage.bin` enters Stage 2 APP).
+Run `./tools/build_qemu.sh --reconfigure && rm -rf qemu/build-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (3 tests pass: both binaries exist, short raw binary runs, `5624_vw/vipImage.bin` enters Stage 2 APP).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/rh850/f1l.c hw/rh850/Kconfig hw/rh850/meson.build
@@ -203,9 +207,9 @@ git commit -m "tools: build qemu-system-rh850 alongside qemu-system-arm and add 
 ### Task 2: Support RH850/F1L `INTC2` Mask Register Offset (`0x400`) in `rh850-intc`
 
 **Files:**
-- Modify: `qemu/include/hw/intc/rh850_intc.h:43-60`
-- Modify: `qemu/hw/intc/rh850_intc.c:17-24,196-230,515-520`
-- Modify: `qemu/hw/rh850/f1l.c` (set `intc2-imr-offset = 0x400`)
+- Change: `qemu/include/hw/intc/rh850_intc.h:43-60`
+- Change: `qemu/hw/intc/rh850_intc.c:17-24,196-230,515-520`
+- Change: `qemu/hw/rh850/f1l.c` (set `intc2-imr-offset = 0x400`)
 - Test: `tools/tests/test_rh850_vip_boot.py`
 
 **Interfaces:**
@@ -225,10 +229,11 @@ class TestRh850F1lIntc(unittest.TestCase):
         self.assertNotIn("rh850_intc: write of reserved INTC2 offset 0x404", log)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850F1lIntc -v`
-Expected: FAIL (`rh850_intc: write of reserved INTC2 offset 0x404` appears in log).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850F1lIntc -v`.
+
+**Expected result** — FAIL (`rh850_intc: write of reserved INTC2 offset 0x404` appears in log).
 
 - [ ] **Step 3: Parameterize `intc2_imr_offset` in `rh850_intc` and wire it in `f1l.c`**
 
@@ -255,10 +260,11 @@ In `qemu/hw/rh850/f1l.c`, right after `qdev_prop_set_bit(DEVICE(&s->intc), "u2c-
 
 - [ ] **Step 4: Rebuild and run tests**
 
-Run: `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS (zero `reserved INTC2 offset` messages; U2C default remains `0x1000`).
+Run `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (zero `reserved INTC2 offset` messages; U2C default remains `0x1000`).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add include/hw/intc/rh850_intc.h hw/intc/rh850_intc.c hw/rh850/f1l.c
@@ -274,7 +280,7 @@ git commit -m "tests: verify RH850/F1L INTC2 IMR1..8 decoding"
 **Files:**
 - Create: `qemu/include/hw/rh850/f1l_faci.h`
 - Create: `qemu/hw/rh850/f1l_faci.c`
-- Modify: `qemu/hw/rh850/f1l.c`, `qemu/hw/rh850/Kconfig`, `qemu/hw/rh850/meson.build`
+- Change: `qemu/hw/rh850/f1l.c`, `qemu/hw/rh850/Kconfig`, `qemu/hw/rh850/meson.build`
 - Test: `tools/tests/test_rh850_vip_boot.py`
 
 **Interfaces:**
@@ -300,10 +306,11 @@ class TestRh850F1lFaci(unittest.TestCase):
         self.assertNotIn("offset 0xa10084", log)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850F1lFaci -v`
-Expected: FAIL (`pc=0x00061aac` stuck polling `FENTRYR` `0xFFA10084`).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850F1lFaci -v`.
+
+**Expected result** — FAIL (`pc=0x00061aac` stuck polling `FENTRYR` `0xFFA10084`).
 
 - [ ] **Step 3: Implement `f1l_faci.h` and `f1l_faci.c`, and wire into `f1l.c`**
 
@@ -364,10 +371,11 @@ Create `qemu/hw/rh850/f1l_faci.c` implementing:
 
 - [ ] **Step 4: Rebuild and run tests**
 
-Run: `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS (`5624_vw/vipImage.bin` exits `0x61aac` FDL init and advances into peripheral initialization).
+Run `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (`5624_vw/vipImage.bin` exits `0x61aac` FDL init and advances into peripheral initialization).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add include/hw/rh850/f1l_faci.h hw/rh850/f1l_faci.c hw/rh850/f1l.c hw/rh850/meson.build
@@ -383,7 +391,7 @@ git commit -m "tests: verify 5624 vipImage completes FDL/FACI DataFlash init"
 **Files:**
 - Create: `qemu/include/hw/rh850/f1l_periph.h`
 - Create: `qemu/hw/rh850/f1l_periph.c`
-- Modify: `qemu/hw/rh850/f1l.c`, `qemu/hw/rh850/meson.build`
+- Change: `qemu/hw/rh850/f1l.c`, `qemu/hw/rh850/meson.build`
 - Test: `tools/tests/test_rh850_vip_boot.py`
 
 **Interfaces:**
@@ -413,10 +421,11 @@ class TestRh850F1lMainLoop(unittest.TestCase):
         self.assertNotIn("fede9f78: 0x00", out.lower())
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850F1lMainLoop -v`
-Expected: FAIL (`fedea1f0: 0x00` or `fede9f78: 0x00` because `RSCAN0`/`RIIC0`/`ADCA0`/`PORT` poll loops stall before `APP_main` completes).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850F1lMainLoop -v`.
+
+**Expected result** — FAIL (`fedea1f0: 0x00` or `fede9f78: 0x00` because `RSCAN0`/`RIIC0`/`ADCA0`/`PORT` poll loops stall before `APP_main` completes).
 
 - [ ] **Step 3: Implement `f1l_periph.h` and `f1l_periph.c` and wire them in `f1l.c`**
 
@@ -428,12 +437,13 @@ Create `qemu/include/hw/rh850/f1l_periph.h` and `qemu/hw/rh850/f1l_periph.c`:
 - **TAUD0/TAUB0/TAUJ0 (`0xFFE20000`/`0xFFE30000`/`0xFFE50000`) & WDTA0 (`0xFFED0000`):** Writable register arrays so init succeeds cleanly (plus optional `QEMUTimer` on `TAUD0` ch 12/14 if `vipImage.bin` waits on EIINT ch 6/7).
 - Add `f1l_periph.c` to `qemu/hw/rh850/meson.build` and instantiate in `qemu/hw/rh850/f1l.c`.
 
-- [ ] **Step 4: Rebuild, run probe, inspect any remaining polled registers in `-d unimp`, and verify test passes**
+- [ ] **Step 4: Rebuild, run probe, inspect any remaining polled registers in `-d unimp`, and check test passes**
 
-Run: `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS (`fedea1f0: 0x01`, `fede9f78 != 0x00`, `5624_vw/vipImage.bin` is live in its main loop!).
+Run `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (`fedea1f0: 0x01`, `fede9f78 != 0x00`, `5624_vw/vipImage.bin` is live in its main loop!).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add include/hw/rh850/f1l_periph.h hw/rh850/f1l_periph.c hw/rh850/f1l.c hw/rh850/meson.build
@@ -450,7 +460,7 @@ git commit -m "tests: verify 5624 vipImage reaches APP_main loop with OSTM0 tick
 - Create: `qemu/include/hw/misc/rcd330_vip_bridge.h`
 - Create: `qemu/include/hw/rh850/f1l_csih_dmac.h`
 - Create: `qemu/hw/rh850/f1l_csih_dmac.c`
-- Modify: `qemu/hw/rh850/f1l.c`, `qemu/hw/rh850/meson.build`
+- Change: `qemu/hw/rh850/f1l.c`, `qemu/hw/rh850/meson.build`
 - Test: `tools/tests/test_rh850_vip_boot.py`
 
 **Interfaces:**
@@ -553,10 +563,11 @@ class TestRh850BridgeLoopback(unittest.TestCase):
                 srv.close()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850BridgeLoopback -v`
-Expected: FAIL (`rh850-f1l-csih-dmac` device does not exist yet).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRh850BridgeLoopback -v`.
+
+**Expected result** — FAIL (`rh850-f1l-csih-dmac` device does not exist yet).
 
 - [ ] **Step 3: Create `rcd330_vip_bridge.h`, `f1l_csih_dmac.h`, and `f1l_csih_dmac.c`, and wire into `f1l.c`**
 
@@ -582,10 +593,11 @@ Key mechanics in `f1l_csih_dmac.c`:
 
 - [ ] **Step 4: Rebuild and run loopback test**
 
-Run: `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS (socket connects, partial header reassembles, 2-byte SPI burst returns 2-byte MISO response from real `5624_vw/vipImage.bin`).
+Run `ninja -C qemu/build qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (socket connects, partial header reassembles, 2-byte SPI burst returns 2-byte MISO response from real `5624_vw/vipImage.bin`).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add include/hw/misc/rcd330_vip_bridge.h include/hw/rh850/f1l_csih_dmac.h hw/rh850/f1l_csih_dmac.c hw/rh850/f1l.c hw/rh850/meson.build
@@ -599,7 +611,7 @@ git commit -m "tests: add RH850 CSIH3+DMAC VipBridgeMsg socket loopback test"
 ### Task 6: Add Pass-Through `bridge-chr` Mode to ARM-Side `rcd330_vip.c`
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:1-160,2600-2802` (and `vip_ssi_transfer` / `vip_ssi_cs`)
+- Change: `qemu/hw/misc/rcd330_vip.c:1-160,2600-2802` (and `vip_ssi_transfer` / `vip_ssi_cs`)
 - Test: `tools/tests/test_rh850_vip_boot.py`
 
 **Interfaces:**
@@ -623,10 +635,11 @@ class TestArmVipBridgeProperty(unittest.TestCase):
         self.assertIn("bridge-chr=<str>", out)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestArmVipBridgeProperty -v`
-Expected: FAIL (`bridge-chr=<str>` not listed).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestArmVipBridgeProperty -v`.
+
+**Expected result** — FAIL (`bridge-chr=<str>` not listed).
 
 - [ ] **Step 3: Implement `bridge-chr` pass-through mode in `qemu/hw/misc/rcd330_vip.c`**
 
@@ -651,10 +664,11 @@ In `qemu/hw/misc/rcd330_vip.c`:
 
 - [ ] **Step 4: Rebuild both QEMU targets and run tests**
 
-Run: `ninja -C qemu/build qemu-system-arm qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS (plus existing HLE tests stay green).
+Run `ninja -C qemu/build qemu-system-arm qemu-system-rh850 && python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS (plus existing HLE tests stay green).
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c
@@ -668,9 +682,9 @@ git commit -m "tests: verify ARM rcd330-vip exposes bridge-chr property"
 ### Task 7: Wire `--vip-image` Co-Simulation into `tools/run_rcd330.sh` + Dual-QEMU End-to-End Test
 
 **Files:**
-- Modify: `tools/run_rcd330.sh:1-155,248-356`
-- Modify: `tools/tests/test_rh850_vip_boot.py`
-- Modify: `AGENTS.md` (document `--vip-image` workflow once merged)
+- Change: `tools/run_rcd330.sh:1-155,248-356`
+- Change: `tools/tests/test_rh850_vip_boot.py`
+- Change: `AGENTS.md` (document `--vip-image` workflow once merged)
 
 **Interfaces:**
 - Consumes: `qemu/build/qemu-system-arm` (`rcd330-vip.bridge-chr`), `qemu/build/qemu-system-rh850` (`-M rh850-f1l`, `rh850-f1l-csih-dmac.chardev`).
@@ -726,17 +740,18 @@ class TestRunRcd330VipCoSim(unittest.TestCase):
         self.assertIn("Linux version", joined, "ARM Linux failed to boot in co-sim mode")
 ```
 
-- [ ] **Step 2: Run dry-run test to verify it fails**
+- [ ] **Step 2: Run dry-run test to check it fails**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRunRcd330VipCoSim::test_run_rcd330_dry_run_with_vip_image_emits_both_qemu_cmds -v`
-Expected: FAIL (`Unknown option: --vip-image`).
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py::TestRunRcd330VipCoSim::test_run_rcd330_dry_run_with_vip_image_emits_both_qemu_cmds -v`.
+
+**Expected result** — FAIL (`Unknown option: --vip-image`).
 
 - [ ] **Step 3: Add `--vip-image`, `--vip-dflash`, and `--vip-gdb` support to `tools/run_rcd330.sh`**
 
 In `tools/run_rcd330.sh`:
 1. Parse `--vip-image`, `--vip-dflash`, and `--vip-gdb` options alongside existing CLI flags.
 2. When `VIP_IMAGE` is set:
-   - Validate `[[ -f "$VIP_IMAGE" ]]` and ensure `qemu/build/qemu-system-rh850` is built.
+   - Validate `[[ -f "$VIP_IMAGE" ]]` and make sure `qemu/build/qemu-system-rh850` is built.
    - Create `VIP_BRIDGE_SOCK="${TMPDIR:-/tmp}/rcd330_vip_bridge_$$.sock"` (cleaned up in `cleanup()` trap alongside `VIP_QEMU_PID`).
    - Add `-chardev "socket,id=vipbr,path=${VIP_BRIDGE_SOCK},server=on,wait=off" -global rcd330-vip.bridge-chr=vipbr` to `QEMU_CMD`.
    - Build `VIP_QEMU_CMD=("$QEMU_RH850_BIN" -M "rh850-f1l${VIP_DFLASH:+,dflash-file=$VIP_DFLASH}" -display none -serial none -chardev "socket,id=vipbr,path=${VIP_BRIDGE_SOCK},reconnect-ms=100" -global rh850-f1l-csih-dmac.chardev=vipbr -kernel "$VIP_IMAGE")`, appending `-gdb "tcp::${VIP_GDB}" -S` if `VIP_GDB` is set.
@@ -745,11 +760,12 @@ In `tools/run_rcd330.sh`:
 
 - [ ] **Step 4: Run all automated tests (fast suite + optional `RCD330_QEMU_TESTS=1`)**
 
-Run: `python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
+Run `python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`.
 Run (if local firmware staged): `RCD330_QEMU_TESTS=1 python3 -m unittest tools/tests/test_rh850_vip_boot.py -v`
-Expected: PASS.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS.
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/run_rcd330.sh tools/tests/test_rh850_vip_boot.py

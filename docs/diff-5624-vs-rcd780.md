@@ -1,6 +1,9 @@
 # Firmware Diff: Stock VW `5624` (`5624_vw`) vs. RCD 780 Dump (`8.5.9.7` CR222 + `5814` DE Overlay)
 
-Complete static and Ghidra 12.2 decompilation comparison between stock Noname/Visteon RCD 330 VW firmware `5624` (`extracted-fw/5624_vw/`, decompiled under [docs/decompiled/5624/](decompiled/5624/README.md)) and a full NAND/rootfs dump of an aftermarket RCD 330 clone marketed as **"RCD 780"** (`original-fw/rcd780_sysupdate_emu.zip` → `dump/{mtd,rootfs}`, all `12` differing core binaries archived under [docs/decompiled/diff-5624vs780/](decompiled/diff-5624vs780/README.md)).
+This report compares two firmware images through static analysis and Ghidra 12.2 decompilation.
+
+- Stock Noname/Visteon RCD 330 VW firmware `5624` (`extracted-fw/5624_vw/`, decompiled under [docs/decompiled/5624/](decompiled/5624/README.md))
+- A full NAND/rootfs dump of an aftermarket RCD 330 clone marketed as **"RCD 780"** (`original-fw/rcd780_sysupdate_emu.zip` → `dump/{mtd,rootfs}`, all `12` differing core binaries archived under [docs/decompiled/diff-5624vs780/](decompiled/diff-5624vs780/README.md)).
 
 ---
 
@@ -24,7 +27,7 @@ The RCD 780 dump is **not a clean-room clone firmware**. It is an **official Vis
 3. **VIP Hardware Mismatch (MQB Rootfs on PQ-Reporting VIP)**:
    - The runtime `[VIP]` section of `opt/stdplus.ini` reports `PLAT=PQ`, `BRAND=VW`, `PARTSTR="6RD035187B "`, `VIPAP_VER=5.5.6.2`, `VIPBL_VER=2.0.4.0`, `BAP_VER=V2.25.337.12`, and `BT_VER=C210` — showing an MQB `CR222` Linux image paired with a PQ-reporting VIP MCU, a common pattern on aftermarket RCD 360/780 conversions.
 4. **Branch Relationship to `5624` (`AP_VER=8.8.9.1`)**:
-   - `8.5.9.7` (`CR222` MQB, Nov 2018) and `5624` (`8.8.9.1` SOP ROW PQ — whose base rootfs is `99.74%` byte-identical to official Visteon `SW5515` `7.4.8.2` of April 2017 with 9 files updated in 2019; see [r340-analysis/firmware-comparison.md](r340-analysis/firmware-comparison.md)) are **sibling branches**, not strict parent/child. `8.5.9.7` contains MQB/HAB/security features, newer MirrorLink (`AllGoMLC 7.5.7` vs. `7.5.3`), CarPlay nested screen-borrow handling, and USB iPod/BT A2DP conflict arbitration, whereas `5624` (`8.8.9.1`) contains later PQ/ROW additions absent from `8.5.9.7` (BT Voicemail/MailBox in `opt/bt` + `opt/hmi`, Android Auto framing-error disconnect recovery in `aap_service` + `AAP_Application`, `mdnsd` Dec 2016, and AA speed-limit coding fields).
+   - `8.5.9.7` (`CR222` MQB, Nov 2018) and `5624` (`8.8.9.1` SOP ROW PQ — whose base rootfs is `99.74%` byte-identical to official Visteon `SW5515` `7.4.8.2` of April 2017 with 9 files updated in 2019. See [r340-analysis/firmware-comparison.md](r340-analysis/firmware-comparison.md)) are **sibling branches**, not strict parent/child. `8.5.9.7` contains MQB/HAB/security features, newer MirrorLink (`AllGoMLC 7.5.7` vs. `7.5.3`), CarPlay nested screen-borrow handling, and USB iPod/BT A2DP conflict arbitration, whereas `5624` (`8.8.9.1`) contains later PQ/ROW additions absent from `8.5.9.7` (BT Voicemail/MailBox in `opt/bt` + `opt/hmi`, Android Auto framing-error disconnect recovery in `aap_service` + `AAP_Application`, `mdnsd` Dec 2016, and AA speed-limit coding fields).
 
 ---
 
@@ -53,7 +56,7 @@ Comparing the subtrees present in the `5624_vw` update archive against the RCD 7
 | Component | `5624_vw` | RCD 780 (`8.5.9.7` CR222) | Behavioral Difference |
 |---|---|---|---|
 | **U-Boot** | `Bootloader--1.4.1-gafa5248` (`/home/changchun/projects/stdplus/bootloader_2009.08`) | `Bootloader--1.4.6-ga85c84d`, built `2017-09-26 15:35:47` (`/media/data/home/zhouqi/git/projects/stdplus-hab/u-boot85/bootloader_2009.08`) | Adds **NXP i.MX6 HAB** (`Authenticate uImage from DDR location 0x%lx...`), embeds CSF/IMG/SRK X.509 certificates (`CSF1_1_sha256_2048_65537_v3_usr`, `IMG1_1_sha256_2048_65537_v3_usr`, `SRK1_sha256_2048_65537_v3_ca`, validity `170825..270823` and `181126`), IVT at `0x100400` (`self=0x907400`, `csf=0x909400`), RSA-2048 public key (`e=0x10001`, modulus prefix `d68e73ec...`) at `0x102458` (also read at runtime by `opt/sysupdate`), and strips interactive fuse-blowing/serial-download U-Boot commands. |
-| **Linux Kernel** | `Linux-3.0.35-5.1.10-g3847f9f` (`#10`, `2017-03-14 09:22:29 UTC`, `changchun@HP-640`, GCC 4.6.2) | `Linux-3.0.35-8.0.4-gdffba54` (`#7 SMP PREEMPT`, `2017-03-15 07:36:58 UTC`, same `changchun@HP-640`, GCC 4.6.2) | Decompressed `vmlinux` is the exact same size (`5,809,668` B) with identical `fsl_otp`/`HW_OCOTP`/`hab` symbols and only 7 differing version/initramfs-cpio strings. Main difference is an **`8,520`-byte HAB signature trailer** appended after `uImage` (`0x2d6ed8..0x2d9020`, `0x5a`-padded IVT at `0x2d7000`). |
+| **Linux Kernel** | `Linux-3.0.35-5.1.10-g3847f9f` (`#10`, `2017-03-14 09:22:29 UTC`, `changchun@HP-640`, GCC 4.6.2) | `Linux-3.0.35-8.0.4-gdffba54` (`#7 SMP PREEMPT`, `2017-03-15 07:36:58 UTC`, same `changchun@HP-640`, GCC 4.6.2) | Decompressed `vmlinux` is the same size (`5,809,668` B) with identical `fsl_otp`/`HW_OCOTP`/`hab` symbols and only 7 differing version/initramfs-cpio strings. Main difference is an **`8,520`-byte HAB signature trailer** appended after `uImage` (`0x2d6ed8..0x2d9020`, `0x5a`-padded IVT at `0x2d7000`). |
 
 ### Kernel Modules (`.ko`)
 

@@ -3,7 +3,8 @@
 # `opt/diag` — Diagnostic & Coding Bridge (`5532` / `5.7.9.2`)
 
 - **Target binary**: `opt/diag` (`70,328` B, `0` B delta vs. `5624`, `.text` 100% identical, **exact 1-byte `.rodata` diff**, ARMv7-A ELF)
-- **Decompiled**: `148` written / `177` total / `29` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `148` functions out of `177` total. The total includes `29` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 
 ## Behavioral Differences vs. `5624_vw`
 

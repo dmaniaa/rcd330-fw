@@ -1,6 +1,8 @@
 # Emulator Plan 4: Multi-Variant Device Dumps (`5606`/`5814`), Persistent `/pss` & Virtual `/dev/mtd5`
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Enable QEMU to boot raw headunit NAND/rootfs dumps (such as `extracted-fw/rcd780_dump/` / `5814` MQB) alongside retail `.tar` packages, optionally layer genuine device base libraries (`libQtCore.so.4.7.4`), persist `/pss1`+`/pss2` across reboots via `uSDHC2`, and provide a writable virtual `/dev/mtd5` splash partition.
 
@@ -23,7 +25,7 @@
 - **`5814` `stdplus.ini` dual `BT_VER` keys**: `5814` has `BT_VER=C370` in `[Version]` and `BT_VER=C210` in `[VIP]`. `read_bt_ver_from_ini()` in `hal_gpio_shim.c` must prefer `[VIP]` `BT_VER` when present (falling back to `[Version]` `BT_VER`, then `0xC210`), otherwise `pwr_agent` receives the wrong BT version; pinned in Task 1's test.
 - **Dump-directory symlink safety & non-destructive staging**: Copying a raw `rootfs/` dump into `build/cache/<id>/stage` must preserve symlinks (e.g. `libQtCore.so.4 -> libQtCore.so.4.7.4`), never mutate the source dump directory, and strip uImage headers from `mtd/mtd1.bin` (`27051956` magic, even when padded to the 12 MB MTD partition size); pinned in Task 1's test.
 - **Read-only vs fresh `--pss-img` initialization**: When `--pss-img <path>` points to a brand-new or empty image, `build_rootfs.sh` / `init.c` must seed `/pss1` and `/pss2` from the staged defaults on first mount (matching `rcS` first-boot behavior), whereas an existing populated `--pss-img` must NOT be overwritten so previous settings/coding survive reboot; pinned in Task 3's test.
-- **Virtual `/dev/mtd5` bounds & `MEMERASE` semantics**: `VDiagProxy` (`0x1fb4dc`/`0x1fb7f0`) issues `MEMGETBADBLOCK` (`0x40084d0b`) expecting `0` (good block) and `MEMERASE` (`0x40084d02`) with `struct erase_info_user { uint32_t start; uint32_t length; }` expecting erased bytes to read back as `0xFF`, followed by 2048 B page `pread`/`pwrite` verify. Out-of-bounds erase/write past 12 MB (`0xC00000`) must return `-1` (`EINVAL`); pinned in Task 4's test.
+- **Virtual `/dev/mtd5` bounds & `MEMERASE` semantics**: `VDiagProxy` (`0x1fb4dc`/`0x1fb7f0`) issues `MEMGETBADBLOCK` (`0x40084d0b`) expecting `0` (good block) and `MEMERASE` (`0x40084d02`) with `struct erase_info_user { uint32_t start; uint32_t length; }` expecting erased bytes to read back as `0xFF`, followed by 2048 B page `pread`/`pwrite` check. Out-of-bounds erase/write past 12 MB (`0xC00000`) must return `-1` (`EINVAL`); pinned in Task 4's test.
 - **`--base-rootfs` missing `libQtCore.so.4.7.4` error handling**: If a user passes `--base-rootfs <dir>` that does not contain `usr/local/qte4.7.4/lib/libQtCore.so.4.7.4`, `build_rootfs.sh` must fail fast with a clear error rather than silently staging a broken mix; pinned in Task 2's test.
 
 ---
@@ -31,10 +33,10 @@
 ### Task 1: Support Raw Device Dump Directories (`mtd/mtd1.bin` + `rootfs/`) & Fix `stdplus.ini` Section Parsing
 
 **Files:**
-- Modify: `tools/build_rootfs.sh:108-135,330-375`
-- Modify: `tools/run_rcd330.sh:140-165`
-- Modify: `tools/arm_hal_shim/hal_gpio_shim.c:214-239`
-- Modify: `tools/rcd330_coding.py:180-195`
+- Change: `tools/build_rootfs.sh:108-135,330-375`
+- Change: `tools/run_rcd330.sh:140-165`
+- Change: `tools/arm_hal_shim/hal_gpio_shim.c:214-239`
+- Change: `tools/rcd330_coding.py:180-195`
 - Create: `tools/tests/test_emu_plan4_variants_and_persistence.py`
 
 **Interfaces:**
@@ -90,10 +92,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`
-Expected: FAIL (`build_rootfs.sh`/`run_rcd330.sh` reject directories with `"must be an existing .tar archive"`).
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`.
+
+**Expected result** — FAIL (`build_rootfs.sh`/`run_rcd330.sh` reject directories with `"must be an existing .tar archive"`).
 
 - [ ] **Step 3: Implement dump-directory staging, uImage size extraction, and `[VIP]` `BT_VER` parsing**
 
@@ -109,12 +112,13 @@ Expected: FAIL (`build_rootfs.sh`/`run_rcd330.sh` reject directories with `"must
 3. In `tools/rcd330_coding.py` (`default_coding_config`):
    - Detect `"MQB"` or `"5814"` or `"RCD780"` in `fw_id.upper()` to default `platform` appropriately when `--coding-file` does not exist yet (while keeping `5624_vw` → PQ VW and `5606_skoda` → PQ SKODA).
 
-- [ ] **Step 4: Run tests**
+- [ ] **Step 4: Run the tests**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v && python3 tools/tests/test_plan1_tar_runner.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v && python3 tools/tests/test_plan1_tar_runner.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/build_rootfs.sh tools/run_rcd330.sh tools/rcd330_coding.py tools/arm_hal_shim/hal_gpio_shim.c tools/prebuilt/libhal_gpio_shim.so tools/tests/test_emu_plan4_variants_and_persistence.py
@@ -126,9 +130,9 @@ git commit -m "tools: support raw NAND/rootfs device dumps (5814) and section-aw
 ### Task 2: Optional Genuine Device Base-OS Layer (`--base-rootfs`) in `tools/build_rootfs.sh`
 
 **Files:**
-- Modify: `tools/build_rootfs.sh:10-95,315-365`
-- Modify: `tools/run_rcd330.sh:20-125,205-220`
-- Modify: `tools/tests/test_emu_plan4_variants_and_persistence.py`
+- Change: `tools/build_rootfs.sh:10-95,315-365`
+- Change: `tools/run_rcd330.sh:20-125,205-220`
+- Change: `tools/tests/test_emu_plan4_variants_and_persistence.py`
 
 **Interfaces:**
 - Consumes: `--base-rootfs <dir>` pointing to a real device `rootfs/` (e.g. `extracted-fw/rcd780_dump/sysupdate_emu/dump/rootfs`).
@@ -155,10 +159,11 @@ Append to `TestEmuPlan4VariantsAndPersistence` in `tools/tests/test_emu_plan4_va
         self.assertIn("--base-rootfs", run_sh)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`
-Expected: FAIL (`Unknown option: --base-rootfs`).
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`.
+
+**Expected result** — FAIL (`Unknown option: --base-rootfs`).
 
 - [ ] **Step 3: Implement `--base-rootfs` in `tools/build_rootfs.sh` and `tools/run_rcd330.sh`**
 
@@ -184,12 +189,13 @@ fi
 ```
 4. Pass `--base-rootfs "$BASE_ROOTFS"` from `tools/run_rcd330.sh` to `tools/build_rootfs.sh` and mirror the `_base` suffix in `FW_ID`.
 
-- [ ] **Step 4: Run tests**
+- [ ] **Step 4: Run the tests**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/build_rootfs.sh tools/run_rcd330.sh tools/tests/test_emu_plan4_variants_and_persistence.py
@@ -201,11 +207,11 @@ git commit -m "tools: add optional --base-rootfs flag to test against genuine de
 ### Task 3: Persistent `/pss1` + `/pss2` Backing via `uSDHC2` (`--pss-img <ext2.img>`)
 
 **Files:**
-- Modify: `qemu/hw/arm/rcd330.c:332-345`
-- Modify: `tools/arm_init/init.c:10-55`
-- Modify: `tools/run_rcd330.sh:15-75,240-260`
-- Modify: `tools/prebuilt/init` (via `tools/build_shims.sh`)
-- Modify: `tools/tests/test_emu_plan4_variants_and_persistence.py`
+- Change: `qemu/hw/arm/rcd330.c:332-345`
+- Change: `tools/arm_init/init.c:10-55`
+- Change: `tools/run_rcd330.sh:15-75,240-260`
+- Change: `tools/prebuilt/init` (via `tools/build_shims.sh`)
+- Change: `tools/tests/test_emu_plan4_variants_and_persistence.py`
 
 **Interfaces:**
 - Consumes: `-drive if=sd,index=1,file=<pss.img>,format=raw` on QEMU command line.
@@ -233,10 +239,11 @@ Append to `TestEmuPlan4VariantsAndPersistence` in `tools/tests/test_emu_plan4_va
         self.assertIn("if=sd,index=1,file=/tmp/test_pss.img", out)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`
-Expected: FAIL (`drive_get(IF_SD, 0, 1)` and `--pss-img` not present).
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`.
+
+**Expected result** — FAIL (`drive_get(IF_SD, 0, 1)` and `--pss-img` not present).
 
 - [ ] **Step 3: Wire `uSDHC2` in `rcd330.c`, bind-mount in `init.c`, and add `--pss-img` to `run_rcd330.sh`**
 
@@ -267,12 +274,13 @@ Expected: FAIL (`drive_get(IF_SD, 0, 1)` and `--pss-img` not present).
 4. Rebuild QEMU and prebuilt `/sbin/init`:
    Run: `./tools/build_qemu.sh && ./tools/build_shims.sh --force --update-prebuilt`
 
-- [ ] **Step 4: Run tests**
+- [ ] **Step 4: Run the tests**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v && python3 tools/tests/test_plan1_tar_runner.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v && python3 tools/tests/test_plan1_tar_runner.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/arm/rcd330.c
@@ -286,10 +294,10 @@ git commit -m "tools: add persistent --pss-img (uSDHC2 bind-mount) support"
 ### Task 4: Virtual `/dev/mtd5` Bootlogo Partition & Optional Read-Only `/dev/mtd0` Backing (`MEMGETBADBLOCK` & `MEMERASE`)
 
 **Files:**
-- Modify: `tools/arm_hal_shim/hal_gpio_shim.c:330-560`
-- Modify: `tools/build_rootfs.sh:368-385`
-- Modify: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
-- Modify: `tools/tests/test_emu_plan4_variants_and_persistence.py`
+- Change: `tools/arm_hal_shim/hal_gpio_shim.c:330-560`
+- Change: `tools/build_rootfs.sh:368-385`
+- Change: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
+- Change: `tools/tests/test_emu_plan4_variants_and_persistence.py`
 
 **Interfaces:**
 - Consumes: `VDiagProxy` (`0x1fb4dc` / `0x1fb7f0` / `0x1fb9b8`) and `VETMHmiLookFeelPage` (`0x2290f8`) calls to `open("/dev/mtd5", O_RDWR)`, `ioctl(fd, 0x40084d0b, &off)` (`MEMGETBADBLOCK`), `ioctl(fd, 0x40084d02, &erase_info)` (`MEMERASE`), and `pread`/`pwrite` in `0x800`-byte pages at offsets `0x0` and `0x300000`; plus `opt/sysupdate` (`780 0x1be24` `load_pubkey_from_BSP`) reading the HAB RSA-2048 public key from `/dev/mtd0`.
@@ -311,10 +319,11 @@ Append to `TestEmuPlan4VariantsAndPersistence` in `tools/tests/test_emu_plan4_va
         self.assertIn("0xc00000", shim_c.lower())
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`
-Expected: FAIL (`/dev/mtd5` not handled in `hal_gpio_shim.c`).
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`.
+
+**Expected result** — FAIL (`/dev/mtd5` not handled in `hal_gpio_shim.c`).
 
 - [ ] **Step 3: Implement virtual `/dev/mtd5` in `hal_gpio_shim.c` and dump seeding in `build_rootfs.sh`**
 
@@ -328,12 +337,13 @@ Expected: FAIL (`/dev/mtd5` not handled in `hal_gpio_shim.c`).
 2. In `tools/build_rootfs.sh`, when staging from a dump directory containing `$DUMP_MTD/mtd5.bin`, copy it to `$STAGE_DIR/pss2/mtd5.bin`.
 3. Rebuild prebuilt shims: `./tools/build_shims.sh --force --update-prebuilt`.
 
-- [ ] **Step 4: Run tests**
+- [ ] **Step 4: Run the tests**
 
-Run: `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan4_variants_and_persistence.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_hal_shim/hal_gpio_shim.c tools/build_rootfs.sh tools/prebuilt/libhal_gpio_shim.so tools/tests/test_emu_plan4_variants_and_persistence.py

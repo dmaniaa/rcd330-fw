@@ -2,7 +2,7 @@
 
 # Decompiled Diff Archive: `5624_vw` vs. RCD 780 (`8.5.9.7` CR222 + `5814` DE Overlay)
 
-Complete Ghidra 12.2 `decompile_all` exports for **all `12` differing core binaries** (a strict subset of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md)) from the RCD 780 dump (`std_plus_pss-6.5inch_181124-8.5.9.7_VW_MQB_CR222_sig.tar` + post-Nov 2019 German/`5814` overlay) — **`21,042` decompiled `.c` function files total** (`1` failure: `_INIT_3` @ `0x11658` in `opt/hmi`, matching `5624_vw`).
+The complete Ghidra 12.2 `decompile_all` exports cover **all `12` differing core binaries** (a strict subset of the `32` core binaries tracked in [`docs/decompiled/5624/`](../5624/README.md)) from the RCD 780 dump (`std_plus_pss-6.5inch_181124-8.5.9.7_VW_MQB_CR222_sig.tar` + post-Nov 2019 German/`5814` overlay) — **`21,042` decompiled `.c` function files total** (`1` failure: `_INIT_3` @ `0x11658` in `opt/hmi`, matching `5624_vw`).
 
 All other core services (`opt/vmf`, `opt/vgw`, `opt/pwr_agent`, `opt/hal_init`, `opt/diag`, `opt/camera`, `opt/screenshot`, `opt/connect_mgr`, `opt/carplayd`, `opt/iap2d`, `opt/mfid`, `libHAL`, `libOSAL`, `libvmf_*`, `libCarPlay*`) are **100% byte-identical** to `5624_vw` (`opt/tools/vmf_{send,rcv}` are absent in the dump, and `vipImage.bin` is not present in the Linux rootfs dump). Non-core third-party SDK/helper binaries (`aap_service`, `md_adapter`, `mdnsd`, `iperf`, `libaupnp.so`, `libupnp.so`) are omitted from raw decompilation archives per `AGENTS.md` §4 and documented in [docs/diff-5624-vs-rcd780.md](../../diff-5624-vs-rcd780.md).
 

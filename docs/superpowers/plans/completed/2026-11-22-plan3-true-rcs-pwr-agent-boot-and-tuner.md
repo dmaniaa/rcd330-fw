@@ -1,6 +1,8 @@
 # True `/etc/rc.d/rcS` -> `/opt/launch.sh` -> `opt/pwr_agent` Supervision Chain & VIP AM/FM Tuner Simulation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Boot the emulated system through the firmware's unmodified `/etc/inittab` -> `/etc/rc.d/rcS` -> `/opt/launch.sh` -> `opt/pwr_agent` supervision chain (eliminating custom `/sbin/init`, `/etc/rc.d/rc.qemu`, and `vmf_send` wake shell hacks), bring up all supervised services (`opt/vgw`, `opt/pss`, `opt/audio_proc`, `opt/media`, `opt/bt`, `opt/hmi`, `opt/diag`), and implement full AM/FM + RDS station simulation in `rcd330-vip`.
 
@@ -37,8 +39,8 @@
 ### Task 1: Implement AM/FM + RDS Tuner State Machine & Auto-Wake Handshake in `qemu/hw/misc/rcd330_vip.c`
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c`
-- Modify: `tools/rcd330_panel.py`
+- Change: `qemu/hw/misc/rcd330_vip.c`
+- Change: `tools/rcd330_panel.py`
 - Test: `tools/tests/test_plan3_rcs_boot_and_tuner.py`
 
 **Interfaces:**
@@ -79,10 +81,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`
-Expected: FAIL (`vip_send_tuner_status` not found in `rcd330_vip.c`).
+Run `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`.
+
+**Expected result** — FAIL (`vip_send_tuner_status` not found in `rcd330_vip.c`).
 
 - [ ] **Step 3: Implement `vip_send_tuner_status`, `IPCL(0x04, 0x01)` handler, watchdog auto-handshake, and `TUNER` command in `qemu/hw/misc/rcd330_vip.c` and `tools/rcd330_panel.py`**
 
@@ -138,10 +141,11 @@ static void vip_send_tuner_status(Rcd330VipState *s)
 
 - [ ] **Step 4: Build QEMU and run the test**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c
@@ -155,9 +159,9 @@ git commit -m "tools/rcd330_panel: add FM/RDS station controls to web faceplate"
 ### Task 2: Boot Through Unmodified `/etc/rc.d/rcS` -> `/opt/launch.sh` -> `opt/pwr_agent`
 
 **Files:**
-- Modify: `tools/build_rootfs.sh`
-- Modify: `tools/arm_init/init.c`
-- Modify: `tools/tests/test_plan3_rcs_boot_and_tuner.py`
+- Change: `tools/build_rootfs.sh`
+- Change: `tools/arm_init/init.c`
+- Change: `tools/tests/test_plan3_rcs_boot_and_tuner.py`
 
 **Interfaces:**
 - Consumes: Original `/etc/rc.d/rcS`, `/opt/launch.sh`, and `/etc/inittab` from the firmware tarball, plus `opt/pwr_agent` (`FUN_0000d59c`).
@@ -182,10 +186,11 @@ Append to `TestPlan3RcsBootAndTuner` in `tools/tests/test_plan3_rcs_boot_and_tun
         self.assertNotIn("rc.qemu", init_c)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`
-Expected: FAIL (`rc.qemu` still present in `build_rootfs.sh` and `init.c`).
+Run `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`.
+
+**Expected result** — FAIL (`rc.qemu` still present in `build_rootfs.sh` and `init.c`).
 
 - [ ] **Step 3: Update `tools/arm_init/init.c` and `tools/build_rootfs.sh` to boot unmodified `/etc/rc.d/rcS` -> `/opt/launch.sh`**
 
@@ -198,12 +203,13 @@ Expected: FAIL (`rc.qemu` still present in `build_rootfs.sh` and `init.c`).
    - Install a `/bin/mount` wrapper in `factory_base_stage/bin/mount` that returns `0` when the arguments contain `ubifs` or `remount,ro` and otherwise execs `/bin/busybox mount "$@"`.
    - Rebuild shims (`./tools/build_shims.sh --force --update-prebuilt`) and rebuild rootfs (`./tools/build_rootfs.sh --force`).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [ ] **Step 4: Run the tests. Check that they pass**
 
-Run: `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/arm_init/init.c tools/build_rootfs.sh tools/prebuilt/ tools/tests/test_plan3_rcs_boot_and_tuner.py
@@ -215,10 +221,10 @@ git commit -m "tools: boot unmodified /etc/rc.d/rcS -> /opt/launch.sh -> opt/pwr
 ### Task 3: Remove Legacy Launch & Rootfs Paths (`extracted-fw` Directory Staging, `rootfs_5624.*`, and `.ext2` Generation)
 
 **Files:**
-- Modify: `tools/run_rcd330.sh`
-- Modify: `tools/build_rootfs.sh`
-- Modify: `tools/tests/test_plan1_tar_runner.py`
-- Modify: `tools/tests/test_plan3_rcs_boot_and_tuner.py`
+- Change: `tools/run_rcd330.sh`
+- Change: `tools/build_rootfs.sh`
+- Change: `tools/tests/test_plan1_tar_runner.py`
+- Change: `tools/tests/test_plan3_rcs_boot_and_tuner.py`
 
 **Interfaces:**
 - Consumes: `.tar` firmware archives in `original-fw/*.tar` (or any path to a `.tar` firmware file passed as a positional argument `./tools/run_rcd330.sh <firmware.tar>` or `--fw <firmware.tar>`).
@@ -260,10 +266,11 @@ Append to `TestPlan3RcsBootAndTuner` in `tools/tests/test_plan3_rcs_boot_and_tun
 
 Also update `tools/tests/test_plan1_tar_runner.py` so `test_run_rcd330_dry_run_switches_firmware` passes `original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar` directly without referencing `extracted-fw/5624_vw`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`
-Expected: FAIL (`extracted-fw` and `rootfs_5624` still present in `build_rootfs.sh` and `run_rcd330.sh`).
+Run `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v`.
+
+**Expected result** — FAIL (`extracted-fw` and `rootfs_5624` still present in `build_rootfs.sh` and `run_rcd330.sh`).
 
 - [ ] **Step 3: Remove legacy paths from `tools/build_rootfs.sh` and `tools/run_rcd330.sh`**
 
@@ -276,12 +283,13 @@ Expected: FAIL (`extracted-fw` and `rootfs_5624` still present in `build_rootfs.
    - Accept `<firmware.tar>` as positional argument or `--fw <firmware.tar>`, defaulting to `$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar`.
    - Remove all references to `extracted-fw` and `rootfs_5624`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [ ] **Step 4: Run the tests. Check that they pass**
 
-Run: `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v && python3 tools/tests/test_plan1_tar_runner.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_plan3_rcs_boot_and_tuner.py -v && python3 tools/tests/test_plan1_tar_runner.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/build_rootfs.sh tools/run_rcd330.sh tools/tests/test_plan1_tar_runner.py tools/tests/test_plan3_rcs_boot_and_tuner.py

@@ -1,6 +1,6 @@
 # VIP (Renesas RH850/F1L MCU) Architecture, Memory Maps & Linker Symbols
 
-Reconstructed from:
+This reconstruction uses these sources.
 - `2015_MIBG2_STDPLUS_6.5INCH_MEMORY_VIP_PQ_Auto_T_LS_7482.xls` (`Application Map file` + `BootLoader Map file` + `Detailed_CRE`)
 - `2015_MIBG2_STDPLUS_6.5INCH_MEMORY_VIP_PQ_Auto_T_HS_7482.xls`
 - `2015_MIBG2_STDPLUS_6.5INCH_MEMORY_VIP_MQB_Auto_7482.xls`
@@ -134,7 +134,7 @@ Why does MQB use **+242 KB ROM** and **+63 KB RAM** over PQ_LS? Primarily becaus
 
 Cross-referencing [catalogs/vip_symbols_bootloader.tsv](catalogs/vip_symbols_bootloader.tsv) and [catalogs/vip_symbols_pq_ls.tsv](catalogs/vip_symbols_pq_ls.tsv) against `docs/decompiled/5624/vip/functions_index.json` (`2,824` unnamed Ghidra functions) reveals near-complete structural alignment:
 
-1. **Bootloader (`0x00000000..0x00007fff`)**: **`102 / 178` functions match `5624_vw` at the exact same VA and exact same byte size**, e.g.:
+1. **Bootloader (`0x00000000..0x00007fff`)**: **`102 / 178` functions match `5624_vw` at the same VA and exact same byte size**, e.g.:
    - `0x000009b2` (`0x6b6` B) = `_hal_gpio_open` (`boot1_output/hal_gpio.obj`)
    - `0x0000106a` (`0x340` B) = `_hal_gpio_write`
    - `0x000013aa` (`0x0c0` B) = `_hal_gpio_read`
@@ -142,5 +142,5 @@ Cross-referencing [catalogs/vip_symbols_bootloader.tsv](catalogs/vip_symbols_boo
    - `0x000017f0` (`0x16a` B) = `_hal_pwm_vcore_init.1`
    - `0x00001978` (`0x090` B) = `_hal_pwm_lcd_display_init.1`
    - `0x00001a26` (`0x164` B) = `_hal_pwm_imx6_32K_init.1`
-2. **Application (`0x000106a0..`)**: In `PQ_LS` (and `PQ_HS`), `.text` starts with `output/hmi_audio.obj` → `output/hmi_btn_drv.obj` → `output/hmi_mgr.obj` in the exact same order as `5624_vw`, shifted by **`-0x0c` (`-12` B)** at the start (`0x00010694` in `5624_vw` = `0x000106a0` `_HMI_audio_mode_stack_init.1`, size `0x24` B) and small piecewise shifts (`-0x22a` for 132 consecutive functions, `-0x308` for 78, `+0x7e` for 84, etc.) where individual `.obj` files changed slightly between Oct 2016 and `5624_vw`.
+2. **Application (`0x000106a0..`)**: In `PQ_LS` (and `PQ_HS`), `.text` starts with `output/hmi_audio.obj` → `output/hmi_btn_drv.obj` → `output/hmi_mgr.obj` in the same order as `5624_vw`, shifted by **`-0x0c` (`-12` B)** at the start (`0x00010694` in `5624_vw` = `0x000106a0` `_HMI_audio_mode_stack_init.1`, size `0x24` B) and small piecewise shifts (`-0x22a` for 132 consecutive functions, `-0x308` for 78, `+0x7e` for 84, etc.) where individual `.obj` files changed slightly between Oct 2016 and `5624_vw`.
 3. **Static Analysis Health**: VIP has only **9 CC-RH compiler warnings** (`Warnings_VIP.txt`: 8× `W0520177` unused variable/label in `sds.c`/`kwp2k.c`/`tp20scv.c`, 1× `W0520186` in `deh.c:5485`), `93` Coverity defects across `116,748` LOC, and QAC `M_RF <= 1` on `96.17%` of MQB functions (`1,655 / 1,721`) and `96.18%` of PQ functions (`1,309 / 1,361`).

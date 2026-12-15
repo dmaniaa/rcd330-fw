@@ -3,8 +3,9 @@
 # `opt/carlife_daemon` — Baidu CarLife Daemon (RCD 780 / `8.5.9.7` CR222)
 
 - **Target binary**: `opt/carlife_daemon` (`286,236` B vs. `5624` `285,928` B, `.text +344` B, ARMv7-A ELF)
-- **Decompiled**: `1,100` written / `1,298` total / `198` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#8-optcarlife_daemon-344-b-text)
+- **Decompilation results**. Ghidra wrote `1,100` functions out of `1,298` total. The total includes `198` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#8-optcarlife_daemon-344-b-text)
 
 ## Behavioral Differences vs. `5624_vw`
 

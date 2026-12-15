@@ -3,12 +3,13 @@
 # `opt/tools/vmf_rcv` — VMF Packet Monitor CLI Tool (`5624_vw`)
 
 - **Target binary**: `opt/tools/vmf_rcv` (`7,555` bytes, ARMv7-A Linux ELF, SHA-256 `f271915bf25ea805dd519c52535b5d80abbed17137100d90ebc1063fbab64252`)
-- **Decompiled**: `37` written / `51` total / `14` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
+- **Decompilation results**. Ghidra wrote `37` functions out of `51` total. The total includes `14` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md)
 
 ## Overview
 
-Stock command-line debugging tool shipped in the retail firmware for subscribing to one or more VMF group IDs and dumping received packets in decimal to stdout.
+Use this command-line debugging tool in the retail firmware to subscribe to one or more VMF group IDs and dump received packets in decimal to stdout.
 
 ### Usage
 ```sh

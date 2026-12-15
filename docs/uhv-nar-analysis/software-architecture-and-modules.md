@@ -1,6 +1,6 @@
 # Software Architecture, Hardware Platform, RTOS & Module Inventory
 
-This document summarizes the hardware platform, memory layout, build toolchain, Vector OSEK OS configuration, Parrot CK5050+ Bluetooth/DSP interface, and all **`63` software modules** (`341,134` LOC) in `code_composer_build`.
+This guide describes the hardware platform, memory layout, build toolchain, Vector OSEK OS configuration, and Parrot CK5050+ Bluetooth/DSP interface. It also lists all **`63` software modules** (`341,134` LOC) in `code_composer_build`.
 
 For the full machine-readable module table, see [catalogs/modules_inventory.tsv](catalogs/modules_inventory.tsv).
 

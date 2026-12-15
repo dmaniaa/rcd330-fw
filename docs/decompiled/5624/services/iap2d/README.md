@@ -3,12 +3,13 @@
 # `opt/iap2d` — Apple iAP2 Protocol Daemon (`5624_vw`)
 
 - **Target binary**: `opt/iap2d` (`169,152` bytes, ARMv7-A Linux ELF, SHA-256 `3eff2cfdc63bb7614552c0d0261c8ca88a148b1dae13a0816ede6e9f60c13669`)
-- **Decompiled**: `495` written / `576` total / `81` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Decompilation results**. Ghidra wrote `495` functions out of `576` total. The total includes `81` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
 - **Related**: [mfid/README.md](../mfid/README.md) · [carplayd/README.md](../carplayd/README.md) · [connect_mgr/README.md](../connect_mgr/README.md)
 
 ## Overview
 
-Apple iPod Accessory Protocol 2 (iAP2) daemon launched alongside CarPlay. Exposes a protobuf-based RPC IPC server (`IAP2IPCServer.c` / `rpcmessage.pb-c.c`), authenticates attached iOS devices via `opt/mfid` (and I2C `/dev/i2c-2` / GPIO helpers), and handles iAP2 sessions including Now Playing metadata, Power updates, Call/Communications updates, Vehicle Status updates, External Accessory Protocol (EAP) sessions, and Out-of-Band Bluetooth pairing (`OOBBTPairing`).
+The Apple iPod Accessory Protocol 2 (iAP2) daemon starts with CarPlay. It exposes a protobuf-based RPC IPC server (`IAP2IPCServer.c` / `rpcmessage.pb-c.c`), authenticates attached iOS devices via `opt/mfid` (and I2C `/dev/i2c-2` / GPIO helpers), and handles iAP2 sessions including Now Playing metadata, Power updates, Call/Communications updates, Vehicle Status updates, External Accessory Protocol (EAP) sessions, and Out-of-Band Bluetooth pairing (`OOBBTPairing`).
 
 ## Recovered Source Files
 

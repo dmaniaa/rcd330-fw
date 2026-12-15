@@ -3,8 +3,9 @@
 # `opt/AndroidAuto/bin/AAP_Application` — Android Auto HMI Coordinator (RCD 780 / `8.5.9.7` CR222)
 
 - **Target binary**: `opt/AndroidAuto/bin/AAP_Application` (`154,648` B vs. `5624` `154,596` B, `.text +52` B, ARMv7-A ELF)
-- **Decompiled**: `198` written / `264` total / `66` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#11-optandroidautobinaap_application-52-b-text--12-optandroidautobinaap_service-256-b-text)
+- **Decompilation results**. Ghidra wrote `198` functions out of `264` total. The total includes `66` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#11-optandroidautobinaap_application-52-b-text--12-optandroidautobinaap_service-256-b-text)
 
 ## Behavioral Differences vs. `5624_vw`
 

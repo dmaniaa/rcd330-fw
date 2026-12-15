@@ -164,9 +164,10 @@ class TestBugfixesAndCoding(unittest.TestCase):
         self.assertNotIn("return false;", gfx_fn)
         self.assertIn("return true;", gfx_fn)
 
-        # 2. PQ vs MQB faceplate key mapping (VKeyDriver 0xaa71c) and passive BAP startup sync
+        # 2. PQ vs MQB faceplate key mapping (VKeyDriver 0xaa71c) and power-agent startup sync
         self.assertIn("vip_button_code(const Rcd330VipState *s", vip_c)
-        self.assertIn("cmd == 0x57", vip_c)
+        self.assertIn("grp == 0x01 && sub == 0x03 && cmd == 0x04", vip_c)
+        self.assertNotIn("cmd == 0x57", vip_c)
 
         # 3. Early-boot opt/camera gpio44_value defaults to "1\n" (no reverse gear at boot, no read EOF spam)
         self.assertIn("gpio44_value", hal_c)

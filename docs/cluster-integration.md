@@ -1,6 +1,11 @@
 # Instrument Cluster (Maxi-DOT / MFA+ / MFD) Integration — PQ vs. MQB
 
-Complete reverse-engineered specification of how and what the Noname/Visteon RCD 330 (`6RD 035 187 B/C/E/F`, `5624_vw` & `5606_skoda`) and its MQB siblings (`5532` / `280B`, RCD 780 `8.5.9.7`, and `8.5.9.9` `CR222` / `5GD 035 280 C`) transmit to and receive from VW/ŠKODA instrument cluster displays (**Maxi-DOT**, **MFA+**, **MFD**, **AID**), comparing **PQ (`platform == 1`)** and **MQB (`platform == 2`)** across both Linux userspace (`opt/hmi`, `opt/bt`, `opt/vgw`, `opt/media`, `opt/exlap`) and **all four decompiled Renesas RH850 VIP MCU firmwares** (`5624_vw`, `5606_skoda`, `5532` unsigned MQB `5.5.6.2`, and `8.5.9.9` signed MQB `CR222`).
+This specification describes the messages that the head units send to and receive from VW/ŠKODA instrument cluster displays (**Maxi-DOT**, **MFA+**, **MFD**, **AID**).
+
+The reverse engineering covers the Noname/Visteon RCD 330 (`6RD 035 187 B/C/E/F`, `5624_vw` & `5606_skoda`) and its MQB siblings (`5532` / `280B`, RCD 780 `8.5.9.7`, and `8.5.9.9` `CR222` / `5GD 035 280 C`). The analysis compares **PQ (`platform == 1`)** and **MQB (`platform == 2`)** at two levels.
+
+- Linux userspace (`opt/hmi`, `opt/bt`, `opt/vgw`, `opt/media`, `opt/exlap`)
+- **All four decompiled Renesas RH850 VIP MCU firmwares** (`5624_vw`, `5606_skoda`, `5532` unsigned MQB `5.5.6.2`, and `8.5.9.9` signed MQB `CR222`).
 
 Every CAN ID, BAP LSG/FctID, VMF/IPCL opcode, struct byte offset, and cross-version delta below is verified directly against the Ghidra 12.2 decompilation archives in [docs/decompiled/](decompiled/README.md). For official `SW5515` (`7.4.8.2`) MQB vs. PQ BAP memory budgets (`87 KB → 267 KB` ROM, `7.5 KB → 60.6 KB` RAM), Renesas VIP BAP symbols, `0B3D` FSG lists, and `vmf_send 143 36` BAP integration tests, see [r340-analysis/vip-architecture-and-memory-maps.md](r340-analysis/vip-architecture-and-memory-maps.md), [r340-analysis/ipc-vmf-and-interfaces.md](r340-analysis/ipc-vmf-and-interfaces.md), and [r340-analysis/diagnostics-coding-and-uds.md](r340-analysis/diagnostics-coding-and-uds.md).
 
@@ -8,7 +13,12 @@ Every CAN ID, BAP LSG/FctID, VMF/IPCL opcode, struct byte offset, and cross-vers
 > **Reference DBCs ([references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc](references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc), [references/vw_mqb.dbc](references/vw_mqb.dbc), [references/vw_pq.dbc](references/vw_pq.dbc)):** CAN message names in this document follow these databases where they define the ID (`vw_mqb.dbc` and `vw_pq.dbc` are community opendbc-style databases focused on powertrain, chassis, and body messages without BAP/infotainment/diagnostic IDs, whereas `PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc` is the official VW PQ35/PQ46 Infotainment CAN matrix). Coverage against the VIP CAN tables:
 > - Bit positions are written `start|length` (`start:length` inside tables) in the DBC's little-endian (Intel) bit numbering.
 > - **MQB** (unified ID space): `23` of the `31` 11-bit RX IDs in `5532` / `8.5.9.9` resolve in `vw_mqb.dbc`. Where both sides could be checked, the VIP RX change-detection masks match the DBC bit layouts exactly: `0x6B2` `Diagnose_01` (`0x51bca`), `0x6B7` `Kombi_02` (`0x519ce`, `KBI_Standzeit_02` `20|17`), `0x6B4` `VIN_01` (`0x51a50`, 3-page `VIN_01_MUX`), `0x5F0` `Dimmung_01` (`0x51f3a`), `0x3C0` `Klemmen_Status_01` (`0x522b0`, `ZAS_Kl_S` / `ZAS_Kl_15`), `0x3DB` `Gateway_72` (`0x52194`, bit 38 `BCM1_RFahrlicht_Fzg_Anf`), `0x394` `WBA_03` (`0x5235c`, `WBA_Fahrstufe_02` `12|4`), and `0x30B` `Kombi_01` (`0x523b0`, `KBI_V_Digital` `24|9`, `KBI_angez_Geschw` `48|10`). Not in the DBC: `0x3DA`, `0x3EA`, `0x147`, `0x5BF` (MFL), `0x663`, `0x6AF`, the diagnostic IDs `0x700` / `0x773`, all `0x1733xxxx` BAP IDs, and every VIP TX ID. The VIP's `0x17F00073` and `0x1B000073` follow the DBC's `KN_<node>` (`0x17F000xx`) and `NMH_<node>` (`0x1B0000xx`) patterns for node `0x73`.
-> - **PQ**: `vw_pq.dbc` describes the PQ **drivetrain** CAN, while the RCD 330 sits on the PQ **infotainment** CAN, which uses a different ID map (gatewayed frames are re-IDed). Only `3` of the `32` PQ VIP RX IDs appear in `vw_pq.dbc`: `0x470` `BSG_Kombi` (VIP bit usage matches: byte 0 bit 5 `Rueckfahrlicht`, byte 1 bits 0–3 doors, bit 5 `Heckdeckel`), `0x497` `Parkhilfe_01`, and `0x60E` `Einheiten_1`. The official PQ **infotainment** CAN DBC ([references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc](references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc), `235` messages / `2,084` signals) resolves **`29 / 32` PQ VIP RX IDs** and **`11 / 11` static TX IDs** — including official names `0x661` `mRadio_4` and `0x361` `mRadio_3`; see [uhv-nar-analysis/pq-ican-dbc-and-rcd330-mapping.md](uhv-nar-analysis/pq-ican-dbc-and-rcd330-mapping.md) and [uhv-nar-analysis/bap-and-fis-cluster-protocol.md](uhv-nar-analysis/bap-and-fis-cluster-protocol.md) for the full cross-reference and VW's **KPB / BAP `LSG 0x2B` Secondary Display** PQ FIS menu protocol.
+> - **PQ**: `vw_pq.dbc` describes the PQ **drivetrain** CAN. The RCD 330 uses the PQ **infotainment** CAN. The buses use different ID maps. The gateway changes the frame IDs. Only `3` of the `32` PQ VIP RX IDs appear in `vw_pq.dbc`.
+>   - `0x470` `BSG_Kombi` (VIP bit usage matches: byte 0 bit 5 `Rueckfahrlicht`, byte 1 bits 0–3 doors, bit 5 `Heckdeckel`)
+>   - `0x497` `Parkhilfe_01`
+>   - `0x60E` `Einheiten_1`
+>
+>   The official PQ **infotainment** CAN DBC ([references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc](references/PQ35_46_ICAN_V3_6_9_F_20081104_ASR_V1_2.dbc), `235` messages / `2,084` signals) resolves **`29 / 32` PQ VIP RX IDs** and **`11 / 11` static TX IDs**. The official names include `0x661` `mRadio_4` and `0x361` `mRadio_3`. See [uhv-nar-analysis/pq-ican-dbc-and-rcd330-mapping.md](uhv-nar-analysis/pq-ican-dbc-and-rcd330-mapping.md) and [uhv-nar-analysis/bap-and-fis-cluster-protocol.md](uhv-nar-analysis/bap-and-fis-cluster-protocol.md) for the full cross-reference and VW's **KPB / BAP `LSG 0x2B` Secondary Display** PQ FIS menu protocol.
 
 ---
 
@@ -161,7 +171,7 @@ When the PQ VIP starts `LSG 0x31` ([`0x4e12c`](decompiled/5624/vip/functions/0x4
 | `0x10` | `ActiveSource` | `00 00 00 00` (`0x5e330`) | **`0x4df8a` only** (`0x11` or `0x12` during call, `0x00` when idle) |
 | `0x15` | `CurrentStation_Info` | `00 00 00 00 00 00` (`0x5e334`) | **`0x4df8a` only** (caller number + caller name) |
 
-All media/radio FctIDs (`0x11` `ActiveSourceName`, `0x12` `CurrentStation_Handle`, `0x13` `CurrentStation_List`, `0x14` `TrackInfo`, `0x17..0x1C`) are **disabled** and never written anywhere in PQ `vipImage.bin`.
+All media/radio FctIDs in `DF 3.1` (`0x11` `SourceText`, `0x12` `Volume`, `0x13` `Mute`, `0x14` `SourceState`, `0x16` `List`, `0x17` `DedicatedAudioControl`, `0x18` `GeneralInfoSwitches`, `0x1A` `Announcement`, `0x1B` `AnnouncementOk`, `0x1C` `StatusMessage` — see [bap-protocol-reference.md](bap-protocol-reference.md)) are **disabled** and never written anywhere in PQ `vipImage.bin`.
 
 #### End-to-End PQ Call Wire Path (`HMI 0xb544c` → `VIP 0x2ffae` → `0x4df8a` → `CAN 0x66C`)
 
@@ -198,10 +208,10 @@ All media/radio FctIDs (`0x11` `ActiveSourceName`, `0x12` `CurrentStation_Handle
 
    - Calls `FUN_ram_0004579e(0x9f, auStack_ec)` → [`0x4df8a`](decompiled/5624/vip/functions/0x4df8a.c).
 3. **BAP `LSG 0x31` encoder ([`0x4df8a`](decompiled/5624/vip/functions/0x4df8a.c))**:
-   - Emits `BAP Status (OpCode 3)` on `CAN 0x66C` for `FctID 0x0F`, `FctID 0x10`, and `FctID 0x15` (`CurrentStation_Info`).
-   - Wire format of `FctID 0x15` payload (`DAT_ram_fedec258`, segmented BAP frame when `> 6` bytes):
+   - Emits `BAP Status` (wire `OpCode 4`, periodic `HeartbeatStatus` `OpCode 3`) on `CAN 0x66C` for `FctID 0x0F`, `FctID 0x10`, and `FctID 0x15` (`NowPlaying` / `CurrentStation_Info`).
+   - Wire format of `FctID 0x15` payload (`DAT_ram_fedec258`, always segmented per `DF 3.1` `byteSequence` rule):
      ```text
-     [name_len (1 B)] [caller_name (name_len B)] [number_len (1 B)] [caller_number (number_len B)] [0x00, 0x00, 0x00, 0x00]
+     [name_len (1 B)] [caller_name (name_len B)] [number_len (1 B)] [caller_number (number_len B)] [0x00 (empty 3rd string)] [0x00, 0x00, 0x00 (3 trailing status bytes)]
      ```
 
 #### Everything PQ `vipImage.bin` Silently Drops
@@ -310,7 +320,7 @@ When Clamp 15 / Ignition turns ON (`0x3e2c8() == 1` in [`0x3d382`](decompiled/di
 | FctID | BAP Telephone Name | CarIf Prop | Wire Length / Encoding (`5532` Encoder) | Driven By (`IPCL 0x0C:0x01` / `0x05`) |
 |---:|---|---:|---|---|
 | `0x01..0x04` | `GetAll`, `BAP_Config`, `FunctionList`, `HeartbeatConfig` | — | Core BAP; `HeartbeatConfig = 10` | BAP stack |
-| `0x0E` | `FSG_Control` | — | 2 B (`init: 04 00`; updated alongside `0x0F` by [`0x6b016`](decompiled/diff-5624vs5532/vip/functions/0x6b016.c)) | `0x5D`, `0x5E`, `0x5F`, `0x62`, `0x75` |
+| `0x0E` | `FSG_Setup` | — | 2 B (`init: 04 00`; updated alongside `0x0F` by [`0x6b016`](decompiled/diff-5624vs5532/vip/functions/0x6b016.c)) | `0x5D`, `0x5E`, `0x5F`, `0x62`, `0x75` |
 | `0x0F` | `FSG_OperationState` | `0xA2` | 3 B (`init: 03 00 00`; `0x05`=off, `0x07`=on, `0x0A`=paired, `0x0C`=connecting, `0x0F`=connected, `0x12`=disconnected) | `0x5D`, `0x5E`, `0x5F`, `0x62`, `0x75` |
 | `0x10` | `MobileServiceSupport` | `0xA3` | 8 B (`init: 00 00 7B 87 9F 10 00 00`; bytes 2–5 bit-reversed via `0x6b0c6` in [`0x6b0ea`](decompiled/diff-5624vs5532/vip/functions/0x6b0ea.c)) | `0x6C`, `0x73`, `0x74` (BT HFP: `00 00 FE E1 FF/FB 08`; CarPlay: `00 00 FE 00 00 00`) |
 | `0x11` | `ActiveUser` | `0xA4` | `1 + len` B (`len ≤ 49`, [`0x6b1b6`](decompiled/diff-5624vs5532/vip/functions/0x6b1b6.c)) — phone name or `"Apple CarPlay"` | `0x5E`, `0x75` (cleared by `0x62` / disconnect) |
@@ -324,9 +334,9 @@ When Clamp 15 / Ignition turns ON (`0x3e2c8() == 1` in [`0x3d382`](decompiled/di
 | `0x21` | `HandsFreeOnOff` | `0xAD` | 1 B `SetGet` (`0`/`1`, [`0x6b694`](decompiled/diff-5624vs5532/vip/functions/0x6b694.c), RX [`0x6bf20`](decompiled/diff-5624vs5532/vip/functions/0x6bf20.c)) | Cluster → `0x6C`; HMI → `0x73` |
 | `0x22` | `MicroMuteOnOff` | `0xAE` | 1 B `SetGet` (`0`/`1`, [`0x6b70c`](decompiled/diff-5624vs5532/vip/functions/0x6b70c.c), RX [`0x6bf20`](decompiled/diff-5624vs5532/vip/functions/0x6bf20.c)) | Cluster → `0x6D`; HMI → `0x74` |
 | `0x2B` | `MobileBatteryLevel` | `0xA6` | 5 B (`[charge×20, warning, 0xFF, 0xFF, flags]`, [`0x6b784`](decompiled/diff-5624vs5532/vip/functions/0x6b784.c)) | `0x70` (`opt/hmi` BT HFP) |
-| `0x1D..0x20`, `0x23..0x27` | **9 Call-Control Methods** | `0xAF..0xB7` | BAP `StartResult` / `Processing` (`op=8`) / `Result` (`op=9`) / `Error` (`0x50` busy; 300-tick timeout in [`0x6ae78`](decompiled/diff-5624vs5532/vip/functions/0x6ae78.c) & [`0x6af0e`](decompiled/diff-5624vs5532/vip/functions/0x6af0e.c)) | See Cluster Command Table below |
+| `0x1D..0x20`, `0x23..0x27` | **9 Call-Control Methods** | `0xAF..0xB7` | BAP `StartResult` (wire op `2`) / `Processing` (wire op `3`, Vector C API enum `8`) / `Result` (wire op `4`, Vector C API enum `9`) / `Error` (wire op `7`, code `0x50` busy; 300-tick timeout in [`0x6ae78`](decompiled/diff-5624vs5532/vip/functions/0x6ae78.c) & [`0x6af0e`](decompiled/diff-5624vs5532/vip/functions/0x6af0e.c)) | See Cluster Command Table below |
 
-**Disabled FctIDs in `LSG 0x28`:** `0x19` (`DialNumber`), `0x1A` (`DialService`), `0x1B` (`ConfirmEmergencyCall`), `0x1C` (`CallTransfer`), and all Phonebook/CallList FctIDs (`0x28..0x3F`) are **never enabled** in `0x6b932`/`0x9d47c`.
+**Disabled FctIDs in `LSG 0x28`:** `0x19` (`DisconnectReason`), `0x1A` (`DialNumber`), `0x1B` (`DialService`), `0x1C` (`ConfirmEmergencyCall`), and all Conference/Phonebook/CallList FctIDs (`0x28..0x3F`, except `0x2B` `MobileBatteryLevel`) are **never enabled** in `0x6b932`/`0x9d47c`.
 
 #### Key MQB VIP Behavioral Details & Quirks (`0x468c8` / `0x76a88`)
 
@@ -359,7 +369,7 @@ When MQB VIP sends `IPCL(0x0C, 0x02)` sub `0x6F` (`0x48ce4` / `0x78f24` on Clamp
 
 #### Complete Bidirectional Cluster Call-Control Path (`Cluster 0x17332800/01 ↔ VIP ↔ HMI`)
 
-When the driver presses an MFL/OK cluster call button, MQB VIP (`0x6be74` / `0x6bf20` → `0x6ae78`) immediately replies `BAP Processing (OpCode 8)` on `0x17332810`/`11`, starts a 300-tick watchdog timer (`0x5b33e`), and forwards the request to `opt/hmi` on `IPCL(0x0C, 0x02)` (`VMF 0x70:0x01`, [`0x43376`](decompiled/diff-5624vs5532/vip/functions/0x43376.c) L815–900). When `opt/hmi` replies with `op=3` (Result) or `op=0x0f` (Error), VIP (`0x6af0e`) emits `BAP Result (OpCode 9)` (and optional `Error`) back to the cluster:
+When the driver presses an MFL/OK cluster call button, MQB VIP (`0x6be74` / `0x6bf20` → `0x6ae78`) immediately replies `BAP Processing` (wire `OpCode 3`, Vector C API enum `8`) on `0x17332810`/`11`, starts a 300-tick watchdog timer (`0x5b33e`), and forwards the request to `opt/hmi` on `IPCL(0x0C, 0x02)` (`VMF 0x70:0x01`, [`0x43376`](decompiled/diff-5624vs5532/vip/functions/0x43376.c) L815–900). When `opt/hmi` replies with `op=3` (Result) or `op=0x0f` (Error), VIP (`0x6af0e`) emits `BAP Result` (wire `OpCode 4`, Vector C API enum `9`; or wire `Error` `OpCode 7`) back to the cluster:
 
 | BAP `LSG 0x28` FctID | CarIf Prop | VIP RX (`0x6be74`/`0x6bf20`) → `IPCL 0x0C:0x02` | `opt/hmi` `VBAPProxy` Handler (`5624_vw`) | HMI ACK (`0x8F:0x24`) → VIP `0x468c8` |
 |---:|---:|---|---|---|
@@ -442,6 +452,7 @@ Exhaustive inspection of `VAMFMProxy`, `VMediaProxy`, `VAudioProxy`, `VAndroidAu
 
 ## 8. Related Specifications
 
+- [VW BAP Wire Reference for Emulator & Custom FW](bap-protocol-reference.md) (PQ `DF 3.x` vs. MQB `DF 4.x` `LSG 0x31`/`0x32`/`0x28`/`0x2B` catalogues, per-function segmentation, session lifecycle)
 - [VMF IPC Protocol & `opt/vgw` SPI IPCL Routing Matrix](ipc-and-vgw.md)
 - [VW Long Coding (`DID 0x0600`), Feature Manager & RVC/OPS Wire Spec](coding.md)
 - [`opt/hmi` Internals (Qt4 Event Loop, IGDT & All 18 Proxies)](hmi-internals.md)

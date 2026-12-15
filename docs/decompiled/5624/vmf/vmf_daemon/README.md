@@ -3,12 +3,13 @@
 # `opt/vmf` — Visteon Message Framework Broker Daemon (`5624_vw`)
 
 - **Target binary**: `opt/vmf` (`155,892` bytes, ARMv7-A Linux ELF, SHA-256 `9a6df837744e01f682b4e8e1d56fb51cadfa0180df67a206f5c1182d5e262064`)
-- **Decompiled**: `431` written / `518` total / `87` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [architecture.md](../../../../architecture.md)
+- **Decompilation results**. Ghidra wrote `431` functions out of `518` total. The total includes `87` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [architecture.md](../../../../architecture.md)
 
 ## Overview
 
-Central publish/subscribe IPC message router started first by `/opt/launch.sh` (and in `/etc/rc.d/rcS` update mode). Maintains the in-memory group subscription routing database (`nw_vmf_routing_db-core.c` / `nw_vmf_routing_db-memory.c`), accepts client registrations over Unix domain sockets / System V IPC (`/tmp/127.0.0.1`, `/tmp/vmf_trace_startup`), routes 26-byte-header VMF packets by `groupId` (`pkt[0x14]`) to all subscribed clients, and collects system/trace telemetry (`/proc/meminfo`, `/proc/stat`, `/proc/uptime`, `/proc/sys/net/unix/max_dgram_qlen`, `nw_vmf_router_spy_queue.c`).
+`/opt/launch.sh` starts the central publish/subscribe IPC message router first. In update mode, `/etc/rc.d/rcS` starts the router. The router maintains the in-memory group subscription routing database (`nw_vmf_routing_db-core.c` / `nw_vmf_routing_db-memory.c`), accepts client registrations over Unix domain sockets / System V IPC (`/tmp/127.0.0.1`, `/tmp/vmf_trace_startup`), routes 26-byte-header VMF packets by `groupId` (`pkt[0x14]`) to all subscribed clients, and collects system/trace telemetry (`/proc/meminfo`, `/proc/stat`, `/proc/uptime`, `/proc/sys/net/unix/max_dgram_qlen`, `nw_vmf_router_spy_queue.c`).
 
 ## Recovered Source Files
 

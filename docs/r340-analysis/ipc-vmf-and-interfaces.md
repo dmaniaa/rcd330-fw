@@ -1,6 +1,6 @@
 # IPC, VMF Message Protocol & Internal C Interfaces
 
-Extracted from the **1,210 Integration Test cases** in `2016_MIBG2_STDPLUS_6.5INCH_Integration_Test_7482.xls` (19 subsystem tabs). This supplements [../ipc-and-vgw.md](../ipc-and-vgw.md) with Visteon's **official C message symbol names, exact VMF Group IDs & Event IDs, payload byte layouts, and VIP-internal C API signatures**.
+The interface definitions come from the **1,210 Integration Test cases** in `2016_MIBG2_STDPLUS_6.5INCH_Integration_Test_7482.xls` (19 subsystem tabs). This supplements [../ipc-and-vgw.md](../ipc-and-vgw.md) with Visteon's **official C message symbol names, exact VMF Group IDs & Event IDs, payload byte layouts, and VIP-internal C API signatures**.
 
 Full machine-readable table of all **619 deduplicated interfaces**: [catalogs/vmf_interfaces.tsv](catalogs/vmf_interfaces.tsv).
 

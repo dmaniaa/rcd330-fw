@@ -2,10 +2,8 @@
  * LD_PRELOAD shim for RCD 330 on QEMU:
  * 1. Emulates /sys/class/gpio entries in /tmp/gpio_emu so libHAL.so GPIO calls
  *    succeed without EBUSY from kernel-claimed CS pins.
- * 2. Bridges SPI IPCL transfers to rcd330-vip MMIO (0x021fc000), uses the
- *    real kernel /dev/v850srq device (GPIO2_8 IRQ 0x128) when available, and
- *    wakes SIGIO cleanly on outbound tx_msg_id frames, VIP RX queue, and
- *    single-shot ACK completion without leaving libHAL stuck in ACK state.
+ * 2. Bridges SPI IPCL transfers to rcd330-vip MMIO (0x021fc000).
+ *    The SRQ worker receives SIGIO for outbound frames, pending RX and ACKs.
  * 3. With QEMU_ALPS_UART=1 (set by /sbin/init) /dev/ttymxc4 is the real
  *    i.MX6 UART5 (SDMA-driven) wired to the QEMU rcd330-alps-bt chardev, and
  *    writes to the emulated gpio176 (C210 BT_RST) value are mirrored to the
@@ -42,6 +40,7 @@ static int g_v850srq_fd = -1;
 static int g_v850srq_is_real = 0;
 static int g_spidev_fd = -1;
 static int g_bt_rst_fd = -1;  /* emulated /sys/class/gpio/gpio176/value */
+static pthread_t g_srq_thread;
 static int g_srq_thread_created = 0;
 static int g_srq_thread_started = 0;
 static int g_bt_ver_thread_started = 0;
@@ -109,8 +108,9 @@ static int is_mtd5_fd(int fd) {
 }
 
 static int mtd5_fill_ff(int fd, uint64_t offset, uint64_t length) {
-    uint8_t ff_buf[4096];
-    memset(ff_buf, 0xFF, sizeof(ff_buf));
+    /* Inlining must not charge every open() a 4 KiB stack frame.
+     * The stock PSS VMF thread requests only 0x1000 bytes (0x9854). */
+    static const uint8_t ff_buf[4096] = { [0 ... 4095] = 0xff };
     uint64_t done = 0;
     while (done < length) {
         uint64_t rem = length - done;
@@ -177,7 +177,7 @@ int msgsnd(int msqid, const void *msgp, size_t msgsz, int msgflg) {
         if (msqid == __atomic_load_n(&g_tx_msg_id, __ATOMIC_ACQUIRE)) {
             __atomic_store_n(&g_tx_pending, 1, __ATOMIC_RELEASE);
             if (__atomic_load_n(&g_srq_thread_started, __ATOMIC_ACQUIRE)) {
-                kill(getpid(), SIGIO);
+                pthread_kill(g_srq_thread, SIGIO);
             }
         }
     }
@@ -239,6 +239,10 @@ static volatile uint32_t *get_vip_mmio(int (*real_open)(const char *, int, ...))
 static void *v850srq_sigio_thread(void *arg) {
     int (*real_open)(const char *, int, ...) = (int (*)(const char *, int, ...))arg;
     volatile uint32_t *mmio = get_vip_mmio(real_open);
+    sigset_t signals;
+    sigemptyset(&signals);
+    sigaddset(&signals, SIGIO);
+    pthread_sigmask(SIG_UNBLOCK, &signals, NULL);
     for (;;) {
         usleep(5000);
         int fire = 0;
@@ -265,7 +269,7 @@ static void *v850srq_sigio_thread(void *arg) {
             }
         }
         if (fire) {
-            kill(getpid(), SIGIO);
+            raise(SIGIO);
         }
     }
     return NULL;
@@ -598,9 +602,8 @@ int fcntl(int fd, int cmd, ...) {
         int started_now = 0;
         pthread_mutex_lock(&g_shim_lock);
         if (!g_srq_thread_created) {
-            pthread_t th;
-            if (pthread_create(&th, NULL, v850srq_sigio_thread, (void *)real_open) == 0) {
-                pthread_detach(th);
+            if (pthread_create(&g_srq_thread, NULL, v850srq_sigio_thread, (void *)real_open) == 0) {
+                pthread_detach(g_srq_thread);
                 g_srq_thread_created = 1;
                 started_now = 1;
             }
@@ -609,7 +612,14 @@ int fcntl(int fd, int cmd, ...) {
         if (started_now) {
             __atomic_store_n(&g_srq_thread_started, 1, __ATOMIC_RELEASE);
         }
+        /* libHAL's SIGIO handler takes locks and closes GPIO files. A
+         * process-wide interrupt can reenter close() under g_shim_lock.
+         * Let only the SRQ worker run it when MMIO polling is available. */
         if (g_v850srq_is_real) {
+            if (__atomic_load_n(&g_srq_thread_started, __ATOMIC_ACQUIRE) &&
+                __atomic_load_n(&g_vip_mmio, __ATOMIC_ACQUIRE)) {
+                arg &= ~O_ASYNC;
+            }
             return real_fcntl(fd, cmd, arg);
         }
         return 0;

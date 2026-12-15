@@ -3,12 +3,13 @@
 # `opt/carlife_daemon` — Baidu CarLife Projection Daemon (`5624_vw`)
 
 - **Target binary**: `opt/carlife_daemon` (`285,928` bytes, ARMv7-A Linux ELF, SHA-256 `375a0e027946eca3e2b8af1c19f676fea320ac03594e50bbc07b45db608c11a0`)
-- **Decompiled**: `1,099` written / `1,296` total / `197` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Deep specs**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [coding.md](../../../../coding.md)
+- **Decompilation results**. Ghidra wrote `1,099` functions out of `1,296` total. The total includes `197` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Technical references**: [architecture.md](../../../../architecture.md) · [ipc-and-vgw.md](../../../../ipc-and-vgw.md) · [coding.md](../../../../coding.md)
 
 ## Overview
 
-Baidu CarLife smartphone projection daemon launched by `opt/start_carlife.sh` when Feature Manager `CARLIFE_ATTR` (index `3`) is enabled (disabled via `INVALID` in `/opt/feature_config.ini` on `5624_vw`; enabled on `5606_skoda`). Uses protobuf messaging (`carlife.pb.cc`), GStreamer video decoding (`video_gst_api.cpp`), ALSA audio pipelines for music/TTS/VR (`media_alsa_api.cpp`, `tts_alsa_api.cpp`, `vr_alsa_api.cpp`), USB/EAP transport (`/dev/eap0`, `/opt/md_adapter`), and VMF groups `0x83` / `0xC7` to coordinate display, touch, and audio focus with `opt/hmi` (`VCarLifeProxy`) and `opt/audio_proc`.
+`opt/start_carlife.sh` starts the Baidu CarLife smartphone projection daemon when Feature Manager `CARLIFE_ATTR` (index `3`) is enabled (disabled via `INVALID` in `/opt/feature_config.ini` on `5624_vw`; enabled on `5606_skoda`). It uses protobuf messaging (`carlife.pb.cc`), GStreamer video decoding (`video_gst_api.cpp`), ALSA audio pipelines for music/TTS/VR (`media_alsa_api.cpp`, `tts_alsa_api.cpp`, `vr_alsa_api.cpp`), USB/EAP transport (`/dev/eap0`, `/opt/md_adapter`), and VMF groups `0x83` / `0xC7` to coordinate display, touch, and audio focus with `opt/hmi` (`VCarLifeProxy`) and `opt/audio_proc`.
 
 ## Recovered Source Files
 

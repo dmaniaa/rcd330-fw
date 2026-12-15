@@ -1,6 +1,6 @@
 # Diagnostics (UDS / ODX), EEPROM Datasets & ADLATUS Flash Bootloader
 
-This document covers the UDS diagnostic stack (`MOD_SDS_UDS`, `MOD_APP_DIAG`, `MOD_APP_DTC`, `MOD_DEH`, `doc/Diagnose/`), the 2,048-byte production EEPROM layout (`MOD_EEPROM_LAYOUT_CFG`, `doc/EEPROM_Layout/`), and the SMART ADLATUS Flash Bootloader (`FBL/`).
+This document covers the UDS diagnostic stack (`MOD_SDS_UDS`, `MOD_APP_DIAG`, `MOD_APP_DTC`, `MOD_DEH`, `doc/Diagnose/`). It also describes the 2,048-byte production EEPROM layout (`MOD_EEPROM_LAYOUT_CFG`, `doc/EEPROM_Layout/`) and the SMART ADLATUS Flash Bootloader (`FBL/`).
 
 For the full machine-readable catalog of all `125` UDS DIDs/IO-controls/Routines and `41` DTCs, see [catalogs/uds_dids_and_dtcs.tsv](catalogs/uds_dids_and_dtcs.tsv).
 

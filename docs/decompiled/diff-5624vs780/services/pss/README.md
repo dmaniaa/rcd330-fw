@@ -3,8 +3,9 @@
 # `opt/pss` — Persistent Storage Service (RCD 780 / `8.5.9.7` CR222)
 
 - **Target binary**: `opt/pss` (`54,156` B vs. `5624` `53,964` B, `.text +0` B, `.rodata +192` B, ARMv7-A ELF)
-- **Decompiled**: `140` written / `183` total / `43` external / `0` failed in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#3-optpss-0-b-text-192-b-rodata)
+- **Decompilation results**. Ghidra wrote `140` functions out of `183` total. The total includes `43` external functions. Failures: `0`.
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-rcd780.md](../../../../diff-5624-vs-rcd780.md#3-optpss-0-b-text-192-b-rodata)
 
 ## Behavioral Differences vs. `5624_vw`
 

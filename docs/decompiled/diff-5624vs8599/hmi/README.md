@@ -3,8 +3,9 @@
 # `opt/hmi` — Main Headunit UI Application (`8.5.9.9` CR222 Official Unpatched)
 
 - **Target binary**: `opt/hmi` (`9,874,300` B vs. `5624` `9,832,364` B, `+41,936` B; vs. RCD 780 `8.5.9.7` `9,874,228` B, `+72` B; ARMv7-A ELF, SHA-256 `ba1f60ceafd3374dac073a22b9f8e18cbb2febd016627ac09ca9b0b8b8259238`)
-- **Decompiled**: `9,604` written / `10,089` total / `484` external / `1` failed (`_INIT_3` @ `0x11658`) in [functions/](functions) ([decompile-index.json](decompile-index.json))
-- **Full diff**: [diff-5624-vs-8599.md](../../../diff-5624-vs-8599.md)
+- **Decompilation results**. Ghidra wrote `9,604` functions out of `10,089` total. The total includes `484` external functions. Failures: `1` (`_INIT_3` @ `0x11658`).
+- **Output**: [functions/](functions) ([decompile-index.json](decompile-index.json))
+- **Full comparison**: [diff-5624-vs-8599.md](../../../diff-5624-vs-8599.md)
 
 ## Exact Differences vs. RCD 780 (`8.5.9.7` CR222)
 
@@ -30,4 +31,4 @@ Across all `9,010` `.ARM.exidx` functions, **`8.5.9.9` differs in C++ code from 
 
 Shares all official `CR222 8.5.9.7` HMI changes documented in [diff-5624vs780/hmi/README.md](../../diff-5624vs780/hmi/README.md) (shifted by `+0x44` after `0xcbf90` and `+0x48` in `.rodata` / `.data` / `.bss`):
 - Software update `"Signature Error"` handling (`VUpdatePage`), Rear Traffic Alert (`VBAPProxy::onSetRTAActive`, `VCarPdcSetupPage`, OPS RTA overlays), FPA Snow/Race modes & Climate-on-FPA coordination, touchscreen Driver/Co-driver climate temperature +/- controls, `{5, 1}` PHONE+RADIO composite key, MQB `CR222` car silhouettes, and split GP/ROW App-Connect info screens.
-- Lacks `5624_vw` (`8.8.9.1`) later PQ/ROW additions (`VBTProxy::OnBTSetMailBoxCmd`, `VDiagProxy::DiagThresholdHighNotify` `case 0x1b`, and `uc_aa_limit_speed`).
+- This version lacks `5624_vw` (`8.8.9.1`) later PQ/ROW additions (`VBTProxy::OnBTSetMailBoxCmd`, `VDiagProxy::DiagThresholdHighNotify` `case 0x1b`, and `uc_aa_limit_speed`).

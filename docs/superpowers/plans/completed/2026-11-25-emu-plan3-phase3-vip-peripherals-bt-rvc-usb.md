@@ -1,6 +1,8 @@
 # Emulator Plan 3: Phase 3 Peripherals (Virtual ALPS BT UART, Expanded VIP, RVC Overlay & USB Host)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Instructions for agents**
+>
+> Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Complete one task at a time. Use the checkboxes (`- [ ]`) to track each step.
 
 **Goal:** Add the emulated peripherals needed to test HMI Phase 3 screens (Phone/BT, Tuner, Sound, Car/MFA/Climate, Popups, Projection, Camera, USB Media) and reproduce the Android Auto Bluetooth ECNR echo bug (`docs/bugs/android-auto-echo-ecnr.md`): a virtual ALPS C210 Bluetooth UART backend on UART5 (`/dev/ttymxc4`), expanded `rcd330-vip` Phase 3 IPCL handlers, real `gpio44` + IPUv3 foreground overlay (`/dev/fb1`) RVC compositing, USB host storage (`--usb`) via `fsl-imx6`'s `TYPE_CHIPIDEA`, and the full `rcd330-vip` AM/FM tuner peer (`IPCL 0x05:0x01`, `0x3f` preset block fix, `HOSTCMD`/`TUNER_TRACE`, and `tools/hmi_qemu.py` helpers required by HMI Phase 3a).
 
@@ -33,9 +35,9 @@
 
 **Files:**
 - Create: `tools/rcd330_alps_bt.py`
-- Modify: `tools/arm_hal_shim/hal_gpio_shim.c:214-296,500-545`
-- Modify: `tools/run_rcd330.sh:15-130,245-309`
-- Modify: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
+- Change: `tools/arm_hal_shim/hal_gpio_shim.c:214-296,500-545`
+- Change: `tools/run_rcd330.sh:15-130,245-309`
+- Change: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
 - Create: `tools/tests/test_emu_plan3_peripherals.py`
 
 **Interfaces:**
@@ -47,7 +49,7 @@
     3. Line-based control socket (`--ctl-port` / `--ctl-sock`): `BT STATUS` (returns `ECNR=<0|1> PATH=<0|1> CODEC=<n> CONNECTED=<0|1> CALL=<state>`), `BT CONNECT <name> <mac>`, `BT DISCONNECT`, `BT CALL INCOMING <number> <name>`, `BT CALL ANSWER`, `BT CALL HANGUP`, `BT A2DP <title>|<artist>|<album>`.
   - Removal of `/dev/ttymxc4` pipe stub + `bt_version_announce_thread` from `tools/arm_hal_shim/hal_gpio_shim.c` (gated on env `QEMU_ALPS_UART=1` during transition, default enabled when `run_rcd330.sh` starts `rcd330_alps_bt.py`).
 
-- [ ] **Step 1: Write failing unit tests for ALPS framing, `BtConfigInitSM`, and ECNR tracking in `tools/tests/test_emu_plan3_peripherals.py`**
+- [ ] **Step 1: Write unit tests that fail for ALPS framing, `BtConfigInitSM`, and ECNR tracking in `tools/tests/test_emu_plan3_peripherals.py`**
 
 ```python
 #!/usr/bin/env python3
@@ -93,10 +95,11 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan3_peripherals.py -v`
-Expected: FAIL (`ModuleNotFoundError: No module named 'rcd330_alps_bt'`).
+Run `python3 tools/tests/test_emu_plan3_peripherals.py -v`.
+
+**Expected result** — FAIL (`ModuleNotFoundError: No module named 'rcd330_alps_bt'`).
 
 - [ ] **Step 3: Implement `tools/rcd330_alps_bt.py`, wire UART5 in `tools/run_rcd330.sh`, and gate `/dev/ttymxc4` shim**
 
@@ -113,12 +116,13 @@ Expected: FAIL (`ModuleNotFoundError: No module named 'rcd330_alps_bt'`).
 3. In `tools/run_rcd330.sh`:
    - Add `--bt-emu` (and `QEMU_BT_PORT`) flag: launches `tools/rcd330_alps_bt.py` attached to UART5 (`-serial unix:<tmpdir>/alps_bt.sock,server,nowait` at slot 4, padding slots 1..3 with `cmd.sock`/`null`) and sets `QEMU_ALPS_UART=1` via `--profile-env`.
 
-- [ ] **Step 4: Run tests**
+- [ ] **Step 4: Run the tests**
 
-Run: `python3 tools/tests/test_emu_plan3_peripherals.py -v`
-Expected: PASS
+Run `python3 tools/tests/test_emu_plan3_peripherals.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/rcd330_alps_bt.py tools/arm_hal_shim/hal_gpio_shim.c tools/prebuilt/libhal_gpio_shim.so tools/run_rcd330.sh tools/tests/test_emu_plan3_peripherals.py
@@ -130,8 +134,8 @@ git commit -m "tools: add virtual ALPS C210 BT UART5 emulator with ECNR state tr
 ### Task 2: Expand `rcd330-vip` Phase 3 Protocols (DSP, AUX/eCall/SafeCode, Diag/Adapt, Backlight/Sysupdate)
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:95-145,305-445,618-843,1061-1381,1538-1595`
-- Modify: `tools/tests/test_emu_plan3_peripherals.py`
+- Change: `qemu/hw/misc/rcd330_vip.c:95-145,305-445,618-843,1061-1381,1538-1595`
+- Change: `tools/tests/test_emu_plan3_peripherals.py`
 
 **Interfaces:**
 - Consumes: Verified opcodes from `vipImage.bin` (`0x1f48a` PQ coding validator, `0x1d64a` diag), `opt/audio_proc` (`DAT_00038528` DSP commands `0x00..0x18`), `docs/ipc-and-vgw.md`, and `docs/coding.md`. *(Full AM/FM tuner `IPCL 0x05:0x01` peer is implemented separately in Task 5.)*
@@ -166,10 +170,11 @@ Append to `TestEmuPlan3Peripherals`:
             self.assertIn(tok, vip_c, f"Missing {tok} in rcd330_vip.c")
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan3_peripherals.py -v`
-Expected: FAIL (`vip_validate_pq_coding` and Phase 3 handlers missing).
+Run `python3 tools/tests/test_emu_plan3_peripherals.py -v`.
+
+**Expected result** — FAIL (`vip_validate_pq_coding` and Phase 3 handlers missing).
 
 - [ ] **Step 3: Implement Phase 3 handlers in `qemu/hw/misc/rcd330_vip.c`**
 
@@ -184,12 +189,13 @@ Expected: FAIL (`vip_validate_pq_coding` and Phase 3 handlers missing).
 6. Add `grp == 0x0b && sub == 0x02 && plen >= 1 && pl[0] == 0x01` handler issuing `vip_notify_host(s, "REBOOT SYSUPDATE\n"); qemu_system_reset_request(SHUTDOWN_CAUSE_GUEST_RESET);`.
 7. Add `AUX`, `ECALL`, `SAFECODE`, `DELIVERY`, `ODO`, and `MFA` commands to `vip_process_cmd`.
 
-- [ ] **Step 4: Build QEMU and run tests**
+- [ ] **Step 4: Build QEMU. Run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan3_peripherals.py -v && python3 tools/tests/test_bugfixes_and_coding.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan3_peripherals.py -v && python3 tools/tests/test_bugfixes_and_coding.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c
@@ -203,12 +209,12 @@ git commit -m "tests: add Plan 3 expanded VIP protocol coverage checks"
 ### Task 3: Reverse Camera Hardware Path (`gpio44` Wiring + IPUv3 `/dev/fb1` Foreground Overlay & Backlight Dimming)
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c:44-60,1134-1149,1505-1515,1596-1606`
-- Modify: `qemu/hw/arm/rcd330.c:315-330`
-- Modify: `qemu/hw/display/imx6_ipu.c:27-65,180-290`
-- Modify: `tools/arm_hal_shim/hal_gpio_shim.c:475-490`
-- Modify: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
-- Modify: `tools/tests/test_emu_plan3_peripherals.py`
+- Change: `qemu/hw/misc/rcd330_vip.c:44-60,1134-1149,1505-1515,1596-1606`
+- Change: `qemu/hw/arm/rcd330.c:315-330`
+- Change: `qemu/hw/display/imx6_ipu.c:27-65,180-290`
+- Change: `tools/arm_hal_shim/hal_gpio_shim.c:475-490`
+- Change: `tools/prebuilt/libhal_gpio_shim.so` (via `tools/build_shims.sh`)
+- Change: `tools/tests/test_emu_plan3_peripherals.py`
 
 **Interfaces:**
 - Consumes: `opt/camera` (`0x8adc` / `0x9bdc` reading `/sys/class/gpio/gpio44/value`, active-low: `0` = reverse engaged, `1` = idle); `opt/hmi` (`0x5f4b0` `MXCFB_SET_LOC_ALPHA`, `0x5f554` `MXCFB_SET_GBL_ALPHA`, `0x5f934` `MXCFB_SET_CLR_KEY`) writing IPUv3 DP registers (`IPU_DP_BASE = 0x00218000`: `DP_COM_CONF_SYNC +0x00`, `DP_GRAPH_WIND_CTRL_SYNC +0x04`, `DP_FG_POS_SYNC +0x08`) and CPMEM Channel 27 (`MEM_FG_SYNC`).
@@ -231,10 +237,11 @@ Append to `TestEmuPlan3Peripherals` in `tools/tests/test_emu_plan3_peripherals.p
         self.assertIn("27 * 0x40", ipu_c)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run the test. Check that it fails**
 
-Run: `python3 tools/tests/test_emu_plan3_peripherals.py -v`
-Expected: FAIL (`rev-gpio` and `IPU_DP_BASE` missing).
+Run `python3 tools/tests/test_emu_plan3_peripherals.py -v`.
+
+**Expected result** — FAIL (`rev-gpio` and `IPU_DP_BASE` missing).
 
 - [ ] **Step 3: Wire `rev-gpio` (`GPIO2_12` = `gpio44`) and add IPUv3 Channel 27 overlay compositing**
 
@@ -251,12 +258,13 @@ Expected: FAIL (`rev-gpio` and `IPU_DP_BASE` missing).
    - Factor `imx6_ipu_get_ch_addr(IMX6IPUState *s, int ch, int *bpp_out)` for both Channel 23 (`MEM_BG_SYNC`) and Channel 27 (`MEM_FG_SYNC`).
    - In `imx6_ipu_gfx_update`, if `s->regs[IPU_IDMAC_CH_EN_1 >> 2] & (1u << 27)`, DMA-read Channel 27 into `s->fg_buf`, parse `DP_COM_CONF_SYNC` (`bit 2 = GWAM` global alpha vs local alpha, `bit 1 = GWCKE` color key, `bit 0 = GWSEL` fg on top vs bg on top) and `DP_GRAPH_WIND_CTRL_SYNC` (`bits 31:24 = GWAV` global alpha, `bits 23:0 = GWCK` RGB color key), and composite onto `surface` (force full-frame redraw while overlay is active). When bit 27 is clear, execute the existing fast Channel 23 path with zero overhead.
 
-- [ ] **Step 4: Build QEMU and run tests**
+- [ ] **Step 4: Build QEMU. Run the tests**
 
-Run: `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan3_peripherals.py -v && python3 tools/tests/test_plan4_display_performance.py -v`
-Expected: PASS
+Run `./tools/build_qemu.sh && python3 tools/tests/test_emu_plan3_peripherals.py -v && python3 tools/tests/test_plan4_display_performance.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git -C qemu add hw/arm/rcd330.c hw/misc/rcd330_vip.c hw/display/imx6_ipu.c
@@ -270,12 +278,12 @@ git commit -m "tools/arm_hal_shim: sync virtual gpio44_value from rcd330-vip liv
 ### Task 4: USB Host Storage (`--usb <disk.img>`) & Qt6 GUI Phase 3 Controls
 
 **Files:**
-- Modify: `tools/run_rcd330.sh:15-130,240-260`
-- Modify: `tools/hmi_qemu.py:48-90`
-- Modify: `tools/rcd330_gui/src/vehicle_tab.h`, `tools/rcd330_gui/src/vehicle_tab.cpp`
-- Modify: `tools/rcd330_gui/src/vip_client.h`, `tools/rcd330_gui/src/vip_client.cpp`
-- Modify: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
-- Modify: `tools/tests/test_emu_plan3_peripherals.py`
+- Change: `tools/run_rcd330.sh:15-130,240-260`
+- Change: `tools/hmi_qemu.py:48-90`
+- Change: `tools/rcd330_gui/src/vehicle_tab.h`, `tools/rcd330_gui/src/vehicle_tab.cpp`
+- Change: `tools/rcd330_gui/src/vip_client.h`, `tools/rcd330_gui/src/vip_client.cpp`
+- Change: `tools/rcd330_gui/tests/test_rcd330_gui.cpp`
+- Change: `tools/tests/test_emu_plan3_peripherals.py`
 
 **Interfaces:**
 - Consumes: `fsl-imx6.c` `TYPE_CHIPIDEA` USB host controller (`usb-bus.0`/`usb-bus.1`) + stock kernel `fsl-ehci` & `usb-storage`; `AUX`, `ECALL`, `SAFECODE`, `BACKLIGHT`, `AUDIO` VIP commands/notifications from Task 2.
@@ -298,10 +306,11 @@ Append to `TestEmuPlan3Peripherals` in `tools/tests/test_emu_plan3_peripherals.p
 ```
 And add a test in `tools/rcd330_gui/tests/test_rcd330_gui.cpp` checking `auxBtn` (`AUX 1`/`0`), `ecallBtn` (`ECALL 1`/`0`), and `safeCodeBtn` (`SAFECODE 1`/`0`).
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [ ] **Step 2: Run the tests. Check that they fail**
 
-Run: `python3 tools/tests/test_emu_plan3_peripherals.py -v && ./tools/build_gui.sh --test`
-Expected: FAIL (`--usb` unknown and new GUI buttons missing).
+Run `python3 tools/tests/test_emu_plan3_peripherals.py -v && ./tools/build_gui.sh --test`.
+
+**Expected result** — FAIL (`--usb` unknown and new GUI buttons missing).
 
 - [ ] **Step 3: Implement `--usb` in `run_rcd330.sh` / `hmi_qemu.py` and Phase 3 controls in `tools/rcd330_gui`**
 
@@ -313,10 +322,11 @@ Expected: FAIL (`--usb` unknown and new GUI buttons missing).
 
 - [ ] **Step 4: Build and run GUI + Python tests**
 
-Run: `./tools/build_gui.sh --test && python3 tools/tests/test_emu_plan3_peripherals.py -v`
-Expected: PASS
+Run `./tools/build_gui.sh --test && python3 tools/tests/test_emu_plan3_peripherals.py -v`.
 
-- [ ] **Step 5: Commit**
+**Expected result** — PASS
+
+- [ ] **Step 5: Commit the changes**
 
 ```bash
 git add tools/run_rcd330.sh tools/hmi_qemu.py tools/rcd330_gui/ tools/tests/test_emu_plan3_peripherals.py
@@ -330,7 +340,7 @@ git commit -m "tools: add --usb mass storage support and Phase 3 AUX/eCall/SafeC
 Stock and recreated HMIs (HMI Phase 3a, `docs/superpowers/plans/2026-11-26-hmi-phase3a-tuner.md`) can only be compared on seek, scan, presets and station lists if the VIP answers the full `IPCL 0x05:0x01` command set accurately and exposes a command/reply trace. Today `rcd330_vip.c` handles only `0x65`, `0x37` step, `0x30`, and `0x4e`, and sends RDS radiotext on `0x3f` instead of the preset block.
 
 **Files:**
-- Modify: `qemu/hw/misc/rcd330_vip.c`, `tools/hmi_qemu.py`, `docs/ipc-and-vgw.md`
+- Change: `qemu/hw/misc/rcd330_vip.c`, `tools/hmi_qemu.py`, `docs/ipc-and-vgw.md`
 - Create: `tools/tests/test_vip_tuner.py`
 
 **Interfaces:**
@@ -395,9 +405,10 @@ def test_unknown_item_is_ignored(self):        # 0x7e -> no RX; q.vip("PING") st
 def test_trace_lines_do_not_break_vip_replies(self):   # q.vip("PING") == "PONG rcd330-vip" with trace on
 ```
 
-- [ ] **Step 3: Run it to verify it fails.**
-Run: `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_vip_tuner -v`
-Expected: FAIL (`ERR unknown command` for `HOSTCMD`).
+- [ ] **Step 3: Run it to check it fails.**
+Run `RCD330_QEMU_TESTS=1 python3 -m unittest tools.tests.test_vip_tuner -v`.
+
+**Expected result** — FAIL (`ERR unknown command` for `HOSTCMD`).
 
 - [ ] **Step 4: Implement the tuner peer in `qemu/hw/misc/rcd330_vip.c` and helpers in `tools/hmi_qemu.py`.**
   - Extend `Rcd330VipState` with: 6 presets per band, a seek-mode byte, a station-list sort byte, and a seek/scan/auto-store state + QEMU timer(s). *(Note for Emulator Plan 5 Task 3: include these new tuner fields/timers in `vmstate_rcd330_vip`.)*
@@ -407,9 +418,9 @@ Expected: FAIL (`ERR unknown command` for `HOSTCMD`).
   - Add `HOSTCMD` and `TUNER_TRACE` to `vip_process_cmd` next to the existing `TUNER `.
   - Add `hostcmd()`, `tuner_trace()`, `tuner_events()`, `EVT `-aware `_drain_vip`, and `drag()` to `tools/hmi_qemu.py`.
 
-- [ ] **Step 5: Run the tests to verify they pass**, then rebuild QEMU (`./tools/build_qemu.sh`) and run `test_vip_tuner` plus the Phase 2 QEMU suites (`test_hmi_boot`, `test_hmi_parity`, `test_hmi_interactive`). Expected: all PASS. The boot reply sequence is unchanged apart from Step 1's `0x3f` fix.
+- [ ] **Step 5: Run the tests. Check that they pass**. Rebuild QEMU (`./tools/build_qemu.sh`) and run `test_vip_tuner` plus the Phase 2 QEMU suites (`test_hmi_boot`, `test_hmi_parity`, `test_hmi_interactive`). Expected: all PASS. The boot reply sequence is unchanged apart from Step 1's `0x3f` fix.
 
-- [ ] **Step 6: Commit** (inside `qemu/` first, then the parent with the submodule pointer, `tools/hmi_qemu.py`, the test and `docs/ipc-and-vgw.md`):
+- [ ] **Step 6: Commit the changes** (inside `qemu/` first, then the parent with the submodule pointer, `tools/hmi_qemu.py`, the test and `docs/ipc-and-vgw.md`):
 
 ```bash
 git -C qemu add hw/misc/rcd330_vip.c

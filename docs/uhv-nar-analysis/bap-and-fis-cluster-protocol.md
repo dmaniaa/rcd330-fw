@@ -1,6 +1,6 @@
 # BAP 1.4 Stack, KPB, and PQ FIS (Maxi-DOT / MFA+) Cluster Protocol
 
-UHV-NAR implements VW **BAP 1.4 (`LargeFSG`)** across **four Logical Control Units (LSGs)** — three head-unit-facing (`Telephone`, `Phonebook`, `MDI`) and one dedicated **instrument-cluster FIS menu protocol (`SD` / UHV Secondary Display via `MOD_KPB` + `MOD_APP_SD`)**.
+UHV-NAR implements VW **BAP 1.4 (`LargeFSG`)** across **four Logical Control Units (LSGs)**. Three LSGs communicate with the head unit (`Telephone`, `Phonebook`, `MDI`). The fourth uses a dedicated **instrument-cluster FIS menu protocol (`SD` / UHV Secondary Display via `MOD_KPB` + `MOD_APP_SD`)**.
 
 For the complete function-by-function machine-readable catalog (`76` FctIDs), see [catalogs/bap_functions.tsv](catalogs/bap_functions.tsv).
 
