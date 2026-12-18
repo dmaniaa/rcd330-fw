@@ -99,8 +99,7 @@ void ApplyDeviceRemoved(MediaProxyState* s, const MediaRxContext& ctx, uint8_t d
     }
 }
 
-// RecieveVmfMsg (0x000d9360) case 0x0d. Stock also drives VAudioProxy mute / unmute and, on
-// the iPod, SetHmiPlayMode here. TODO(phase3d): those audio side effects.
+// RecieveVmfMsg (0x000d9360) case 0x0d. VMediaProxy applies mute side effects.
 MediaRxResult ApplyPlayMode(MediaProxyState* s, const MediaRxContext& ctx, bool current, const uint8_t* d) {
     if ((d[2] == 1 || d[2] == 2) && d[1] == 0x30) {
         // STOCK-QUIRK: a stop on USB / SD keeps the cached play mode.

@@ -341,7 +341,7 @@ SCENARIO_SETUP = [
     ("reopen_setup", tap_tag(TAG_SETUP)),                                           # ShowPage 250 (0xfa)
     ("setup_back", lambda q: q.tap(*touch_center(SCREEN_SETUP, TAG_SETUP_BACK))),   # RemovePage 0xfa -> 0xf9
     ("reopen_for_sound", tap_tag(TAG_SETUP)),                                       # ShowPage 250 (0xfa)
-    ("setup_sound", lambda q: q.tap(*touch_center(SCREEN_SETUP, TAG_SETUP_SOUND))), # ShowPage 230 (0xe6, trace-only)
+    ("setup_sound", lambda q: q.tap(*touch_center(SCREEN_SETUP, TAG_SETUP_SOUND))), # ShowPage 230 (0xe6)
 ]
 
 # Task 9: preset pages — Store (0xfd), Delete (0xf8), Auto-Store (0xdd).
@@ -670,11 +670,7 @@ class HmiTunerTest(unittest.TestCase):
         self.assertGreaterEqual(score, parity.MIN_MATCH, f"0xfc loading frame below MIN_MATCH: {score:.4%}")
 
     def test_setup_frames_and_trace(self):
-        """The tuner setup page (0xfa, SCENARIO_SETUP).
-        Step setup_sound opens Sound Setup (screen 0xe6 / 230), which is
-        unimplemented until Phase 3d (TODO(phase3d)); that step compares the
-        command trace and ShowPage 230 serial log only."""
-        _, ours_trace = self.check_scenario(SCENARIO_SETUP, "setup", skip_frame_steps=("setup_sound",))
+        _, ours_trace = self.check_scenario(SCENARIO_SETUP, "setup")
         ours_by_step = {}
         for step, cmd in ours_trace:
             ours_by_step.setdefault(step, []).append(cmd.hex())
@@ -688,7 +684,6 @@ class HmiTunerTest(unittest.TestCase):
         ours_serial = (OUT_DIR / "ours_serial.txt").read_text()
         self.assertIn("VPageManager::ShowPage 230", stock_serial)
         self.assertIn("VPageManager::ShowPage 230", ours_serial)
-        self.assertEqual(ours_serial.count("Phase-3 page 230 not yet implemented"), 1)
 
     def test_presets_frames_and_trace(self):
         """Preset pages: Store (0xfd), Delete (0xf8), Auto-Store (0xdd), and empty-slot recall."""

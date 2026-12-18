@@ -30,6 +30,8 @@ public:
     void OnPlayOpera(int flag);
     void OnPauseOpera();
     void OnLongReleasePauseToIpod(uint8_t release);
+    // 0x000d8834 VMediaProxy::SetSourceChanged
+    void SetSourceChanged(uint8_t on) { m_state.source_changed = on; }
     void OnNextOpera();
     void OnPreviousOpera();
     void OnFfOpera();

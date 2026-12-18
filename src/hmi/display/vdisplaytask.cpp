@@ -4,6 +4,7 @@
 #include <QtCore/QTimer>
 
 #include "control_logic/vcontroltask.h"
+#include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "display/igdt/extend/igdt_wrapper.h"
@@ -121,6 +122,13 @@ void VDisplayTask::PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t
     emit SigSubsystemNotifyMsg(msg);
 }
 
+// 0x003af898 VDisplayTask::PostAudioSubsystemMsg
+void VDisplayTask::PostAudioSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (PackDisplayMsgType(kDisplayMsgAudio, grp, sub, data, len, &msg))
+        emit SigSubsystemNotifyMsg(msg);
+}
+
 // 0x00063f28 VDisplayTask::PostBtSubsystemMsg
 void VDisplayTask::PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     DISPLAY_MSG msg;
@@ -189,6 +197,20 @@ void VDisplayTask::OnTouchEvent(VMULTITOUCH_DATA data) {
 // 0x00065524 VDisplayTask::OnIgdtTouchEvent
 void VDisplayTask::OnIgdtTouchEvent(uint tag, GFX_MGR02_TOUCH_QDATA data) {
     const IgdtTouchEvent ev = {data.x, data.y, data.type};
+    // Stock IGDT touch callbacks 0x00330e3c and 0x0036dbbc play a tone
+    // on press. The dialer keypad applies its own in-call suppression.
+    if (ev.type == IGDT_TOUCH_PRESS) {
+        const int screen = VPageManager::Instance()->GetCurrentScreen();
+        const bool drag = tag == 0x40102d2e || tag == 0x1000fc5 ||
+                          tag == 0x40102d40 || tag == 0x40102d4a || tag == 0x40102d54;
+        if (!drag && screen != 0x06 && screen != 0xf5) {
+            VAudioProxy::Instance()->onSetClickCmd();
+            // STOCK-QUIRK: duplicate feedback on Volume Setup and Sound Back
+            // (both the screen callback and the button handle the press).
+            if (screen == 0xfe || (screen == 0xe6 && tag == 0x40102667))
+                VAudioProxy::Instance()->onSetClickCmd();
+        }
+    }
     VPageManager::Instance()->OnIgdtTouchEvent(tag, ev);
 }
 

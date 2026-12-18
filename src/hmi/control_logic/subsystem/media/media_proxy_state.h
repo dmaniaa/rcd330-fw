@@ -59,6 +59,7 @@ struct MediaProxyState {
     uint8_t error_code_ipod;         // +0x109f copy of +0x23 while mount_device is 3
     uint32_t mount_popup_device;     // +0x2084 (0x000d8814 / 0x000d8824)
     uint8_t iap_active;              // +0x2089
+    uint8_t source_changed;          // +0x2088 browse source switch
     uint32_t play_mode_button;       // +0x208c last browse play-mode button: 2 Mix, 3 Repeat (0x000d8bdc / 0x000d8bec)
     uint8_t ipod_seek_lock;           // +0x2754 item 0x31 byte 2
     uint8_t ipod_browse_lock;         // +0x2758 item 0x31 byte 1

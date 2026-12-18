@@ -220,6 +220,8 @@ Phases 0–2, Phase 3a (Tuner), Phase 3b (Media) and Phase 3c (Phone and Bluetoo
     leaves APP and touch working.
   - one hmi start (no `pwr_agent` restart)
 
-Sound, system setup, car, popups, service, projection and camera follow
+Phase 3d adds [Sound Setup, Volume Setup, Balance–Fader, Bass–Mid–Treble and the volume popup](display/page/sound/). The [live test](../../tools/tests/test_hmi_sound.py) compares unmasked frames and audio VMF commands. Run with `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_sound` and repeat with `mqb`. All 37 unmasked frames per profile passed the 99.5% threshold against saved stock captures. Minimum matches were 99.941% for PQ and 99.672% for MQB. Both profiles matched the stock audio commands in order and payload.
+
+System setup, car, popups, service, projection and camera follow
 before the Skoda overlay and device hardening.
-[Phase 3d Sound plan](../../docs/superpowers/plans/2026-12-13-hmi-phase3d-sound.md)
+[Phase 3d Sound plan](../../docs/superpowers/plans/completed/2026-12-13-hmi-phase3d-sound.md)

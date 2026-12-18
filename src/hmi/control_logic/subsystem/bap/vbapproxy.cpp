@@ -2,6 +2,7 @@
 #include "control_logic/subsystem/bap/vbapproxy.h"
 
 #include "control_logic/subsystem/phase3_stubs.h"
+#include "control_logic/vcontroltask.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "service/osal/osal_api.h"
 
@@ -22,7 +23,7 @@ VBAPProxy* g_bapProxy = 0;
 } // namespace
 
 // 0x000af434 VBAPProxy::VBAPProxy
-VBAPProxy::VBAPProxy() : m_env_p0(0), m_env_p6(0), m_country_valid(0), m_country(0), m_logged(false) {
+VBAPProxy::VBAPProxy() : m_env_p0(0), m_env_p6(0), m_country_valid(0), m_country(0), m_keys_enabled(false), m_logged(false) {
     // TODO(phase3): the ~0x970-byte vehicle state block.
     m_env.temp_half_c = 0;
     m_env.unit_f = 0;
@@ -73,6 +74,12 @@ uint8_t VBAPProxy::GetVehicleCountry() const {
 // 0x000b9970 VBAPProxy::RecieveVmfMsg
 void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     if (data == 0) {
+        return;
+    }
+    if (grp == 0x7b && (sub == 6 || sub == 11 || sub == 12)) {
+        if (sub == 6 && len >= 3 && (data[2] == 1 || data[2] == 2)) m_keys_enabled = data[2] == 1;
+        VControlTask* control = VControlTask::Instance();
+        if (control) control->BAPsubsystemNotifyMsg(sub, data, len);
         return;
     }
     if (grp == kGrpBapEnv && sub == kEnvStatus) {

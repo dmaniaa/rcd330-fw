@@ -21,6 +21,7 @@ class VKnobDriver : public VBaseTask {
     Q_OBJECT
 public:
     VKnobDriver();
+    static void SetSoundEditing(bool editing);
 
     // Connects the slots (stock also registers the UINT8 typedef and
     // connects SigKeyEventNotify to VDisplayTask; see the .cpp).

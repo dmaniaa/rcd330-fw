@@ -122,10 +122,9 @@ bool UnmuteIfHmiMuted() {
 
 } // namespace
 
-// TODO(phase3d): stock also clears VAudioProxy +0x49 (0x000472dc), which
-// only the volume-status path (not ported) reads.
 // 0x000d612c VMediaProxy::OnNextOpera
 void VMediaProxy::OnNextOpera() {
+    VAudioProxy::Instance()->SetAudioFlag49(0);
     log_simple("HMI_MEDIA", " ==== HMI ==== HMI_MEDIA: [HMI Media Proxy]::OnNextOpera line =%d, m_ballacheIndex1 =%d \n",
                0x882, m_state.ballache);
     const uint8_t ballache = MediaProxyNextBallache(&m_state);
@@ -138,6 +137,7 @@ void VMediaProxy::OnNextOpera() {
 
 // 0x000d627c VMediaProxy::OnPreviousOpera
 void VMediaProxy::OnPreviousOpera() {
+    VAudioProxy::Instance()->SetAudioFlag49(0);
     log_simple("HMI_MEDIA",
                " ==== HMI ==== HMI_MEDIA: [HMI Media Proxy]::OnPreviousOpera line =%d, m_ballacheIndex3 =%d \n", 0x8a7,
                m_state.ballache);
@@ -416,8 +416,13 @@ void VMediaProxy::SwitchToNoMediaMode(uint8_t audio_channel) {
               "VDisplayProxyIns->GetCurMainPage() = %d",
               audio_channel, cur, display->GetMainPage());
     if (IsCallChannel(cur)) {
-        // The control task updates the source interrupted by a BT call
-        // before delegating the ordinary source change here.
+        if (IsMediaSource(audio_channel) && audio_channel == audio->GetSecondaryAudioChannel()) {
+            clearMediaData(0);
+            audio->UpdateSecondaryBand(kChannelNoMedia);
+            audio->RemoveAudioMode(audio_channel);
+            VControlTask* control = VControlTask::Instance();
+            if (control && control->IsScreenInStack(kScreenMediaMain)) display->PushPage(kScreenMediaMain);
+        }
         return;
     }
     if (audio_channel == cur) {
@@ -429,9 +434,11 @@ void VMediaProxy::SwitchToNoMediaMode(uint8_t audio_channel) {
         }
         return;
     }
-    // TODO(phase3d): when audio_channel is the queued secondary source
-    // (0x00047128) stock clears the media data and dequeues it; needs the
-    // audio priority queue.
+    if (audio_channel == audio->GetSecondaryAudioChannel()) {
+        clearMediaData(0);
+        if (cur != kChannelNoMedia) audio->UpdateSecondaryBand(kChannelNoMedia);
+        audio->RemoveAudioMode(audio_channel);
+    }
 }
 
 // 0x000d7dd8 VMediaProxy::clearMediaData
@@ -582,6 +589,28 @@ void VMediaProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                   ballache_before, data[9]);
     }
     const MediaRxResult r = MediaProxyApplyRx(&m_state, ctx, grp, sub, data, len);
+    if (grp == 0x2a && sub == 2 && len >= 3 && data[0] == 0x0d &&
+        audio->IsCurrentMediaSource(data[2]) && !((data[2] == 1 || data[2] == 2) && data[1] == 0x30)) {
+        const uint8_t mode = data[1];
+        if (ctx.ecall_muted) {
+            audio->SetMuteStatus(1);
+        } else if ((mode == 0x60 || mode == 0x70) && audio->GetMuteStatus() == 1) {
+            audio->onSetUnMuteCmd();
+        } else if (ctx.audio_mode == 6) {
+            if (mode == 0x30) {
+                SetHmiPlayMode(0);
+                audio->onSetMuteCmd();
+                audio->SetAudioFlag49(0);
+            } else if (mode == 0x50) {
+                SetHmiPlayMode(1);
+                audio->onSetUnMuteCmd();
+            } else if (mode == 0x40 && audio->GetVolumeFocus() != 3) {
+                SetHmiPlayMode(0);
+                if (audio->GetIpodMuteEnabled()) audio->onSetMuteCmd();
+                else audio->SetIpodMuteEnabled(1);
+            }
+        }
+    }
     if (r.pause_for_ecall) {
         VDisplayProxy* display = VDisplayProxy::Instance();
         if (display->GetPopPageState(0xa4) != 1) display->ShowPopPage(0xa4);

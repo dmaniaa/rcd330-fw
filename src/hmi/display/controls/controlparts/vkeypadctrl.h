@@ -43,6 +43,7 @@ signals:
     void SigKeyClicked(uint32_t ch);
 
 public slots:
+    virtual void OnPress(Item* item, int32_t x, int32_t y);
     void OnKeyBtnClicked(Item* item, int32_t x, int32_t y, int32_t press_type);
     void OnKeyBtnLongPress(Item* item, int32_t x, int32_t y);
     void OnShiftClicked(Item* item, int32_t x, int32_t y, int32_t press_type);

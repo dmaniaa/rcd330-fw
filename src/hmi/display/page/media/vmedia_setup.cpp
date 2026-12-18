@@ -21,6 +21,7 @@
 #include "display/controls/controlparts/vselectbuttonctrl.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/page/base/pagemanager.h"
+#include "display/page/sound/vsoundsetupdata.h"
 #include "service/osal/osal_api.h"
 
 using STDPlusLogicalControlLibrary::ButtonBackground;
@@ -532,8 +533,7 @@ void VMediaSetup::OnBtnBackClicked(Item*, int32_t, int32_t, int32_t) {
 
 // Stock 0x000a6a2c (vtable slot 0x124; no decompile export).
 void VMediaSetup::OnBtnSoundClicked(Item*, int32_t, int32_t, int32_t) {
-    // TODO(phase3d): VSoundData::Instance()->SetSoundEntry(1) (0x00249a50 /
-    // 0x00249ab8) before pushing Sound Setup screen 0xe6.
+    VSoundSetupData::Instance()->SetSoundEntry(1);
     VDisplayProxy::Instance()->PushPage(kScrSoundSetup);
 }
 

@@ -711,15 +711,26 @@ static void test_display_cmd_filter() {
     CHECK_EQ(act.closed_pops[0], 0x2a);
     CHECK_EQ(act.hmi_on_notifies, 1);
 
-    // RADIO uses source commands 1 and 2 when leaving another source.
-    f.HandleMsg(MakeMsg(kFilterCmd, 2, 2, 1, 0, 0));
-    f.HandleMsg(MakeMsg(kFilterCmd, 2, 2, 2, 0, 0));
+    // RADIO source commands are consumed by VAudioCmdFilter.
+    VAudioCmdFilter audio(&act);
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 2, 1, 0, 0));
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 2, 2, 0, 0));
     CHECK_EQ(act.audio_modes.size(), 2u);
     CHECK_EQ(act.audio_modes[0], 1);
     CHECK_EQ(act.audio_modes[1], 2);
-    CHECK_EQ(act.main_pages.size(), 2u);
-    CHECK_EQ(act.main_pages[0], (1 << 8) | 1);
-    CHECK_EQ(act.main_pages[1], (2 << 8) | 1);
+    CHECK_EQ(act.tuner_queries, 2);
+    CHECK_EQ(act.inserted_pages.size(), 3u);
+    CHECK_EQ(act.inserted_pages[1], 1);
+    CHECK_EQ(act.inserted_pages[2], 1);
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 1, 0x0c, 0, 0));
+    CHECK_EQ(act.audio_modes.back(), 4);
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 1, 0x11, 0, 0));
+    CHECK_EQ(act.audio_modes.back(), 0x10);
+    CHECK_EQ(act.inserted_pages.back(), 2);
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 1, 9, 0, 0));
+    CHECK_EQ(act.audio_modes.back(), 9);
+    audio.HandleMsg(MakeMsg(kFilterCmd, 2, 4, 9, 0, 0));
+    CHECK_EQ(act.removed_audio_modes.back(), 9);
 
     // An op list running past the end of para is cut off, not over-read.
     FILTER_MSG bad = MakeMsg(1, 2, 7, 200, 2, 1);

@@ -26,6 +26,7 @@ public:
     const BapExtTemp& GetEnvStatus() const { return m_env; }
     // Vehicle country from 0xa2:0x06; 0 while not valid.
     uint8_t GetVehicleCountry() const;
+    bool KeysEnabled() const { return m_keys_enabled; }
 
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 
@@ -37,6 +38,7 @@ private:
     uint8_t m_env_p6;      // +0x954
     uint8_t m_country_valid;  // +0x245
     uint8_t m_country;        // +0x246
+    bool m_keys_enabled;  // +0x66
     bool m_logged;
 };
 

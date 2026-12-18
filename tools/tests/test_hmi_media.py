@@ -702,8 +702,8 @@ class MediaBrowseParityQemuTest(unittest.TestCase):
 # 0x53, the subfolders check box toggles (AUTO_MODE_SCOPE + PSS block 0x4f
 # write), the "Remove safely" drop-down opens, its USB row unmounts the stick
 # (UMOUNT_DEVICE; the removal switches to No-Media and popup 0x1d, screen
-# 0x00, closes itself within the 4 s wait), Back. Sound (0xe6) and the setup
-# Bluetooth row (0x5d) open pages not ported yet and are not tapped.
+# 0x00, closes itself within the 4 s wait), Back. Sound entry is covered by test_hmi_sound.
+# Bluetooth setup is covered by test_hmi_phone.
 # AUTO_MODE_SCOPE_RET is not traced: it races the PSS write log in stock too.
 # The subfolders tap also writes PSS block 0x4f (VPSSProxy line 0x6bf log),
 # traced like the other commands.

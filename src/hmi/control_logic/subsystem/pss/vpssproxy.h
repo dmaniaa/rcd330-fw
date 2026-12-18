@@ -1,12 +1,12 @@
 // Stock source: control_logic/subsystem/pss/vpssproxy.cpp
 //
 // Persistent settings (opt/pss).
-// Phase 2 handles only the system setup block (0x4b) read reply, which
-// decides region and language; the other blocks are TODO(phase3).
+// System setup block 0x4b includes language, region and touch tone.
 #ifndef RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PSS_VPSSPROXY_H
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PSS_VPSSPROXY_H
 
 #include <stdint.h>
+#include <QtCore/QMutex>
 
 #include "control_logic/subsystem/proxy_decoders.h"
 #include "service/utility/vbaseproxy.h"
@@ -25,6 +25,7 @@ public:
     // Requests PSS block 0x4b (HMI_SYSTEM_SETUP_PSS_NEWBLK). A fresh request
     // (VMF thread) also restarts the status-10 retry budget.
     void OnSendPSSReadSystemSetupStatusRequest();
+    void OnSendPSSWriteSystemSetupStatusRequest();
     // Ours (DEVIATION): the timed re-send of the 0x4b read (VPssRetryTimer,
     // VControlTask thread); keeps the retry budget.
     void ResendSystemSetupStatusRequest();
@@ -48,6 +49,8 @@ private:
     VPssRetryTimer* m_retry;
     SetupReadRetryState m_setup_retry;  // VMF thread only
     bool m_logged_no_retry_timer;
+    QMutex m_setup_lock;
+    uint8_t m_setup_reply[kSetupReplyBytes];  // invalid until a complete successful read
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PSS_VPSSPROXY_H

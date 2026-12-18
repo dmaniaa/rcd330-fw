@@ -35,7 +35,7 @@ int OpLength(uint8_t op) {
 VDisplayCmdFilter::VDisplayCmdFilter(IFilterActions* actions) : VBaseFilter(actions), m_logged_phase3_op(false) {}
 
 // 0x00040e38 VDisplayCmdFilter::HandleCmdMsg
-// TODO(phase3d): para[0] 0x0e, 0x10 (close popup 0x43) and 1 (BT) commands;
+// TODO(phase3g): para[0] 0x0e, 0x10 (close popup 0x43) and 1 (BT) commands;
 // ops 1, 3, 4 and 7 (page stack calls 0x0004ff98, 0x0004ffa4, 0x0004ffd0,
 // 0x0004ffec).
 // DEVIATION: stock walks para[1] ops over a 0x1004-byte para and loops on an
@@ -44,12 +44,6 @@ VDisplayCmdFilter::VDisplayCmdFilter(IFilterActions* actions) : VBaseFilter(acti
 FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
     FilterLog(kFile, "HandleCmdMsg", 0x4e, " ==== HMI ==== INFO: VDisplayCmdFilter::HandleCmdMsg %d %d", msg.para[0],
               msg.para[1]);
-    // Handle RADIO's source command here until VAudioCmdFilter is ported.
-    if (msg.para[0] == 2 && (msg.para[1] == 1 || msg.para[1] == 2)) {
-        m_actions->SetAudioMode(msg.para[1]);
-        m_actions->SetMainPage(msg.para[1], 1);
-        return msg;
-    }
     if (msg.para[0] == kCmdAmfm) {
         if (msg.para[1] == kAmfmInitAutoStore && m_actions->GetTopPopPage() != kPopAutoStore) {
             m_actions->ShowPopPage(kPopAutoStore);
@@ -83,6 +77,6 @@ FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
     if (page_changed) {
         m_actions->NotifyHmiOn();
     }
-    // TODO(phase3d): popup ops end with VDisplayProxy 0x000500b0.
+    // TODO(phase3g): popup ops end with VDisplayProxy 0x000500b0.
     return msg;
 }

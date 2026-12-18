@@ -53,6 +53,7 @@ public:
 
 private:
     VBTProxy();
+    void RemoteSPPkeyParse(const uint8_t* data);
     const BtDevice* AudioDeviceAt(int index) const;  // requires m_mutex
     mutable QMutex m_mutex;
     BtState m_state;

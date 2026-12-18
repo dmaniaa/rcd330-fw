@@ -115,10 +115,17 @@ void VKnobDriver::PostDetent(uint8_t key) {
     }
 }
 
+// The driver runs on a separate thread. Publish the two volume page
+// flags together instead of dereferencing a page during its teardown.
+static QAtomicInt soundEditing(0);
+
+void VKnobDriver::SetSoundEditing(bool editing) {
+    soundEditing.fetchAndStoreRelease(editing ? 1 : 0);
+}
+
 // 0x000aa304 VKnobDriver::CalculateFastRotateNum
-// TODO(phase3): stock skips the count while screen 0xfe is current and its
-// page (0x0002b8b8) reports +0x68 or +0x6c (VPageManager, Task 9+).
 void VKnobDriver::CalculateFastRotateNum(uint8_t direction) {
+    if (soundEditing.fetchAndAddAcquire(0)) return;
     bool restart = false;
     const int elapsed = m_rotate_time.isNull() ? 0x7fffffff : m_rotate_time.elapsed();
     const uint32_t extra = ::CalculateFastRotateNum(m_rotate, direction, elapsed, &restart);

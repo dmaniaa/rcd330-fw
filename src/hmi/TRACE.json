@@ -122,117 +122,117 @@
   "0x0002b2a4": {
     "name": "VPageManager::VPageManager",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 128
+    "line": 133
   },
   "0x0002b398": {
     "name": "VPageManager::Instance",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 209
+    "line": 219
   },
   "0x0002b428": {
     "name": "VPageManager::ClosePage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 597
+    "line": 622
   },
   "0x0002b4ac": {
     "name": "VPageManager::RemovePage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 680
+    "line": 705
   },
   "0x0002b64c": {
     "name": "VPageManager::RemoveAllPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 609
+    "line": 634
   },
   "0x0002b6b0": {
     "name": "VPageManager::OnIgdtTouchEvent",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 723
+    "line": 748
   },
   "0x0002b7cc": {
     "name": "VPageManager::RemovePagesAbove",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 577
+    "line": 602
   },
   "0x0002b8b8": {
     "name": "VPageManager::FindPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 226
+    "line": 236
   },
   "0x0002b910": {
     "name": "VPageManager::DispatchMsg",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 735
+    "line": 760
   },
   "0x0002ba34": {
     "name": "VPageManager::OnTouchEvent",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 714
+    "line": 739
   },
   "0x0002bb00": {
     "name": "VPageManager::UpdateHeadline",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 745
+    "line": 770
   },
   "0x0002bb60": {
     "name": "VPageManager::GetCurrentScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 246
+    "line": 256
   },
   "0x0002bb70": {
     "name": "VPageManager::GetBaseScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 252
+    "line": 262
   },
   "0x0002bb78": {
     "name": "VPageManager::HasScreenEntry",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 269
+    "line": 279
   },
   "0x0002bbf8": {
     "name": "VPageManager::IsScreenInStack",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 289
+    "line": 299
   },
   "0x0002bcec": {
     "name": "VPageManager::RemovePagesAboveScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 569
+    "line": 594
   },
   "0x0002bd1c": {
     "name": "VPageManager::IsPopupAboveTop",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 259
+    "line": 269
   },
   "0x0002bd88": {
     "name": "VPageManager::GetLayerScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 233
+    "line": 243
   },
   "0x0002be30": {
     "name": "VPageManager::IsScreenCovered",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 278
+    "line": 288
   },
   "0x0002c070": {
     "name": "VPageManager::ShowIgdtScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 619
+    "line": 644
   },
   "0x0002c1b4": {
     "name": "VPageManager::InsertPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 641
+    "line": 666
   },
   "0x0002c34c": {
     "name": "VPageManager::ShowPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 303
+    "line": 313
   },
   "0x0002fc28": {
     "name": "VPageManager::ForceShowPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 549
+    "line": 574
   },
   "0x0002fd18": {
     "name": "VControlTask::VControlTask",
@@ -242,112 +242,157 @@
   "0x00030054": {
     "name": "VControlTask::Instance",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 160
+    "line": 161
   },
   "0x00030064": {
     "name": "VControlTask::Run",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 221
+    "line": 225
   },
   "0x000306e0": {
     "name": "VControlTask::StartKeyTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 332
+    "line": 374
+  },
+  "0x00030728": {
+    "name": "VControlTask::StartHMISourceTimer",
+    "file": "control_logic/vcontroltask.cpp",
+    "line": 357
   },
   "0x00030768": {
     "name": "VControlTask::StopKeyTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 344
+    "line": 386
+  },
+  "0x000308d8": {
+    "name": "VControlTask::AudiosubsystemNotifyMsg",
+    "file": "control_logic/vcontroltask.cpp",
+    "line": 632
   },
   "0x0003098c": {
     "name": "VControlTask::AMFMsubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 590
+    "line": 651
   },
   "0x00031dfc": {
     "name": "VControlTask::UnmountingTimeOutSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 375
+    "line": 417
   },
   "0x00031e58": {
     "name": "VControlTask::StartUnmountingTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 354
+    "line": 396
   },
   "0x00031e9c": {
     "name": "VControlTask::StopUnmountingTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 360
+    "line": 402
   },
   "0x00031ed8": {
     "name": "VControlTask::HMIKeyTimeOutSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 386
+    "line": 428
+  },
+  "0x00031ef0": {
+    "name": "VControlTask::HMISourceTimeSlot",
+    "file": "control_logic/vcontroltask.cpp",
+    "line": 362
   },
   "0x000322bc": {
     "name": "VControlTask::KeyDriverNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 402
+    "line": 444
   },
   "0x00032a60": {
     "name": "VControlTask::NotifyDisplayKey",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 773
+    "line": 839
+  },
+  "0x00032ab8": {
+    "name": "VControlTask::BAPsubsystemNotifyMsg",
+    "file": "control_logic/vcontroltask.cpp",
+    "line": 316
   },
   "0x00033244": {
     "name": "VControlTask::KeySubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 327
+    "line": 352
   },
   "0x00033298": {
     "name": "VControlTask::PowersubsystemNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 572
+    "line": 614
+  },
+  "0x00033394": {
+    "name": "VControlTask::AudiosubsystemNotifySlot",
+    "file": "control_logic/vcontroltask.cpp",
+    "line": 646
   },
   "0x000333e8": {
     "name": "VControlTask::AMFMsubsystemNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 496
+    "line": 538
   },
   "0x0003356c": {
     "name": "VControlTask::KeysubsystemNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 487
+    "line": 529
   },
   "0x000337cc": {
     "name": "VControlTask::SwitchMediaSource",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 1037
+    "line": 1111
   },
   "0x0003399c": {
     "name": "VControlTask::RegisterSignals",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 197
+    "line": 198
   },
   "0x00033c68": {
     "name": "VControlTask::Init",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 165
+    "line": 166
   },
   "0x00033fc0": {
     "name": "VControlTask::MediasubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 506
+    "line": 548
   },
   "0x00034630": {
     "name": "VControlTask::PowersubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 617
+    "line": 677
   },
   "0x00035624": {
     "name": "VControlTask::InitializeSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 228
+    "line": 232
   },
   "0x00036270": {
     "name": "VControlTask::OnIgdtRefreshNotify",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 766
+    "line": 832
+  },
+  "0x000368ac": {
+    "name": "AudioQueue::AudioQueue",
+    "file": "control_logic/subsystem/audio/audio_queue.cpp",
+    "line": 3
+  },
+  "0x00036d84": {
+    "name": "AudioQueue::Secondary",
+    "file": "control_logic/subsystem/audio/audio_queue.cpp",
+    "line": 39
+  },
+  "0x00037094": {
+    "name": "AudioQueue::Remove",
+    "file": "control_logic/subsystem/audio/audio_queue.cpp",
+    "line": 25
+  },
+  "0x00038610": {
+    "name": "AudioQueue::Insert",
+    "file": "control_logic/subsystem/audio/audio_queue.cpp",
+    "line": 18
   },
   "0x0003962c": {
     "name": "VBaseFilter::DispatchMsg",
@@ -539,6 +584,16 @@
     "file": "control_logic/mode/audio/vaudiocmdfilter.cpp",
     "line": 45
   },
+  "0x00040d04": {
+    "name": "VAudioNotifyFilter::HandleAudioChannel",
+    "file": "control_logic/mode/audio/vaudionotifyfilter.cpp",
+    "line": 23
+  },
+  "0x00040d4c": {
+    "name": "VAudioNotifyFilter::HandleDisplaySystem",
+    "file": "control_logic/mode/audio/vaudionotifyfilter.cpp",
+    "line": 16
+  },
   "0x00040e18": {
     "name": "VAudioNotifyFilter::VAudioNotifyFilter",
     "file": "control_logic/mode/audio/vaudionotifyfilter.cpp",
@@ -719,225 +774,345 @@
     "file": "control_logic/mode/power/vpowernotifyfilter.cpp",
     "line": 14
   },
+  "0x000467c4": {
+    "name": "AudioQueue::Registered",
+    "file": "control_logic/subsystem/audio/audio_queue.cpp",
+    "line": 8
+  },
   "0x000467f0": {
     "name": "VAudioProxy::channel_switch_out",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 178
+    "line": 146
   },
   "0x00046a9c": {
     "name": "VAudioProxy::VAudioProxy",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 38
+    "line": 42
   },
   "0x00046b38": {
     "name": "VAudioProxy::Instance",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 50
+    "line": 56
   },
   "0x00046b80": {
     "name": "VAudioProxy::Init",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 58
+    "line": 64
+  },
+  "0x00046e0c": {
+    "name": "VAudioProxy::SyncAudioModeFromPSS",
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 11
+  },
+  "0x00046e94": {
+    "name": "VAudioProxy::SetPauseMute",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 69
+  },
+  "0x00046e9c": {
+    "name": "VAudioProxy::UpdateSecondaryBand",
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 18
   },
   "0x00046f10": {
     "name": "VAudioProxy::SetCurPrimaryAudioChannel",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 111
+    "line": 120
   },
   "0x00046fb8": {
     "name": "VAudioProxy::GetAudioMode",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 72
+    "line": 81
   },
   "0x00046fc0": {
     "name": "VAudioProxy::GetPrevAudioMode",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 91
+    "line": 100
+  },
+  "0x00046fc8": {
+    "name": "VAudioProxy::ResetPrevAudioMode",
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 31
   },
   "0x00046ffc": {
     "name": "VAudioProxy::IsMediaDeviceAvailable",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 276
+    "line": 268
   },
   "0x000470ac": {
     "name": "VAudioProxy::SetTargetPrimaryAudioChannel",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 128
+    "line": 137
+  },
+  "0x00047110": {
+    "name": "VAudioProxy::GetTargetAudioChannel",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 51
+  },
+  "0x00047128": {
+    "name": "VAudioProxy::GetSecondaryAudioChannel",
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 25
   },
   "0x0004729c": {
     "name": "VAudioProxy::GetMuteStatus",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 106
+    "line": 115
+  },
+  "0x000472a4": {
+    "name": "VAudioProxy::SetMuteStatus",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 41
   },
   "0x000472cc": {
     "name": "VAudioProxy::GetHmiMute",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 101
+    "line": 110
+  },
+  "0x000472dc": {
+    "name": "VAudioProxy::SetAudioFlag49",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 72
   },
   "0x000476ac": {
     "name": "VAudioProxy::OnOffConnectionReq",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 229
+    "line": 199
   },
   "0x0004776c": {
     "name": "VAudioProxy::OnGetAudioModeFromVIP",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 300
+    "line": 292
+  },
+  "0x00047810": {
+    "name": "VAudioProxy::OnSaveAudioModeToVIP",
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 38
   },
   "0x00047970": {
     "name": "VAudioProxy::OnSendHMIRunningStatusToVIP",
+    "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
+    "line": 299
+  },
+  "0x00047a14": {
+    "name": "VAudioProxy::OnRemoveConnectionReq",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
     "line": 307
   },
   "0x00048240": {
     "name": "VAudioProxy::OnBuildConnectionReq",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 210
+    "line": 178
+  },
+  "0x00048428": {
+    "name": "VAudioProxy::Reflash",
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 48
   },
   "0x000484f0": {
     "name": "VAudioProxy::RemoveAudioMode",
-    "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 166
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 80
   },
   "0x0004875c": {
     "name": "VAudioProxy::InsertAudioMode",
-    "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 137
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 61
   },
   "0x00048b34": {
     "name": "VAudioProxy::SetAudioMediaChannelForMediaPage",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 263
+    "line": 255
   },
   "0x00048f28": {
     "name": "VAudioProxy::onSetMuteCmd",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 247
+    "line": 239
   },
   "0x00049000": {
     "name": "VAudioProxy::onSetUnMuteCmd",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 255
+    "line": 247
   },
   "0x000490cc": {
     "name": "VAudioProxy::onSetBeepCmd",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 239
+    "line": 231
+  },
+  "0x000491a4": {
+    "name": "VAudioProxy::onSetClickCmd",
+    "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
+    "line": 224
   },
   "0x00049da8": {
     "name": "VAudioProxy::OnGetAllAudioSetting",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 292
+    "line": 284
   },
   "0x00049f24": {
     "name": "VAudioProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 315
+    "line": 342
   },
   "0x0004ae04": {
     "name": "VAudioProxy::IsCurrentMediaSource",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 96
+    "line": 105
+  },
+  "0x0004ae7c": {
+    "name": "AudioQueue::Output",
+    "file": "control_logic/subsystem/audio/audio_queue.cpp",
+    "line": 32
   },
   "0x0004ae98": {
     "name": "VAudioProxy::SetActualAudioChannel",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 82
+    "line": 91
   },
   "0x0004aec8": {
     "name": "VAudioProxy::GetActualAudioChannel",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 77
+    "line": 86
+  },
+  "0x0004aed0": {
+    "name": "VAudioProxy::HoldTunerVolume",
+    "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
+    "line": 320
+  },
+  "0x0004af4c": {
+    "name": "VAudioProxy::onSetVolumeValueCmd",
+    "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
+    "line": 328
+  },
+  "0x0004b0c8": {
+    "name": "VAudioProxy::RecoverAudioMode",
+    "file": "control_logic/subsystem/audio/audio_channels.cpp",
+    "line": 99
+  },
+  "0x0004bbdc": {
+    "name": "VAudioProxy::GetIpodMuteEnabled",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 43
+  },
+  "0x0004bbe4": {
+    "name": "VAudioProxy::SetIpodMuteEnabled",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 45
   },
   "0x00050058": {
     "name": "VDisplayProxy::GetPopPageState",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 449
+    "line": 459
   },
   "0x000500b4": {
     "name": "VDisplayProxy::NotifyHmiOn",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 458
+    "line": 468
+  },
+  "0x000502b0": {
+    "name": "VDisplayProxy::NotifyMuteIcon",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 596
   },
   "0x00050590": {
     "name": "VDisplayProxy::GetCurDisplayPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 432
+    "line": 442
   },
   "0x00050598": {
     "name": "VDisplayProxy::GetMainPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 427
+    "line": 437
+  },
+  "0x000505a0": {
+    "name": "VDisplayProxy::GetSecondaryPage",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 602
   },
   "0x000505a8": {
     "name": "VDisplayProxy::SetMainPageValue",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 486
+    "line": 496
   },
   "0x000505b0": {
     "name": "VDisplayProxy::SetPrevMainPageValue",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 492
+    "line": 502
   },
   "0x000505b8": {
     "name": "VDisplayProxy::SetMainPageId",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 437
+    "line": 447
   },
   "0x000506d0": {
     "name": "VDisplayProxy::RemoveMainPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 340
+    "line": 345
+  },
+  "0x00050828": {
+    "name": "VDisplayProxy::SetTouchTone",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 613
+  },
+  "0x0005083c": {
+    "name": "VDisplayProxy::RestoreTouchTone",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 608
+  },
+  "0x00050844": {
+    "name": "VDisplayProxy::GetTouchTone",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 605
   },
   "0x000508e8": {
     "name": "VDisplayProxy::GetRegion",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 389
+    "line": 399
   },
   "0x000508f0": {
     "name": "VDisplayProxy::SetLanguage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 408
+    "line": 418
   },
   "0x000509b0": {
     "name": "VDisplayProxy::SetRegion",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 395
+    "line": 405
   },
   "0x00050abc": {
     "name": "VDisplayProxy::ApplyRegion",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 420
+    "line": 430
   },
   "0x00050ad0": {
     "name": "VDisplayProxy::GetLanguage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 384
+    "line": 394
   },
   "0x00050bcc": {
     "name": "VDisplayProxy::UpdateBacklight",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 462
+    "line": 472
   },
   "0x00050c64": {
     "name": "VDisplayProxy::ResetPopTimer",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 292
+    "line": 297
   },
   "0x00050ce0": {
     "name": "VDisplayProxy::GetTopPopPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 246
+    "line": 250
   },
   "0x00050d6c": {
     "name": "VDisplayProxy::SetMediaPlayContext",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 378
+    "line": 388
   },
   "0x00050d74": {
     "name": "VDisplayProxy::GetMediaPlayContext",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 372
+    "line": 382
   },
   "0x00050ec8": {
     "name": "VDisplayProxy::GetPopupKeyGroup",
@@ -947,27 +1122,27 @@
   "0x0005149c": {
     "name": "VDisplayProxy::IsPopupStackClear",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 524
+    "line": 534
   },
   "0x000514f4": {
     "name": "VDisplayProxy::IsPopupScreen",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 510
+    "line": 520
   },
   "0x000515f8": {
     "name": "VDisplayProxy::RemovePage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 363
+    "line": 373
   },
   "0x000517f4": {
     "name": "VDisplayProxy::SetIgdtShown",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 498
+    "line": 508
   },
   "0x000517fc": {
     "name": "VDisplayProxy::IsIgdtShown",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 504
+    "line": 514
   },
   "0x000518b0": {
     "name": "VDisplayProxy::ReleasePopupHardKey (the checks; the caller",
@@ -976,234 +1151,259 @@
     "also": [
       {
         "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-        "line": 555
+        "line": 565
       }
     ]
   },
   "0x00051e8c": {
     "name": "VDisplayProxy::VDisplayProxy",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 62
+    "line": 65
   },
   "0x00052174": {
     "name": "VDisplayProxy::Instance",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 90
+    "line": 94
   },
   "0x00052360": {
     "name": "VDisplayProxy::AddPopupRect",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 532
+    "line": 542
   },
   "0x00053020": {
     "name": "VDisplayProxy::ForceShowScreen",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 235
+    "line": 239
   },
   "0x000530e4": {
     "name": "VDisplayProxy::PushPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 218
+    "line": 222
   },
   "0x000531a8": {
     "name": "VDisplayProxy::Init",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 98
+    "line": 102
   },
   "0x000537fc": {
     "name": "VDisplayProxy::ForceClosePage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 331
+    "line": 336
   },
   "0x00053b98": {
     "name": "VDisplayProxy::ClosePage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 318
+    "line": 323
   },
   "0x00053d94": {
     "name": "VDisplayProxy::ShowPopPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 258
+    "line": 262
   },
   "0x00054314": {
     "name": "VDisplayProxy::InsertPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 141
+    "line": 145
   },
   "0x00054c50": {
     "name": "VDisplayProxy::PopupTimeOutTick",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 280
+    "line": 285
   },
   "0x00054fcc": {
     "name": "VDisplayProxy::SetMainPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 126
+    "line": 130
   },
   "0x00055328": {
     "name": "VDisplayProxy::ClearPopupRects",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 539
+    "line": 549
   },
   "0x00055434": {
     "name": "VDisplayProxy::IsInPopupRect",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 545
+    "line": 555
   },
   "0x00055d48": {
     "name": "VPowerProxy::VPowerProxy",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 72
+    "line": 76
   },
   "0x00055fd4": {
     "name": "VPowerProxy::Instance",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 110
+    "line": 115
   },
   "0x0005601c": {
     "name": "VPowerProxy::Init",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 118
+    "line": 123
   },
   "0x00056040": {
     "name": "VPowerProxy::SendWakeStateToPowerAgent",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 127
+    "line": 132
   },
   "0x000560f8": {
     "name": "VPowerProxy::SendHeartbeatToPowerAgent",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 350
+    "line": 415
   },
   "0x000561ec": {
     "name": "VPowerProxy::GetPwrCurStateToPowerAgent",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 357
+    "line": 422
   },
   "0x000563bc": {
     "name": "VPowerProxy::GetAuxMode",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 273
+    "line": 338
   },
   "0x00056524": {
     "name": "VPowerProxy::SendActiveCallHandoverAck",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 232
+    "line": 237
   },
   "0x000567a0": {
     "name": "VPowerProxy::SetBacklightOnOFF",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 141
+    "line": 146
   },
   "0x000568cc": {
     "name": "VPowerProxy::SetHMIOff",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 174
+    "line": 179
   },
   "0x00056950": {
     "name": "VPowerProxy::SetHMIOn",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 161
+    "line": 166
   },
   "0x00056a7c": {
     "name": "VPowerProxy::RestoreBacklight",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 183
+    "line": 188
   },
   "0x000574cc": {
     "name": "VPowerProxy::SetCodingFlag88",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 340
+    "line": 405
   },
   "0x000574e4": {
     "name": "VPowerProxy::GetCodingFlag88",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 345
+    "line": 410
   },
   "0x000575fc": {
     "name": "VPowerProxy::GetIgnitionStatus",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 227
+    "line": 232
   },
   "0x00057604": {
     "name": "VPowerProxy::onSendBTTelStatusToVIP",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 308
+    "line": 373
+  },
+  "0x000576b0": {
+    "name": "VPowerProxy::VIPKeyControl",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 494
   },
   "0x0005a068": {
     "name": "VPowerProxy::GetPowerState",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 281
+    "line": 346
   },
   "0x0005a070": {
     "name": "VPowerProxy::GetTimeDisplayFlags",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 286
+    "line": 351
   },
   "0x0005a0a0": {
     "name": "VPowerProxy::GetPlatformType",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 243
+    "line": 294
   },
   "0x0005a0b8": {
     "name": "VPowerProxy::IsHMIOn",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 258
+    "line": 309
   },
   "0x0005a394": {
     "name": "VPowerProxy::SetRvcCoded",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 263
+    "line": 314
   },
   "0x0005a3ec": {
     "name": "VPowerProxy::SetStartupDone",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 268
+    "line": 319
+  },
+  "0x0005a3f4": {
+    "name": "VPowerProxy::find_usb_by_name",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 324
   },
   "0x0005a850": {
     "name": "VPowerProxy::GetRemoteWakeFlag",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 320
+    "line": 385
   },
   "0x0005a858": {
     "name": "VPowerProxy::SetBtCallInterrupt",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 326
+    "line": 391
   },
   "0x0005a88c": {
     "name": "VPowerProxy::GetPhoneWakeFlag",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 302
+    "line": 367
+  },
+  "0x0005ab70": {
+    "name": "VPowerProxy::GetVehicleModel",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 269
+  },
+  "0x0005ab8c": {
+    "name": "VPowerProxy::PqVehicleModel",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 248
+  },
+  "0x0005ad80": {
+    "name": "VPowerProxy::SetVehicleCoding",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 258
   },
   "0x0005b4bc": {
     "name": "VPowerProxy::SetSavedHandoverTicks",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 238
+    "line": 243
   },
   "0x0005b510": {
     "name": "VPowerProxy::GetRecoverPage",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 296
+    "line": 361
   },
   "0x0005b520": {
     "name": "VPowerProxy::RecoverSetupMainPage",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 194
+    "line": 199
   },
   "0x0005b8a0": {
     "name": "VPowerProxy::GetECallMuteStatus",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 314
+    "line": 379
   },
   "0x0005b9cc": {
     "name": "VPowerProxy::GetTempProtect",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 331
+    "line": 396
   },
   "0x0005bab4": {
     "name": "VPowerProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 427
+    "line": 501
   },
   "0x0005ee7c": {
     "name": "VSubsystemProxy::Instance",
@@ -1573,97 +1773,97 @@
   "0x00063298": {
     "name": "VDisplayTask::IgdtTouchCallback",
     "file": "display/vdisplaytask.cpp",
-    "line": 100
+    "line": 101
   },
   "0x00063344": {
     "name": "VDisplayTask::VDisplayTask",
     "file": "display/vdisplaytask.cpp",
-    "line": 24
+    "line": 25
   },
   "0x000633a4": {
     "name": "VDisplayTask::Instance",
     "file": "display/vdisplaytask.cpp",
-    "line": 33
+    "line": 34
   },
   "0x000633b4": {
     "name": "VDisplayTask::InitializeSlot",
     "file": "display/vdisplaytask.cpp",
-    "line": 84
+    "line": 85
   },
   "0x00063584": {
     "name": "VDisplayTask::Run",
     "file": "display/vdisplaytask.cpp",
-    "line": 76
+    "line": 77
   },
   "0x00063bd8": {
     "name": "VDisplayTask::PostSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 108
+    "line": 109
   },
   "0x00063e54": {
     "name": "VDisplayTask::PostMediaSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 116
+    "line": 117
   },
   "0x00063f28": {
     "name": "VDisplayTask::PostBtSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 124
+    "line": 132
   },
   "0x0006497c": {
     "name": "VDisplayTask::OnShowPage",
     "file": "display/vdisplaytask.cpp",
-    "line": 147
+    "line": 155
   },
   "0x00064994": {
     "name": "VDisplayTask::OnForceShowPage",
     "file": "display/vdisplaytask.cpp",
-    "line": 152
+    "line": 160
   },
   "0x000649ac": {
     "name": "VDisplayTask::OnClosePage",
     "file": "display/vdisplaytask.cpp",
-    "line": 157
+    "line": 165
   },
   "0x000649c4": {
     "name": "VDisplayTask::OnRemoveAllPage",
     "file": "display/vdisplaytask.cpp",
-    "line": 162
+    "line": 170
   },
   "0x000649d4": {
     "name": "VDisplayTask::OnDisplayTimeOut",
     "file": "display/vdisplaytask.cpp",
-    "line": 167
+    "line": 175
   },
   "0x00064d74": {
     "name": "VDisplayTask::SubsystemNotifyMsgSlot",
     "file": "display/vdisplaytask.cpp",
-    "line": 136
+    "line": 144
   },
   "0x00065238": {
     "name": "VDisplayTask::Init",
     "file": "display/vdisplaytask.cpp",
-    "line": 40
+    "line": 41
   },
   "0x00065308": {
     "name": "VDisplayTask::OnTouchEvent",
     "file": "display/vdisplaytask.cpp",
-    "line": 176
+    "line": 184
   },
   "0x00065524": {
     "name": "VDisplayTask::OnIgdtTouchEvent",
     "file": "display/vdisplaytask.cpp",
-    "line": 189
+    "line": 197
   },
   "0x000657dc": {
     "name": "VDisplayTask::SlotKeyEventNotify",
     "file": "display/vdisplaytask.cpp",
-    "line": 207
+    "line": 229
   },
   "0x000657ec": {
     "name": "VDisplayTask::SlotMediaPlayPauseNotify",
     "file": "display/vdisplaytask.cpp",
-    "line": 200
+    "line": 222
   },
   "0x00066498": {
     "name": "VMediaMainOverview::~VMediaMainOverview",
@@ -2443,27 +2643,27 @@
   "0x000a65ac": {
     "name": "VMediaSetup::IgdtKeyHandler",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 133
+    "line": 134
   },
   "0x000a6670": {
     "name": "VMediaSetup::~VMediaSetup",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 371
+    "line": 372
   },
   "0x000a66fc": {
     "name": "VMediaSetup::Pause",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 405
+    "line": 406
   },
   "0x000a6728": {
     "name": "VMediaSetup::PopFront",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 411
+    "line": 412
   },
   "0x000a6790": {
     "name": "VMediaSetup::DropdownUpdate",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 497
+    "line": 498
   },
   "0x000a6a4c": {
     "name": "VMediaSetup::OnBtnSubfoldersClicked",
@@ -2498,7 +2698,7 @@
   "0x000a748c": {
     "name": "VMediaSetup::ReceiveMsg",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 445
+    "line": 446
   },
   "0x000a784c": {
     "name": "VMediaSetup::OnNaviUpdateSoundState",
@@ -2508,12 +2708,12 @@
   "0x000a79f4": {
     "name": "VMediaSetup::Start",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 379
+    "line": 380
   },
   "0x000a7c00": {
     "name": "VMediaSetup::VMediaSetup",
     "file": "display/page/media/vmedia_setup.cpp",
-    "line": 154
+    "line": 155
   },
   "0x000aa0d0": {
     "name": "VKnobDriver::VKnobDriver",
@@ -2542,7 +2742,7 @@
     "also": [
       {
         "file": "control_logic/input/vknobdriver.cpp",
-        "line": 133
+        "line": 140
       }
     ]
   },
@@ -2553,7 +2753,7 @@
     "also": [
       {
         "file": "control_logic/input/vknobdriver.cpp",
-        "line": 118
+        "line": 126
       }
     ]
   },
@@ -2967,57 +3167,57 @@
   "0x000af434": {
     "name": "VBAPProxy::VBAPProxy",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 24
+    "line": 25
   },
   "0x000afb84": {
     "name": "VBAPProxy::Instance",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 33
+    "line": 34
   },
   "0x000afbd0": {
     "name": "VBAPProxy::Init",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 41
+    "line": 42
   },
   "0x000b1fd4": {
     "name": "VBAPProxy::GetVehicleCountry",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 67
+    "line": 68
   },
   "0x000b61ac": {
     "name": "VBAPProxy::OnSetBAPInfo",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 46
+    "line": 47
   },
   "0x000b70b0": {
     "name": "VBAPProxy::RequestSensorInfo",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 59
+    "line": 60
   },
   "0x000b9970": {
     "name": "VBAPProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 73
+    "line": 74
   },
   "0x000bf734": {
     "name": "VBTProxy::Instance",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 37
+    "line": 38
   },
   "0x000bf780": {
     "name": "VBTProxy::Init",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 43
+    "line": 44
   },
   "0x000bfb44": {
     "name": "VBTProxy::OnBTConnectCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 208
+    "line": 209
   },
   "0x000c0d48": {
     "name": "VBTProxy::OnBTSetSearchCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 180
+    "line": 181
   },
   "0x000c1714": {
     "name": "VBTProxy::OnBTReqHoldAndAcceptCmd",
@@ -3037,12 +3237,12 @@
   "0x000c2b90": {
     "name": "VBTProxy::GetA2dpConnectState",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 54
+    "line": 55
   },
   "0x000c32e0": {
     "name": "VBTProxy::GetCallNum",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 60
+    "line": 61
   },
   "0x000c3718": {
     "name": "VBTProxy::OnBTAudioBrwPageShowCmd (hide browse)",
@@ -3082,97 +3282,102 @@
   "0x000c491c": {
     "name": "VBTProxy::getA2dpUnableConnectedDeviceName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 225
+    "line": 226
   },
   "0x000c4cd8": {
     "name": "VBTProxy::GetPairedBtAudioListNum",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 104
+    "line": 105
   },
   "0x000c4dcc": {
     "name": "VBTProxy::GetPairedBtAudioListName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 118
+    "line": 119
   },
   "0x000c4f30": {
     "name": "VBTProxy::GetPairedBtAudioListDevid",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 125
+    "line": 126
   },
   "0x000c5710": {
     "name": "VBTProxy::SetBTAudioEnabled",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 220
+    "line": 221
   },
   "0x000c579c": {
     "name": "VBTProxy::IsBtReady",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 144
+    "line": 145
   },
   "0x000c5830": {
     "name": "VBTProxy::GetConnectedA2dpDevid",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 132
+    "line": 133
   },
   "0x000c5980": {
     "name": "VBTProxy::IsA2dpConnected",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 139
+    "line": 140
   },
   "0x000c5d0c": {
     "name": "VBTProxy::IsBtPairing",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 90
+    "line": 91
   },
   "0x000c5d2c": {
     "name": "VBTProxy::IsBtSearching",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 84
+    "line": 85
   },
   "0x000c668c": {
     "name": "VBTProxy::SetAcceptingFlag",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 248
+    "line": 249
   },
   "0x000c66a4": {
     "name": "VBTProxy::GetRejectingFlag",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 236
+    "line": 237
   },
   "0x000c66b4": {
     "name": "VBTProxy::SetRejectingFlag",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 242
+    "line": 243
   },
   "0x000c67a8": {
     "name": "VBTProxy::GetBtSourcePage",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 150
+    "line": 151
   },
   "0x000c67b8": {
     "name": "VBTProxy::SetBtSourcePage",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 156
+    "line": 157
   },
   "0x000c8858": {
     "name": "VBTProxy::setBtAudioPlaying",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 195
+    "line": 196
   },
   "0x000c8954": {
     "name": "VBTProxy::SetBtCoding",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 48
+    "line": 49
   },
   "0x000c89a8": {
     "name": "VBTProxy::IsBtFunctionAvailable",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 66
+    "line": 67
   },
   "0x000c89f8": {
     "name": "VBTProxy::IsPhoneFunctionAvailable",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 75
+    "line": 76
+  },
+  "0x000ca6b8": {
+    "name": "VBTProxy::RemoteSPPkeyParse",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 260
   },
   "0x000cb140": {
     "name": "VBTProxy::RecieveVmfMsg (AVRCP browse notifications)",
@@ -3181,7 +3386,7 @@
     "also": [
       {
         "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-        "line": 259
+        "line": 269
       }
     ]
   },
@@ -3218,12 +3423,12 @@
   "0x000d612c": {
     "name": "VMediaProxy::OnNextOpera",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 127
+    "line": 125
   },
   "0x000d627c": {
     "name": "VMediaProxy::OnPreviousOpera",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 139
+    "line": 138
   },
   "0x000d63cc": {
     "name": "VMediaProxy::OnFfOpera",
@@ -3308,17 +3513,17 @@
   "0x000d7088": {
     "name": "VMediaProxy::GetDeviceState",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 451
+    "line": 458
   },
   "0x000d70a0": {
     "name": "VMediaProxy::SetDeviceState",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 444
+    "line": 451
   },
   "0x000d7120": {
     "name": "VMediaProxy::IsMediaSource",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 456
+    "line": 463
   },
   "0x000d75c0": {
     "name": "VMediaProxy::HMIPlayModeStatusNotifyCmd",
@@ -3358,7 +3563,7 @@
   "0x000d7dd8": {
     "name": "VMediaProxy::clearMediaData",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 437
+    "line": 444
   },
   "0x000d7f74": {
     "name": "VMediaProxy::VMediaProxy",
@@ -3378,7 +3583,7 @@
   "0x000d853c": {
     "name": "VMediaProxy::GetSubfolderScope",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 462
+    "line": 469
   },
   "0x000d85ac": {
     "name": "VMediaProxy::SetErrorType",
@@ -3393,22 +3598,22 @@
   "0x000d85ec": {
     "name": "VMediaProxy::GetErrorCode",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 469
+    "line": 476
   },
   "0x000d85f4": {
     "name": "VMediaProxy::GetErrorCodeIpod",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 474
+    "line": 481
   },
   "0x000d8604": {
     "name": "VMediaProxy::GetErrorFlag",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 480
+    "line": 487
   },
   "0x000d8614": {
     "name": "VMediaProxy::SetErrorFlag",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 486
+    "line": 493
   },
   "0x000d8624": {
     "name": "VMediaProxy::SetErrorCode",
@@ -3418,17 +3623,22 @@
   "0x000d8814": {
     "name": "VMediaProxy::SetMountPopupDevice",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 525
+    "line": 532
   },
   "0x000d8824": {
     "name": "VMediaProxy::GetMountPopupDevice",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 520
+    "line": 527
+  },
+  "0x000d8834": {
+    "name": "VMediaProxy::SetSourceChanged",
+    "file": "control_logic/subsystem/media/vmediaproxy.h",
+    "line": 33
   },
   "0x000d8a10": {
     "name": "VMediaProxy::SetSubfolderScope",
     "file": "control_logic/subsystem/media/vmediaproxy.h",
-    "line": 69
+    "line": 71
   },
   "0x000d8a28": {
     "name": "VMediaProxy::GetMediaMountStatus",
@@ -3438,27 +3648,27 @@
   "0x000d8bdc": {
     "name": "VMediaProxy::SetPlayModeButton",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 492
+    "line": 499
   },
   "0x000d8bec": {
     "name": "VMediaProxy::GetPlayModeButton",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 498
+    "line": 505
   },
   "0x000d9360": {
     "name": "VMediaProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 563
+    "line": 570
   },
   "0x000dc43c": {
     "name": "VMediaProxy::GetIpodLoading",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 504
+    "line": 511
   },
   "0x000dc44c": {
     "name": "VMediaProxy::SetIpodLoading",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 510
+    "line": 517
   },
   "0x000dc520": {
     "name": "VMirrorLinkProxy::Init",
@@ -4653,6 +4863,21 @@
       }
     ]
   },
+  "0x0014ba68": {
+    "name": "VSoundNormalVolumePopupPage::InitDataToDynamicWare",
+    "file": "display/page/sound/vsoundnormalvolumepopuppage.cpp",
+    "line": 37
+  },
+  "0x0014bf38": {
+    "name": "VSoundNormalVolumePopupPage::Start",
+    "file": "display/page/sound/vsoundnormalvolumepopuppage.cpp",
+    "line": 28
+  },
+  "0x0014c0ac": {
+    "name": "VSoundNormalVolumePopupPage::VSoundNormalVolumePopupPage",
+    "file": "display/page/sound/vsoundnormalvolumepopuppage.cpp",
+    "line": 12
+  },
   "0x0015ee2c": {
     "name": "VSystemMediaLoadingPopupPage::IgdtKeyHandler",
     "file": "display/page/system_setup/vsystemmedialoadingpopuppage.cpp",
@@ -4931,37 +5156,37 @@
   "0x00174344": {
     "name": "hmi_tuner_setup_present_handler",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 93
+    "line": 94
   },
   "0x001743cc": {
     "name": "VTunerSetupPage::IgdtKeyHandler",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 103
+    "line": 104
   },
   "0x001744c4": {
     "name": "VTunerSetupPage::~VTunerSetupPage",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 357
+    "line": 358
   },
   "0x00174550": {
     "name": "VTunerSetupPage::PopFront",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 379
+    "line": 380
   },
   "0x001746c8": {
     "name": "VTunerSetupPage::UpdateSeekModeData",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 427
+    "line": 428
   },
   "0x00174920": {
     "name": "VTunerSetupPage::OnBtnScanClicked",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 536
+    "line": 537
   },
   "0x00174a20": {
     "name": "VTunerSetupPage::OnBtnSoundClicked",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 554
+    "line": 555
   },
   "0x00174adc": {
     "name": "VTunerSetupPage::OnBtnArrowClicked",
@@ -5001,32 +5226,32 @@
   "0x00175754": {
     "name": "VTunerSetupPage::InitiatData",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 455
+    "line": 456
   },
   "0x00175a04": {
     "name": "VTunerSetupPage::UpdateDisplay",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 482
+    "line": 483
   },
   "0x00175b10": {
     "name": "VTunerSetupPage::UpdateSoundState",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 500
+    "line": 501
   },
   "0x00175d94": {
     "name": "VTunerSetupPage::OnNaviUpdateSoundState",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 516
+    "line": 517
   },
   "0x00175f3c": {
     "name": "VTunerSetupPage::Start",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 365
+    "line": 366
   },
   "0x00176064": {
     "name": "VTunerSetupPage::VTunerSetupPage",
     "file": "display/page/tuner/vtunersetup.cpp",
-    "line": 130
+    "line": 131
   },
   "0x0017847c": {
     "name": "VTunerStorePresetPage::VTunerStorePresetPage",
@@ -5588,40 +5813,170 @@
     "file": "display/page/tuner/vtunerautostore.cpp",
     "line": 188
   },
+  "0x001b4520": {
+    "name": "VSoundSetupMain::IgdtKeyHandler",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 27
+  },
+  "0x001b4670": {
+    "name": "VSoundSetupMain::Start",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 87
+  },
+  "0x001b4698": {
+    "name": "VSoundSetupMain::PopFront",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 93
+  },
+  "0x001b47c0": {
+    "name": "VSoundSetupMain::OnBackBtnClicked",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 108
+  },
+  "0x001b4880": {
+    "name": "VSoundSetupMain::OnEQBtnClicked",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 121
+  },
+  "0x001b4994": {
+    "name": "VSoundSetupMain::OnPresetClicked",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 135
+  },
+  "0x001b4a64": {
+    "name": "VSoundSetupMain::ReceiveMsg",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 155
+  },
+  "0x001b4ea0": {
+    "name": "VSoundSetupMain::VSoundSetupMain",
+    "file": "display/page/sound/vsoundsetupmain.cpp",
+    "line": 32
+  },
+  "0x001b6ad8": {
+    "name": "VSoundVolumeSetup::IgdtKeyHandler",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 28
+  },
+  "0x001b6c68": {
+    "name": "VSoundVolumeSetup::Stop",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 117
+  },
+  "0x001b6cf0": {
+    "name": "VSoundVolumeSetup::PopFront",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 129
+  },
+  "0x001b7088": {
+    "name": "VSoundVolumeSetup::Update",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 136
+  },
+  "0x001b7188": {
+    "name": "VSoundVolumeSetup::Select",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 173
+  },
+  "0x001b76b4": {
+    "name": "VSoundVolumeSetup::Start",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 108
+  },
+  "0x001b76ec": {
+    "name": "VSoundVolumeSetup::ReceiveMsg",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 223
+  },
+  "0x001b7fd0": {
+    "name": "VSoundVolumeSetup::OnBtnBackClicked",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 260
+  },
+  "0x001b896c": {
+    "name": "VSoundVolumeSetup::OnAuxQuietClicked",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 205
+  },
+  "0x001b958c": {
+    "name": "VSoundVolumeSetup::VSoundVolumeSetup",
+    "file": "display/page/sound/vsoundvolumesetup.cpp",
+    "line": 38
+  },
+  "0x001be810": {
+    "name": "VToneSetupTMB::VToneSetupTMB",
+    "file": "display/page/sound/vtonesetuptmb.cpp",
+    "line": 12
+  },
+  "0x001bfa64": {
+    "name": "VToneSetupTMB::OnRestBtnClicked",
+    "file": "display/page/sound/vtonesetuptmb.cpp",
+    "line": 34
+  },
+  "0x001bfaf8": {
+    "name": "VToneSetupTMB::OnBackBtnClicked",
+    "file": "display/page/sound/vtonesetuptmb.cpp",
+    "line": 52
+  },
+  "0x001bfb0c": {
+    "name": "VToneSetupTMB::OnBassValueChanged",
+    "file": "display/page/sound/vtonesetuptmb.cpp",
+    "line": 42
+  },
+  "0x001bffd8": {
+    "name": "VToneSetupFaderBalance::VToneSetupFaderBalance",
+    "file": "display/page/sound/vtonesetupfaderbalance.cpp",
+    "line": 16
+  },
+  "0x001c09f4": {
+    "name": "VToneSetupFaderBalance::DispatchIgdtTouch",
+    "file": "display/page/sound/vtonesetupfaderbalance.cpp",
+    "line": 54
+  },
+  "0x001c132c": {
+    "name": "VToneSetupFaderBalance::OnSliding",
+    "file": "display/page/sound/vtonesetupfaderbalance.cpp",
+    "line": 74
+  },
   "0x001c3338": {
     "name": "VPSSProxy::VPSSProxy",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 32
+    "line": 33
   },
   "0x001c338c": {
     "name": "VPSSProxy::Instance",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 38
+    "line": 40
   },
   "0x001c33d4": {
     "name": "VPSSProxy::Init",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 46
+    "line": 48
   },
   "0x001c35a4": {
     "name": "VPSSProxy::OnSendPSSReadDiagcodingRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 68
+    "line": 87
+  },
+  "0x001c3b18": {
+    "name": "VPSSProxy::OnSendPSSWriteSystemSetupStatusRequest",
+    "file": "control_logic/subsystem/pss/vpssproxy.cpp",
+    "line": 74
   },
   "0x001c3ce0": {
     "name": "VPSSProxy::OnSendPSSReadSystemSetupStatusRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 60
+    "line": 62
   },
   "0x001c412c": {
     "name": "VPSSProxy::OnSendPSSSendMediaSubfolderincRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 80
+    "line": 99
   },
   "0x001c5a90": {
     "name": "VPSSProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 109
+    "line": 128
   },
   "0x001cb6f4": {
     "name": "GlowTextBox",
@@ -5755,10 +6110,20 @@
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
     "line": 30
   },
+  "0x001fc6c8": {
+    "name": "VDiagProxy::GetSpeakerCount",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 65
+  },
+  "0x001fdf44": {
+    "name": "VDiagProxy::HasParkingAid",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 60
+  },
   "0x001fe10c": {
     "name": "VDiagProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 61
+    "line": 71
   },
   "0x001ff3f4": {
     "name": "VDiagProxy::VDiagProxy",
@@ -6045,6 +6410,16 @@
     "name": "vconfirmbtswdlinprogress::OnOKClicked",
     "file": "display/page/popup/vconfirmbtswdlinprogress.cpp",
     "line": 74
+  },
+  "0x00249a50": {
+    "name": "VSoundSetupData::Instance",
+    "file": "display/page/sound/vsoundsetupdata.cpp",
+    "line": 9
+  },
+  "0x00249ab8": {
+    "name": "VSoundSetupData::SetSoundEntry",
+    "file": "display/page/sound/vsoundsetupdata.cpp",
+    "line": 15
   },
   "0x00249b00": {
     "name": "vmedia_btactivecall_pop::~vmedia_btactivecall_pop",
@@ -7786,6 +8161,31 @@
     "file": "display/controls/controlparts/vloadingctrl.cpp",
     "line": 55
   },
+  "0x002e7e18": {
+    "name": "VIgdtExpandSliderCtrl::VIgdtExpandSliderCtrl",
+    "file": "display/controls/controlparts/vigdtexpandsliderctrl.cpp",
+    "line": 9
+  },
+  "0x002e8058": {
+    "name": "VIgdtExpandSliderCtrl::OnIndicatorMoveEnd",
+    "file": "display/controls/controlparts/vigdtexpandsliderctrl.cpp",
+    "line": 73
+  },
+  "0x002e81fc": {
+    "name": "VIgdtExpandSliderCtrl::SetIndicatorPos",
+    "file": "display/controls/controlparts/vigdtexpandsliderctrl.cpp",
+    "line": 46
+  },
+  "0x002e859c": {
+    "name": "VIgdtExpandSliderCtrl::OnIndicatorMove",
+    "file": "display/controls/controlparts/vigdtexpandsliderctrl.cpp",
+    "line": 60
+  },
+  "0x002e8ba8": {
+    "name": "VIgdtListExpandSliderCtrl::VIgdtListExpandSliderCtrl",
+    "file": "display/controls/controlparts/vigdtlistexpandsliderctrl.cpp",
+    "line": 3
+  },
   "0x002e9654": {
     "name": "VSwitcherCtrl::~VSwitcherCtrl",
     "file": "display/controls/controlparts/vswitcherctrl.cpp",
@@ -7855,6 +8255,21 @@
     "name": "IgdtButtonBase::IgdtTouchScreenHandler",
     "file": "display/controls/controlbase/igdtbuttonbase.cpp",
     "line": 78
+  },
+  "0x002f4090": {
+    "name": "VExpandButtonCtrl::VExpandButtonCtrl",
+    "file": "display/controls/controlparts/vexpandbuttonctrl.cpp",
+    "line": 7
+  },
+  "0x002f4568": {
+    "name": "VExpandButtonCtrl::OnValueChange",
+    "file": "display/controls/controlparts/vexpandbuttonctrl.cpp",
+    "line": 33
+  },
+  "0x002f526c": {
+    "name": "VExpandButtonCtrl::SetExpanded",
+    "file": "display/controls/controlparts/vexpandbuttonctrl.cpp",
+    "line": 43
   },
   "0x002f6108": {
     "name": "VDynamicButton::~VDynamicButton",
@@ -8629,37 +9044,42 @@
   "0x0030baf8": {
     "name": "VKeyPadCtrl::~VKeyPadCtrl",
     "file": "display/controls/controlparts/vkeypadctrl.cpp",
-    "line": 68
+    "line": 69
   },
   "0x0030bce0": {
     "name": "VKeyPadCtrl::OnKeyBtnClicked",
     "file": "display/controls/controlparts/vkeypadctrl.cpp",
-    "line": 112
+    "line": 119
+  },
+  "0x0030bf50": {
+    "name": "VKeyPadCtrl::OnPress",
+    "file": "display/controls/controlparts/vkeypadctrl.cpp",
+    "line": 113
   },
   "0x0030bf80": {
     "name": "VKeyPadCtrl::OnKeyBtnLongPress",
     "file": "display/controls/controlparts/vkeypadctrl.cpp",
-    "line": 119
+    "line": 126
   },
   "0x003192e0": {
     "name": "VKeyPadCtrl::updateKeyChar",
     "file": "display/controls/controlparts/vkeypadctrl.cpp",
-    "line": 87
+    "line": 88
   },
   "0x00319678": {
     "name": "VKeyPadCtrl::OnFreeShiftclicked",
     "file": "display/controls/controlparts/vkeypadctrl.cpp",
-    "line": 126
+    "line": 133
   },
   "0x00319a40": {
     "name": "VKeyPadCtrl::VKeyPadCtrl",
     "file": "display/controls/controlparts/vkeypadctrl.cpp",
-    "line": 32
+    "line": 33
   },
   "0x0031a898": {
     "name": "VKeyPadCtrl::OnSwitchBtnClicked",
     "file": "display/controls/controlparts/vkeypadctrl.cpp",
-    "line": 131
+    "line": 138
   },
   "0x0031aef8": {
     "name": "VWithAssociateCtrl::SetSize",
@@ -9443,6 +9863,11 @@
     "file": "control_logic/subsystem/phase3_stubs.cpp",
     "line": 235
   },
+  "0x003af898": {
+    "name": "VDisplayTask::PostAudioSubsystemMsg",
+    "file": "display/vdisplaytask.cpp",
+    "line": 125
+  },
   "0x003c0f30": {
     "name": "VMoveableItem::~VMoveableItem",
     "file": "display/controls/controlparts/vmoveableitem.cpp",
@@ -9468,7 +9893,7 @@
     "0x003f3950": {
       "name": "kPopPageScreen",
       "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-      "line": 29
+      "line": 32
     },
     "0x003f3ac4": {
       "name": "kMainPageByAudioSource",
@@ -9548,17 +9973,17 @@
     "0x00967984": {
       "name": "kAudioGroups",
       "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-      "line": 20
+      "line": 24
     },
     "0x00969958": {
       "name": "kPowerGroups",
       "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-      "line": 26
+      "line": 30
     },
     "0x0096995e": {
       "name": "g_firstWakeReason",
       "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-      "line": 62
+      "line": 66
     },
     "0x00969964": {
       "name": "kSubsystemProxyGroups",
@@ -9573,7 +9998,7 @@
     "0x0096997c": {
       "name": "kBapGroups",
       "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-      "line": 10
+      "line": 11
     },
     "0x00969984": {
       "name": "kGroups",
@@ -9588,7 +10013,7 @@
     "0x0096a2cc": {
       "name": "kGroups",
       "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-      "line": 16
+      "line": 17
     },
     "0x0096a2d4": {
       "name": "kGlowStyles: one row per font style. Styles 24..47 (the CJK",
@@ -9683,7 +10108,7 @@
     "0x00970560": {
       "name": "g_lastMainPage",
       "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-      "line": 50
+      "line": 53
     },
     "0x00976c90": {
       "name": "g_keyDriver (set by the constructor, read by Instance).",
@@ -9697,7 +10122,7 @@
     }
   },
   "_coverage": {
-    "recreated": 1849,
+    "recreated": 1934,
     "total": 9580
   }
 }

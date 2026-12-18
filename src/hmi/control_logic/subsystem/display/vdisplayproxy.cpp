@@ -7,6 +7,8 @@
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 
 #include <string.h>
+#include "display/vdisplaytask.h"
+#include "control_logic/subsystem/media/vmediaproxy.h"
 
 #include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
@@ -14,6 +16,7 @@
 #include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "control_logic/subsystem/proxy_decoders.h"
+#include "control_logic/subsystem/pss/vpssproxy.h"
 #include "control_logic/vcontroltask.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "service/osal/osal_api.h"
@@ -74,6 +77,7 @@ VDisplayProxy::VDisplayProxy()
       m_pending_popup(0),
       m_media_play_context(0),
       m_igdt_shown(0),
+      m_touch_tone(true),
       m_logged_phase3_page(false),
       m_logged_page_fallback(false) {
     // TODO(phase3): popup timer queue (+0x08), the 10-entry popup stack
@@ -235,7 +239,7 @@ void VDisplayProxy::PushPage(uint8_t scr_id) {
 // 0x00053020 VDisplayProxy::ForceShowScreen
 // Name is ours.
 void VDisplayProxy::ForceShowScreen(uint8_t scr_id) {
-    // TODO(phase3d): region-2 BAP climate popup (scr_id == 0x1f).
+    // TODO(phase3f): region-2 BAP climate popup (scr_id == 0x1f).
     EmitForceShow(scr_id);
     if (scr_id >= 0x54 && scr_id <= 0x57) {
         m_main_page = kPageMirrorLink;
@@ -244,7 +248,7 @@ void VDisplayProxy::ForceShowScreen(uint8_t scr_id) {
 }
 
 // 0x00050ce0 VDisplayProxy::GetTopPopPage
-// Name is ours. TODO(phase3d): walk the 10-entry popup priority stack (+0x64);
+// Name is ours. TODO(phase3g): walk the 10-entry popup priority stack (+0x64);
 // for now returns the first active popup slot (covers 0x78 auto-store).
 uint8_t VDisplayProxy::GetTopPopPage() const {
     for (int i = 0; i < kPopPageCount; ++i) {
@@ -256,9 +260,10 @@ uint8_t VDisplayProxy::GetTopPopPage() const {
 }
 
 // 0x00053d94 VDisplayProxy::ShowPopPage
-// Name is ours. TODO(phase3d): priority arbitration (0x00050ffc), popup timer
+// Name is ours. TODO(phase3g): priority arbitration (0x00050ffc), popup timer
 // table (0x00967a74), RVC/camera/BAP special cases and the 10-entry stack.
 void VDisplayProxy::ShowPopPage(uint8_t pop_id) {
+    if (pop_id == 0x88 && VAudioProxy::Instance()->GetVolumeFocus()) return;
     if (pop_id >= kPopPageCount || pop_id == 0x9b) {
         return;
     }
@@ -278,7 +283,7 @@ void VDisplayProxy::ShowPopPage(uint8_t pop_id) {
 }
 
 // 0x00054c50 VDisplayProxy::PopupTimeOutTick
-// Name is ours. TODO(phase3d): the backlight-delay countdown (+0x50) that
+// Name is ours. TODO(phase3g): the backlight-delay countdown (+0x50) that
 // follows the popup loop.
 void VDisplayProxy::PopupTimeOutTick() {
     for (int i = 0; i < kPopPageCount; ++i) {
@@ -341,23 +346,28 @@ void VDisplayProxy::ForceClosePage(uint8_t pop_id) {
 // With 0x000505fc inlined: the main page of the removed source falls back to
 // the previous main page (CarPlay / Android Auto pages fall back to the
 // tuner), or the previous main page is forgotten.
-// TODO(phase3d): stock keeps the media page when the queued secondary source
-// (VAudioProxy 0x00047128) is still a media source, and finishes with
-// VAudioProxy 0x00047810; both need the audio priority queue.
 void VDisplayProxy::RemoveMainPage(int audio_src) {
     DISPLAY_LOG("RemoveMainPage", 0x502, " ==== HMI ==== INFO: VDisplayProxy::RemoveMainPage %d", audio_src);
     // Table 0x003f3a14 (audio source 1..13 -> main page, 0 = none).
     static const int kMainPageOfSource[13] = {1, 1, 2, 2, 2, 2, 2, 2, 0, 5, 6, 7, 10};
     if (audio_src < 1 || audio_src > 13 || kMainPageOfSource[audio_src - 1] == 0) return;
     const int page = kMainPageOfSource[audio_src - 1];
-    if (m_main_page == page) {
+    VAudioProxy* audio = VAudioProxy::Instance();
+    VMediaProxy* media = VMediaProxy::Instance();
+    // Stock 0x00047278 resolves announcement and no-media modes through the queue.
+    const uint8_t mode = audio->GetAudioMode();
+    const uint8_t source = mode == 9 || mode == 14 || mode == 17 ? audio->GetSecondaryAudioChannel() : mode;
+    if (m_main_page == page && !(page == 2 && media->IsMediaSource(source))) {
         int next = m_prev_main_page;
         if (next == 3 || next == 4) next = 1;
         m_main_page = next;
         m_prev_main_page = 1;
-    } else if (page == m_prev_main_page) {
+    } else if (page == m_prev_main_page &&
+               !(page == 2 && media->IsMediaSource(audio->GetSecondaryAudioChannel()) &&
+                 (mode == 11 || mode == 12))) {
         m_prev_main_page = 1;
     }
+    audio->OnSaveAudioModeToVIP();
 }
 
 // 0x000515f8 VDisplayProxy::RemovePage
@@ -443,7 +453,7 @@ void VDisplayProxy::SetMainPageId(int page_id) {
         // TODO(phase3): leaving MirrorLink resets its state (0x001af954,
         // 0x001af964).
     }
-    // TODO(phase3): VAudioProxy::OnSaveAudioModeToVIP (0x00047810).
+    VAudioProxy::Instance()->OnSaveAudioModeToVIP();
 }
 
 // 0x00050058 VDisplayProxy::GetPopPageState
@@ -581,4 +591,27 @@ unsigned VDisplayProxy::ReleasePopupHardKey(int key, const IPageQuery& pages) {
     in.page_67_shown = pages.IsScreenShown(0x67);
     if (!PopupKeyPasses(in)) return 0;
     return hmi_wrapper_igdt_release_key(static_cast<uint8_t>(key)) ? 1u : 0u;
+}
+
+// 0x000502b0 VDisplayProxy::NotifyMuteIcon
+void VDisplayProxy::NotifyMuteIcon(uint8_t mute) {
+    VDisplayTask* display = VDisplayTask::Instance();
+    if (display) display->PostAudioSubsystemMsg(1, mute, &mute, 0);
+}
+
+// 0x000505a0 VDisplayProxy::GetSecondaryPage
+int VDisplayProxy::GetSecondaryPage() const { return m_prev_main_page; }
+
+// 0x00050844 VDisplayProxy::GetTouchTone
+bool VDisplayProxy::GetTouchTone() const { return __sync_fetch_and_add(&m_touch_tone, 0) != 0; }
+
+// 0x0005083c VDisplayProxy::RestoreTouchTone
+void VDisplayProxy::RestoreTouchTone(bool enabled) {
+    __sync_lock_test_and_set(&m_touch_tone, enabled);
+}
+
+// 0x00050828 VDisplayProxy::SetTouchTone
+void VDisplayProxy::SetTouchTone(bool enabled) {
+    RestoreTouchTone(enabled);
+    VPSSProxy::Instance()->OnSendPSSWriteSystemSetupStatusRequest();
 }

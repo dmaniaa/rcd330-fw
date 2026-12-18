@@ -1,5 +1,6 @@
 // Stock source: control_logic/subsystem/pss/vpssproxy.cpp
 #include "control_logic/subsystem/pss/vpssproxy.h"
+#include <string.h>
 #include "control_logic/subsystem/bt/vbtproxy.h"
 
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
@@ -33,6 +34,7 @@ const char kFile[] = "control_logic/subsystem/pss/vpssproxy.cpp";
 VPSSProxy::VPSSProxy()
     : m_bt_configured_for_mqb(0), m_logged(false), m_retry(0), m_logged_no_retry_timer(false) {
     ResetSetupReadRetry(&m_setup_retry);
+    memset(m_setup_reply, 0, sizeof(m_setup_reply));
 }
 
 // 0x001c338c VPSSProxy::Instance
@@ -62,7 +64,24 @@ void VPSSProxy::OnSendPSSReadSystemSetupStatusRequest() {
     // DEVIATION: a fresh request restarts the status-10 retry budget. Its
     // only caller (PA_OUT_VRM_INTO) runs on the VMF thread, like the replies.
     ResetSetupReadRetry(&m_setup_retry);
+    {
+        QMutexLocker lock(&m_setup_lock);
+        m_setup_reply[0] = 0;
+    }
     SendSystemSetupReadMsg();
+}
+
+// 0x001c3b18 VPSSProxy::OnSendPSSWriteSystemSetupStatusRequest
+void VPSSProxy::OnSendPSSWriteSystemSetupStatusRequest() {
+    uint8_t msg[kSetupWriteBytes];
+    QMutexLocker lock(&m_setup_lock);
+    if (!BuildPssWriteTouchTone(m_setup_reply, sizeof(m_setup_reply),
+                                VDisplayProxy::Instance()->GetTouchTone(), msg)) {
+        // DEVIATION: without the other settings, keep the toggle session-local.
+        log_simple("INFO", "VPSSProxy: touch tone not saved, no complete setup block");
+        return;
+    }
+    if (!SendVmfMsg(msg, sizeof(msg))) log_simple("ERROR", "VPSSProxy: setup write send failed");
 }
 
 // 0x001c35a4 VPSSProxy::OnSendPSSReadDiagcodingRequest
@@ -107,8 +126,8 @@ void VPSSProxy::SendSystemSetupReadMsg() {
 }
 
 // 0x001c5a90 VPSSProxy::RecieveVmfMsg
-// The system setup block (0x4b) read reply decides
-// region and language. STOCK-QUIRK: when the read fails (always under QEMU),
+// The system setup block (0x4b) restores touch tone, region and language.
+// STOCK-QUIRK: when the read fails (e.g. unseeded QEMU),
 // the region follows the App-Connect coding as decoded at that moment, so
 // stock and ours land on en_US or zh_CN depending on whether diag's coding
 // reached PSS first.
@@ -125,8 +144,10 @@ void VPSSProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
         if (data[1] == 0 && len > 0x17) {
             __sync_lock_test_and_set(&m_bt_configured_for_mqb, (data[0x17] & 0x0b) == 0x0b);
             VBTProxy::Instance()->SetBtCoding(data[0x17]);
+            VPowerProxy::Instance()->SetVehicleCoding(data[0x0d]);
         } else if (data[1] < 10 && ((1u << data[1]) & 0x3ec) != 0) {
             __sync_lock_test_and_set(&m_bt_configured_for_mqb, 0);
+            VPowerProxy::Instance()->SetVehicleCoding(0);
         }
         return;
     }
@@ -134,7 +155,21 @@ void VPSSProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
         if (data[1] == 0 && len >= 8) VMediaProxy::Instance()->SetSubfolderScope(data[7]);
         return;
     }
-    if (grp == kGroups[0] && sub == kPssReadReplySub && len >= 2 && data[0] == kPssBlkSystemSetupNew) {
+    if (grp == kGroups[0] && sub == 0xca && len >= 2 && data[0] == kPssBlkSystemSetupNew) {
+        if (data[1]) log_simple("ERROR", "VPSSProxy: setup write failed, status %u", data[1]);
+        return;
+    }
+    if (grp == kGroups[0] && sub == kPssReadReplySub && len && data[0] == kPssBlkSystemSetupNew) {
+        const bool complete = IsCompleteSetupReply(data, len);
+        {
+            QMutexLocker lock(&m_setup_lock);
+            m_setup_reply[0] = 0;
+            if (complete) {
+                memcpy(m_setup_reply, data, sizeof(m_setup_reply));
+                VDisplayProxy::Instance()->RestoreTouchTone(data[kTouchToneIndex] != 0);
+            }
+        }
+        if (len < 2) return;
         // Any other status ends a retry episode (OnSetupReadReply resets).
         const SetupReadRetryStep step = OnSetupReadReply(&m_setup_retry, data[1]);
         if (data[1] == kPssStatusNotReady) {
@@ -160,9 +195,10 @@ void VPSSProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
             return;
         }
         const PssReadOutcome outcome = ClassifyPssReadStatus(data[1]);
-        if (outcome == kPssReadOk && len > 0xb) {
+        if (complete) {
             VDisplayProxy::Instance()->SetRegion(data[0xb]);
         } else if (outcome == kPssReadFailed) {
+            VDisplayProxy::Instance()->RestoreTouchTone(true);
             PSS_LOG("RecieveVmfMsg", 0x115,
                     " ==== HMI ==== INFO: VPSSProxy::HMI_SYSTEM_SETUP_PSS_NEWBLK: PSS_STATUS_READ_FAILED ");
             const uint8_t region = SetupNewBlkFailedRegion(VAppConnectProxy::Instance()->GetRegionMode(),

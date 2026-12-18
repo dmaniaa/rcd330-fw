@@ -6,9 +6,7 @@
 // removed), para[1] the source code (3 CD, 4 USB, 5 SD, 6 iPod, 0x0b BT,
 // 0x0c AUX, 0x11 No-Media; 1 / 2 tuner).
 //
-// Phase 3b ports the media source codes only. TODO(phase3d): tuner, phone,
-// projection and camera codes (para[0] 2 codes 1 / 2 still go through the
-// VDisplayCmdFilter stopgap), para[0] 5, the audio priority queue.
+// Request 5 changes the queued source during a phone call.
 #ifndef RCD330_HMI_CONTROL_LOGIC_MODE_AUDIO_VAUDIOCMDFILTER_H
 #define RCD330_HMI_CONTROL_LOGIC_MODE_AUDIO_VAUDIOCMDFILTER_H
 

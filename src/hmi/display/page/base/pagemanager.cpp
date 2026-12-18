@@ -15,6 +15,11 @@
 #include "display/page/tuner/vtunerautostore.h"
 #include "display/page/tuner/vtunerdeletepreset.h"
 #include "display/page/tuner/vtunermainpage.h"
+#include "display/page/sound/vsoundsetupmain.h"
+#include "display/page/sound/vsoundvolumesetup.h"
+#include "display/page/sound/vtonesetupfaderbalance.h"
+#include "display/page/sound/vtonesetuptmb.h"
+#include "display/page/sound/vsoundnormalvolumepopuppage.h"
 #include "display/page/tuner/vtunersetup.h"
 #include "display/page/tuner/vtunerstationlist.h"
 #include "display/page/tuner/vtunerstationupdate.h"
@@ -178,6 +183,11 @@ VPageManager::VPageManager()
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerAutoStore, VTunerAutoStorePage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerDeletePreset, VTunerDeletePresetPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTuner, VTunerMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe6, VSoundSetupMain::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xfe, VSoundVolumeSetup::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xf6, VToneSetupFaderBalance::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xf7, VToneSetupTMB::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xde, VSoundNormalVolumePopupPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerSetup, VTunerSetupPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrStationList, VTunerStationListPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrStationUpdate, VTunerStationUpdatePage::IgdtKeyHandler);
@@ -371,6 +381,21 @@ void VPageManager::ShowPage(uint8_t scr_id) {
         break;
     case kScrTuner:
         page = new VTunerMainPage();
+        break;
+    case 0xe6:
+        page = new VSoundSetupMain();
+        break;
+    case 0xfe:
+        page = new VSoundVolumeSetup();
+        break;
+    case 0xf6:
+        page = new VToneSetupFaderBalance();
+        break;
+    case 0xf7:
+        page = new VToneSetupTMB();
+        break;
+    case 0xde:
+        page = new VSoundNormalVolumePopupPage();
         break;
     case kScrTunerSetup:
         page = new VTunerSetupPage();

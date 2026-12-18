@@ -56,6 +56,7 @@ public:
     // Never blocks and takes no page lock. data == NULL is ignored.
     void PostSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     // Any thread (VMediaProxy): as PostSubsystemMsg with type kDisplayMsgMedia.
+    void PostAudioSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     // Any thread (VMediaProxy::SetHmiPlayMode 0x000d7660): emits

@@ -44,46 +44,65 @@ VAudioCmdFilter::VAudioCmdFilter(IFilterActions* actions) : VBaseFilter(actions)
 
 // 0x0003e68c VAudioCmdFilter::HandleCmdMsg
 // The message always passes on unchanged.
-// TODO(phase3d): the tuner-band refresh (0x000af394) for modes 1 / 2 and
-// the VAudioProxy +6 request flag stock sets around para[0] 2.
 FILTER_MSG VAudioCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
-    if (m_actions == 0) return msg;
+    if (!m_actions) return msg;
+    const int old_mode = m_actions->GetAudioMode();
+    if (old_mode == 1 || old_mode == 2) m_actions->ClearStationPs();
     const uint8_t code = msg.para[1];
     const uint8_t channel = AudioCmdMediaChannel(code);
-    if (channel == 0) return msg;
-    const int old_mode = m_actions->GetAudioMode();
-    const int secondary = m_actions->GetSecondaryAudioChannel();
-    const int actual = m_actions->GetActualAudioChannel();
-    switch (msg.para[0]) {
-    case kReqSourceSelect:
-        SelectMediaSource(code, channel, actual);
-        break;
-    case kReqSourceBuild:
-        if ((code >= 3 && code <= 6) || code == kCodeBtAudio) BuildMediaSource(code, channel, old_mode);
-        // TODO(phase3d): AUX (0x0c) and No-Media (0x11) builds.
-        break;
-    case kReqPrimary:
-        if (code != 0x11) {
-            m_actions->SetTargetAudioChannel(channel);
-            m_actions->SetAudioMode(channel);
+    const int request = msg.para[0];
+    const bool select = request == kReqSourceSelect;
+    if (code == 0x0c && ((m_actions->GetRegionMode() == kRegionMode2 && m_actions->GetPlatformType() == 2) ||
+                         m_actions->GetAppConnectSubMode() == 1)) return msg;
+    if (select) m_actions->SetAudioRequest(true);
+    if ((code == 1 || code == 2) && (select || request == kReqSourceBuild)) {
+        m_actions->SetTargetAudioChannel(code);
+        m_actions->SetAudioMode(code);
+        m_actions->QueryTunerInfo();
+        if (select) m_actions->InsertPage(1);
+        else m_actions->SetMainPage(m_actions->GetAudioMode(), 0);
+        m_actions->NotifyHmiOn();
+    } else if (code == 9) {
+        if (select || request == kReqSourceBuild) {
+            m_actions->SetTargetAudioChannel(9);
+            m_actions->SetAudioMode(9);
+        } else if (request == kReqSourceRemove) {
+            m_actions->ClosePopPage(0x2f);
+            m_actions->RemoveAudioMode(9);
         }
-        break;
-    case kReqSourceRemove:
-        if ((code >= 3 && code <= 6) || code == kCodeBtAudio) RemoveMediaSource(code, channel, old_mode, secondary);
-        // TODO(phase3d): AUX (0x0c) removal has a separate projection branch.
-        break;
-    default:
-        break;
+    } else if (channel) {
+        switch (request) {
+        case kReqSourceSelect:
+            SelectMediaSource(code, channel, m_actions->GetActualAudioChannel());
+            break;
+        case kReqSourceBuild:
+            if (code == 0x11) SelectMediaSource(code, channel, m_actions->GetActualAudioChannel());
+            else BuildMediaSource(code, channel, old_mode);
+            break;
+        case kReqPrimary:
+            if (code != 0x11) {
+                m_actions->SetTargetAudioChannel(channel);
+                m_actions->SetAudioMode(channel);
+            }
+            break;
+        case kReqSourceRemove:
+            if (code != 0x11) RemoveMediaSource(code, channel, old_mode, m_actions->GetSecondaryAudioChannel());
+            break;
+        case 5:
+            if ((old_mode == 9 || old_mode == 14 || old_mode == 17) && channel >= 3 && channel <= 7) {
+                m_actions->ClearMediaData(0);
+                m_actions->SetSecondaryAudioChannel(channel);
+                m_actions->SetMainPage(channel, 0);
+            }
+            break;
+        }
     }
+    if (select) m_actions->SetAudioRequest(false);
     return msg;
 }
 
 // Name is ours: the para[0] 2 media cases of 0x0003e68c.
 void VAudioCmdFilter::SelectMediaSource(uint8_t code, uint8_t channel, int actual) {
-    if (code == 0x0c) {
-        if (m_actions->GetRegionMode() == kRegionMode2 && m_actions->GetPlatformType() == 2) return;
-        if (m_actions->GetAppConnectSubMode() == 1) return;
-    }
     m_actions->SetTargetAudioChannel(channel);
     m_actions->SetAudioMode(channel);
     if (code != 0x11 && actual == channel && m_actions->GetBaseScreen() == kScrMediaMain &&
@@ -106,7 +125,7 @@ void VAudioCmdFilter::BuildMediaSource(uint8_t code, uint8_t channel, int old_mo
     if (show_main) {
         m_actions->SetMainPage(m_actions->GetAudioMode(), 0);
     }
-    // TODO(phase3d): 0x0003e570 (camera / screen 0xe0 handling).
+    // TODO(phase3j): 0x0003e570 (camera / screen 0xe0 handling).
     if (show_main || code != kCodeBtAudio) m_actions->NotifyHmiOn();
 }
 
@@ -118,7 +137,7 @@ void VAudioCmdFilter::RemoveMediaSource(uint8_t code, uint8_t channel, int old_m
         m_actions->SwitchToNoMediaMode(channel);
         return;
     }
-    // TODO(phase3d): SD (5) while CarPlay is the secondary source
+    // TODO(phase3i): SD (5) while CarPlay is the secondary source
     // (0x0032d154) removes CarPlay too and shows the tuner.
     m_actions->RemoveAudioMode(channel);
     m_actions->RemoveAudioMode(kChannelNoMedia);

@@ -6,7 +6,11 @@
 // CarPlay and popup reactions) is marked TODO(phase3) where it sits.
 #include "control_logic/subsystem/power/vpowerproxy.h"
 
+#include <dirent.h>
+#include <string.h>
+
 #include "control_logic/subsystem/pss/vpssproxy.h"
+#include "control_logic/vcontroltask.h"
 
 #include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
@@ -90,6 +94,7 @@ VPowerProxy::VPowerProxy()
       m_platform_type(0),
       m_platform_sub(0),
       m_backlight_on(0),
+      m_vehicleModel(19), m_zeroCoding(false),
       m_vrm_info(0x11),
       m_coding_flag88(0),
       m_rvc_coded(1),
@@ -240,6 +245,52 @@ void VPowerProxy::SetSavedHandoverTicks(uint32_t ticks) {
     m_saved_handover_ticks = ticks;
 }
 
+// 0x0005ab8c VPowerProxy::PqVehicleModel
+static uint8_t PqVehicleModel(int model) {
+    const int region = VAppConnectProxy::Instance()->GetRegionMode();
+    if (model < 1 || model > 26) return 19;
+    if (model == 7 && (region == 1 || region == 2)) return 19;
+    if ((model == 6 || (model >= 20 && model <= 22)) && region == 2) return 19;
+    if ((model == 8 || model == 9 || model == 11 || model == 12) && region != 0) return 19;
+    return model;
+}
+
+// 0x0005ad80 VPowerProxy::SetVehicleCoding
+void VPowerProxy::SetVehicleCoding(uint8_t coding) {
+    m_zeroCoding = (coding & 0x3f) == 0;
+    if (m_zeroCoding) {
+        const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x10, 0x10};
+        SendVmfMsg(msg, sizeof(msg));
+    } else {
+        m_vehicleModel = PqVehicleModel(coding & 0x3f);
+    }
+}
+
+// 0x0005ab70 VPowerProxy::GetVehicleModel
+uint8_t VPowerProxy::GetVehicleModel() const {
+    if (m_platform_type != 2) return m_vehicleModel;
+    const int region = VAppConnectProxy::Instance()->GetRegionMode();
+    const bool sub = VAppConnectProxy::Instance()->GetSubMode() == 1;
+    switch (m_vrm_info) {
+    case 0x32: case 0x33: case 0x34: return m_vrm_info - 0x31;
+    case 0x35: return region != 2 && !sub ? 4 : 17;
+    case 0x36: case 0x37: return region != 0 && region != 2 ? m_vrm_info - 0x31 : 17;
+    case 0x38: return 8;
+    case 0x39: case 0x3a: return region == 0 ? m_vrm_info - 0x30 : 17;
+    case 0x3e: return 11;
+    case 0x43: return region != 2 && !sub ? 7 : 17;
+    case 0x44: case 0x45: return m_vrm_info - 0x38;
+    case 0x46: return region == 2 ? 14 : 17;
+    case 0x47: case 0x48: return region == 0 ? m_vrm_info - 0x38 : 17;
+    case 0x4b: return region != 2 && !sub ? 19 : 17;
+    case 0x4c: return region == 0 ? 20 : 17;
+    case 0x4d: case 0x4e: case 0x4f: case 0x50: return sub ? m_vrm_info - 0x38 : 17;
+    case 0x51: return region == 0 ? 25 : 17;
+    case 0x52: return sub ? 17 : 26;
+    default: return 17;
+    }
+}
+
 // 0x0005a0a0 VPowerProxy::GetPlatformType
 uint8_t VPowerProxy::GetPlatformType() const {
     return m_platform_type;
@@ -268,6 +319,20 @@ void VPowerProxy::SetRvcCoded(uint8_t coded) {
 // 0x0005a3ec VPowerProxy::SetStartupDone
 void VPowerProxy::SetStartupDone(uint8_t state) {
     m_startup_state = state;
+}
+
+// 0x0005a3f4 VPowerProxy::find_usb_by_name
+bool VPowerProxy::HasUsbDevice() const {
+    DIR* dir = opendir("/dev");
+    if (!dir) return true;
+    const bool ipod = VAppConnectProxy::Instance()->GetRegionMode() != 0;
+    int count = 0;
+    while (dirent* entry = readdir(dir)) {
+        if (!strncmp(entry->d_name, "usbdev1.", 8) || (ipod && !strncmp(entry->d_name, "ipodout0", 8)))
+            ++count;
+    }
+    closedir(dir);
+    return count >= 2;
 }
 
 // 0x000563bc VPowerProxy::GetAuxMode
@@ -412,6 +477,8 @@ bool VPowerProxy::HandleModeChange(const uint8_t* data, uint16_t len) {
         return true;
     }
     POWER_LOG("RecieveVmfMsg", 0x248, " ==== HMI ==== INFO: VPowerProxy::POWER_AGENT_OUT->PA_OUT_MODE_CHG %d", mode);
+    if (mode == 11 || ((mode == 2 || mode == 7) && m_startup_state != 1 && mode != m_power_state))
+        VAudioProxy::Instance()->SetAudioFlag49(1);
     m_power_state = mode;
     // TODO(phase3): BAP / status-line refresh (0x000b7710, 0x00059f34..
     // 0x0005a168), CarPlay / CarLife / Android Auto standby messages
@@ -422,6 +489,13 @@ bool VPowerProxy::HandleModeChange(const uint8_t* data, uint16_t len) {
     // TODO(phase3): STANDBY (2), USER_OFF (7), OFF (8/9), DEMO (10) and
     // ONE_MINUTE (11) close pages, mute and dim the display.
     return true;
+}
+
+// 0x000576b0 VPowerProxy::VIPKeyControl
+void VPowerProxy::VIPKeyControl(uint8_t key) {
+    VControlTask* control = VControlTask::Instance();
+    if (control && (key == 0x57 || key == 0x58)) control->PostVolumeKey(key == 0x57 ? 2 : 3, 1);
+    if (key == 0x6b || key == 0xeb) VAudioProxy::Instance()->RecoverAudioMode();
 }
 
 // 0x0005bab4 VPowerProxy::RecieveVmfMsg
@@ -485,6 +559,8 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             m_rvc_coded = data[1] == 1;
         } else if (sub == kPaOutDiscStatus && len >= 1) {
             m_disc_status = data[0] != 0 ? 1 : 0;
+        } else if (sub == 0x10 && len >= 4 && m_zeroCoding) {
+            m_vehicleModel = PqVehicleModel(m_vrm_info);
         } else if (sub == kPaOutBtCoding && len >= 1) {
             // Platform 2 takes the coding byte; platform 1 only with an
             // App-Connect region of 1 or 2; every other platform reads coded.
@@ -495,7 +571,7 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                 m_bt_coding = 1;
             }
         }
-        // TODO(phase3): temperature (7), voltage (8), net info (0x10), ...
+        // TODO(phase3): temperature (7), voltage (8), ...
     } else if (grp == kGrpPower0d) {
         if (sub == 0 && len >= 2) {
             m_grp0d_1 = data[0];
@@ -556,6 +632,11 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             if (DecodeVipAudioMode(data, len, &audio_mode)) {
                 m_audio_mode = audio_mode;
                 POWER_LOG("RecieveVmfMsg", 0x8c4, " ==== HMI ==== INFO: MSG_VIPHMI_APHMI_AUDIO_MODE =%d", audio_mode);
+            } else if (data[0] == 0x83) {
+                VIPKeyControl(data[1]);
+            } else if (data[0] == 0x8c && len >= 3 && (data[1] == 0x15 || data[1] == 0x16)) {
+                VControlTask* control = VControlTask::Instance();
+                if (control) control->PostVolumeKey(data[1] == 0x15 ? 2 : 3, data[2]);
             } else if (data[0] == 0x82) {
                 const bool row_lowline = VAppConnectProxy::Instance()->GetRegionMode() == 2 && m_platform_type == 2;
                 m_aux_mode = (!row_lowline && data[1] == 1) ? 1 : 0;

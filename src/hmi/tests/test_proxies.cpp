@@ -5,6 +5,79 @@
 #include "display/page/media/media_popup_text.h"
 #include "tests/test_runner.h"
 
+static void test_audio_settings() {
+    AudioSettings settings = {};
+    const uint8_t scalar[] = {2, 3, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19};
+    for (unsigned i = 0; i < sizeof(scalar); ++i) {
+        uint8_t reply[] = {scalar[i], 2};
+        CHECK(!DecodeAudioSetting(reply, 1, &settings));
+        CHECK(DecodeAudioSetting(reply, 2, &settings));
+        CHECK_EQ(settings.value[scalar[i]], 2);
+        reply[1] = 9;
+        CHECK(DecodeAudioSetting(reply, 2, &settings));
+        CHECK_EQ(settings.value[scalar[i]], scalar[i] >= 7 && scalar[i] <= 9 ? 0 : 9);
+    }
+    const uint8_t tone[] = {0x15, 1, 2, 3};
+    const uint8_t all[] = {0x19, 8, 7};
+    const uint8_t unknown[] = {0xff, 123};
+    CHECK(!DecodeAudioSetting(0, 4, &settings));
+    CHECK(!DecodeAudioSetting(unknown, 2, &settings));
+    CHECK(!DecodeAudioSetting(tone, 3, &settings));
+    CHECK(DecodeAudioSetting(tone, 4, &settings));
+    CHECK_EQ(settings.value[0x15], 0x010203);
+    CHECK(!DecodeAudioSetting(all, 2, &settings));
+    CHECK(DecodeAudioSetting(all, 3, &settings));
+    CHECK_EQ(settings.value[0x19], 8);
+    CHECK_EQ(settings.value[0x1c], 7);
+}
+
+static void test_audio_requests() {
+    // selector, payload length, reply group, data bytes
+    const uint8_t requests[][5] = {
+        {0,4,63,4,9}, {2,4,63,4,9}, {3,4,63,4,9}, {4,4,63,9,0},
+        {6,4,63,4,9}, {7,3,63,9,0}, {8,3,63,9,0}, {9,3,63,9,0},
+        {10,3,63,9,0}, {11,4,63,4,9}, {12,4,63,4,9}, {13,3,63,9,0},
+        {14,4,63,4,9}, {15,4,63,4,9}, {16,4,63,4,9}, {17,3,63,9,0},
+        {18,4,63,9,1}, {21,3,63,9,0}, {22,2,0,0,0}, {23,4,63,1,4},
+        {25,2,63,0,0}, {28,4,63,4,9}
+    };
+    uint8_t msg[8];
+    for (unsigned i = 0; i < sizeof(requests) / sizeof(requests[0]); ++i) {
+        const uint8_t* v = requests[i];
+        CHECK_EQ(BuildAudioRequest(v[0], 9, 4, msg), 4 + v[1]);
+        const uint8_t expected[] = {0x3e, 0, 0, v[1], v[0], v[2], v[3], v[4]};
+        for (int j = 0; j < 4 + v[1]; ++j) CHECK_EQ(msg[j], expected[j]);
+    }
+    CHECK(AudioClickEnabled(true, 1));
+    CHECK(!AudioClickEnabled(true, 0));
+    CHECK(!AudioClickEnabled(true, 2));
+    CHECK(!AudioClickEnabled(false, 1));
+    CHECK_EQ(BuildAudioRequest(0x15, 0, 4, msg), 7);
+    CHECK_EQ(msg[6], 0);
+    CHECK_EQ(BuildAudioRequest(0xff, 0, 0, msg), 0);
+    CHECK_EQ(BuildAudioRequest(0, 0, 2, msg), 8);
+    CHECK_EQ(msg[6], 2);
+}
+
+static void test_audio_volume_edges() {
+    uint8_t resumed = 1;
+    bool paused = false;
+    CHECK_EQ(AudioVolumeTransition(5, 0, 0x50, 0, false, &resumed, &paused), kAudioPause);
+    CHECK_EQ(AudioVolumeTransition(5, 0, 0x50, 0, false, &resumed, &paused), kAudioNoAction);
+    CHECK_EQ(AudioVolumeTransition(5, 1, 0x50, 0, false, &resumed, &paused), kAudioResume);
+    CHECK_EQ(AudioVolumeTransition(5, 2, 0x50, 0, false, &resumed, &paused), kAudioNoAction);
+    CHECK_EQ(AudioVolumeTransition(6, 0, 0x60, 0, false, &resumed, &paused), kAudioReleaseIpod);
+    CHECK_EQ(AudioVolumeTransition(6, 1, 0x60, 0, false, &resumed, &paused), kAudioNoAction);
+    CHECK_EQ(AudioVolumeTransition(9, 0, 0x50, 0, false, &resumed, &paused), kAudioNoAction);
+    CHECK_EQ(AudioVolumeTransition(8, 0, 0x50, 1, false, &resumed, &paused), kAudioPause);
+    CHECK_EQ(AudioVolumeTransition(8, 1, 0x50, 1, false, &resumed, &paused), kAudioNoAction);
+    CHECK_EQ(AudioVolumeTransition(8, 0, 0x50, 1, true, &resumed, &paused), kAudioPause);
+    CHECK_EQ(AudioVolumeTransition(8, 1, 0x50, 1, true, &resumed, &paused), kAudioResume);
+    CHECK_EQ(DecideAudioMuteMediaReaction(false, 0, 1, 1, 9, 10, 0x50, false, 8).set_play_mode, -1);
+    CHECK_EQ(DecideAudioMuteMediaReaction(false, 0, 0, 1, 9, 10, 0x50, false, 8).set_play_mode, 0);
+    CHECK_EQ(DecideAudioMuteMediaReaction(false, 1, 0, 0, 9, 10, 0x50, false, 8).set_play_mode, 1);
+}
+
 static void test_power_decoders() {
     PowerDevStatus dev = {0, 0};
     const uint8_t dev_bytes[5] = {0x05, 0x05, 0x00, 0x00, 0x00};  // CL_S=1, CL_15=1
@@ -171,6 +244,11 @@ static void test_media_main_page_is_phase2_supported() {
     CHECK(ScreenHasPhase2Page(0x50));
     CHECK(ScreenHasPhase2Page(0x51));
     CHECK(ScreenHasPhase2Page(0xb5));
+    CHECK(ScreenHasPhase2Page(0xde));
+    CHECK(ScreenHasPhase2Page(0xe6));
+    CHECK(ScreenHasPhase2Page(0xf6));
+    CHECK(ScreenHasPhase2Page(0xf7));
+    CHECK(ScreenHasPhase2Page(0xfe));
     CHECK(ScreenHasPhase2Page(0xca));
     CHECK(!ScreenHasPhase2Page(0x02));
     // Screen 0x00 is VPopupCom (Task 9); page 0 still has no screen.
@@ -275,6 +353,32 @@ static void test_power_wake_state_cycle_recovers_run() {
     // OnGetAudioModeFromVIP: group 0x8f, sub 0x27, length 1, payload 2.
     const uint8_t expect[5] = {0x8f, 0x27, 0x00, 0x01, 0x02};
     for (int i = 0; i < 5; ++i) CHECK_EQ(kGetAudioModeFromVipMsg[i], expect[i]);
+}
+
+static void test_touch_tone_setup_block() {
+    uint8_t reply[kSetupReplyBytes] = {0x4b, 0, 0xa5, 0, 0, 0, 20};
+    for (unsigned i = 7; i < sizeof(reply); ++i) reply[i] = 0x80 + i;
+    uint8_t write[kSetupWriteBytes] = {};
+    CHECK(IsCompleteSetupReply(reply, sizeof(reply)));
+    for (int enabled = 0; enabled <= 1; ++enabled) {
+        CHECK(BuildPssWriteTouchTone(reply, sizeof(reply), enabled != 0, write));
+        const uint8_t header[] = {0x8c, 1, 0, 27, 0x72, 0x4b, 0xa5, 0, 0, 0, 20};
+        for (unsigned i = 0; i < sizeof(header); ++i) CHECK_EQ(write[i], header[i]);
+        for (int i = 0; i < 20; ++i) CHECK_EQ(write[11 + i], i == 2 ? enabled : reply[7 + i]);
+        CHECK_EQ(reply[9], 0x89);
+    }
+    CHECK(!BuildPssWriteTouchTone(0, 27, true, write));
+    for (int len = 0; len < 27; ++len) CHECK(!BuildPssWriteTouchTone(reply, len, true, write));
+    CHECK(!BuildPssWriteTouchTone(reply, 28, true, write));
+    for (int i = 0; i <= 6; ++i) {
+        if (i == 2) continue;  // any client tag is valid
+        reply[i] ^= 1;
+        CHECK(!BuildPssWriteTouchTone(reply, sizeof(reply), false, write));
+        reply[i] ^= 1;
+    }
+    reply[1] = kPssStatusNotReady;
+    CHECK(!BuildPssWriteTouchTone(reply, sizeof(reply), false, write));
+    CHECK_EQ(write[13], 1);  // rejected replies never produce a partial write
 }
 
 static void test_setup_newblk_language_decision() {
@@ -1154,6 +1258,7 @@ int main() {
     RUN_TEST(test_media_main_page_is_phase2_supported);
     RUN_TEST(test_power_run_boot_order);
     RUN_TEST(test_power_wake_state_cycle_recovers_run);
+    RUN_TEST(test_touch_tone_setup_block);
     RUN_TEST(test_setup_newblk_language_decision);
     RUN_TEST(test_setup_read_retry_on_not_ready);
     RUN_TEST(test_setup_read_retry_state_resets);
@@ -1176,6 +1281,9 @@ int main() {
     RUN_TEST(test_media_proxy_rx_routing_and_browse);
     RUN_TEST(test_media_proxy_tx_helpers);
     RUN_TEST(test_media_proxy_mount_status);
+    RUN_TEST(test_audio_settings);
+    RUN_TEST(test_audio_requests);
+    RUN_TEST(test_audio_volume_edges);
     RUN_TEST(test_audio_mute_media_reaction);
     RUN_TEST(test_media_popup_key_sets);
     RUN_TEST(test_popup_com_messages);

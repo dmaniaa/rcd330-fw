@@ -389,3 +389,5 @@ Stock PQ and MQB captures using `/opt/tools/vmf_rcv 60 61 62 63` show the follow
 | 3f | 02 0e 00 00 | Maximum switch-on volume status, 14. |
 
 The [portable encoder and decoders](../src/hmi/control_logic/subsystem/proxy_decoders.cpp) distinguish absolute adjustments (operation 4), relative adjustments (2 and 3), single-value settings and queries. The [queue](../src/hmi/control_logic/subsystem/audio/audio_queue.cpp) models current and previous sources for the 17 registered IDs. Phone modes 9, 14 and 17 consult the underlying source. Queue removal and tuner fallback are exercised by [host tests](../src/hmi/tests/test_audio_queue.cpp).
+
+The [Sound scenario](../tools/tests/test_hmi_sound.py) compares all group 0x3c and 0x3e requests in order, including repeated slider values. With touch tones off, PQ sent 35 requests. Earlier PQ and MQB captures with touch tones on included 36 additional requests for selector 0x15. The recreated HMI matched each stock sequence byte-for-byte.

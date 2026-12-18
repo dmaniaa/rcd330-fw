@@ -1,6 +1,7 @@
 // Stock source: display/controls/controlparts/vkeypadctrl.cpp
 #include "display/controls/controlparts/vkeypadctrl.h"
 
+#include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "display/controls/controlparts/igdtbutton.h"
 #include "display/controls/controlparts/vselectbuttonctrl.h"
 
@@ -107,6 +108,12 @@ int VKeyPadCtrl::FindKeyIndex(const Item* item) const {
         if (m_key_btns[i] == item) return static_cast<int>(i);
     }
     return -1;
+}
+
+// 0x0030bf50 VKeyPadCtrl::OnPress
+void VKeyPadCtrl::OnPress(Item*, int32_t, int32_t) {
+    VAudioProxy* audio = VAudioProxy::Instance();
+    if (m_type != kTypeDialer || audio->GetAudioMode() != 9) audio->onSetClickCmd();
 }
 
 // 0x0030bce0 VKeyPadCtrl::OnKeyBtnClicked

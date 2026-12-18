@@ -84,7 +84,7 @@ QEMU replay of valid guest VMF records exercises incoming and active HFP, Answer
 - Sequential PQ live suites (`build/hmi/hmi` SHA-256 `bfd57b737b98147fa14173b2393089cfe10e64787bc8a229d3c4408b0fc90b84`): `tools.tests.test_hmi_phone` 4/4 passed; `tools.tests.test_hmi_media` 9/9 passed (`MediaBrowseParityQemuTest` 99.97%–100.00%, `MediaMainParityQemuTest` 99.97%–100.00%, `MediaPopupsParityQemuTest` 100.00%, `MediaSetupParityQemuTest` 99.97%–100.00%).
 - Sequential MQB live suites (`RCD330_CODING_PROFILE=mqb`): `tools.tests.test_hmi_phone` 4/4 passed; `tools.tests.test_hmi_media` 9/9 passed (`MediaBrowseParityQemuTest` 99.97%–100.00%, `MediaMainParityQemuTest` 100.00%, `MediaPopupsParityQemuTest` 100.00%, `MediaSetupParityQemuTest` 100.00%).
 - Restored default PQ rootfs (`./tools/build_rootfs.sh --force`) and verified regression suites on the identical binary (`test_hmi_tuner` + `test_hmi_boot` + `test_hmi_interactive` + `test_hmi_parity` 27/27 passed, plus post-restore `test_hmi_boot` + `test_hmi_interactive` re-run).
-- Drafted [Phase 3d Sound plan](../2026-12-13-hmi-phase3d-sound.md).
+- Drafted [Phase 3d Sound plan](2026-12-13-hmi-phase3d-sound.md).
 
 #### Visual parity remediation (2026-12-14)
 

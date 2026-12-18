@@ -2,6 +2,7 @@
 #include "control_logic/subsystem/bt/vbtproxy.h"
 
 #include "control_logic/subsystem/power/vpowerproxy.h"
+#include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/pss/vpssproxy.h"
 #include "control_logic/vcontroltask.h"
 #include "display/vdisplaytask.h"
@@ -256,8 +257,21 @@ bool VBTProxy::SendSwDownloadMode(uint8_t mode) {
     return SendVmfMsg(msg, sizeof(msg));
 }
 
+// 0x000ca6b8 VBTProxy::RemoteSPPkeyParse
+void VBTProxy::RemoteSPPkeyParse(const uint8_t* data) {
+    if (VAppConnectProxy::Instance()->GetRegionMode() != 2 || VPowerProxy::Instance()->GetPowerState() == 7) return;
+    if (data[0] == 0 && data[1] == 0x12 && (data[2] == 3 || data[2] == 4)) {
+        VControlTask* control = VControlTask::Instance();
+        if (control) control->PostVolumeKey(data[2] - 1, 1);
+    }
+}
+
 // 0x000cb140 VBTProxy::RecieveVmfMsg
 void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    if ((grp == 0x1f || grp == 0x20) && sub == 0x86) {
+        if (data && len >= 3) RemoteSPPkeyParse(data);
+        return;
+    }
     bool incoming = false;
     bool present = false;
     bool calls_changed = false;

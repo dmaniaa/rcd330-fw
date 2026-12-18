@@ -110,6 +110,8 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/controls/controlparts/compositeitem.h
     display/controls/controlparts/igdtbutton.h
     display/controls/controlparts/slider.h
+    display/controls/controlparts/vexpandbuttonctrl.h
+    display/controls/controlparts/vigdtexpandsliderctrl.h
     display/controls/controlparts/dynamiclist.h
     display/controls/controlparts/staticlist.h
     display/controls/controlparts/vcompositetextctrl.h
@@ -163,6 +165,10 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/page/phone/vphonecontactupdatepage.h
     display/page/phone/vphonemaindialpage.h
     display/page/phone/vphonemainpage.h
+    display/page/sound/vsoundsetupmain.h
+    display/page/sound/vtonesetuptmb.h
+    display/page/sound/vtonesetupfaderbalance.h
+    display/page/sound/vsoundvolumesetup.h
     display/page/phone/vphonesetupselection.h
     display/page/phone/vphonevoicedialpage.h
     display/page/phone_setup/veditfavoritepage.h
@@ -209,6 +215,8 @@ add_executable(hmi
     control_logic/subsystem/display/pop_page_table.cpp
     control_logic/subsystem/appconnect/vappconnectproxy.cpp
     control_logic/subsystem/audio/vaudioproxy.cpp
+    control_logic/subsystem/audio/audio_queue.cpp
+    control_logic/subsystem/audio/audio_channels.cpp
     control_logic/subsystem/bt/bt_browse.cpp
     control_logic/subsystem/bt/bt_state.cpp
     control_logic/subsystem/bt/vbtproxy.cpp
@@ -228,6 +236,12 @@ add_executable(hmi
     display/page/media/vmedia_setup.cpp
     display/page/phone/vphonedata.cpp
     display/page/phone/vphonemainpage.cpp
+    display/page/sound/vsoundsetupdata.cpp
+    display/page/sound/vsoundsetupmain.cpp
+    display/page/sound/vtonesetuptmb.cpp
+    display/page/sound/vtonesetupfaderbalance.cpp
+    display/page/sound/vsoundvolumesetup.cpp
+    display/page/sound/vsoundnormalvolumepopuppage.cpp
     display/page/phone/vphonemaindialpage.cpp
     display/page/phone/vphonecontactpage.cpp
     display/page/phone/vphonecallstackpage.cpp
@@ -310,6 +324,9 @@ add_executable(hmi
     display/controls/controlparts/compositebackground.cpp
     display/controls/controlparts/igdtbutton.cpp
     display/controls/controlparts/slider.cpp
+    display/controls/controlparts/vexpandbuttonctrl.cpp
+    display/controls/controlparts/vigdtexpandsliderctrl.cpp
+    display/controls/controlparts/vigdtlistexpandsliderctrl.cpp
     display/controls/controlparts/dynamiclist.cpp
     display/controls/controlparts/staticlist.cpp
     display/controls/controlparts/vcompositetextctrl.cpp

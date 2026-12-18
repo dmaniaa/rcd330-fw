@@ -20,6 +20,7 @@
 #include "display/controls/controlparts/vselectbuttonctrl.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/page/base/pagemanager.h"
+#include "display/page/sound/vsoundsetupdata.h"
 #include "display/page/tuner/vtunerdata.h"
 #include "service/osal/osal_api.h"
 
@@ -558,8 +559,7 @@ void VTunerSetupPage::OnBtnSoundClicked() {
         return;
     }
     if (m_pDropdown->IsVisible()) return;
-    // TODO(phase3d): VSoundData::Instance()->SetSoundEntry(0) (0x00249a50 / 0x00249ab8)
-    // before pushing Sound Setup screen 0xe6.
+    VSoundSetupData::Instance()->SetSoundEntry(0);
     VDisplayProxy::Instance()->PushPage(kScrSoundSetup);
 }
 

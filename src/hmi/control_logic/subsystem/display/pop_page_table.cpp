@@ -157,7 +157,7 @@ bool PopTimerTick(uint32_t pop_id, PopTimerSlot* slot) {
     if (slot->auto_ms < 1000) {
         slot->auto_ms = 0;
         if (PopPageAutoCloseMs(pop_id) != 0) {
-            // TODO(phase3d): popup 0x6d also calls VPowerProxy 0x00056a00.
+            // TODO(phase3g): popup 0x6d also calls VPowerProxy 0x00056a00.
             slot->hold_ms = 0;
             return true;
         }

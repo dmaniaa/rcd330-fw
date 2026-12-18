@@ -88,7 +88,8 @@ const uint8_t kAudioModeAm = 2;
 // TODO(phase3): VDisplayNotifyFilter, VBTNotify / VBTCmd and
 // VSubsystemNotify, and their links.
 VControlTask::VControlTask()
-    : m_key_timer(0),
+    : m_source_timer(0),
+      m_key_timer(0),
       m_unmount_timer(0),
       m_unmount_code(kUnmountNone),
       m_browse_play_mode_timer_active(0),
@@ -108,7 +109,6 @@ VControlTask::VControlTask()
       m_dev_sts_b01(0),
       m_dev_sts_b23(0),
       m_dev_sts_b67(0),
-      m_interrupted_audio(0),
       m_page_query(0),
       m_logged_bad_key(false),
       m_logged_bap_key(false) {
@@ -153,6 +153,7 @@ VControlTask::~VControlTask() {
     delete m_display_cmd;
     delete m_audio_notify;
     delete m_audio_cmd;
+    delete m_source_timer;
     delete m_key_timer;
     delete m_unmount_timer;
 }
@@ -202,9 +203,12 @@ void VControlTask::RegisterSignals() {
     qRegisterMetaType<FILTER_MSG>("FILTER_MSG");
     connect(this, SIGNAL(SigInitialize()), this, SLOT(InitializeSlot()));
     connect(this, SIGNAL(SigAMFMsubsystemNotify(FILTER_MSG)), this, SLOT(AMFMsubsystemNotifySlot(FILTER_MSG)));
+    connect(this, SIGNAL(SigAudiosubsystemNotify(FILTER_MSG)), this, SLOT(AudiosubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigBtAudioLost()), this, SLOT(BtAudioLostSlot()), Qt::QueuedConnection);
     connect(this, SIGNAL(SigBtHandover(bool)), this, SLOT(BtHandoverSlot(bool)), Qt::QueuedConnection);
     connect(this, SIGNAL(SigBtCallState(bool, bool)), this, SLOT(BtCallStateSlot(bool, bool)), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigVolumeKey(unsigned char, unsigned char)), this,
+            SLOT(VolumeKeySlot(unsigned char, unsigned char)), Qt::QueuedConnection);
     connect(this, SIGNAL(SigBtSteeringKey(unsigned char)), this, SLOT(BtSteeringKeySlot(unsigned char)),
             Qt::QueuedConnection);
     connect(this, SIGNAL(SigMediaSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(MediasubsystemNotifySlot(FILTER_MSG)));
@@ -229,6 +233,8 @@ void VControlTask::Run() {
 // TODO(phase3): the other fourteen stock timers (source, popup, scan, play
 // command, BT connect, audio request, BAP ack, ...).
 void VControlTask::InitializeSlot() {
+    m_source_timer = new QTimer(0);
+    connect(m_source_timer, SIGNAL(timeout()), this, SLOT(HMISourceTimeSlot()));
     m_key_timer = new QTimer(0);
     connect(m_key_timer, SIGNAL(timeout()), this, SLOT(HMIKeyTimeOutSlot()));
     m_unmount_timer = new QTimer(0);
@@ -248,7 +254,6 @@ void VControlTask::BtAudioLostSlot() {
     const int mode = GetAudioMode();
     if (mode == 8) return;  // 0xbf794 keeps the selected BT overview on disconnect.
     if (GetRegionMode() != 2) {
-        if (m_interrupted_audio == 8) m_interrupted_audio = 0;
         RemoveAudioMode(8);
         RemoveMainPage(8);
         return;
@@ -281,21 +286,41 @@ void VControlTask::BtCallStateSlot(bool incoming, bool present) {
         ForceClosePopPage(0x2f);
         ForceClosePopPage(0x26);
         ForceClosePopPage(0x1c);
-        if (phone_audio) {
-            if (m_interrupted_audio) SetAudioMode(m_interrupted_audio);
-            else RemoveAudioMode(mode);
-        }
-        m_interrupted_audio = 0;
+        // During HFP the queue head tracks removals and band changes.
+        if (phone_audio) SetAudioMode(GetSecondaryAudioChannel());
         power->SendBtTelephoneStatus(0);
     } else if (incoming) {
         if (GetBaseScreen() != 0x63 || GetCurrentScreen() != 0x63) ShowPopPage(0x2f);
     } else {
         ForceClosePopPage(0x2f);
         if (mode != 9) {
-            if (!phone_audio) m_interrupted_audio = static_cast<uint8_t>(mode);
             SetAudioMode(9);
             power->SendBtTelephoneStatus(1);
         }
+    }
+}
+
+void VControlTask::PostVolumeKey(uint8_t operation, uint8_t steps) {
+    if (steps && (operation == 2 || operation == 3)) emit SigVolumeKey(operation, steps);
+}
+
+void VControlTask::VolumeKeySlot(unsigned char operation, unsigned char steps) {
+    if (VPowerProxy::Instance()->GetECallMuteStatus()) return;
+    VAudioProxy* audio = VAudioProxy::Instance();
+    if (audio->GetVolumeFocus()) return;
+    audio->SetSetting(0, steps, operation);
+    ShowPopPage(0x88);
+    ResetPopTimer(0x88);
+}
+
+// 0x00032ab8 VControlTask::BAPsubsystemNotifyMsg
+void VControlTask::BAPsubsystemNotifyMsg(uint8_t sub, const uint8_t* data, uint16_t len) {
+    if (sub == 6 && len >= 4 && data[2] == 3 && VBAPProxy::Instance()->KeysEnabled()) {
+        if (data[3] == 11 || data[3] == 12) PostVolumeKey(data[3] - 9, 1);
+    } else if ((sub == 11 || sub == 12) && len) {
+        const uint8_t mode = sub == 11 ? 9 : 8;
+        if (data[0] == 1) SetAudioMode(mode);
+        else if (data[0] == 2) RemoveAudioMode(mode);
     }
 }
 
@@ -327,6 +352,23 @@ void VControlTask::PostKeyEvent(uint8_t code, uint8_t state) {
 // 0x00033244 VControlTask::KeySubsystemNotifyMsg
 void VControlTask::KeySubsystemNotifyMsg(const FILTER_MSG& msg) {
     emit SigKeySubsystemNotifyMsg(msg);
+}
+
+// 0x00030728 VControlTask::StartHMISourceTimer
+void VControlTask::StartHMISourceTimer(int ms) {
+    if (m_source_timer) m_source_timer->start(ms);
+}
+
+// 0x00031ef0 VControlTask::HMISourceTimeSlot
+void VControlTask::HMISourceTimeSlot() {
+    const int mode = GetAudioMode();
+    const bool tuner = mode == 1 || mode == 2;
+    if (!tuner && (mode < 4 || mode > 8)) return;
+    const uint8_t screen = tuner ? 0x52 : 0xf9;
+    if (GetCurrentScreen() == screen || (HasScreenEntry(screen) && IsScreenInStack(screen))) {
+        InsertPage(tuner ? 1 : 2);
+        m_source_timer->stop();
+    }
 }
 
 // 0x000306e0 VControlTask::StartKeyTimer
@@ -587,14 +629,31 @@ void VControlTask::EmitUpdatePushup() {
 // DEVIATION: stock forwards other groups as {2, len + 1, {5, 0}}; its only
 // caller (VAMFMProxy::RecieveVmfMsg 0x000ae28c) passes group 0x6f alone, so
 // ours drops them as Phase 2 did.
+// 0x000308d8 VControlTask::AudiosubsystemNotifyMsg
+void VControlTask::AudiosubsystemNotifyMsg(uint8_t grp, uint8_t, const uint8_t* data, uint16_t len) {
+    if (!data || !len) return;
+    FILTER_MSG msg;
+    msg.Reset();
+    msg.valid = kFilterNotify;
+    msg.para[0] = 9;
+    if (grp == 0x3d && (data[0] == 0xc1 || data[0] == 0xc2) && len >= 3) {
+        msg.type = 2;
+        msg.para[1] = data[2];
+    }
+    emit SigAudiosubsystemNotify(msg);
+}
+
+// 0x00033394 VControlTask::AudiosubsystemNotifySlot
+void VControlTask::AudiosubsystemNotifySlot(FILTER_MSG msg) {
+    m_audio_notify->DispatchMsg(msg);
+}
+
 // 0x0003098c VControlTask::AMFMsubsystemNotifyMsg
 void VControlTask::AMFMsubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     (void)sub;
     if (data == 0 || grp != kGrpAmfm) {
         return;
     }
-    // TODO(phase3d): stock also asks VAudioProxy::GetCurSecondaryAudioChannel
-    // (0x00047128, logged on every call) for the band-change branch below.
     const uint8_t audio_mode = VAudioProxy::Instance()->GetAudioMode();
     FILTER_MSG msg;
     const uint8_t item = PackAmfmFilterMsg(data, len, &msg);
@@ -607,9 +666,10 @@ void VControlTask::AMFMsubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_
             const uint8_t mode = band == 1 ? kAudioModeFm : kAudioModeAm;
             VAudioProxy::Instance()->SetTargetPrimaryAudioChannel(mode);
             VAudioProxy::Instance()->InsertAudioMode(mode);
+        } else {
+            const uint8_t secondary = VAudioProxy::Instance()->GetSecondaryAudioChannel();
+            if (secondary == 1 || secondary == 2) SetSecondaryAudioChannel(band == 1 ? 1 : 2);
         }
-        // TODO(phase3d): otherwise, with the secondary channel FM or AM, stock
-        // re-queues it as the new band (0x00046e9c); needs the audio queue.
     }
     emit SigAMFMsubsystemNotify(msg);
 }
@@ -703,18 +763,20 @@ void VControlTask::PowersubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8
         // (stock 0x00034d04); the RUN power mode later builds its connection
         // and shows its main page (VPowerProxy::HandleRunMode).
         uint8_t source = data[1];
-        if (source == 8 || source == 0x0d) {
-            // TODO(phase3): kept while BT 0x000c89a8 reports a phone; phase 2
-            // has no BT proxy, so stock's no-phone fallback (tuner) applies.
+        const bool bt_disabled = (source == 8 || source == 0x0d) && !VBTProxy::Instance()->IsBtFunctionAvailable();
+        if (bt_disabled || source < 1 || source > 0x10) {
             source = 1;
-        } else if (source < 1 || source > 0x10) {
-            source = 1;
+        } else if ((source == 5 || source == 6) && !power->HasUsbDevice()) {
+            source = data[2];
+        } else if (source == 4 && GetRegionMode() != 2 && !m_dev_sts_b23) {
+            source = data[2];
+        } else if (source == 7 && !m_dev_sts_b45) {
+            source = GetRegionMode() == 2 ? 0x10 : data[2];
         }
-        // TODO(phase3): sources 4..7 consult the App-Connect region, the
-        // power state at 0x0005a560 and +0xd1 / +0xd3 and may take data[2] or 0x10; the PSS
-        // sync (SyncAudioModeFromPSS 0x00046e0c) of cur / target and the media
-        // source (0x00046fc8) follow.
+        if (source < 1 || source > 16) source = 1;
         audio->SetCurPrimaryAudioChannel(source);
+        audio->SyncAudioModeFromPSS(data[2]);
+        audio->SyncAudioModeFromPSS(source);
         VDisplayProxy* display = VDisplayProxy::Instance();
         int main_page = data[3];
         if (main_page == 8) {
@@ -726,8 +788,9 @@ void VControlTask::PowersubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8
         } else if (main_page == 0) {
             main_page = 1;
         }
-        // TODO(phase3): BT (0x000c89a8 / 0x000c89f8) overrides the page for
-        // sources 8 / 0x0d and pages 4 / 10.
+        if (bt_disabled) main_page = 1;
+        else if ((main_page == 4 || main_page == 10) && !VBTProxy::Instance()->IsPhoneFunctionAvailable())
+            main_page = (source >= 3 && source <= 8) || source == 16 ? 2 : 1;
         display->SetMainPageValue(main_page);
         display->SetPrevMainPageValue(data[4]);
         CONTROL_LOG("PowersubsystemNotifyMsg", 0x5fc,
@@ -748,9 +811,12 @@ void VControlTask::PowersubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8
         // Phone subset of stock VIPKeyControl (0x000576b0).
         if (data[1] == 0x5e || data[1] == 0x9e || data[1] == 0x3f) emit SigBtSteeringKey(data[1]);
         // Steering-wheel / VIP key events.
-        // TODO(phase3): 'U' / 'V' (BAP 0x0b / 0x0c popup 0x88) while the HMI
-        // runs or after a remote wake.
-        if (data[1] == 'S') {
+        if ((data[1] == 'U' || data[1] == 'V') && !VPowerProxy::Instance()->GetECallMuteStatus() &&
+            (IsHMIOn() || VPowerProxy::Instance()->GetRemoteWakeFlag())) {
+            msg.para[2] = data[1] == 'U' ? 2 : 3;
+            PostVolumeKey(msg.para[2], 1);
+            NotifyBapKey(data[1] == 'U' ? 11 : 12, 0);
+        } else if (data[1] == 'S') {
             msg.para[1] = 4;
             msg.para[2] = 0;
             NotifyBapKey(9, 4);
@@ -841,6 +907,22 @@ bool VControlTask::IsScreenInStack(uint8_t scr_id) const {
     return m_page_query != 0 && m_page_query->IsScreenInStack(scr_id);
 }
 
+void VControlTask::ClearStationPs() {
+    VAMFMProxy::Instance()->ClearStationPs();
+}
+
+void VControlTask::SetAudioRequest(bool active) {
+    VAudioProxy::Instance()->SetRequestFlag(active);
+}
+
+void VControlTask::SetSecondaryAudioChannel(uint8_t channel) {
+    VAudioProxy::Instance()->UpdateSecondaryBand(channel);
+}
+
+int VControlTask::GetLastMediaChannel() const {
+    return VAudioProxy::Instance()->GetLastMediaChannel();
+}
+
 int VControlTask::GetAudioMode() const {
     return VAudioProxy::Instance()->GetAudioMode();
 }
@@ -851,12 +933,6 @@ void VControlTask::SetAudioMode(int mode) {
 
 // VAudioCmdFilter calls this when a region-2 medium is removed.
 void VControlTask::SwitchToNoMediaMode(uint8_t channel) {
-    if (m_interrupted_audio == channel) {
-        m_interrupted_audio = 0x10;
-        SetActualAudioChannel(0x10);
-        if (HasScreenEntry(0x52)) VDisplayProxy::Instance()->PushPage(0x52);
-        return;
-    }
     VMediaProxy::Instance()->SwitchToNoMediaMode(channel);
 }
 
@@ -901,7 +977,6 @@ void VControlTask::RemoveMainPage(int audio_src) {
 }
 
 void VControlTask::RemoveAudioMode(int mode) {
-    if (m_interrupted_audio == mode) m_interrupted_audio = 0;
     VAudioProxy::Instance()->RemoveAudioMode(static_cast<uint8_t>(mode));
 }
 
@@ -914,7 +989,6 @@ int VControlTask::GetPrevAudioMode() const {
 }
 
 int VControlTask::GetSecondaryAudioChannel() const {
-    if (m_interrupted_audio) return m_interrupted_audio;
     return VAudioProxy::Instance()->GetSecondaryAudioChannel();
 }
 
@@ -1037,8 +1111,6 @@ void VControlTask::PostMediaSrcChangeByBrw(int type) {
 // 0x000337cc VControlTask::SwitchMediaSource
 // Builds {1, 2, {3, code}} (primary channel only) and runs it through the
 // audio notify filter's chain.
-// TODO(phase3d): stock also sets VMediaProxy +0x2088 (0x000d8834) and sends
-// VAudioProxy::onSetUnMuteCmd (0x00049000) first.
 void VControlTask::SwitchMediaSource(int source) {
     FILTER_MSG msg;
     msg.Reset();
@@ -1054,7 +1126,9 @@ void VControlTask::SwitchMediaSource(int source) {
     case 7: msg.para[1] = 0x0c; break;
     default: break;
     }
+    VMediaProxy::Instance()->SetSourceChanged(1);
     VMediaProxy::Instance()->SetHmiPlayMode(1);
+    VAudioProxy::Instance()->onSetUnMuteCmd();
     m_audio_notify->DispatchMsg(msg);
 }
 
@@ -1127,7 +1201,6 @@ void VControlTask::HandlePhoneKey() {
     }
     const int mode = GetAudioMode();
     if (state.IncomingCall() && mode != 9 && mode != 0x0e && mode != 0x11) {
-        m_interrupted_audio = static_cast<uint8_t>(mode);
         SetAudioMode(state.in_band_ring ? 0x0e : 0x11);
         NotifyHmiOn();
         VPowerProxy::Instance()->SendBtTelephoneStatus(1);

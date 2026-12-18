@@ -74,6 +74,11 @@ public:
     // SetRegion, then the PSS setup write (TODO(phase3)).
     void ApplyRegion(int region);
 
+    void NotifyMuteIcon(uint8_t mute);
+    bool GetTouchTone() const;
+    void SetTouchTone(bool enabled);
+    void RestoreTouchTone(bool enabled);
+    int GetSecondaryPage() const;
     int GetMainPage() const;
     int GetCurDisplayPage() const;
     void SetMainPageId(int page_id);
@@ -137,6 +142,7 @@ private:
     int m_pending_popup;      // +0xd4
     int m_media_play_context; // +0xd8
     volatile uint8_t m_igdt_shown;  // +0xc8 (written on the igdtTask thread)
+    mutable int m_touch_tone;  // +0x40, VMF read reply and display thread
     bool m_logged_phase3_page;  // ours: InsertPage log-once for phase-3 pages
     bool m_logged_page_fallback;  // ours: InsertPage log-once for the Tuner fallback
     int m_pop_state[kPopPageCount];    // +0x14 -> array

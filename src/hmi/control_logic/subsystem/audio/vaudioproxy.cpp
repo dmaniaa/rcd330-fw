@@ -1,5 +1,9 @@
 // Stock source: control_logic/subsystem/audio/vaudioproxy.cpp
 #include "control_logic/subsystem/audio/vaudioproxy.h"
+#include "control_logic/subsystem/amfm/vamfmproxy.h"
+#include "control_logic/vcontroltask.h"
+#include "display/page/base/pagemanager.h"
+#include "display/vdisplaytask.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
@@ -37,8 +41,10 @@ bool IsCallChannel(uint8_t ch) {
 
 // 0x00046a9c VAudioProxy::VAudioProxy
 VAudioProxy::VAudioProxy()
-    : m_connect_result(0), m_tuner_page_pending(0), m_cur_channel(0), m_target_channel(1), m_prev_channel(0), m_channel_type(0), m_mute_p4(0), m_prev_media_channel(0), m_actual_channel(0), m_fallback_channel(1), m_last_media_channel(0) {
-    // TODO(phase3): the audio mode priority queue (0x000368ac, 0x00036c10).
+    : m_connect_result(0), m_tuner_page_pending(0), m_cur_channel(0), m_target_channel(1), m_prev_channel(0),
+      m_channel_type(0), m_mute_p4(0), m_prev_media_channel(0), m_actual_channel(0), m_settings(),
+      m_request_flag(0), m_pause_mute(0), m_ipod_mute_enabled(true), m_audio_flag49(0), m_volume_focus(0), m_pause_sent(false),
+      m_last_media_channel(0) {
     m_volume.active = 0;
     m_volume.primary_p2 = 0;
     m_volume.primary_p3 = 0;
@@ -58,8 +64,11 @@ VAudioProxy* VAudioProxy::Instance() {
 // 0x00046b80 VAudioProxy::Init
 void VAudioProxy::Init() {
     RegisterVmfGroup(kAudioGroups, sizeof(kAudioGroups));
-    // TODO(phase3): 17 channel registrations (0x000467c4) and the 2-slot
-    // queue at +0x10.
+    m_settings = AudioSettings();
+    m_settings.value[3] = m_settings.value[0x1c] = 3;
+    m_volume_focus = m_pause_mute = m_audio_flag49 = m_request_flag = m_tuner_page_pending = 0;
+    m_pause_sent = false;
+    SetIpodMuteEnabled(1);
     m_volume.active = 10;
     m_volume.muted = false;
     m_volume.mute_p2 = 0;
@@ -134,47 +143,6 @@ void VAudioProxy::SetTargetPrimaryAudioChannel(int channel) {
               " ==== HMI ==== INFO: VAudioProxy::SetTargetPrimaryAudioChannel! %d", channel);
 }
 
-// 0x0004875c VAudioProxy::InsertAudioMode
-void VAudioProxy::InsertAudioMode(uint8_t audio_id) {
-    AUDIO_LOG("InsertAudioMode", 0x1bd, " ==== HMI ==== INFO:  VAudioProxy::InsertAudioMode audio_id=%d", audio_id);
-    if (VPowerProxy::Instance()->GetStartupState() == 0) {
-        return;
-    }
-    if (audio_id == m_cur_channel && (audio_id < 10 || audio_id > 0x0d)) {
-        return;
-    }
-    const bool known = (audio_id >= 1 && audio_id <= 0x11) && audio_id != 0x0f;
-    if (!known) {
-        return;  // stock logs "relash" with TargetMode 0 and changes nothing
-    }
-    AUDIO_LOG("InsertAudioMode", 0x226, " ==== HMI ==== INFO: VAudioProxy::InsertAudioMode TargetMode=%d", audio_id);
-    // DEVIATION: stock queues the mode in its priority queue (0x00037094,
-    // 0x00038610) and tells CarPlay / CarLife (0x0032df24, 0x0036bec8);
-    // phase 2 has neither, so the mode becomes current right away.
-    // TODO(phase3): port the audio priority queue.
-    const uint8_t previous_media_channel = GetActualAudioChannel();
-    if (!(audio_id >= 3 && audio_id <= 8) && audio_id != 0x10 && !IsCallChannel(audio_id)) {
-        m_fallback_channel = audio_id;
-    }
-    SetCurPrimaryAudioChannel(audio_id);
-    if (GetActualAudioChannel() != previous_media_channel) {
-        VMediaProxy::Instance()->clearMediaData(0);
-    }
-    OnBuildConnectionReq(audio_id);
-}
-
-// 0x000484f0 VAudioProxy::RemoveAudioMode
-// DEVIATION: stock removes the mode from its priority queue and the next
-// queued source plays. Without the queue, removing the current source goes
-// back to the last non-media source (FM at boot).
-// TODO(phase3d): port the queue, and the prev-media reset (0x00046fc8) for
-// non-media secondary sources.
-void VAudioProxy::RemoveAudioMode(uint8_t audio_id) {
-    AUDIO_LOG("RemoveAudioMode", 0x29c, " ==== HMI ==== INFO: VAudioProxy::RemoveAudioMode audio_id=%d", audio_id);
-    if (audio_id != m_cur_channel) return;
-    InsertAudioMode(m_fallback_channel);
-}
-
 // 0x000467f0 VAudioProxy::channel_switch_out
 uint8_t VAudioProxy::channel_switch_out(int audio_mode) {
     AUDIO_LOG("channel_switch_out", 0x4e, " ==== HMI ==== INFO: channel_switch_out:", audio_mode);
@@ -189,7 +157,7 @@ uint8_t VAudioProxy::channel_switch_out(int audio_mode) {
     case 7: ch = 0x05; break;
     case 8: ch = 0x08; break;
     case 9: ch = 0x09; break;
-    // TODO(phase3): 10..13 depend on the Android Auto / CarLife / CarPlay /
+    // TODO(phase3i): 10..13 depend on the Android Auto / CarLife / CarPlay /
     // MirrorLink session state; these are the stock idle-session values.
     case 10: ch = 0x14; break;
     case 11: ch = 0x12; break;
@@ -200,7 +168,7 @@ uint8_t VAudioProxy::channel_switch_out(int audio_mode) {
     case 0x11: ch = 0x0a; break;
     default: ch = 0; break;
     }
-    // TODO(phase3): 9/0x0e/0x11 stop a running ringtone (0x003b34e4), and
+    // TODO(phase3i): 9/0x0e/0x11 stop a running ringtone (0x003b34e4), and
     // leaving 0x11 resets the MLC call state (0x000ecfac).
     m_channel_type = ch;
     AUDIO_LOG("channel_switch_out", 0xf3, " ==== HMI ==== INFO: channel_switch channel_type=:", audio_mode);
@@ -209,9 +177,11 @@ uint8_t VAudioProxy::channel_switch_out(int audio_mode) {
 
 // 0x00048240 VAudioProxy::OnBuildConnectionReq
 int VAudioProxy::OnBuildConnectionReq(int audio_mode) {
-    // TODO(phase3): with the status line up, some channels reset the
-    // speech / phone volume first (0x0004800c, 0x00048184).
     const uint8_t ch = channel_switch_out(audio_mode);
+    if (ch < 23 && (0x638e00U & (1U << ch)) && VPageManager::Instance()->IsScreenShown(0xfe)) {
+        SetSetting(2, 0, 0);
+        SetSetting(3, 0, 0);
+    }
     const uint8_t msg[7] = {0x3c, 0x00, 0x00, 0x03, 0xc2, 0x3d, ch};
     AUDIO_LOG("OnBuildConnectionReq", 0x91e, " ==== HMI ==== INFO: VAudioProxy::OnBuildConnectionReq pData[6]=%d", ch);
     if (VPowerProxy::Instance()->GetHmiRunFlag() == 1) {
@@ -221,7 +191,7 @@ int VAudioProxy::OnBuildConnectionReq(int audio_mode) {
         m_connect_result = 0;
     }
     SetTargetPrimaryAudioChannel(audio_mode);
-    // TODO(phase3): OnSaveAudioModeToVIP (0x00047810).
+    OnSaveAudioModeToVIP();
     VSubsystemProxy::Instance()->OnSendCurAudioSourceNotify(GetAudioMode());
     return 1;
 }
@@ -233,6 +203,28 @@ int VAudioProxy::OnOffConnectionReq(int audio_mode) {
     AUDIO_LOG("OnOffConnectionReq", 0x96b, " ==== HMI ==== INFO: VAudioProxy::OnOffConnectionReq pData[6]=%d", ch);
     SendVmfMsg(msg, sizeof(msg));
     return 1;
+}
+
+// Preview side of VSoundVolumeSetup::Select (0x001b7188).
+// DEVIATION: centralize the volume page's preview commands and its flags
+// here. Row 3 is the media proxy's +0x2763 APS preview exemption.
+void VAudioProxy::SetVolumeFocus(uint8_t row) {
+    if (row > 4) return;
+    m_volume_focus = row;
+    SetPauseMute(row == 1);
+    if (row == 1) {
+        SetSetting(3, 0, 0);
+        SetSetting(2, 0, 1);
+    } else {
+        SetSetting(2, 0, 0);
+        SetSetting(row == 4 ? 0x1c : 3, 0, row == 3 || row == 4);
+    }
+}
+
+// 0x000491a4 VAudioProxy::onSetClickCmd
+void VAudioProxy::onSetClickCmd() {
+    if (AudioClickEnabled(VDisplayProxy::Instance()->GetTouchTone(), VPowerProxy::Instance()->GetHmiRunFlag()))
+        SetSetting(0x15, 0);
 }
 
 // The key beep (VMF group 0x3e, item 0x15 0x3f, value 1).
@@ -312,54 +304,98 @@ void VAudioProxy::OnSendHMIRunningStatusToVIP() {
     SendVmfMsg(msg, sizeof(msg));
 }
 
+// 0x00047a14 VAudioProxy::OnRemoveConnectionReq
+void VAudioProxy::OnRemoveConnectionReq(uint8_t channel) {
+    const uint8_t msg[] = {0x3c, 0, 0, 3, 0xc3, 0x3d, channel};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// DEVIATION: group the individual stock getters by audio manager selector.
+int VAudioProxy::GetSetting(uint8_t selector) const {
+    if (selector == 0) return m_volume.active;
+    if (selector == 4) return GetHmiMute();
+    return selector <= 0x1c ? m_settings.value[selector] : 0;
+}
+
+// 0x0004aed0 VAudioProxy::HoldTunerVolume
+static bool HoldTunerVolume(uint8_t channel) {
+    if (channel != 1 && channel != 2) return false;
+    const uint8_t state = VAMFMProxy::Instance()->GetTunerState();
+    return (state >= 2 && state <= 7) || state == 9 || state == 12 || state == 13 ||
+           VPageManager::Instance()->IsScreenShown(0xfc);
+}
+
+// 0x0004af4c VAudioProxy::onSetVolumeValueCmd
+// DEVIATION: share the selector-specific TX layout with the other slider
+// senders (0x47bb4..0x48184), level senders (0x48c68..0x48e7c) and resets.
+void VAudioProxy::SetSetting(uint8_t selector, int value, uint8_t operation) {
+    if (selector == 0 && HoldTunerVolume(m_cur_channel)) {
+        operation = 4;
+        value = m_volume.active;
+    }
+    if (value < 0 || value > 255) return;
+    uint8_t msg[8];
+    const uint8_t len = BuildAudioRequest(selector, static_cast<uint8_t>(value), operation, msg);
+    if (len) SendVmfMsg(msg, len);
+}
+
 // 0x00049f24 VAudioProxy::RecieveVmfMsg
 void VAudioProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
-    (void)sub;  // stock dispatches group 0x3f on pData[0] only
-    if (data == 0 || len < 1) {
-        return;
-    }
+    if (!data || !len) return;
+    const uint8_t sel = data[0];
     if (grp == kGrpAudioCm) {
-        if (data[0] == kConnectResult && len >= 2) {
+        if (sel < 0xc0 || sel > 0xc2 || len < 2) return;
+        // TODO(phase3i): forward connection state to the active projection client.
+        if (sel == kConnectResult) {
             AUDIO_LOG("RecieveVmfMsg", 0x3c2,
                       " ==== HMI ==== INFO: VAudioProxy::RecieveVmfMsg: AUDIO_CM_BUILD_SOURCE_CONNECT_RESULT %d", data[1]);
-            // TODO(phase3): CarPlay / Android Auto / CarLife audio focus
-            // replies (0x0004a0e0..0x0004a1a0).
             m_connect_result = 1;
         }
-        // TODO(phase3): 0xc0 / 0xc2 connection state.
+        if (len < 3) return;
     } else if (grp == kGrpAudioAm) {
-        const uint8_t sel = data[0];
-        if (IsCallChannel(m_cur_channel) && sel != kAmPrimaryVolume && sel != kAmHmiMute) {
-            return;
-        }
-        if (sel == kAmPrimaryVolume && DecodeAudioVolumeOrMute(data, len, &m_volume)) {
-            // TODO(phase3): media pause / resume on volume 0 (0x0004a798).
+        if (IsCallChannel(m_cur_channel) && sel != kAmPrimaryVolume && sel != kAmHmiMute) return;
+        if (sel == kAmPrimaryVolume) {
+            if (!DecodeAudioVolumeOrMute(data, len, &m_volume)) return;
             AUDIO_LOG("RecieveVmfMsg", 0x50e,
                       " ==== HMI ==== INFO: VAudioProxy::RecieveVmfMsg: AUDIO_AM_PRIMARY_VOLUME_STATUS %d %d %d",
                       m_volume.active, m_volume.primary_p2, m_volume.primary_p3);
-        } else if (sel == kAmHmiMute && len >= 4) {
+            SetIpodMuteEnabled(m_cur_channel != 6 || data[2] == data[1] || data[1] != 0);
+            VMediaProxy* media = VMediaProxy::Instance();
+            const AudioVolumeAction action = AudioVolumeTransition(m_cur_channel, m_volume.active,
+                media->GetPlayMode(), m_volume.mute_p2, m_pause_mute || m_volume_focus == 3, &m_audio_flag49, &m_pause_sent);
+            if (action == kAudioReleaseIpod) media->OnLongReleasePauseToIpod(2);
+            if (action == kAudioPause || action == kAudioResume)
+                media->ControlHMIPlayMode(action == kAudioResume, 0, false);
+        } else if (sel == kAmHmiMute) {
+            if (len < 5) return;
             const bool prev_muted = m_volume.muted;
-            const uint8_t prev_mute_p2 = m_volume.mute_p2;
+            const uint8_t prev_mute = m_volume.mute_p2;
             DecodeAudioVolumeOrMute(data, len, &m_volume);
-            m_mute_p4 = len >= 5 ? data[4] : 0;
+            m_mute_p4 = data[4];
             AUDIO_LOG("RecieveVmfMsg", 0x52e,
                       " ==== HMI ==== INFO: VAudioProxy::RecieveVmfMsg: AUDIO_AM_HMI_MUTE_STATUS %d %d %d %d", data[1],
                       m_volume.mute_p2, m_volume.mute_p3, m_mute_p4);
-            // TODO(phase3d): the +0x45 pause-mute flag (writers 0x00046b80,
-            // 0x00046e94) is not modeled (0).
             VMediaProxy* media = VMediaProxy::Instance();
-            const AudioMuteMediaReaction r = DecideAudioMuteMediaReaction(
-                prev_muted, prev_mute_p2, data[1], data[2], m_cur_channel, m_volume.active, media->GetPlayMode(), false);
+            const AudioMuteMediaReaction r = DecideAudioMuteMediaReaction(prev_muted, prev_mute,
+                data[1], data[2], m_cur_channel, m_volume.active, media->GetPlayMode(),
+                m_pause_mute != 0, GetSecondaryAudioChannel());
             if (r.set_play_mode >= 0) media->SetHmiPlayMode(static_cast<uint8_t>(r.set_play_mode));
             if (r.pause) media->ControlHMIPlayMode(0, 0, false);
-            // TODO(phase3): VDisplayProxy mute icon (0x000502b0).
-        } else {
-            // TODO(phase3): max-on volume, APS, AVC, balance, fader, EQ, ...
+            if (data[2] == 1) {
+                m_pause_sent = true;
+                m_audio_flag49 = 0;
+            } else if (data[2] != prev_mute) {
+                m_pause_sent = false;
+            }
+            VDisplayProxy::Instance()->NotifyMuteIcon(data[1]);
+        } else if (!DecodeAudioSetting(data, len, &m_settings)) {
             return;
         }
     } else {
-        return;  // TODO(phase3): group 0x45
+        return;
     }
-    // TODO(phase3): stock forwards every handled message to
-    // VControlTask (0x000308d8) and VDisplayTask (0x003af898).
+    VControlTask* control = VControlTask::Instance();
+    if (control) control->AudiosubsystemNotifyMsg(grp, sub, data, len);
+    VDisplayTask* display = VDisplayTask::Instance();
+    if (display) display->PostAudioSubsystemMsg(grp, sub, data, len);
 }

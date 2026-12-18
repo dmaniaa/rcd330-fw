@@ -45,6 +45,11 @@ public:
     virtual int GetCarPageState() const = 0;
 
     // VAudioProxy
+    virtual void StartHMISourceTimer(int) {}
+    virtual void ClearStationPs() {}
+    virtual void SetAudioRequest(bool) {}
+    virtual void SetSecondaryAudioChannel(uint8_t) {}
+    virtual int GetLastMediaChannel() const { return 0; }
     virtual int GetAudioMode() const = 0;                    // 0x00046fb8
     virtual void PlayKeyBeep() = 0;                          // 0x000490cc onSetBeepCmd
     virtual void SetAudioMode(int mode) = 0;                 // 0x0004875c InsertAudioMode

@@ -84,20 +84,31 @@ struct AudioVolumeStatus {
 // Updates only the volume or the mute fields; false for any other pData[0].
 bool DecodeAudioVolumeOrMute(const uint8_t* data, uint16_t len, AudioVolumeStatus* state);
 
+// Group 0x3f raw values, indexed by selector. 0x19 also carries announcement
+// volume (TX 0x1c). Keep the 24-bit 0x15 result intact.
+struct AudioSettings {
+    int value[0x1d];
+};
+bool DecodeAudioSetting(const uint8_t* data, uint16_t len, AudioSettings* settings);
+uint8_t BuildAudioRequest(uint8_t selector, uint8_t value, uint8_t operation, uint8_t (&msg)[8]);
+bool AudioClickEnabled(bool touch_tone, uint8_t hmi_run);
+enum AudioVolumeAction { kAudioNoAction, kAudioPause, kAudioResume, kAudioReleaseIpod };
+AudioVolumeAction AudioVolumeTransition(uint8_t channel, uint8_t volume, uint8_t play_mode,
+                                       uint8_t mute, bool pause_mute, uint8_t* resumed, bool* paused);
+
 // The media side of an AUDIO_AM_HMI_MUTE_STATUS (VAudioProxy::RecieveVmfMsg
 // 0x00049f24): set_play_mode is the VMediaProxy::SetHmiPlayMode argument
 // (-1 none), pause a ControlHMIPlayMode(0, 0, 0). prev_* are the stored
 // +0x32 / +0x33 before the message; volume is +0x16, ipod_status
 // VMediaProxy +0x10, pause_mute_flag +0x45. Name is ours.
-// TODO(phase3d): the app modes 9 / 0xe / 0x11 (0x00047128 == 8 keeps the
-// play mode) and the CarPlay / Android Auto / MirrorLink notifications.
+// TODO(phase3i): CarPlay / Android Auto / MirrorLink notifications.
 struct AudioMuteMediaReaction {
     int set_play_mode;
     bool pause;
 };
 AudioMuteMediaReaction DecideAudioMuteMediaReaction(bool prev_muted, uint8_t prev_mute_p2, uint8_t hmi_mute,
                                                     uint8_t mute, uint8_t audio_mode, uint16_t volume,
-                                                    uint8_t ipod_status, bool pause_mute_flag);
+                                                    uint8_t ipod_status, bool pause_mute_flag, uint8_t secondary = 0);
 
 // VDisplayProxy::SetMainPage (0x00054fcc) audio source -> logical main page
 // (table 0x003f3ac4 for sources 3..16, Tuner page 1 otherwise).
@@ -204,6 +215,10 @@ void ResetSetupReadRetry(SetupReadRetryState* state);
 SetupReadRetryStep OnSetupReadReply(SetupReadRetryState* state, uint8_t status);
 // VPSSProxy::OnSendPSSReadSystemSetupStatusRequest 0x001c3ce0.
 extern const uint8_t kPssReadSystemSetupMsg[10];
+// 0x72:c9 reply = block, status, client tag, BE offset, BE size, payload.
+enum { kSetupReplyBytes = 7 + 20, kSetupWriteBytes = 4 + kSetupReplyBytes, kTouchToneIndex = 7 + 2 };
+bool IsCompleteSetupReply(const uint8_t* data, uint16_t len);
+bool BuildPssWriteTouchTone(const uint8_t* data, uint16_t len, bool enabled, uint8_t (&out)[kSetupWriteBytes]);
 extern const uint8_t kPssReadMediaSubfolderMsg[10];
 // VPSSProxy::OnSendPSSWriteMediaSubfolderincRequest 0x001c4048: writes the
 // media "including subfolders" flag (PSS block 0x4f) as {01, value}.

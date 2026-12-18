@@ -83,6 +83,8 @@ public:
     // Any thread. VDisplayTask re-posts {2, 4, {4, 1, key, state}} here when
     // no IGDT page consumed SigKeyEventNotify(key, state).
     void KeySubsystemNotifyMsg(const FILTER_MSG& msg);
+    void BAPsubsystemNotifyMsg(uint8_t sub, const uint8_t* data, uint16_t len);
+    void PostVolumeKey(uint8_t operation, uint8_t steps);
 
     // NULL unbinds.
     void SetPageQuery(IPageQuery* query);
@@ -93,6 +95,7 @@ public:
     // VMF thread (VAMFMProxy). Group 0x6f tuner notifications become
     // {notify, len + 1, {5, kind, data[1..]}} for the filter chain.
     void AMFMsubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    void AudiosubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     // VMF thread (VMediaProxy): applies DEVICE_STATE_RET to VMediaProxy and
     // queues {notify, 3 / 4, {7, kind, ...}} to the media notify filter.
     void MediasubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
@@ -120,6 +123,11 @@ public:
     virtual void ForceClosePopPage(uint8_t pop_id);
     virtual void ResetPopTimer(uint8_t pop_id);
     virtual void RemoveMainPage(int audio_src);
+    virtual void StartHMISourceTimer(int ms);
+    virtual void ClearStationPs();
+    virtual void SetAudioRequest(bool);
+    virtual void SetSecondaryAudioChannel(uint8_t);
+    virtual int GetLastMediaChannel() const;
     virtual int GetAudioMode() const;
     virtual void SetAudioMode(int mode);
     virtual void RemoveAudioMode(int mode);
@@ -193,9 +201,11 @@ public:
 
 signals:
     void SigAMFMsubsystemNotify(FILTER_MSG msg);
+    void SigAudiosubsystemNotify(FILTER_MSG msg);
     void SigBtAudioLost();
     void SigBtHandover(bool visible);
     void SigBtCallState(bool incoming, bool present);
+    void SigVolumeKey(unsigned char operation, unsigned char steps);
     void SigBtSteeringKey(unsigned char key);
     void SigMediaSubsystemNotifyMsg(FILTER_MSG msg);
     void SigPowerSubsystemNotifyMsg(FILTER_MSG msg);
@@ -229,12 +239,15 @@ private slots:
     void KeyDriverNotifySlot(unsigned short code, int value);
     void KeysubsystemNotifySlot(FILTER_MSG msg);
     void AMFMsubsystemNotifySlot(FILTER_MSG msg);
+    void AudiosubsystemNotifySlot(FILTER_MSG msg);
     void BtAudioLostSlot();
     void BtHandoverSlot(bool visible);
     void BtCallStateSlot(bool incoming, bool present);
+    void VolumeKeySlot(unsigned char operation, unsigned char steps);
     void BtSteeringKeySlot(unsigned char key);
     void MediasubsystemNotifySlot(FILTER_MSG msg);
     void PowersubsystemNotifySlot(FILTER_MSG msg);
+    void HMISourceTimeSlot();
     void HMIKeyTimeOutSlot();
     void UnmountingTimeOutSlot();
     void UnmountingTimerCtlSlot(int ms);
@@ -244,6 +257,7 @@ private:
     void RegisterSignals();
     void EmitPowerMsg(const FILTER_MSG& msg);
 
+    QTimer* m_source_timer;           // +0x18
     QTimer* m_key_timer;              // +0x14
     QTimer* m_unmount_timer;          // +0x70
     // +0x74: unmount wait device code, 0x11 none. Read and swapped with
@@ -267,7 +281,7 @@ private:
     uint8_t m_dev_sts_b01;  // +0xd2
     uint8_t m_dev_sts_b23;  // +0xd3
     uint8_t m_dev_sts_b67;  // +0xd4
-    uint8_t m_interrupted_audio;  // source displaced by the HFP call
+
     IPageQuery* m_page_query;
     bool m_logged_bad_key;     // ours: log-once flags
     bool m_logged_bap_key;

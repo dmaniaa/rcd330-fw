@@ -17,7 +17,7 @@ VDiagProxy* g_diagProxy = 0;
 
 // TODO(phase3): stock member state.
 // 0x001ff3f4 VDiagProxy::VDiagProxy
-VDiagProxy::VDiagProxy() : m_logged(false) {}
+VDiagProxy::VDiagProxy() : m_parkingAid(false), m_speakers(0), m_logged(false) {}
 
 // 0x001ffc10 VDiagProxy::Instance
 VDiagProxy* VDiagProxy::Instance() {
@@ -57,8 +57,26 @@ void VDiagProxy::NotifyDiagReady() {
     OnResponesToDIAG(msg, sizeof(msg));
 }
 
-// TODO(phase3): port the stock handler.
+// 0x001fdf44 VDiagProxy::HasParkingAid
+bool VDiagProxy::HasParkingAid() const {
+    return m_parkingAid;
+}
+
+// 0x001fc6c8 VDiagProxy::GetSpeakerCount
+uint8_t VDiagProxy::GetSpeakerCount() const {
+    return m_speakers;
+}
+
+// TODO(phase3): remaining diagnostic selectors.
 // 0x001fe10c VDiagProxy::RecieveVmfMsg
-void VDiagProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
+void VDiagProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    if (grp == 0xa1 && sub == 0x13 && data && len >= 4) {
+        m_parkingAid = (data[3] & 15) != 0;
+        return;
+    }
+    if (grp == 0x73 && sub == 0x13) {
+        if (data && len) m_speakers = data[0];
+        return;
+    }
     ProxyLogUnhandledOnce(&m_logged, "VDiagProxy", grp, sub);
 }
