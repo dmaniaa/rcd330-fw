@@ -106,7 +106,7 @@ Derived from `VBaseProxy::RegisterVmfGroup` ([`0x5fdd4`](decompiled/5624/hmi/fun
 | `HMI -> VIP` (`VBAPProxy`) | `(0x8F, 0x24)` | `(0x0C, 0x01)` | BAP HMI startup (`0x57` -> ACK `0x69`), BAP HMI exit (`0x72` -> ACK `0x6B`), vehicle settings, OPS/RVC popup control (`0x49`), climate, MFA reset, and cluster clock/time sync; PQ single-call `0x6F` via `LSG 0x31`; on MQB also BAP Telephone `LSG 0x28` opcodes `0x5D..0x79` (see [cluster-integration.md](cluster-integration.md)) |
 | `bt -> VIP` | `(0x8F, 0x26)` | `(0x0C, 0x05)` | Direct `opt/bt` ([`0xdaa8`](decompiled/5624/services/bt/functions/0xdaa8.c)) BAP feed; enters the same VIP `IPCL 0x0C` switch as `0x0C:0x01` (MQB VIP handles `0x53`, `0x5E`, `0x5F`, `0x62`, `0x6C`, `0x6D`; see [cluster-integration.md](cluster-integration.md) §4.3) |
 | `exlap -> VIP` | `(0x8F, 0x2F)` | `(0x0C, 0x07)` | EXLAP / CarIf version query (`[0x00]` -> reply on `IPCL 0x0C:0x08`) |
-| `HMI <-> VIP` (`VAudioProxy` / `VPowerProxy`) | `(0x8F, 0x27)` / `(0x74, 0x01)` | `(0x08, 0x03)` / `(0x08, 0x02)` | Audio mode save/get (`0x01`/`0x02` -> `0x81`), backlight (`0x04`/`0x05`), battery voltage query (`0x13` -> `0x8B` `[0x8B, hw_state, volt_dV_hi, volt_dV_lo]` displayed as `%u.%u V` in ETM), hardware eCall mute pin (`0x19` -> `0x90`, `0`=inactive, `1`=eCall), volume knob (`0x8C`), SWC keys (`0x83`) |
+| `HMI <-> VIP` (`VAudioProxy` / `VPowerProxy`) | `(0x8F, 0x27)` / `(0x74, 0x01)` | `(0x08, 0x03)` / `(0x08, 0x02)` | Audio mode save/get (`0x01`/`0x02` -> `0x81`), backlight (`0x04`/`0x05`), battery voltage query (`0x13` -> `0x8B` `[0x8B, hw_state, volt_dV_hi, volt_dV_lo]` displayed as `%u.%u V` in ETM), hardware eCall mute notification (`0x90`, `0`=inactive, `1`=eCall), volume knob (`0x8C`), SWC keys (`0x83`) |
 | `pwr_agent <-> VIP` | `(0x8F, 0x2B)` / `(0x10, 0x05)` | `(0x0E, 0x01)` / `(0x0E, 0x02)` | VRM platform/brand/vehicle/part-number (`0x01` -> `0x02`, 17 B) & HW part/version/serial (`0x03` -> `0x04`, 29 B) |
 | `HMI -> VIP` (`VPowerProxy`) | `(0x8F, 0x2E)` | `(0x01, 0x0C)` | USB power reset, display power control |
 | `Power -> VIP` | `(0x8E, 0xD9)` | `(0x8F, 0xFE)` | Power clamp / standby handshake (`len = 4`) |
@@ -126,6 +126,16 @@ Derived from `VBaseProxy::RegisterVmfGroup` ([`0x5fdd4`](decompiled/5624/hmi/fun
 | `audio_proc -> HMI` (`VAudioProxy`) | `(0x3F, 0x01)` | — | `AUDIO_AM_PRIMARY_VOLUME_STATUS` 6 B `[0x00, v_act, v_ent, v_phone, v_ring, v_sds]` (`0..30`) & `AUDIO_AM_HMI_MUTE_STATUS` 5 B `[0x04, active, ent, phone, ring]` |
 
 ---
+
+### PQ emulator controls (5624 VW)
+
+The emulator supplies three host notifications for explicit controls. The RH850 continues to process the physical inputs.
+
+- `ECALL` drives P8_1 and sends `08:02 [90, state]`. The VIP updates the pin at `0x166d6` but ignores query `0x19` at `0x11aa6`.
+- `SAFECODE` sends `06:0C [01, state]`. The stock HMI checks the region at `0xb9970`. CAN `0x651` carries system information.
+- `REV` updates CAN `0x470` and GPIO44. With RVC coding enabled, the emulator sends `0C:02 [4B, 02, mode, flag]` as in VIP `0x2ffae`. Mode 3 opens the camera. Mode 0 closes it. The emulator has no analog video source.
+
+`BATT` rounds the ADC count up because VIP `0x16124` and `0x1638e` truncate voltage twice. CAN `0x571` byte 0 uses 0.05 V steps above 5 V. Select **CL_S (ACC)** to test the low-voltage warning.
 
 ## 5. AM/FM Tuner Protocol (`IPCL 0x05:0x01` <-> `0x05:0x00` / `VMF 0x8F:0x22` <-> `0x6F:0x00`)
 

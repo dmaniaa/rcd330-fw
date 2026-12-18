@@ -294,10 +294,14 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
         self.assertEqual(rcd330_coding.SYSTEM_LANGUAGES, expected_langs)
 
         with tempfile.TemporaryDirectory() as td:
-            # Default "auto" does not write block 0x4b (preserves unseeded cold-boot path)
+            # PQ auto seeds English before AppConnect region detection. MQB stays unseeded.
             cfg_auto = rcd330_coding.default_coding_config("5624_vw")
             self.assertEqual(cfg_auto["language"], "auto")
             rcd330_coding.seed_rootfs_coding(td, cfg_auto)
+            for partition in ("pss1", "pss2"):
+                setup = pathlib.Path(td) / partition / "HMI_SYSTEM_SETUP_PSS_NEWBLK.pss"
+                self.assertEqual(setup.read_bytes()[8 + 4], expected_langs["en_US"])
+            rcd330_coding.seed_rootfs_coding(td, rcd330_coding.default_coding_config("5532"))
             self.assertFalse((pathlib.Path(td) / "pss1/HMI_SYSTEM_SETUP_PSS_NEWBLK.pss").exists())
             self.assertFalse((pathlib.Path(td) / "pss2/HMI_SYSTEM_SETUP_PSS_NEWBLK.pss").exists())
 
@@ -335,10 +339,10 @@ class TestEmuPlan1VipPssAndShims(unittest.TestCase):
                 self.assertEqual(payload[0x06], 1)
                 self.assertEqual(payload[0x0B], 0)
 
-                # Switching back to "auto" on a reused stage dir removes stale block 0x4b
+                # Switching back to "auto" on a reused stage dir resets the PQ fallback to English
                 rcd330_coding.seed_rootfs_coding(td, cfg_auto)
-                self.assertFalse(p1_path.exists())
-                self.assertFalse(p2_path.exists())
+                self.assertEqual(p1_path.read_bytes()[12], expected_langs["en_US"])
+                self.assertEqual(p1_path.read_bytes(), p2_path.read_bytes())
 
             # Feature manager & SafeCode unlock blocks are always seeded dual-partition
             with tempfile.TemporaryDirectory() as td:

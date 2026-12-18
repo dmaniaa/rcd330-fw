@@ -229,6 +229,10 @@ On PQ, VCDS `Adaptation-10` uses KWP2000 routines (`0xB8`/`0xB9`/`0xBA`/`0xBB`) 
 4. `opt/hmi` `VDiagProxy::RecieveVmfMsg` ([`0x1fe10c`](decompiled/5624/hmi/functions/0x1fe10c.c)) stores `1` at `VDiagProxy+0xe` (getter `0x1fce4c`).
 5. `VIPCLNotifyFilter::HandleLPCLHardKeySet` ([`0x42088`](decompiled/5624/hmi/functions/0x42088.c)) opens Engineering Testmode (`page 0x0D`) when **SETUP** reports `IPCL_HARDKEY_BH_ULTRALONG_PRESS` (`para[3] == 9`) **and** `VDiagProxy+0xe == 1`. With Channel 50 = `0`, the ultra-long SETUP press is ignored.
 
+In the emulator, enable **Dev / Eng Menu (Ch 50)** and apply the coding. Right-click **SETUP** and select **Ultra-Long Hold (12 s)**. The 5624 HMI displays page 57.
+
+PQ automatic language selection starts with English in both copies of setup block `0x4B`. Without this block, HMI `0x1c5a90` can read the default Chinese region before AppConnect receives coding. Explicit language settings take precedence.
+
 #### MQB Adaptation Notify Table (`opt/diag` `Diag_Adaption_Notify` [`0x13544`](decompiled/5624/services/diag/functions/0x13544.c))
 
 On MQB (`platform == 2`), `opt/diag` receives internal adaptation IDs via table VA `0x14cac` (16-byte rows: `id`, handler, `len`, shadow ptr):

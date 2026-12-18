@@ -595,6 +595,10 @@ def seed_rootfs_coding(stage_dir: str | pathlib.Path, cfg: dict[str, Any]) -> No
     lang_name = norm.get("language", "auto")
     pss1_setup = pss1 / "HMI_SYSTEM_SETUP_PSS_NEWBLK.pss"
     pss2_setup = pss2 / "HMI_SYSTEM_SETUP_PSS_NEWBLK.pss"
+    # An absent setup block races AppConnect region detection on PQ (0x1c5a90).
+    # Start in English until the cluster supplies a language.
+    if lang_name == "auto" and norm["platform"] == "PQ":
+        lang_name = "en_US"
     if lang_name in SYSTEM_LANGUAGES:
         setup_payload = bytearray(20)
         setup_payload[0x03] = 0x01  # valid init marker matching real 5814 dump

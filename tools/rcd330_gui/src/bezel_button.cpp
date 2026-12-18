@@ -18,12 +18,13 @@ BezelButton::BezelButton(const QString &label, const QString &keyName, HoldMode 
     if (m_mode == HoldMode::PowerKey) {
         setToolTip("Short press: Standby / Wake\nHold 10 s (or right-click): Hard Reboot");
     } else if (m_mode == HoldMode::StandardHardkey) {
-        setToolTip("Click & hold for real long press (2s Long / 4s Service / 9s Eng)\nRight-click for quick-hold shortcuts");
+        setToolTip("Click & hold for real long press (2s Long / 4s Service / 12s Eng with Ch 50 enabled)\nRight-click for quick-hold shortcuts");
     }
 
     m_repaintTimer.setInterval(50);
     connect(&m_repaintTimer, &QTimer::timeout, this, QOverload<>::of(&QWidget::update));
 
+    m_scriptedTimer.setTimerType(Qt::PreciseTimer);
     m_scriptedTimer.setSingleShot(true);
     connect(&m_scriptedTimer, &QTimer::timeout, this, &BezelButton::finishHold);
 }
@@ -118,8 +119,8 @@ void BezelButton::contextMenuEvent(QContextMenuEvent *event) {
         connect(menu.addAction("Service Hold (4.5 s)"), &QAction::triggered, this, [this]() {
             startScriptedHold(4500);
         });
-        connect(menu.addAction("Ultra-Long Hold (10.0 s)"), &QAction::triggered, this, [this]() {
-            startScriptedHold(10000);
+        connect(menu.addAction("Ultra-Long Hold (12 s)"), &QAction::triggered, this, [this]() {
+            startScriptedHold(12000);
         });
     } else {
         connect(menu.addAction("Tap (100 ms)"), &QAction::triggered, this, [this]() {
@@ -162,7 +163,7 @@ void BezelButton::paintEvent(QPaintEvent *) {
         if (m_mode == HoldMode::PowerKey) {
             accent = (ms >= 10000) ? QColor(0xd9, 0x30, 0x25) : QColor(0xf0, 0x8c, 0x2e);
         } else if (m_mode == HoldMode::StandardHardkey) {
-            if (ms >= 9000) accent = QColor(0xd9, 0x30, 0x25);      // Ultra-long / Eng
+            if (ms >= 12000) accent = QColor(0xd9, 0x30, 0x25);      // Ultra-long / Eng
             else if (ms >= 4000) accent = QColor(0xe6, 0x5c, 0x2e); // Service / Ext-long
             else if (ms >= 2000) accent = QColor(0xf0, 0xb4, 0x29); // Long
         }
@@ -177,7 +178,7 @@ void BezelButton::paintEvent(QPaintEvent *) {
     if (active && m_mode != HoldMode::InstantKey) {
         const double maxMs = (m_state == HoldState::ScriptedHold && m_scriptedTargetMs > 0)
                                  ? static_cast<double>(m_scriptedTargetMs)
-                                 : (m_mode == HoldMode::PowerKey ? 10000.0 : 9000.0);
+                                 : (m_mode == HoldMode::PowerKey ? 10000.0 : 12000.0);
         const double frac = std::clamp(static_cast<double>(ms) / maxMs, 0.0, 1.0);
         QRectF bar(r.left() + 4.0, r.bottom() - 5.0, (r.width() - 8.0) * frac, 3.5);
         p.setPen(Qt::NoPen);
@@ -197,7 +198,7 @@ void BezelButton::paintEvent(QPaintEvent *) {
         if (m_mode == HoldMode::PowerKey) {
             tag = (ms >= 10000) ? "REBOOT" : QString("%1s").arg(sec, 0, 'f', 1);
         } else {
-            if (ms >= 9000) tag = QString("%1s ENG").arg(sec, 0, 'f', 1);
+            if (ms >= 12000) tag = QString("%1s ENG").arg(sec, 0, 'f', 1);
             else if (ms >= 4000) tag = QString("%1s SVC").arg(sec, 0, 'f', 1);
             else if (ms >= 2000) tag = QString("%1s LNG").arg(sec, 0, 'f', 1);
             else tag = QString("%1s").arg(sec, 0, 'f', 1);

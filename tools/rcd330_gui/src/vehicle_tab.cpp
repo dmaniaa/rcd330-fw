@@ -234,6 +234,7 @@ VehicleTab::VehicleTab(QWidget *parent) : QWidget(parent) {
     rightCol->setSpacing(4);
 
     auto *battBox = new QGroupBox("12V Battery & Low-Voltage Warning (BEM)", this);
+    battBox->setToolTip("For the PQ low-voltage warning, select CL_S (ACC) first.");
     auto *battLayout = new QVBoxLayout(battBox);
     battLayout->setSpacing(4);
     battLayout->setContentsMargins(10, 4, 10, 4);
@@ -340,7 +341,7 @@ VehicleTab::VehicleTab(QWidget *parent) : QWidget(parent) {
     } hwToggles[] = {
         {"auxBtn", "AUX Plugged", "AUX", "Simulate 3.5mm AUX jack sense (IPCL 0x08:0x02 [0x82])", &m_auxBtn},
         {"ecallBtn", "eCall Mute", "ECALL", "Assert hardware eCall/telematics mute pin (IPCL 0x08:0x02 [0x90])", &m_ecallBtn},
-        {"safeCodeBtn", "Safe Code Lock", "SAFECODE", "Lock component protection / Safe Code (IPCL 0x06:0x0C [0x01])", &m_safeCodeBtn},
+        {"safeCodeBtn", "Safe Code Lock", "SAFECODE", "Request the Safe Code screen on supported regional firmware", &m_safeCodeBtn},
     };
     for (const auto &t : hwToggles) {
         auto *b = new QPushButton(QString("%1: OFF").arg(t.baseLabel), hwBox);
