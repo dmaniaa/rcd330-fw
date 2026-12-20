@@ -108,6 +108,7 @@ public:
     virtual int GetTopPopPage() const;
     virtual void ForceShowScreen(uint8_t scr_id);
     virtual void NotifyHmiOn();
+    virtual int GetMainPage() const;
     virtual int GetCurDisplayPage() const;
     virtual bool IsIgdtShown() const;
     virtual void UpdateBacklight();

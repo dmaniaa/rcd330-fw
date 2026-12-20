@@ -2,6 +2,9 @@
 #include "display/controls/controlparts/vlpushupctrl.h"
 
 #include "display/controls/controlparts/staticlist.h"
+#include "display/controls/list_math.h"
+#include "display/page/base/pagemanager.h"
+#include "display/page/media/vmedia_main_overview.h"
 
 namespace STDPlusLogicalControlLibrary {
 
@@ -18,12 +21,10 @@ VlpushupCtrl::VlpushupCtrl(uint32_t visibility_id, uint32_t touch_id, ItemBase* 
     SetPushUpVisible(false);
 }
 
-// TODO(phase3e): on hide, when VPageManager::FindPage(0x52) finds the media
-// main overview page, stock first clears that page's push-up flag
-// (0x0006a200(0), a static in vmedia_main_overview.cpp); the media pages
-// are not ported, so the lookup would always fail.
 // 0x002f9ee8 VlpushupCtrl::SetPushUpVisible
 void VlpushupCtrl::SetPushUpVisible(bool visible) {
+    if (ClearMediaPushUpOnVisibility(visible, VPageManager::Instance()->FindPage(0x52) != 0))
+        VMediaMainOverview::SetPushUpShown(false);
     SetVisibility(visible);
 }
 

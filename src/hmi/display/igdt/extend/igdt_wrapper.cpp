@@ -224,9 +224,8 @@ void hmi_wrapper_igdt_touch_event(int32_t x, int32_t y, int raw_type) {
     } else {
         return;
     }
-    // TODO(phase3): the power / phone gates (0x00055fd4 + 0x0005a0b8,
-    // stock 0x001ffc10 + 0x001fce34 / 0x001fce44) that drop the event with
-    // VPageManager 0x00050bcc, and 0x00050c58 / 0x00050bcc before queueing.
+    // VDisplayTask::OnTouchEvent handles the screen-off gate before queueing.
+    // TODO(phase3f): diagnostic session gates at 0x001fce34 and 0x001fce44.
     if (!g_touchPermit) return;
     LogInfo("hmi_wrapper_igdt_touch_event", 0x2a4, "FOR_FREEZE",
             " ==== HMI ==== FOR_FREEZE: 533269 hmi_wrapper_igdt_touch_event  b_touch_permit = true,lock brefore");

@@ -1069,6 +1069,11 @@ void VMediaMainOverview::TrackText() {
     hmi_wrapper_igdt_set_branch(kBranchInfo, 0xc);
 }
 
+// 0x0006a200 VMediaMainOverview::SetPushUpShown
+void VMediaMainOverview::SetPushUpShown(bool shown) {
+    g_pushupShown = shown;
+}
+
 // 0x0006bbcc VMediaMainOverview::HideMediaMainPushUp
 void VMediaMainOverview::HideMediaMainPushUp() {
     if (!m_pushup->IsPushUpVisible()) return;

@@ -419,7 +419,7 @@ void StaticList::RestoreItem(int32_t idx, bool update) {
     if (update) UpdateList();
 }
 
-// TODO(phase3e): stock then checks whether the last visible line is a
+// Setup uses plain and select buttons. Stock also checks whether the last visible line is a
 // VExpandButtonCtrl (typeinfo 0x00917240) whose expanded part (+0x60) is
 // shown and, if so, scrolls one more line. That control is not ported, so
 // the cast always fails here and only stock's "eb == NULL" log remains
@@ -456,7 +456,7 @@ void StaticList::UpdateList() {
     emit SigDisplayedItemsChanged();
 }
 
-// TODO(phase3e): stock skips the cursor clear when the clicked item's
+// Stock skips the cursor clear when the clicked item's
 // parent is a VIgdtListExpandsliderCtrl (typeinfo 0x00915de0, not ported),
 // and after finding the row applies the VExpandButtonCtrl last-line scroll
 // (see UpdateList); neither control exists here.

@@ -13,7 +13,7 @@ One boot of build/hmi/hmi, then real input only:
                    as stock 0x0002fc28), so the frame must match the boot one
   ENC TUNE +1/-1 -> tuner consumes the detents and emits a tune command
   BTN MEDIA     -> Media Overview (0x52)
-  BTN PHONE and BTN SETUP (twice each) -> one stub warning per key
+  BTN PHONE then BTN SETUP twice -> Phone, System Setup, System Setup
   BTN APP + touch Info again -> still responsive (review focus 5)
 
 Every expectation is searched only in serial output produced after the
@@ -27,7 +27,6 @@ Skipped unless RCD330_QEMU_TESTS=1.
 """
 import os
 import pathlib
-import re
 import sys
 import time
 import unittest
@@ -48,7 +47,6 @@ SETTLE_S = 1.5
 # and Back (touch tag 0x4010015e at (0x2cf, 1) 0x3d x 0x3d on 0x03).
 INFO_XY = (400, 438)
 BACK_XY = (0x2cf + 0x3d // 2, 1 + 0x3d // 2)
-PHASE3_WARN = r"WARN: HandleLPCLHardKey%s \(key \d+\) is not implemented in phase 2"
 SAME_FRAME_MIN = 0.995
 
 
@@ -133,15 +131,15 @@ class HmiInteractiveTest(unittest.TestCase):
                 self.assertNotRegex(qemu.serial_text()[since:], r"HandleLPCLHardKeyTune(Up|Down)",
                                     "the knob reached the filters although screen 0xf9 takes it")
 
-                # Media and Phone use the page stack. Setup remains a stub.
+                # Stock inserts System Setup again on the second short release.
                 phase3_since = self.press(qemu, "MEDIA")
                 qemu.wait_serial(r"VPageManager::ShowPage 82\b", STEP_TIMEOUT_S, since=phase3_since)
                 since = self.press(qemu, "PHONE")
                 qemu.wait_serial(r"VPageManager::ShowPage 99\b", STEP_TIMEOUT_S, since=since)
                 for _ in range(2):
-                    self.press(qemu, "SETUP")
+                    since = self.press(qemu, "SETUP")
+                    qemu.wait_serial(r"VPageManager::ShowPage 238\b", STEP_TIMEOUT_S, since=since)
                     time.sleep(0.5)
-                qemu.wait_serial(PHASE3_WARN % "Set", STEP_TIMEOUT_S, since=phase3_since)
 
                 since = self.press(qemu, "APP")
                 qemu.wait_serial(r"VPageManager::ShowPage 4\b", STEP_TIMEOUT_S, since=since)
@@ -155,9 +153,6 @@ class HmiInteractiveTest(unittest.TestCase):
                 FAIL_SERIAL.write_text(qemu.serial_text())
                 raise
 
-        phase3 = text[phase3_since:]
-        self.assertEqual(len(re.findall(PHASE3_WARN % "Set", phase3)), 1,
-                         "Setup key warning not logged exactly once")
         self.assertEqual(text.count("[HMI_START]HMI main start"), 1,
                          "hmi was (re)started more than once (pwr_agent restart)")
         self.assertNotIn("Segmentation fault", text)

@@ -381,6 +381,83 @@ static void test_touch_tone_setup_block() {
     CHECK_EQ(write[13], 1);  // rejected replies never produce a partial write
 }
 
+static void test_setup_edits_and_exlap() {
+    uint8_t reply[27] = {0x4b, 0, 0x55, 0, 0, 0, 20, 0xaa, 2, 1, 1, 1};
+    reply[26] = 0xfe;
+    uint8_t write[31] = {};
+    CHECK_EQ(kPssReadReplySub, 0xc9);
+    uint8_t ack[] = {0x4b, 1};
+    CHECK(FailedSetupWrite(0xca, ack, 2));
+    CHECK(!FailedSetupWrite(0xc9, ack, 2));
+    CHECK(!FailedSetupWrite(0xca, ack, 1));
+    ack[1] = 0;
+    CHECK(!FailedSetupWrite(0xca, ack, 2));
+    ack[1] = 2;
+    CHECK(!FailedSetupWrite(0xca, ack, 2));
+    ack[1] = 9;
+    CHECK(FailedSetupWrite(0xca, ack, 2));
+    CHECK(BuildPssSetupWrite(reply, 27, kSetupRegion, 4, write));
+    CHECK_EQ(write[4 + 0x0b], 4);
+    reply[kSetupRegion] = write[4 + 0x0b];
+    CHECK(BuildPssSetupWrite(reply, 27, kSetupTouchTone, 0, write));
+    CHECK_EQ(write[13], 0);
+    CHECK_EQ(write[15], 4);
+    CHECK_EQ(write[30], 0xfe);
+    CHECK(BuildPssSetupWrite(reply, 27, kSetupActive, 1, write));
+    CHECK_EQ(write[4 + 0x16], 1);
+    CHECK(!BuildPssSetupWrite(reply, 27, kSetupActive, 2, write));
+    CHECK(!BuildPssSetupWrite(reply, 27, kSetupClock, 2, write));
+    CHECK(!BuildPssSetupWrite(reply, 27, kSetupBrightness, 5, write));
+    CHECK(!BuildPssSetupWrite(reply, 27, kSetupRegion, 5, write));
+    CHECK(BuildPssSetupWrite(reply, 27, kSetupRegion, 0xff, write));
+    CHECK(BuildPssSetupWrite(reply, 27, kSetupBrightness, 4, write));
+    CHECK_EQ(write[12], 4);
+    uint8_t exlap[] = {0x60, 0, 0, 0, 0, 0, 1, 1};
+    bool enabled = false;
+    for (int n = 0; n < 8; ++n) CHECK(!DecodeExlapReply(exlap, n, &enabled));
+    CHECK(!DecodeExlapReply(reply, 27, &enabled));
+    CHECK(DecodeExlapReply(exlap, 8, &enabled) && enabled);
+    exlap[7] = 2;
+    CHECK(DecodeExlapReply(exlap, 8, &enabled) && !enabled);
+    exlap[1] = 10;
+    CHECK(!DecodeExlapReply(exlap, 8, &enabled));
+    exlap[1] = 2;
+    CHECK(DecodeExlapReply(exlap, 2, &enabled) && enabled);
+    CHECK_EQ(reply[11], 4);
+}
+
+static void test_factory_reset_commands() {
+    for (int row = -1; row < 10; ++row) {
+        CHECK_EQ(FactoryResetAvailable(row, true, false, true, false), row == 1 || (row >= 3 && row <= 8));
+        CHECK_EQ(FactoryResetAvailable(row, false, true, false, true), row >= 3 && row <= 6);
+    }
+    CHECK(!FactoryResetAvailable(7, false, false, true, false));
+    CHECK(!FactoryResetAvailable(7, true, true, true, false));
+    CHECK(!FactoryResetAvailable(8, true, false, false, false));
+    CHECK(!FactoryResetAvailable(8, true, false, true, true));
+    CHECK(!FactoryResetAvailable(1, true, false, true, true));
+    CHECK(!FactoryResetAvailable(1, true, true, true, false));
+    const uint8_t media[] = {0x71, 4, 0, 0};
+    const uint8_t phone[] = {0x71, 7, 0, 0};
+    const uint8_t sound[] = {0x3e, 0, 0, 2, 0x16, 0};
+    const uint8_t name[] = {0x22, 0x3e, 0, 9, 8, 'V', 'W', ' ', 'R', 'a', 'd', 'i', 'o'};
+    CHECK(!memcmp(kFactoryMedia, media, sizeof(media)));
+    CHECK(!memcmp(kFactoryPhone, phone, sizeof(phone)));
+    CHECK(!memcmp(kFactorySound, sound, sizeof(sound)));
+    CHECK(!memcmp(kFactoryRadioName, name, sizeof(name)));
+    CHECK_EQ(kFactoryBtName[5], 0x0b);
+    CHECK_EQ(kFactoryBtName[10], 40);
+    for (unsigned i = 11; i < sizeof(kFactoryBtName); ++i) CHECK_EQ(kFactoryBtName[i], 0);
+    CHECK_EQ(kFactoryPreferList[5], 0x5b);
+    CHECK_EQ((kFactoryPreferList[9] << 8) | kFactoryPreferList[10], 10 * 72);
+    CHECK_EQ((kFactoryPreferList[2] << 8) | kFactoryPreferList[3], 10 * 72 + 7);
+    for (unsigned i = 11; i < sizeof(kFactoryPreferList); ++i) CHECK_EQ(kFactoryPreferList[i], 0);
+    CHECK_EQ(kFactoryCmList[0], 0x82);
+    CHECK_EQ(kFactoryCmList[1], 9);
+    CHECK_EQ((kFactoryCmList[2] << 8) | kFactoryCmList[3], 10 * 51);
+    for (unsigned i = 4; i < sizeof(kFactoryCmList); ++i) CHECK_EQ(kFactoryCmList[i], 0);
+}
+
 static void test_setup_newblk_language_decision() {
     // VPSSProxy::RecieveVmfMsg 0x001c5a90, block 0x4b: status 0 is a good
     // read, statuses with a bit in 0x3ec fail, 1 / 4 / >= 10 are ignored.
@@ -420,6 +497,23 @@ static void test_setup_newblk_language_decision() {
         CHECK_EQ(lang, expect[i]);
     }
     CHECK(!RegionToLanguage(0, 1, 0, 0));
+
+    const int codes[] = {2, 0x17, 0x1a, 0x10, 0x14};
+    for (int slot = 0; slot < 5; ++slot) {
+        CHECK_EQ(BapLanguageCode(slot, 2, 2), codes[slot]);
+        CHECK_EQ(BapLanguageCode(slot, 1, 2), slot < 2 ? codes[slot] : 0);
+        CHECK_EQ(BapLanguageCode(slot, 2, 1), 0);
+    }
+    CHECK_EQ(BapLanguageCode(-1, 2, 2), 0);
+    CHECK_EQ(BapLanguageCode(5, 2, 2), 0);
+    CHECK(!VehicleLanguageChanged(0, 1, 1, 9, 0, &lang));
+    CHECK(!VehicleLanguageChanged(0xff, 1, 0, 9, 0, &lang));
+    CHECK(!VehicleLanguageChanged(0xff, 1, 1, 9, 1, &lang));
+    CHECK(!VehicleLanguageChanged(0xff, 1, 1, 3, 1, &lang));
+    CHECK(VehicleLanguageChanged(0xff, 1, 1, 2, 1, &lang));
+    CHECK_EQ(lang, 0);
+    CHECK(VehicleLanguageChanged(0xff, 2, 1, 0x0d, 0, &lang));
+    CHECK_EQ(lang, 3);
     // OnSendPSSReadSystemSetupStatusRequest 0x001c3ce0: group 0x8c, sub 0,
     // length 6, read block 0x4b of PSS group 0x72.
     const uint8_t req[10] = {0x8c, 0x00, 0x00, 0x06, 0x72, 0x4b, 0x00, 0x00, 0x00, 0x14};
@@ -1259,6 +1353,8 @@ int main() {
     RUN_TEST(test_power_run_boot_order);
     RUN_TEST(test_power_wake_state_cycle_recovers_run);
     RUN_TEST(test_touch_tone_setup_block);
+    RUN_TEST(test_setup_edits_and_exlap);
+    RUN_TEST(test_factory_reset_commands);
     RUN_TEST(test_setup_newblk_language_decision);
     RUN_TEST(test_setup_read_retry_on_not_ready);
     RUN_TEST(test_setup_read_retry_state_resets);

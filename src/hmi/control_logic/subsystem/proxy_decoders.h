@@ -185,6 +185,9 @@ uint8_t SetupNewBlkFailedRegion(int region_mode, uint8_t platform_type);
 // false when that region leaves the language unchanged. `country` is the BAP
 // vehicle country (VBAPProxy 0x000b1fd4, 0 when not valid).
 bool RegionToLanguage(uint8_t region, int region_mode, uint8_t country, int* lang);
+// Zero means the platform or coding suppresses the BAP command.
+uint8_t BapLanguageCode(int lang, int region_mode, uint8_t platform);
+bool VehicleLanguageChanged(int region, int mode, uint8_t valid, uint8_t country, int current, int* lang);
 // pss handle_pss_read_req (pss 0x9a78) answers status 10 while its NVM data
 // is not loaded yet (DAT_0002b8b2 == 0: cleared by pss_nvm_mgr_cold_reset
 // 0xb310, set once the VIP warm-RAM backup is processed, 0xb54c).
@@ -218,6 +221,16 @@ extern const uint8_t kPssReadSystemSetupMsg[10];
 // 0x72:c9 reply = block, status, client tag, BE offset, BE size, payload.
 enum { kSetupReplyBytes = 7 + 20, kSetupWriteBytes = 4 + kSetupReplyBytes, kTouchToneIndex = 7 + 2 };
 bool IsCompleteSetupReply(const uint8_t* data, uint16_t len);
+enum SetupField { kSetupBrightness = 8, kSetupTouchTone = kTouchToneIndex, kSetupClock = 10, kSetupRegion = 11, kSetupKeyboard = 12,
+                  kSetupPhoneFlag = 13, kSetupActive = 22, kSetupAppFlag = 23 };
+bool FactoryResetAvailable(int row, bool phone_available, bool calling, bool app_available, bool connected);
+extern const uint8_t kFactoryMedia[4], kFactorySound[6], kFactoryPhone[4];
+extern const uint8_t kFactoryBtName[51], kFactoryRadioName[13], kFactoryPreferList[731], kFactoryCmList[514];
+bool ValidSetupField(SetupField field, uint8_t value);
+bool FailedSetupWrite(uint8_t sub, const uint8_t* data, uint16_t len);
+bool BuildPssSetupWrite(const uint8_t* data, uint16_t len, SetupField field, uint8_t value,
+                        uint8_t (&out)[kSetupWriteBytes]);
+bool DecodeExlapReply(const uint8_t* data, uint16_t len, bool* enabled);
 bool BuildPssWriteTouchTone(const uint8_t* data, uint16_t len, bool enabled, uint8_t (&out)[kSetupWriteBytes]);
 extern const uint8_t kPssReadMediaSubfolderMsg[10];
 // VPSSProxy::OnSendPSSWriteMediaSubfolderincRequest 0x001c4048: writes the

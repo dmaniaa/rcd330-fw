@@ -77,6 +77,7 @@ hmi_add_test(test_vmf_core "${HMI_SRC}/service/vmf/vmf_frame.cpp")
 # popup texts / key sets.
 hmi_add_test(test_audio_queue "${HMI_SRC}/control_logic/subsystem/audio/audio_queue.cpp")
 
+hmi_add_test(test_time)
 hmi_add_test(test_proxies "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp"
     "${HMI_SRC}/control_logic/subsystem/media/media_proxy_state.cpp"
     "${HMI_SRC}/control_logic/subsystem/display/pop_page_table.cpp"

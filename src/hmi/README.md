@@ -216,12 +216,18 @@ Phases 0–2, Phase 3a (Tuner), Phase 3b (Media) and Phase 3c (Phone and Bluetoo
 - `tools/tests/test_hmi_interactive.py` covers:
   - boot, APP, touch Info, touch Back, RADIO
   - the tune knob
-  - MEDIA and PHONE open their respective views. SETUP logs once and
-    leaves APP and touch working.
+  - MEDIA and PHONE open their respective views. SETUP opens System Setup (EE).
   - one hmi start (no `pwr_agent` restart)
 
 Phase 3d adds [Sound Setup, Volume Setup, Balance–Fader, Bass–Mid–Treble and the volume popup](display/page/sound/). The [live test](../../tools/tests/test_hmi_sound.py) compares unmasked frames and audio VMF commands. Run with `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_sound` and repeat with `mqb`. All 37 unmasked frames per profile passed the 99.5% threshold against saved stock captures. Minimum matches were 99.941% for PQ and 99.672% for MQB. Both profiles matched the stock audio commands in order and payload.
 
-System setup, car, popups, service, projection and camera follow
+[Phase 3e](../../docs/superpowers/plans/completed/2026-12-18-hmi-phase3e-system-setup.md) adds [System Setup](display/page/system_setup/) and [time and date](display/page/system_time_calendar/).
+Run `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_system_setup`.
+Repeat with `mqb`. The [coverage notes](../../docs/hmi-internals.md#system-setup-main-page-ee) describe the comparison results and the disposable PSS images.
+Run the additional suites with the same environment and the module names
+`tools.tests.test_hmi_setup_languages`, `tools.tests.test_hmi_setup_calendar` and `tools.tests.test_hmi_setup_resets`.
+The calendar and units editors require MQB coding.
+
+Car, popups, service, projection and camera follow
 before the Skoda overlay and device hardening.
 [Phase 3d Sound plan](../../docs/superpowers/plans/completed/2026-12-13-hmi-phase3d-sound.md)

@@ -22,6 +22,7 @@ public:
     virtual int GetTopPopPage() const = 0;                   // 0x00050ce0
     virtual void ForceShowScreen(uint8_t scr_id) = 0;        // 0x00053020
     virtual void NotifyHmiOn() = 0;                          // 0x000500b4
+    virtual int GetMainPage() const = 0;
     virtual int GetCurDisplayPage() const = 0;               // 0x00050590
     // +0xc8, set by the first hmi_wrapper_igdt_show (0x00060f54).
     virtual bool IsIgdtShown() const = 0;                    // 0x000517fc

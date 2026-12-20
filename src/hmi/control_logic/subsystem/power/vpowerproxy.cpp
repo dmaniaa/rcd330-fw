@@ -6,6 +6,8 @@
 // CarPlay and popup reactions) is marked TODO(phase3) where it sits.
 #include "control_logic/subsystem/power/vpowerproxy.h"
 
+#include "control_logic/subsystem/system_time_calendar/vsystemtimecalendarproxy.h"
+#include "display/vdisplaytask.h"
 #include <dirent.h>
 #include <string.h>
 
@@ -91,6 +93,7 @@ VPowerProxy::VPowerProxy()
       m_audio_mode(0),
       m_acc_status(0),
       m_ignition_status(0),
+      m_versions(),
       m_platform_type(0),
       m_platform_sub(0),
       m_backlight_on(0),
@@ -199,8 +202,9 @@ void VPowerProxy::RestoreBacklight() {
 // 0x0005b520 VPowerProxy::RecoverSetupMainPage
 void VPowerProxy::RecoverSetupMainPage() {
     VDisplayProxy* display = VDisplayProxy::Instance();
-    // TODO(phase3): stock first re-shows the call page when the phone-wake
-    // flag (+0x91) is set and a call page is pending (0x00051818).
+    // Stock 0x5b670 clears the retained setup flag on normal recovery.
+    VPSSProxy* pss = VPSSProxy::Instance();
+    if (!m_phone_wake && pss->GetSetupField(kSetupActive)) pss->SetSetupField(kSetupActive, 0);
     const int main_page = display->GetMainPage();
     const int cur_page = display->GetCurDisplayPage();
     POWER_LOG("RecoverSetupMainPage", 0x1dac,
@@ -294,6 +298,11 @@ uint8_t VPowerProxy::GetVehicleModel() const {
 // 0x0005a0a0 VPowerProxy::GetPlatformType
 uint8_t VPowerProxy::GetPlatformType() const {
     return m_platform_type;
+}
+
+// 0x0005b9d4 VPowerProxy::GetPlatformSub
+uint8_t VPowerProxy::GetPlatformSub() const {
+    return m_platform_sub;
 }
 
 // Stock 0x0005a0a8 (no decompile export).
@@ -549,6 +558,22 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             m_platform_type = data[0];
             m_platform_sub = data[1];
             m_vrm_info = data[2];
+            if (len >= 15) {
+                QMutexLocker lock(&m_version_lock);
+                memcpy(m_versions.part, data + 4, 11);
+            }
+        } else if (sub == 0x0a && len >= 0x59) {
+            QMutexLocker lock(&m_version_lock);
+            memcpy(m_versions.ap, data, 4);
+            memcpy(m_versions.vip, data + 8, 4);
+            memcpy(m_versions.bluetooth, data + 0x12, 2);
+            memcpy(m_versions.hardware, data + 0x1f, 3);
+            memcpy(m_versions.software[0], data + 0x45, 10);
+            memcpy(m_versions.software[1], data + 0x4f, 10);
+            lock.unlock();
+            if (VDisplayTask* task = VDisplayTask::Instance()) task->PostVersionMsg(grp, sub, data, len);
+        } else if (sub == 0x11 && len >= 3) {
+            VSystemTimeCalendarProxy::Instance()->RestoreDate(data);
         } else if (sub == kPaOutTimeDisplay && len >= 3) {
             // TODO(phase3): turning the clock flag on while the BT page and
             // standby are up shows the clock page (0x0005c560..0x0005c8c0).
@@ -583,6 +608,8 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
     } else if (grp == kGrpPower0e) {
         // Forwarded unchanged.
     } else if (grp == kGrpHmiPowerIn) {
+        if (sub == 3 && len >= 7 && data[0] == 1)
+            VSystemTimeCalendarProxy::Instance()->RestoreDate(data + 4);
         if (sub == kWakeStateNotify && len >= 1) {
             PowerRunFlags flags = {m_startup_state, m_hmi_run, m_running_init};
             const bool running_cascade = ApplyPowerWakeState(&flags, data[0]);
@@ -605,6 +632,7 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                     VAudioProxy::Instance()->OnSendHMIRunningStatusToVIP();
                     VPSSProxy::Instance()->OnSendPSSReadDiagcodingRequest();
                     VPSSProxy::Instance()->OnSendPSSSendMediaSubfolderincRequest();
+                    VPSSProxy::Instance()->ReadAdditionalSetupBlocks();
                     // The VIP's 0x81 answer re-runs the start-up handshake
                     // (VControlTask 0x00034630 -> GetPwrCurStateToPowerAgent),
                     // and its RUN reply sets hmi_run again. Without it a
@@ -663,4 +691,16 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
     }
     m_notify_sink->PowersubsystemNotifyMsg(grp, sub, data, len);
     // TODO(phase3): stock also posts the message to VDisplayTask (0x00063830).
+}
+
+// DEVIATION: take one snapshot for the getters at 0x5a2b8, 0x5a2f0, 0x5a30c, 0x5a378 and 0x5a3ac.
+VPowerProxy::Versions VPowerProxy::GetVersions() const {
+    QMutexLocker lock(&m_version_lock);
+    return m_versions;
+}
+
+// 0x0005a0c0 VPowerProxy::onSendGetVersionInfo
+void VPowerProxy::onSendGetVersionInfo() {
+    const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x0a, 0x0a};
+    SendVmfMsg(msg, sizeof(msg));
 }

@@ -27,7 +27,10 @@ static void test_media_wire_rows() {
     const uint8_t back[]={0x29,0,0,4,0x16,2,3,4}; check(BuildMediaBrowseBack(2,3,4),back,sizeof(back));
     const uint8_t unmount[]={0x29,0,0,3,0x19,2,0}; check(BuildMediaUnmount(2),unmount,sizeof(unmount));
     const uint8_t scope[]={0x29,0,0,2,0x20,1}; check(BuildMediaAutoModeScope(true),scope,sizeof(scope));
-    const uint8_t lang[]={0x29,0,0,2,0x23,3}; check(BuildMediaNotifyLanguage(3),lang,sizeof(lang));
+    for (uint8_t slot = 0; slot < 5; ++slot) {
+        const uint8_t lang[] = {0x29, 0, 0, 2, 0x23, slot};
+        check(BuildMediaNotifyLanguage(slot), lang, sizeof(lang));
+    }
     const uint8_t reset[]={0x29,0,0,4,0x2a,0,0,0}; check(BuildMediaUsbReset(),reset,sizeof(reset));
     // 0x0015f6a8: {0x0200022a, 0x0316} as 6 bytes.
     const uint8_t ipod_end[]={0x2a,0x02,0x00,0x02,0x16,0x03}; check(BuildMediaIpodLoadingEnd(),ipod_end,sizeof(ipod_end));

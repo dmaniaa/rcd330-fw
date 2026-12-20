@@ -488,6 +488,27 @@ BtCommand BtMakeCommand(uint8_t sub, const uint8_t* payload, uint16_t length, ui
     return cmd;
 }
 
+// 0x001c3794 BtDefaultRadioName
+std::string BtDefaultRadioName(int lang, uint8_t platform_sub) {
+    if (platform_sub == 1) return "Skoda Radio";
+    // STOCK-QUIRK: the final letter of Устp is Latin p.
+    if (lang == 3) return "Устp. VW";
+    if (lang == 2) return "Rádio VW";
+    return "VW Radio";
+}
+
+// 0x00167884 BtLanguageNameCommand
+// DEVIATION: retain custom or unknown names without rewriting them. Zero-fill
+// the 128-byte radio name instead of copying beyond the stock 60-byte buffer.
+BtCommand BtLanguageNameCommand(const std::string& current, int lang) {
+    if (lang < 0 || lang > 4 || (current != "VW Radio" && current != BtDefaultRadioName(2, 0) &&
+                                 current != BtDefaultRadioName(3, 0))) return BtCommand();
+    const std::string name = BtDefaultRadioName(lang, 0);
+    uint8_t payload[129] = {128};
+    memcpy(payload + 1, name.data(), name.size());
+    return BtMakeCommand(0x3e, payload, sizeof(payload));
+}
+
 BtCommand BtPowerCommand(bool on) {
     const uint8_t payload = 0;
     return BtMakeCommand(on ? 1 : 2, &payload, 1);

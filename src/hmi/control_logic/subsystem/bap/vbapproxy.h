@@ -8,6 +8,7 @@
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_BAP_VBAPPROXY_H
 
 #include <stdint.h>
+#include <QtCore/QMutex>
 
 #include "control_logic/subsystem/proxy_decoders.h"
 #include "service/utility/vbaseproxy.h"
@@ -17,6 +18,13 @@ public:
     static VBAPProxy* Instance();
 
     void Init();
+    void OnGetBapVersionInfo();
+    void OnSetBAPSetLanguage(uint8_t code);
+    uint8_t GetUnit(unsigned row) const {
+        QMutexLocker lock(&m_unitLock);
+        return row < 6 ? m_units[row] : 0;
+    }
+    void SetUnit(unsigned row, uint8_t code);
     // Sends a BAP info request for one sensor id (0x3c..0x40, 0x58..0x5c);
     // other ids are ignored.
     void OnSetBAPInfo(uint8_t id);
@@ -40,6 +48,8 @@ private:
     uint8_t m_country;        // +0x246
     bool m_keys_enabled;  // +0x66
     bool m_logged;
+    mutable QMutex m_unitLock;
+    uint8_t m_units[6];
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_BAP_VBAPPROXY_H

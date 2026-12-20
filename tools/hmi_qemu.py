@@ -84,9 +84,11 @@ def snapshot_cache_key(*paths):
 
 
 class Rcd330Qemu:
-    def __init__(self, hmi=None, env=None, sd_img=None, usb_img=None, vip_dflash=None, coding_file=None, snapshot_img=None):
+    def __init__(self, hmi=None, env=None, sd_img=None, usb_img=None, vip_dflash=None, coding_file=None,
+                 snapshot_img=None, pss_img=None):
         self.hmi = None if hmi is None else str((ROOT / hmi).resolve())
         self.env = dict(env or {})
+        self.pss_img = str((ROOT / pss_img).resolve()) if pss_img else None
         self.sd_img = None if sd_img is None or os.fspath(sd_img) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(sd_img)))
         self.usb_img = None if usb_img is None or os.fspath(usb_img) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(usb_img)))
         self.vip_dflash = None if vip_dflash is None or os.fspath(vip_dflash) == "" else os.path.abspath(os.path.join(ROOT, os.fspath(vip_dflash)))
@@ -163,6 +165,8 @@ class Rcd330Qemu:
             cmd += ["--sd", self.sd_img]
         if self.usb_img is not None:
             cmd += ["--usb", self.usb_img]
+        if self.pss_img is not None:
+            cmd += ["--pss-img", self.pss_img]
         if self.snapshot_img is not None:
             cmd += ["--snapshot-img", self.snapshot_img]
         for key, val in self.env.items():

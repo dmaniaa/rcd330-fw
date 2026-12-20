@@ -391,3 +391,119 @@ Stock PQ and MQB captures using `/opt/tools/vmf_rcv 60 61 62 63` show the follow
 The [portable encoder and decoders](../src/hmi/control_logic/subsystem/proxy_decoders.cpp) distinguish absolute adjustments (operation 4), relative adjustments (2 and 3), single-value settings and queries. The [queue](../src/hmi/control_logic/subsystem/audio/audio_queue.cpp) models current and previous sources for the 17 registered IDs. Phone modes 9, 14 and 17 consult the underlying source. Queue removal and tuner fallback are exercised by [host tests](../src/hmi/tests/test_audio_queue.cpp).
 
 The [Sound scenario](../tools/tests/test_hmi_sound.py) compares all group 0x3c and 0x3e requests in order, including repeated slider values. With touch tones off, PQ sent 35 requests. Earlier PQ and MQB captures with touch tones on included 36 additional requests for selector 0x15. The recreated HMI matched each stock sequence byte-for-byte.
+
+### System Setup persistence in 5624
+
+The HMI requests block `0x4b` with `8c 00 00 06 72 4b 00 00 00 14`.
+The `72:c9` reply contains the block, status, client tag, four-byte big-endian size and 20 data bytes.
+The [receiver](decompiled/5624/hmi/functions/0x1c5a90.c) uses status 0 for success and statuses 2, 3 and 5–9 for defaults.
+The recreation retries status 10 every 200 ms, up to 50 times.
+The [writer](decompiled/5624/hmi/functions/0x1c3b18.c) sends `8c 01 00 1b 72 4b 00 00 00 00 14` plus 20 bytes.
+The recreation preserves the client tag and unedited opaque fields. It keeps edits local until a complete successful read.
+The `72:ca` acknowledgment reports failure for statuses 1, 3 and 5–9. It does not restore fields.
+The display task receives message type `0x13` with group, sub-ID and payload through `0x633a4` and `0x64278`.
+
+| Reply offset | Write offset | Field and stock behavior |
+|---|---|---|
+| 7 | 11 | Screen-off timer enable at display +0x35. Stock skips this byte on restore. Writes use the current setting. |
+| 8 | 12 | Brightness 0–4, default 2. Restore and edits send `8f:27 07 value` to the VIP. |
+| 9 | 13 | Touch tone, Boolean, default 1. |
+| 10 | 14 | Clock display, Boolean, default 1. Restore and edits send `8f:27 14 value`. |
+| 11 | 15 | Region 0–4 or 255. Setup object `0x1ffc10` stores the fallback at +5. Use 1 outside region mode 2. In mode 2 use 255 on platform 1 and 0 otherwise. |
+| 12 | 16 | Keyboard layout, Boolean, default 1. |
+| 13–14 | 17–18 | Boolean flags at setters `0xc2acc` and `0x50b80`. Both default to 1 after read failure. |
+| 15–18 | 19–22 | Four BAP bytes, setters `0xb1f64`, `0xb1f74`, `0xb1f6c`, `0xb1f5c`. |
+| 19–21 | 23–25 | Three bytes passed to `0x4cc40`. |
+| 22–23 | 26–27 | Setup active and App-Connect flags. Stock inverts the second flag on both read and write. |
+| 24–26 | 28–30 | Stock writes zeros. The recreation preserves these bytes. |
+
+Stock treats nonzero Boolean values as true. EE sets byte 22 on entry and clears it on exit. Explicit resets also change flags 13 and 23.
+A successful restore does not write block `0x4b`. Each user edit writes the current block.
+Stock also calls its setters after failed reads. The recreation avoids those writes because the remaining data is unknown.
+
+Block `0x56` holds three additional keyboard flags. In region mode 2, a successful read invokes [the setter](decompiled/5624/hmi/functions/0x5076c.c) three times.
+Each call writes `8c 01 00 0a 72 56 00 00 00 00 03` and all three flags.
+On server readiness (`d2:05`), the HMI requests block `0x60` and applies the cached state.
+On the activation row, the HMI sends `c4:05` to stop the server. It sends `c4:04` to start the server.
+The server reports disabled on `d2:03` and enabled on `d2:01`. The HMI then writes the reported value.
+During startup the server requests an address on `d2:00`. Without a projection session the HMI sends `c4:08 00 00` before the write.
+
+Block `0x60` holds one Exlap byte. Only 1 enables Exlap. Read failure selects 1.
+The [normalization write](decompiled/5624/hmi/functions/0x1c4204.c) sends `8c 01 00 08 72 60 00 00 00 00 01 value`.
+Stock suppresses normalization when display +0xe0 equals 1 and region mode equals 2. Phase 3f owns the remaining display-mode condition.
+
+### Language selection and Bluetooth names on 5624 VW
+
+Screen `0xed` stores the region in block `0x4b`. Region `0xff` selects Automatic on PQ.
+Explicit regions use the same numbers as the UI language slots.
+[SetLanguage](decompiled/5624/hmi/functions/0x508f0.c) updates IGDT and sends `{0x0e, 2, 1, slot}` through `0x500b8` and `0x65454`.
+Group 1 refreshes the Setup labels at `0x154078` and the Tuner text.
+IGDT uses VWThesis MQB Light or Regular and uses FZHT_GB18030 for Chinese glyphs.
+
+| Slot | Locale | Media payload on `29:00` | MQB payload on `8f:24` | Keyboard index in `0x56` |
+|---|---|---|---|---|
+| 0 | en_US | `23 00` | `19 02` | — |
+| 1 | zh_CN | `23 01` | `19 17` | — |
+| 2 | pt_BR | `23 02` | `19 1a` | 1 |
+| 3 | ru_RU | `23 03` | `19 10` | 2 |
+| 4 | es_MX | `23 04` | `19 14` | 0 |
+
+[Media](decompiled/5624/hmi/functions/0xd6f34.c) sends the resolved slot when it requests a language update.
+PQ sends no BAP language command. MQB sends codes for slots 2–4 only in region mode 2.
+In Automatic mode, [the BAP receiver](decompiled/5624/hmi/functions/0xb9970.c) checks `a2:06` byte 0 for validity 1.
+In mode 2, byte 1 selects Russian for `0d`, Portuguese for `06` or `15`, Spanish for `05` or `13`, and English otherwise.
+Other modes accept changes only for `02` (English) and `09` (Chinese).
+An unchanged slot or invalid report causes no update. Country changes preserve region `0xff`.
+
+Mode 2 lists English, Spanish, Portuguese and Russian. Other modes list Chinese and English.
+PQ adds Automatic at the top. Selecting Spanish, Portuguese or Russian enables the corresponding keyboard immediately.
+Screen `0xe9` disables the active language row. Opening the page does not write the flags.
+The keyboard layout remains a separate Boolean in block `0x4b`.
+
+At startup, [the HMI](decompiled/5624/hmi/functions/0x1c3700.c) requests the saved Bluetooth name with `8c 00 00 06 72 0b 00 00 00 28`.
+A valid nonempty name goes to Bluetooth as `22:3e`, followed by a byte count and the name.
+An empty or failed read also writes the default to block `0x0b` as 40 zero-padded bytes.
+[The default](decompiled/5624/hmi/functions/0x1c3794.c) is `Rádio VW` for Portuguese, `Устp. VW` for Russian and `VW Radio` otherwise.
+The Russian label uses a Latin `p`. Platform subtype 1 uses `Skoda Radio`.
+
+The [language callback](decompiled/5624/hmi/functions/0x167884.c) uses the reported Bluetooth name length, normally 128, and updates block `0x0b`.
+The Chinese callback skips this operation. The recreation preserves custom names without rewriting them.
+It zero-fills the 128-byte field because the stock sender copies at most 60 bytes into a shorter buffer.
+
+MQB [Diag_Provide_Coding](decompiled/5624/services/diag/functions/0x13660.c) sends `a1:0e a0 1e brand`.
+[The diagnostic receiver](decompiled/5624/hmi/functions/0x1fe10c.c) clears block `0x0b` before it attempts to install the boot logo.
+The recreation returns the observed QEMU failure response `a0 1e 00 01 01` without attempting a flash write.
+This coding message can clear a restored name independently of a factory reset.
+
+### Factory settings on screen EB
+
+The [confirmation handler](decompiled/5624/hmi/functions/0x1c796c.c) closes the popup before it dispatches the selected row.
+The recreation clears the pending selection first. Cancel and repeated confirmations send no reset.
+The row numbers include the section headers at 0 and 2.
+
+| Row | Confirmed command sequence for a disconnected unit |
+|---|---|
+| 3 Radio | Use the tuner reset at `0xaf070`. Send `8f:22 50 00 00`, then query seek mode. |
+| 4 Media | Send `71:04` without payload. |
+| 5 Sound | Send `3e:00 16 00`, then enable touch tone in block `0x4b`. |
+| 6 System | Enable Exlap with `c4:04`. Restore clock display, region, keyboard and brightness. Clear block `0x56` in region mode 2. |
+| 7 Phone | Send `71:07`, set reply byte 13 to 1, clear the 40-byte block `0x0b`, then send `22:3e 08` and the eight bytes of `VW Radio`. |
+| 8 App-Connect | Set reply byte 23 to 0. Clear ten 72-byte preference records in block `0x5b`. Send ten empty 51-byte records to `82:09`, then enable Exlap. |
+
+[Reset all](decompiled/5624/hmi/functions/0x31764.c) runs Radio, Media, Sound and System first.
+It clears the two names before the phone command, enables Exlap and clears the preference records twice.
+Region mode 2 also writes `01 01 00` to block `0x61` before the second preference reset.
+The final write replaces the 64-byte vehicle ID in block `0x62`.
+Use disposable emulator storage to test this sequence.
+The recreation omits projection teardown, optional BAP time synchronization and some internal notifications.
+A successful send does not confirm that the service saved the reset.
+The recreation requires a complete block `0x4b` before it starts a reset that changes this block.
+This guard prevents a partial reset after a failed read.
+
+### Setup time and units messages
+
+The HMI sends group `8f`, sub-ID `24`. The time payload is `0a HH MM`. The date payload is `09 YH YL MM DD` with a big-endian year.
+The format payload is `48 date-format 12-hour-flag`. The date format codes are 0 for day first, 1 for month first and 2 for year first.
+Unit selectors are 2 for temperature, 3 for distance and speed together, 4 for pressure, 5 for volume and 6 for consumption.
+Group `70`, sub-ID `01` returns the date, time and format under selectors `0d`, `0e` and `0f`. Unit replies use selectors `16` through `1a`.
+The [host vectors](../src/hmi/tests/test_time.cpp) check calendar command bytes. The live editor tests compare six unit requests and ten calendar requests.

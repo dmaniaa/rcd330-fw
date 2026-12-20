@@ -71,7 +71,7 @@ public:
     void SetRegion(int region);
     // Stores the language and switches IGDT to it.
     void SetLanguage(int lang);
-    // SetRegion, then the PSS setup write (TODO(phase3)).
+    // SetRegion, then the PSS setup write.
     void ApplyRegion(int region);
 
     void NotifyMuteIcon(uint8_t mute);
@@ -85,6 +85,9 @@ public:
     int GetPopPageState(uint32_t pop_id) const;
     void NotifyHmiOn();
     void UpdateBacklight();
+    bool ScreenOffEnabled() const;
+    void SetScreenOff(bool enabled);
+    void ClearBacklightTimer();
     // Raw +0x2c / +0x30 stores (VControlTask 0x74:0x81 path); unlike
     // SetMainPageId they have no side effects.
     void SetMainPageValue(int page_id);
@@ -135,7 +138,7 @@ private:
     int m_cur_display_page;   // +0x0c
     int m_main_page;          // +0x2c
     int m_prev_main_page;     // +0x30
-    uint8_t m_popup_owner;    // +0x35
+    uint8_t m_screen_off;    // +0x35
     int m_region;             // +0x44
     int m_language;           // +0x48
     int m_backlight_timer;    // +0x50

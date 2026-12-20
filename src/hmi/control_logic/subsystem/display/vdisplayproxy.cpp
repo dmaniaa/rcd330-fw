@@ -70,7 +70,7 @@ VDisplayProxy::VDisplayProxy()
       m_cur_display_page(0),
       m_main_page(0),
       m_prev_main_page(0),
-      m_popup_owner(0),
+      m_screen_off(0),
       m_region(0),
       m_language(0),
       m_backlight_timer(0),
@@ -104,7 +104,7 @@ void VDisplayProxy::Init() {
     m_state = 2;
     // TODO(phase3): popup timer setup (0x00037680, 0x00038248 x10), the
     // pop-page vectors (+0xc4, +0xcc) and 0x001cd104.
-    m_popup_owner = 0;
+    m_screen_off = 0;
     m_language = 1;
     m_pending_popup = kPopPageCount;
     m_igdt_shown = 0;
@@ -283,8 +283,6 @@ void VDisplayProxy::ShowPopPage(uint8_t pop_id) {
 }
 
 // 0x00054c50 VDisplayProxy::PopupTimeOutTick
-// Name is ours. TODO(phase3g): the backlight-delay countdown (+0x50) that
-// follows the popup loop.
 void VDisplayProxy::PopupTimeOutTick() {
     for (int i = 0; i < kPopPageCount; ++i) {
         if (m_pop_state[i] != kPopShown) continue;
@@ -292,6 +290,22 @@ void VDisplayProxy::PopupTimeOutTick() {
             ClosePage(static_cast<uint8_t>(i));
         }
     }
+    if (ScreenOffTick(m_backlight_timer) && m_screen_off)
+        VPowerProxy::Instance()->SetBacklightOnOFF(0);
+}
+
+// 0x00050764 VDisplayProxy::ScreenOffEnabled
+bool VDisplayProxy::ScreenOffEnabled() const { return m_screen_off != 0; }
+
+// 0x00050c50 VDisplayProxy::SetScreenOff
+void VDisplayProxy::SetScreenOff(bool enabled) {
+    m_screen_off = enabled;
+    UpdateBacklight();
+}
+
+// 0x00050c58 VDisplayProxy::ClearBacklightTimer
+void VDisplayProxy::ClearBacklightTimer() {
+    m_backlight_timer = 0;
 }
 
 // 0x00050c64 VDisplayProxy::ResetPopTimer
@@ -405,33 +419,34 @@ int VDisplayProxy::GetRegion() const {
 // 0x000509b0 VDisplayProxy::SetRegion
 // Name is ours.
 void VDisplayProxy::SetRegion(int region) {
-    m_region = region;
     int lang = 0;
     if (region < 0 || region > 0xff ||
         !RegionToLanguage(static_cast<uint8_t>(region), VAppConnectProxy::Instance()->GetRegionMode(),
                           VBAPProxy::Instance()->GetVehicleCountry(), &lang)) {
         return;
     }
+    m_region = region;
     SetLanguage(lang);
 }
 
 // 0x000508f0 VDisplayProxy::SetLanguage
 // Name is ours.
 void VDisplayProxy::SetLanguage(int lang) {
+    if (lang < 0 || lang > 4) return;
     m_language = lang;
-    hmi_wrapper_igdt_set_lang(lang & 0xff);
-    // TODO(phase3): on platform 2 stock also sends the language's units to
-    // the vehicle (0x000b2c00 per language).
-    // TODO(phase3): on every platform stock then posts the language change
-    // to VDisplayTask (0x000500b8 with {0xe, 2, 1, lang} -> 0x000633a4 ->
-    // 0x00065454); not ported.
+    hmi_wrapper_igdt_set_lang(lang);
+    const uint8_t code = BapLanguageCode(lang, VAppConnectProxy::Instance()->GetRegionMode(),
+                                         VPowerProxy::Instance()->GetPlatformType());
+    if (code) VBAPProxy::Instance()->OnSetBAPSetLanguage(code);
+    if (VDisplayTask* display = VDisplayTask::Instance()) display->PostLanguageMsg(lang);
 }
 
 // 0x00050abc VDisplayProxy::ApplyRegion
 // Name is ours.
 void VDisplayProxy::ApplyRegion(int region) {
+    if ((region < 0 || region > 4) && region != 0xff) return;
     SetRegion(region);
-    // TODO(phase3): VPSSProxy 0x001c3b18 writes the setup block back to PSS.
+    VPSSProxy::Instance()->SetSetupField(kSetupRegion, region);
 }
 
 // 0x00050598 VDisplayProxy::GetMainPage
@@ -477,7 +492,7 @@ void VDisplayProxy::UpdateBacklight() {
         m_backlight_timer = 0;
         return;
     }
-    if (m_popup_owner == 0) {
+    if (m_screen_off == 0) {
         m_backlight_timer = 0;
         if (power->GetRemoteWakeFlag() != 0) {
             power->RestoreBacklight();

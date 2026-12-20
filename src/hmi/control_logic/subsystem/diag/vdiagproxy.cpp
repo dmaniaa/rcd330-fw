@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "control_logic/subsystem/phase3_stubs.h"
+#include "control_logic/subsystem/pss/vpssproxy.h"
 #include "service/osal/osal_api.h"
 
 namespace {
@@ -17,7 +18,7 @@ VDiagProxy* g_diagProxy = 0;
 
 // TODO(phase3): stock member state.
 // 0x001ff3f4 VDiagProxy::VDiagProxy
-VDiagProxy::VDiagProxy() : m_parkingAid(false), m_speakers(0), m_logged(false) {}
+VDiagProxy::VDiagProxy() : m_summerCoding(false), m_timeCoding(false), m_unitsCoding(false), m_parkingAid(false), m_speakers(0), m_logged(false) {}
 
 // 0x001ffc10 VDiagProxy::Instance
 VDiagProxy* VDiagProxy::Instance() {
@@ -57,6 +58,15 @@ void VDiagProxy::NotifyDiagReady() {
     OnResponesToDIAG(msg, sizeof(msg));
 }
 
+// 0x001fd174 VDiagProxy::GetSummerTimeCoding
+bool VDiagProxy::GetSummerTimeCoding() const { return m_summerCoding; }
+
+// 0x001fceac VDiagProxy::GetTimeCoding
+bool VDiagProxy::GetTimeCoding() const { return m_timeCoding; }
+
+// 0x001fcebc VDiagProxy::GetUnitsCoding
+bool VDiagProxy::GetUnitsCoding() const { return m_unitsCoding; }
+
 // 0x001fdf44 VDiagProxy::HasParkingAid
 bool VDiagProxy::HasParkingAid() const {
     return m_parkingAid;
@@ -70,6 +80,27 @@ uint8_t VDiagProxy::GetSpeakerCount() const {
 // TODO(phase3): remaining diagnostic selectors.
 // 0x001fe10c VDiagProxy::RecieveVmfMsg
 void VDiagProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    // MQB Diag_Provide_Coding (diag 0x13660) sends a0 1e <brand>.
+    // Stock clears the saved radio name before installing the boot logo.
+    if (grp == 0xa1 && sub == 0x0e && data && (len == 3 || len == 4) &&
+        data[0] == 0xa0 && data[1] == 0x1e) {
+        VPSSProxy::Instance()->OnSendPSSWriteBTFriendlyNameRequest(data, 0);
+        // DEVIATION: the emulator has no writable /dev/mtd5. Report the
+        // same failure as stock 0x1fb9b8 without attempting a flash write.
+        const uint8_t response[] = {0xa0, 0x1e, 0, 1, 1};
+        OnResponesToDIAG(response, sizeof(response));
+        return;
+    }
+    if (grp == 0xa1 && sub == 0x17 && data && len) {
+        m_summerCoding = data[0] == 1;
+        return;
+    }
+    // Stock 0x001fd628 decodes the low bit of each diagnostic coding byte.
+    if (grp == 0xa1 && sub == 0x0f && data && len >= 0x18) {
+        m_timeCoding = (data[0x14] & 1) != 0;
+        m_unitsCoding = (data[0x17] & 1) != 0;
+        return;
+    }
     if (grp == 0xa1 && sub == 0x13 && data && len >= 4) {
         m_parkingAid = (data[3] & 15) != 0;
         return;

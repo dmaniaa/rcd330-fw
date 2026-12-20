@@ -5,6 +5,7 @@
 #include "control_logic/subsystem/diag/vdiagproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "display/base/controlcreator.h"
+#include "display/page/base/pagemanager.h"
 #include "display/controls/controlbase/vcursorlogic.h"
 #include "display/controls/controlparts/compositeitem.h"
 #include "display/controls/controlparts/igdttextitem.h"
@@ -109,10 +110,10 @@ void VSoundSetupMain::FocusList() {
 void VSoundSetupMain::OnBackBtnClicked() {
     VDisplayProxy* display = VDisplayProxy::Instance();
     const int mode = VAudioProxy::Instance()->GetAudioMode();
-    const bool fromMedia = VSoundSetupData::Instance()->GetSoundEntry() == 1;
+    VPageManager* pages = VPageManager::Instance();
     // Stock 0x00054ab0 returns to the active source when the setup
     // underneath Sound belongs to a source that is no longer playing.
-    if ((fromMedia && (mode == 1 || mode == 2)) || (!fromMedia && mode >= 3 && mode <= 8))
+    if (VSoundSetupData::BackToSource(pages->FindPage(0x53), pages->FindPage(0xfa), mode))
         display->InsertPage(display->GetMainPage());
     else
         display->RemovePage(0xe6);

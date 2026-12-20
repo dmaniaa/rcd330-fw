@@ -52,6 +52,7 @@ struct MediaMainTrackData {
 class VMediaMainOverview : public VBasePage {
     Q_OBJECT
 public:
+    static void SetPushUpShown(bool shown);
     VMediaMainOverview();
     virtual ~VMediaMainOverview();
 

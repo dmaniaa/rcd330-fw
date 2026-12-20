@@ -15,6 +15,19 @@
 #include "display/page/tuner/vtunerautostore.h"
 #include "display/page/tuner/vtunerdeletepreset.h"
 #include "display/page/tuner/vtunermainpage.h"
+#include "display/page/system_setup/vsystemsetupmainpage.h"
+#include "display/page/system_setup/vsystemsetup_languageselectpage.h"
+#include "display/page/system_setup/vsystemsetup_AddSpellerLanpage.h"
+#include "display/page/system_setup/vsystemsetup_screensetuppage.h"
+#include "display/page/system_setup/vsystemsetup_factorysetuppage.h"
+#include "display/page/system_setup/vsystemsetup_systeminforpage.h"
+#include "display/page/system_setup/vsystemsetup_unitspage.h"
+#include "display/page/system_time_calendar/vsystemsetup_time_date_settings.h"
+#include "display/page/system_time_calendar/vsystem_timeadjust.h"
+#include "display/page/system_time_calendar/vsystem_dateadjust.h"
+#include "display/page/system_setup/vsystemsetup_internalversioninforpage.h"
+#include "display/page/system_setup/vsystemsetup_copyrightspage.h"
+#include "display/page/car/vcar_fsg_operate.h"
 #include "display/page/sound/vsoundsetupmain.h"
 #include "display/page/sound/vsoundvolumesetup.h"
 #include "display/page/sound/vtonesetupfaderbalance.h"
@@ -183,6 +196,18 @@ VPageManager::VPageManager()
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerAutoStore, VTunerAutoStorePage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTunerDeletePreset, VTunerDeletePresetPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrTuner, VTunerMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xee, VSystemSetupMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xed, VSystemSetupLanguageSelectPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe9, VSystemSetupAddSpellerLanPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xef, VSystemSetupScreensetupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xeb, VSystemSetup_FactorySetupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xf0, VSystemSetupSystemInforPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xf1, VSystemSetup_UnitsPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xf2, VSystem_Time_Date_SettingsPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xf3, VSystem_TimeAdjustPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe7, VSystem_DateAdjustPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xec, VSysteminternalVersionInforPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xea, VSystemCopyrightsPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0xe6, VSoundSetupMain::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0xfe, VSoundVolumeSetup::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0xf6, VToneSetupFaderBalance::IgdtKeyHandler);
@@ -381,6 +406,45 @@ void VPageManager::ShowPage(uint8_t scr_id) {
         break;
     case kScrTuner:
         page = new VTunerMainPage();
+        break;
+    case 0xee:
+        page = new VSystemSetupMainPage();
+        break;
+    case 0xed:
+        page = new VSystemSetupLanguageSelectPage();
+        break;
+    case 0xe9:
+        page = new VSystemSetupAddSpellerLanPage();
+        break;
+    case 0xef:
+        page = new VSystemSetupScreensetupPage();
+        break;
+    case 0xeb:
+        page = new VSystemSetup_FactorySetupPage();
+        break;
+    case 0xf0:
+        page = new VSystemSetupSystemInforPage();
+        break;
+    case 0xf1:
+        page = new VSystemSetup_UnitsPage();
+        break;
+    case 0xf2:
+        page = new VSystem_Time_Date_SettingsPage();
+        break;
+    case 0xf3:
+        page = new VSystem_TimeAdjustPage();
+        break;
+    case 0xe7:
+        page = new VSystem_DateAdjustPage();
+        break;
+    case 0xec:
+        page = new VSysteminternalVersionInforPage();
+        break;
+    case 0xea:
+        page = new VSystemCopyrightsPage();
+        break;
+    case 0x0c:
+        page = new VCarFsgOperate();
         break;
     case 0xe6:
         page = new VSoundSetupMain();

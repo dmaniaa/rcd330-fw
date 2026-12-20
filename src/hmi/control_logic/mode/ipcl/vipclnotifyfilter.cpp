@@ -1,7 +1,7 @@
 // Stock source: control_logic/mode/ipcl/vipclnotifyfilter.cpp
 //
 // The key state machine routes faceplate events to the source filters.
-// VOICE, SETUP, EJECT and the remaining projection/camera paths are staged
+// VOICE, EJECT and the remaining projection/camera paths are staged
 // for later phases.
 #include "control_logic/mode/ipcl/vipclnotifyfilter.h"
 
@@ -398,9 +398,22 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyVoice(const FILTER_MSG& msg) {
 }
 
 // 0x00042088 VIPCLNotifyFilter::HandleLPCLHardKeySet
-// TODO(phase3): setup pages.
 FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeySet(const FILTER_MSG& msg) {
-    return Phase3Key(msg, "HandleLPCLHardKeySet");
+    IFilterActions& act = *m_actions;
+    const int state = msg.para[3];
+    if (act.IsScreenShown(0x4f) && act.IsBrowsePlayModeTimerActive()) return msg;
+    if (state != kKeyShortRelease && state != kKeyLongRelease && state != 7 && state != 9)
+        return msg;
+    if (!act.IsHMIOn() && !act.IsTempProtect()) act.SetKeyWakeFlag();
+    const int mode = act.GetAudioMode();
+    if (act.GetBtCallState(0) == 5 || act.GetBtCallState(1) == 5) {
+        if (act.GetMainPage() != 4) act.ClosePopPage(0x2f);
+        if (mode == 0xe || mode == 0x11 || mode == 9) act.RemoveAudioMode(mode);
+    }
+    // DEVIATION: forward extended presses to the stock engineering page IDs.
+    // The page manager ignores these until engineering mode is available.
+    act.InsertPage(state == 7 ? 0x11 : state == 9 ? 0x0d : 0x0b);
+    return msg;
 }
 
 // 0x00041374 VIPCLNotifyFilter::HandleLPCLHardKeyEject

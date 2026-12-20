@@ -1,8 +1,11 @@
 // Stock source: control_logic/subsystem/bap/vbapproxy.cpp
 #include "control_logic/subsystem/bap/vbapproxy.h"
 
+#include "control_logic/subsystem/appconnect/vappconnectproxy.h"
+#include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/phase3_stubs.h"
 #include "control_logic/vcontroltask.h"
+#include "display/vdisplaytask.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "service/osal/osal_api.h"
 
@@ -25,6 +28,7 @@ VBAPProxy* g_bapProxy = 0;
 // 0x000af434 VBAPProxy::VBAPProxy
 VBAPProxy::VBAPProxy() : m_env_p0(0), m_env_p6(0), m_country_valid(0), m_country(0), m_keys_enabled(false), m_logged(false) {
     // TODO(phase3): the ~0x970-byte vehicle state block.
+    for (unsigned i = 0; i < 6; ++i) m_units[i] = 0;
     m_env.temp_half_c = 0;
     m_env.unit_f = 0;
     m_env.invalid = true;
@@ -42,6 +46,12 @@ VBAPProxy* VBAPProxy::Instance() {
 // 0x000afbd0 VBAPProxy::Init
 void VBAPProxy::Init() {
     RegisterVmfGroup(kBapGroups, sizeof(kBapGroups));
+}
+
+// 0x000b2c00 VBAPProxy::OnSetBAPSetLanguage
+void VBAPProxy::OnSetBAPSetLanguage(uint8_t code) {
+    const uint8_t msg[] = {0x8f, 0x24, 0, 2, 0x19, code};
+    SendVmfMsg(msg, sizeof(msg));
 }
 
 // 0x000b61ac VBAPProxy::OnSetBAPInfo
@@ -71,9 +81,49 @@ uint8_t VBAPProxy::GetVehicleCountry() const {
     return m_country_valid == 1 ? m_country : 0;
 }
 
+// 0x000b27f4 VBAPProxy::SetUnit
+// DEVIATION: share the send path with 0xb2894, 0xb2930, 0xb29d0 and 0xb2a70.
+void VBAPProxy::SetUnit(unsigned row, uint8_t code) {
+    const uint8_t commands[] = {3,3,2,5,6,4};
+    const uint8_t counts[] = {2,2,2,3,4,3};
+    if (row >= 6 || code >= counts[row]) return;
+    QMutexLocker lock(&m_unitLock);
+    m_units[row] = code;
+    const uint8_t msg[] = {0x8f,0x24,0,(uint8_t)(row < 2 ? 3 : 2),commands[row],
+                           row < 2 ? m_units[0] : code,m_units[1]};
+    lock.unlock();
+    SendVmfMsg(msg, row < 2 ? 7 : 6);
+}
+
+// 0x000b7614 VBAPProxy::OnGetBapVersionInfo
+void VBAPProxy::OnGetBapVersionInfo() {
+    const uint8_t id = VPowerProxy::Instance()->GetPlatformType() == 2 ? 0x69 : 0x68;
+    const uint8_t msg[] = {0x8f, 0x24, 0, 1, id};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
 // 0x000b9970 VBAPProxy::RecieveVmfMsg
 void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     if (data == 0) {
+        return;
+    }
+    if (grp == 0x70 && sub == 1 && len >= 2 && (data[0] == 0x67 || data[0] == 0x68)) {
+        if (VDisplayTask* task = VDisplayTask::Instance()) task->PostVersionMsg(grp, sub, data, len);
+        return;
+    }
+    if (grp == 0x70 && sub == 1 && len >= 2 && data[0] >= 0x16 && data[0] <= 0x1a) {
+        const unsigned rows[] = {2,0,5,3,4};
+        const unsigned limits[] = {2,2,3,3,4};
+        const unsigned index = data[0] - 0x16;
+        if (data[1] >= limits[index]) return;
+        QMutexLocker lock(&m_unitLock);
+        if (index == 1) {
+            if (len < 3 || data[2] > 1) return;
+            m_units[1] = data[2];
+        }
+        m_units[rows[index]] = data[1];
+        lock.unlock();
+        if (VDisplayTask* task = VDisplayTask::Instance()) task->PostSubsystemMsg(grp,sub,data,len);
         return;
     }
     if (grp == 0x7b && (sub == 6 || sub == 11 || sub == 12)) {
@@ -105,9 +155,13 @@ void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
     if (grp == kGrpBapEnv && sub == kCarInfo && len >= 2) {
         m_country_valid = data[0];
         m_country = data[1];
-        // TODO(phase3): with region 0xff and a valid country stock switches
-        // the language here (0x508f0 per country), then the BEM battery
-        // warnings, trunk / reverse state and the version strings.
+        VDisplayProxy* display = VDisplayProxy::Instance();
+        int lang;
+        if (VehicleLanguageChanged(display->GetRegion(), VAppConnectProxy::Instance()->GetRegionMode(),
+                                   m_country_valid, m_country, display->GetLanguage(), &lang)) {
+            display->SetLanguage(lang);
+        }
+        // TODO(phase3): BEM battery warnings, trunk / reverse state and version strings.
         return;
     }
     // TODO(phase3): 0x70:0x01 vehicle status (~80 pData[0] cases), 0x7b,

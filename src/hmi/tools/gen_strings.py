@@ -192,6 +192,24 @@ def emit_cpp(decoded):
     return "\n".join(lines)
 
 
+def copyright_lines(elf):
+    """Read the 5624 QString initializer in display order, including repeated lines."""
+    lines = []
+    for pc in range(0x11664, 0x1dae4, 4):
+        # BL QString::fromAscii_helper at 0xff58, preceded by LDR r0, [pc, +/-imm].
+        if elf.u32(pc) != 0xeb000000 | (((0xff58 - pc - 8) // 4) & 0xffffff):
+            continue
+        load = pc - (8 if pc == 0x11664 else 4)
+        op = elf.u32(load)
+        if op & 0xff7ff000 != 0xe51f0000:
+            raise StringError(f"unexpected copyright literal load at {load:#x}")
+        delta = (op & 0xfff) * (1 if op & 0x800000 else -1)
+        lines.append(elf.cstr(elf.u32(load + 8 + delta)))
+    if len(lines) != 2095:
+        raise StringError(f"expected 2095 copyright lines, got {len(lines)}")
+    return lines
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--hmi", default=str(gen_igdt_tables.DEFAULT_HMI))
@@ -200,6 +218,9 @@ def main(argv=None):
     try:
         elf = gen_igdt_tables.open_stock_hmi(args.hmi)
         source = emit_cpp(decode_block(elf))
+        source += "\nextern const char* const g_copyrightLines[] = {\n"
+        source += "".join("    " + hmi_elf.c_string(line) + ",\n" for line in copyright_lines(elf))
+        source += "};\n"
     except (gen_igdt_tables.GenError, hmi_elf.ElfError, StringError) as exc:
         print("Error: %s" % exc, file=sys.stderr)
         return 1

@@ -167,7 +167,7 @@ void Slider::SetLocked(bool locked) {
     m_locked = locked;
 }
 
-// TODO(phase3e): PushBack (0x002e10ac), the offset setter (0x002e0a00),
-// and GetAxisValue (0x002e0d8c) have no tuner caller.
+// PushBack (0x002e10ac), the offset setter (0x002e0a00),
+// and GetAxisValue (0x002e0d8c) have no Tuner or Setup caller. Setup uses Scrollbar.
 
 } // namespace STDPlusLogicalControlLibrary

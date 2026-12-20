@@ -5,6 +5,22 @@
 
 namespace {
 
+void test_language_name() {
+    const char* names[] = {"VW Radio", "VW Radio", "Rádio VW", "Устp. VW", "VW Radio"};
+    for (int i = 0; i < 5; ++i) {
+        CHECK(BtDefaultRadioName(i, 0) == names[i]);
+        CHECK(BtDefaultRadioName(i, 1) == "Skoda Radio");
+        CHECK(BtDefaultRadioName(i, 2) == names[i]);
+        uint8_t expected[133] = {0x22, 0x3e, 0, 129, 128};
+        memcpy(expected + 5, names[i], strlen(names[i]));
+        const BtCommand cmd = BtLanguageNameCommand(names[(i + 1) % 5], i);
+        CHECK(cmd.size() == sizeof(expected) && !memcmp(&cmd[0], expected, sizeof(expected)));
+    }
+    CHECK(BtLanguageNameCommand("", 0).empty());
+    CHECK(BtLanguageNameCommand("My car", 2).empty());
+    CHECK(BtLanguageNameCommand("VW Radio", 5).empty());
+}
+
 void test_boot_and_discovery() {
     BtState state;
     const uint8_t zero[] = {0, 0, 0, 0};
@@ -281,6 +297,7 @@ void test_command_bytes() {
 } // namespace
 
 int main() {
+    test_language_name();
     test_boot_and_discovery();
     test_discovery_results_preserve_search_index();
     test_paired_devices_keep_wire_id_and_address();

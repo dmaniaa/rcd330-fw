@@ -42,7 +42,7 @@ const uint8_t kHeadlineReload = 0x14;
 // Stock globals shared by every page.
 uint8_t g_headlineTicks = 0;        // 0x00a0f58b
 // Stock 0x00a0f54d..0x00a0f551: raw-touch exclusion flags for the five status-line
-// popup areas. TODO(phase3e): their writers (0x002b9184, 0x002bb8dc) are not
+// popup areas. TODO(phase3g): their writers (0x002b9184, 0x002bb8dc) are not
 // ported, so they stay false.
 bool g_rawTouchBlock[5] = {false, false, false, false, false};
 bool g_headlineFirstTime = true;    // 0x0096c89e
@@ -219,9 +219,7 @@ void VBasePage::TouchScreenHandler(int32_t x, int32_t y, int32_t type) {
     ComplexControl::TouchScreenHandler(x, y, type);
 }
 
-// TODO(phase3e): stock handles type 0x0e with grp 1 (the language refresh)
-// by re-applying every IGDT text item in the 0x00a0f590 list; nothing posts
-// type 0x0e yet. Every other message, the VMF ones included, is ignored.
+// The IGDT wrapper refreshes registered text ids once in hmi_wrapper_igdt_set_lang.
 // 0x0002ab18 VBasePage::OnReceiveMsg
 void VBasePage::OnReceiveMsg(const DISPLAY_MSG& msg) {
     (void)msg;

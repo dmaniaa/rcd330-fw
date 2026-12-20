@@ -4,6 +4,10 @@
 class VSoundSetupData {
 public:
     static VSoundSetupData* Instance();
+    // Stock 0x001b47c0 checks the underlying setup pages.
+    static bool BackToSource(bool media_setup, bool tuner_setup, int mode) {
+        return (media_setup && (mode == 1 || mode == 2)) || (tuner_setup && mode >= 3 && mode <= 8);
+    }
     void SetSoundEntry(int entry);
     int GetSoundEntry() const { return m_entry; }
     bool IsCursorShown() const { return m_cursor; }

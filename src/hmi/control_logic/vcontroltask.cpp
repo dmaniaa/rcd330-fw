@@ -6,6 +6,7 @@
 // notifications) and its signal are TODO(phase3); their notifications never
 // reach this task yet.
 #include "control_logic/vcontroltask.h"
+#include "display/vdisplaytask.h"
 
 #include <string.h>
 
@@ -478,8 +479,7 @@ void VControlTask::KeyDriverNotifySlot(unsigned short code, int value) {
     } else if (value == 1) {
         msg.para[3] = 1;
         if (power->IsHMIOn() == 1) {
-            // TODO(phase3): VDisplayProxy 0x00050c58 (clears the backlight
-            // timer +0x50) is not ported.
+            display->ClearBacklightTimer();
             if (key == kKeyTuneUp || key == kKeyTuneDown) {
                 display->UpdateBacklight();
             }
@@ -488,8 +488,7 @@ void VControlTask::KeyDriverNotifySlot(unsigned short code, int value) {
 
     if (power->IsHMIOn() == 0 && power->GetTempProtect() == 0) {
         if ((msg.para[3] == 2 && (key == kKeyVoice || key == kKeyTune)) || key == kKeyTuneUp || key == kKeyTuneDown) {
-            // TODO(phase3): 0x00051710(300) sets the VDisplayTask (0x000633a4)
-            // +0x2c tick count to 300 / 20 to wake the display; not ported.
+            if (VDisplayTask* task = VDisplayTask::Instance()) task->ScheduleBacklight(300);
             CONTROL_LOG("KeyDrvierSubsystemNotifyMsg", 0xdb6,
                         " ==== HMI ==== INFO: VControlTask::KeySubsystemNotifyMsg=======3333=====");
         }
@@ -879,6 +878,10 @@ void VControlTask::NotifyHmiOn() {
     VDisplayProxy::Instance()->NotifyHmiOn();
 }
 
+int VControlTask::GetMainPage() const {
+    return VDisplayProxy::Instance()->GetMainPage();
+}
+
 int VControlTask::GetCurDisplayPage() const {
     return VDisplayProxy::Instance()->GetCurDisplayPage();
 }
@@ -950,7 +953,7 @@ bool VControlTask::IsScreenCovered(uint8_t scr_id) const {
     return m_page_query != 0 && m_page_query->IsScreenCovered(scr_id);
 }
 
-// TODO(phase3e): car page (screen 10) +0x1448 / +0x208 (0x0025cb18 /
+// TODO(phase3f): car page (screen 10) +0x1448 / +0x208 (0x0025cb18 /
 // 0x00262fb4); the car pages are not ported.
 int VControlTask::GetCarPageFlag() const {
     return 0;

@@ -9,6 +9,7 @@
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_POWER_VPOWERPROXY_H
 
 #include <stdint.h>
+#include <QtCore/QMutex>
 
 #include "service/utility/vbaseproxy.h"
 
@@ -45,7 +46,14 @@ public:
     // Picks the page to show again after power-up (stock RecoverSetupMainPage).
     void RecoverSetupMainPage();
 
+    struct Versions {
+        char part[12], hardware[4], software[2][11];
+        uint8_t ap[4], vip[4], bluetooth[2];
+    };
+    Versions GetVersions() const;
+    void onSendGetVersionInfo();
     uint8_t GetPlatformType() const;
+    uint8_t GetPlatformSub() const;
     uint8_t GetVehicleModel() const;
     void SetVehicleCoding(uint8_t coding);
     // +0x65: the VIP ACC status (0 off). Name is ours.
@@ -121,6 +129,8 @@ private:
     uint8_t m_acc_status;         // +0x65
     uint8_t m_ignition_status;    // +0x66
     uint8_t m_time_flags[3];      // +0x80..0x82
+    mutable QMutex m_version_lock;
+    Versions m_versions;
     uint8_t m_platform_type;      // +0x83
     uint8_t m_platform_sub;       // +0x84
     uint8_t m_backlight_on;       // +0x85

@@ -56,8 +56,13 @@ public:
     // Never blocks and takes no page lock. data == NULL is ignored.
     void PostSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     // Any thread (VMediaProxy): as PostSubsystemMsg with type kDisplayMsgMedia.
+    void ScheduleBacklight(int delayMs);
+    void PostVersionMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    void PostCalendarMsg(const uint8_t* data, uint16_t len);
+    void PostLanguageMsg(uint8_t lang);
     void PostAudioSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    void PostPssSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     // Any thread (VMediaProxy::SetHmiPlayMode 0x000d7660): emits
     // SigMediaPlayPauseNotify (stock signal 24, stub 0x003afc90).
@@ -92,6 +97,8 @@ private:
     static void IgdtTouchCallback(uint32_t tag, const IgdtTouchEvent& ev, void* ctx);
 
     VMultiTouch* m_multitouch;  // +0x14
+    bool m_wake_touch;
+    int m_backlight_ticks;     // +0x2c
     QTimer* m_display_timer;    // +0x1c (20 ms)
 };
 

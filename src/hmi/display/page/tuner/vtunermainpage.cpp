@@ -1079,11 +1079,7 @@ void VTunerMainPage::ReceiveAmfmStatus(const uint8_t* st) {
 }
 
 // DISPLAY_MSG handler: tuner status, band change and presets (group 0x6f).
-// The type 6 / 0x0e messages stock also handles (tune bar knob flag, a
-// presets refresh) have no producer in ours yet.
-// TODO(phase3e): their producers: type 0x0e grp 1 is the language refresh
-// (see VBasePage::OnReceiveMsg); the type 6 producer is not identified yet
-// and is tracked with it.
+// VDisplayProxy::NotifyMuteIcon (0x000502b0) sends type 6, group 1, sub 0 on unmute.
 // Stock logs it as ReceiveMsg.
 // 0x00121ad8 VTunerMainPage::OnReceiveMsg
 void VTunerMainPage::OnReceiveMsg(const DISPLAY_MSG& msg) {

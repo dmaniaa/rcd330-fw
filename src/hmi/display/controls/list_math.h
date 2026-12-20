@@ -115,6 +115,12 @@ int ElasticAdjustStep(int d, int adjust_count, int factor, int delta);
 // a list of count entries. Stock indexes with -1 when the Item is not in its
 // hash (DEVIATION: ours skips). Name is ours.
 bool PresetsBarSlotValid(int idx, int count);
+// VlpushupCtrl::SetPushUpVisible (0x002f9ee8) also clears the Media request
+// when another menu closes while the overview page exists.
+inline bool ClearMediaPushUpOnVisibility(bool visible, bool overview_present) {
+    return !visible && overview_present;
+}
+
 // VDropdownCtrl::ShowDropDown: how far (pixels, before negation) to scroll
 // the row list so that row index lines up with the button: index * row_h
 // - item_y (the cursor-start row's y), at least 0, then at most page_h -

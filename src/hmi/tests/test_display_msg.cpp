@@ -4,6 +4,7 @@
 // hands to every active page's OnReceiveMsg.
 #include "display/display_msg.h"
 #include "tests/test_runner.h"
+#include "display/page/system_setup/setup_text.h"
 
 #include <stddef.h>
 
@@ -22,6 +23,14 @@ static void test_layout() {
     CHECK_EQ(offsetof(DISPLAY_MSG, sub), 9);
     CHECK_EQ(offsetof(DISPLAY_MSG, data), 10);
     CHECK_EQ(kDisplayMsgVmf, 7);
+    for (uint8_t lang = 0; lang < 5; ++lang) {
+        DISPLAY_MSG msg;
+        CHECK(PackDisplayMsgType(0xe, 1, lang, &lang, 0, &msg));
+        CHECK_EQ(msg.type, 0xe);
+        CHECK_EQ(msg.len, 2);
+        CHECK_EQ(msg.grp, 1);
+        CHECK_EQ(msg.sub, lang);
+    }
 }
 
 static void test_empty_payload() {
@@ -92,7 +101,42 @@ static void test_null_data() {
     CHECK(untouched);
 }
 
+static void test_setup_text() {
+    CHECK_EQ(SetupFirstLine(-1, 2095), 0);
+    CHECK_EQ(SetupFirstLine(2087, 2095), 2086);
+    CHECK_EQ(SetupFirstLine(24, 32), 23);
+    CHECK_EQ(SetupFirstLine(5, 32), 5);
+    DISPLAY_MSG m = {};
+    m.type = kDisplayMsgPower;
+    m.grp = 12;
+    m.sub = 10;
+    char text[32];
+    for (int i = 0; i < 69; ++i) m.data[i] = i;
+    m.len = 70;
+    CHECK(!SetupVersionText(m, 10, text, sizeof(text)));
+    m.len = 71;
+    CHECK(SetupVersionText(m, 10, text, sizeof(text)) && !strcmp(text, "0.1.2.3"));
+    CHECK(SetupVersionText(m, 0, text, sizeof(text)) && !strcmp(text, "4.5.6.7"));
+    CHECK(SetupVersionText(m, 4, text, sizeof(text)) && !strcmp(text, "8.9.10.11"));
+    CHECK(SetupVersionText(m, 11, text, sizeof(text)) && !strcmp(text, "57.58.59_606162"));
+    CHECK(SetupVersionText(m, 12, text, sizeof(text)) && !strcmp(text, "63.64.65_666768"));
+    CHECK(!SetupVersionText(m, 3, text, sizeof(text)));
+    m.type = 10;
+    m.grp = 0x70;
+    m.sub = 1;
+    m.data[0] = 0x67;
+    memcpy(m.data + 1, "1.2", 3);
+    m.len = 6;
+    CHECK(SetupVersionText(m, 3, text, sizeof(text)) && !strcmp(text, "1.2"));
+    CHECK(!SetupVersionText(m, 2, text, sizeof(text)));
+    m.data[0] = 0x68;
+    CHECK(SetupVersionText(m, 2, text, sizeof(text)) && !strcmp(text, "1.2"));
+    m.len = 3;
+    CHECK(!SetupVersionText(m, 2, text, sizeof(text)));
+}
+
 int main() {
+    RUN_TEST(test_setup_text);
     fill_src();
     RUN_TEST(test_layout);
     RUN_TEST(test_empty_payload);

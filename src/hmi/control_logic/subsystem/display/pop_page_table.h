@@ -32,6 +32,11 @@ void PopTimerStart(uint32_t pop_id, PopTimerSlot* slot);
 // closed now (hold_ms is 0 then, so ClosePage closes it).
 bool PopTimerTick(uint32_t pop_id, PopTimerSlot* slot);
 
+// Countdown in VDisplayProxy::PopupTimeOutTick (0x00054c50). Zero disarms it.
+inline bool ScreenOffTick(int& seconds) {
+    return seconds > 0 && --seconds == 0;
+}
+
 // Table byte +0x19: while such a popup is up, the hard keys a popup page
 // hands back (0x00051728) are dropped. 0 for ids >= 0xb4.
 bool PopPageBlocksKeys(uint32_t pop_id);

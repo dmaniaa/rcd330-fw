@@ -2,6 +2,7 @@
 #include "display/vdisplaytask.h"
 
 #include <QtCore/QTimer>
+#include "control_logic/subsystem/power/vpowerproxy.h"
 
 #include "control_logic/vcontroltask.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
@@ -23,7 +24,7 @@ VDisplayTask* g_displayTask = 0;    // 0x00973fcc
 } // namespace
 
 // 0x00063344 VDisplayTask::VDisplayTask
-VDisplayTask::VDisplayTask() : m_multitouch(0), m_display_timer(0) {
+VDisplayTask::VDisplayTask() : m_multitouch(0), m_wake_touch(false), m_backlight_ticks(0), m_display_timer(0) {
     g_displayTask = this;
 }
 
@@ -114,12 +115,40 @@ void VDisplayTask::PostSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* dat
 }
 
 // Media twin of PostSubsystemMsg: the same build with type 8.
+// 0x00064278 VDisplayTask::PostPssSubsystemMsg
+void VDisplayTask::PostPssSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (!PackDisplayMsgType(0x13, grp, sub, data, len, &msg)) return;
+    emit SigSubsystemNotifyMsg(msg);
+}
+
 // 0x00063e54 VDisplayTask::PostMediaSubsystemMsg
 // Name is ours.
 void VDisplayTask::PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     DISPLAY_MSG msg;
     if (!PackDisplayMsgType(kDisplayMsgMedia, grp, sub, data, len, &msg)) return;
     emit SigSubsystemNotifyMsg(msg);
+}
+
+// 0x00063830 VDisplayTask::PostVersionMsg
+// DEVIATION: only forward version replies, sharing the sender with BAP.
+void VDisplayTask::PostVersionMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (PackDisplayMsgType(grp == 0x0c ? kDisplayMsgPower : 10, grp, sub, data, len, &msg))
+        emit SigSubsystemNotifyMsg(msg);
+}
+
+// 0x00063b04 VDisplayTask::PostCalendarMsg
+void VDisplayTask::PostCalendarMsg(const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (PackDisplayMsgType(13, 0x70, 1, data, len, &msg)) emit SigSubsystemNotifyMsg(msg);
+}
+
+// 0x00065454 VDisplayTask::PostLanguageMsg
+// DEVIATION: inline the display proxy forwarder at 0x000500b8.
+void VDisplayTask::PostLanguageMsg(uint8_t lang) {
+    DISPLAY_MSG msg;
+    if (PackDisplayMsgType(0x0e, 1, lang, &lang, 0, &msg)) emit SigSubsystemNotifyMsg(msg);
 }
 
 // 0x003af898 VDisplayTask::PostAudioSubsystemMsg
@@ -172,11 +201,18 @@ void VDisplayTask::OnRemoveAllPage() {
     VPageManager::Instance()->RemoveAllPage();
 }
 
+// 0x00051710 VDisplayProxy::ScheduleBacklight
+// DEVIATION: write the countdown on its owning display task.
+void VDisplayTask::ScheduleBacklight(int delayMs) {
+    __sync_lock_test_and_set(&m_backlight_ticks, (delayMs + kDisplayTickMs - 1) / kDisplayTickMs);
+}
+
 // 0x000649d4 VDisplayTask::OnDisplayTimeOut
 void VDisplayTask::OnDisplayTimeOut() {
     VPageManager::Instance()->UpdateHeadline(kHeadlineTicks);
-    // TODO(phase3): the countdowns at +0x28 (VPowerProxy 0x000567a0(1)
-    // unless power state 2) and +0x2c (VDisplayProxy::UpdateBacklight).
+    const int ticks = __sync_fetch_and_add(&m_backlight_ticks, 0);
+    if (ticks > 0 && __sync_bool_compare_and_swap(&m_backlight_ticks, ticks, ticks - 1) && ticks == 1)
+        VDisplayProxy::Instance()->UpdateBacklight();
 }
 
 // Single-finger touch (gesture 0) to the IGDT touch queue: state 1 press,
@@ -184,6 +220,22 @@ void VDisplayTask::OnDisplayTimeOut() {
 // 0x00065308 VDisplayTask::OnTouchEvent
 void VDisplayTask::OnTouchEvent(VMULTITOUCH_DATA data) {
     if (data.gesture != 0) return;
+    // The power gate in 0x612d4 consumes the first press while the display sleeps.
+    VDisplayProxy* display = VDisplayProxy::Instance();
+    if (data.state[0] == 1) m_wake_touch = display->ScreenOffEnabled() && !VPowerProxy::Instance()->IsHMIOn();
+    if (m_wake_touch) {
+        if (data.state[0] != 3) display->UpdateBacklight();
+        if (data.state[0] == 2) {
+            m_wake_touch = false;
+            ScheduleBacklight(300);
+        }
+        return;
+    }
+    if (display->ScreenOffEnabled()) {
+        // A release outside a control has no IGDT callback. Rearm its idle timer here.
+        if (data.state[0] == 2) ScheduleBacklight(300);
+        else display->ClearBacklightTimer();
+    }
     if (data.state[0] == 1) {
         hmi_wrapper_igdt_touch_event(data.x[0], data.y[0], 3);
     } else if (data.state[0] == 2) {
@@ -211,7 +263,18 @@ void VDisplayTask::OnIgdtTouchEvent(uint tag, GFX_MGR02_TOUCH_QDATA data) {
                 VAudioProxy::Instance()->onSetClickCmd();
         }
     }
+    const bool screenOff = VDisplayProxy::Instance()->ScreenOffEnabled();
+    // Keep press feedback ahead of release even when both raw events arrived
+    // before the renderer dispatched the press.
+    if (ev.type == IGDT_TOUCH_RELEASE && screenOff) {
+        ScheduleBacklight(0);
+        VDisplayProxy::Instance()->UpdateBacklight();
+    }
     VPageManager::Instance()->OnIgdtTouchEvent(tag, ev);
+    if (ev.type == IGDT_TOUCH_RELEASE && screenOff && !VDisplayProxy::Instance()->ScreenOffEnabled())
+        VPowerProxy::Instance()->RestoreBacklight();
+    if (ev.type == IGDT_TOUCH_RELEASE && VDisplayProxy::Instance()->ScreenOffEnabled())
+        ScheduleBacklight(300);
 }
 
 // No origin tag: ours, the emit of stock signal stub 0x003afc90.

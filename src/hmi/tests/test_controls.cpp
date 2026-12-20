@@ -8,6 +8,7 @@
 // the list / scrollbar / presets-bar maths (display/controls/list_math) and
 // the SliderEngine state machine (SliderEngineCore).
 #include <algorithm>
+#include "control_logic/subsystem/display/pop_page_table.h"
 #include <vector>
 
 #include "display/base/control_layout.h"
@@ -17,11 +18,31 @@
 #include "display/igdt/extend/ui_auto_add_line.h"
 #include "display/igdt/igdt_runtime.h"
 #include "display/igdt/igdt_touch.h"
+#include "display/page/sound/vsoundsetupdata.h"
 #include "tests/test_runner.h"
 
 #ifdef HMI_HAVE_IGDT_TABLES
 // 2.3 MB: never on the stack.
 static IgdtRuntime g_rt;
+
+static void test_screen_off_countdown() {
+    int seconds = 10;
+    for (int i = 0; i < 9; ++i) CHECK(!ScreenOffTick(seconds));
+    CHECK(ScreenOffTick(seconds));
+    CHECK(!ScreenOffTick(seconds));
+    CHECK_EQ(seconds, 0);
+}
+
+static void test_screen_setup_controls() {
+    const uint32_t tags[] = {0x401027fd, 0x40102807, 0x4010280d, 0x4010281d, 0x40102821,
+                             0x40102826, 0x4010282b, 0x40102830};
+    for (unsigned i = 0; i < sizeof(tags) / sizeof(tags[0]); ++i) {
+        const IgdtNode* root = IgdtFindNodeByTag(g_igdtTablesVw, 0xef, tags[i]);
+        IgdtButtonNodes nodes;
+        uint32_t status[4];
+        CHECK(IgdtParseSelectButtonNodes(g_igdtTablesVw, root, &nodes, status));
+    }
+}
 
 static void test_control_creator_finds_appnoconn_and_info_nodes() {
     // vAppNoConnection (screen 0x04) control bars and VBtnInfo.
@@ -652,6 +673,21 @@ static void test_multi_text_distribute() {
     p = MultiTextDistribute(4, 1);                 // a single text gets everything
     CHECK_EQ(p.line_texts, 0);
     CHECK_EQ(p.rest_text, 0);
+}
+
+static void test_sound_back_after_source_change() {
+    for (int mode = 1; mode <= 9; ++mode) {
+        CHECK(!VSoundSetupData::BackToSource(false, false, mode)); // EE stays beneath E6.
+        CHECK_EQ(VSoundSetupData::BackToSource(true, false, mode), mode <= 2);
+        CHECK_EQ(VSoundSetupData::BackToSource(false, true, mode), mode >= 3 && mode <= 8);
+    }
+}
+
+static void test_pushup_visibility() {
+    CHECK(ClearMediaPushUpOnVisibility(false, true));
+    CHECK(!ClearMediaPushUpOnVisibility(true, true));
+    CHECK(!ClearMediaPushUpOnVisibility(false, false));
+    CHECK(!ClearMediaPushUpOnVisibility(true, false));
 }
 
 static void test_dropdown_scroll_offset() {
@@ -1359,6 +1395,8 @@ static void test_text_glow_layout() {
 
 int main() {
 #ifdef HMI_HAVE_IGDT_TABLES
+    RUN_TEST(test_screen_off_countdown);
+    RUN_TEST(test_screen_setup_controls);
     RUN_TEST(test_control_creator_finds_appnoconn_and_info_nodes);
     RUN_TEST(test_element_rects);
     RUN_TEST(test_9part_composite_size_updates_runtime);
@@ -1383,6 +1421,8 @@ int main() {
     RUN_TEST(test_auto_add_line_caps_lines_and_buffer);
     RUN_TEST(test_auto_add_line_is_english_word);
     RUN_TEST(test_multi_text_distribute);
+    RUN_TEST(test_sound_back_after_source_change);
+    RUN_TEST(test_pushup_visibility);
     RUN_TEST(test_dropdown_scroll_offset);
     RUN_TEST(test_composite_parts_lcr_and_uml);
     RUN_TEST(test_list_scroll_math);

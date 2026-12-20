@@ -26,6 +26,19 @@ public:
     // (VMF thread) also restarts the status-10 retry budget.
     void OnSendPSSReadSystemSetupStatusRequest();
     void OnSendPSSWriteSystemSetupStatusRequest();
+    uint8_t GetSetupField(SetupField field) const;
+    void SetSetupField(SetupField field, uint8_t value);
+    bool GetSpellerLanguage(unsigned index) const;
+    void SetSpellerLanguage(unsigned index, bool enabled);
+    bool GetExlap() const;
+    void RequestExlap(bool enabled);
+    void ResetScreenSettings();
+    bool ResetFactoryCategory(int row);
+    bool FactoryResetAvailableNow(int row) const;
+    void OnSendPSSWriteSystemExlapServerRequest(bool enabled);
+    void ReadAdditionalSetupBlocks();
+    void OnSendPSSReadSystemExlapServerRequest();
+    void OnSendPSSWriteBTFriendlyNameRequest(const uint8_t* name, unsigned length);
     // Ours (DEVIATION): the timed re-send of the 0x4b read (VPssRetryTimer,
     // VControlTask thread); keeps the retry budget.
     void ResendSystemSetupStatusRequest();
@@ -49,7 +62,14 @@ private:
     VPssRetryTimer* m_retry;
     SetupReadRetryState m_setup_retry;  // VMF thread only
     bool m_logged_no_retry_timer;
-    QMutex m_setup_lock;
+    bool ClearAppPreferences();
+    bool WriteVehicleId();
+    void WriteSpellerLocked();
+    void SendScreenSetting(uint8_t item, uint8_t value);
+    void HandleReply(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    mutable QMutex m_setup_lock;
+    bool m_exlap;
+    uint8_t m_speller[3];
     uint8_t m_setup_reply[kSetupReplyBytes];  // invalid until a complete successful read
 };
 

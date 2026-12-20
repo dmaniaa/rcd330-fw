@@ -358,6 +358,10 @@ class TestHmiTables(unittest.TestCase):
             self.assertTrue(source.endswith("\n"))
             self.assertIn("{0x030fu, {\"Driver window\", ", source)
             self.assertIn("g_igdtStringsVw", source)
+            notices = source.split("g_copyrightLines[] = {\n", 1)[1].splitlines()
+            self.assertEqual(len(notices) - 1, 2095)
+            self.assertEqual(notices[:2], ['    "Apache License 2.0",', '    "",'])
+            self.assertEqual(notices[-2], '    "altered from any source distribution.",')
             self.assertEqual(source.count("\n    {0x"), 222 + 1976 + 76)
 
     def test_strings_missing_firmware_fails_fast(self):

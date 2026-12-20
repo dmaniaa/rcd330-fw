@@ -1,9 +1,13 @@
 // File name is ours; stock name unknown.
 #include "control_logic/subsystem/phase3_stubs.h"
+#include <stdio.h>
 
 #include <string.h>
 
 #include "control_logic/subsystem/power/vpowerproxy.h"
+#include "control_logic/subsystem/appconnect/vappconnectproxy.h"
+#include "control_logic/subsystem/pss/vpssproxy.h"
+#include "display/vdisplaytask.h"
 #include "service/osal/osal_api.h"
 
 void ProxyLogUnhandledOnce(bool* logged, const char* proxy, uint8_t grp, uint8_t sub) {
@@ -67,6 +71,12 @@ void VMirrorLinkProxy::Init() {
 // TODO(phase3): port the stock handler.
 // 0x000ddb0c VMirrorLinkProxy::RecieveVmfMsg
 void VMirrorLinkProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
+    if (grp == 0xd2 && sub == 0 && VAppConnectProxy::Instance()->GetRegionMode() != 0) {
+        // DEVIATION: 0x000dc7e8 sends the current IP. No projection session exists in Phase 3e.
+        const uint8_t ack[] = {0xc4, 8, 0, 2, 0, 0};
+        if (!SendVmfMsg(ack, sizeof(ack))) log_simple("ERROR", "Exlap IP acknowledgment failed");
+        return;
+    }
     ProxyLogUnhandledOnce(&m_logged, "VMirrorLinkProxy", grp, sub);
 }
 
@@ -81,6 +91,12 @@ VCarPlayProxy* VCarPlayProxy::Instance() {
 // 0x0032cc70 VCarPlayProxy::Init
 void VCarPlayProxy::Init() {
     RegisterVmfGroup(kCarPlayProxyGroups, sizeof(kCarPlayProxyGroups));
+}
+
+// 0x0032eb10 VCarPlayProxy::GetVersion
+void VCarPlayProxy::GetVersion(char* out, unsigned size) const {
+    QMutexLocker lock(&m_versionLock);
+    snprintf(out, size, "%.6s", reinterpret_cast<const char*>(m_version));
 }
 
 // 0x0032e67c VCarPlayProxy::SendVersionInfo
@@ -107,9 +123,13 @@ void VCarPlayProxy::SendVersionInfo() {
 
 // TODO(phase3): port the rest of the stock handler.
 // 0x003302f8 VCarPlayProxy::RecieveVmfMsg
-void VCarPlayProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
+void VCarPlayProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     if (grp == 0xc3 && sub == 0x10) {
         SendVersionInfo();
+        if (data && len >= 6) {
+            QMutexLocker lock(&m_versionLock);
+            memcpy(m_version, data, 6);
+        }
         return;
     }
     ProxyLogUnhandledOnce(&m_logged, "VCarPlayProxy", grp, sub);
@@ -148,8 +168,19 @@ void VAndroidAutoProxy::Init() {
 }
 
 // TODO(phase3): port the stock handler.
+// 0x00384fe0 VAndroidAutoProxy::GetVersion
+void VAndroidAutoProxy::GetVersion(char* out, unsigned size) const {
+    QMutexLocker lock(&m_versionLock);
+    snprintf(out, size, "%u.%u.%u", m_version[3], m_version[4], m_version[5]);
+}
+
 // 0x003859b0 VAndroidAutoProxy::RecieveVmfMsg
-void VAndroidAutoProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
+void VAndroidAutoProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    if (grp == 0xdc && sub == 0x10 && data && len >= sizeof(m_version)) {
+        QMutexLocker lock(&m_versionLock);
+        memcpy(m_version, data, sizeof(m_version));
+        return;
+    }
     ProxyLogUnhandledOnce(&m_logged, "VAndroidAutoProxy", grp, sub);
 }
 
@@ -231,8 +262,19 @@ void VAppConnectPopupProxy::Init() {
     RegisterVmfGroup(kAppConnectPopupProxyGroups, sizeof(kAppConnectPopupProxyGroups));
 }
 
-// TODO(phase3): port the stock handler.
 // 0x003abb40 VAppConnectPopupProxy::RecieveVmfMsg
-void VAppConnectPopupProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
+void VAppConnectPopupProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    if (grp == 0xd2 && data && sub == 5) {
+        // The server can become ready after the first power-up read.
+        VPSSProxy* pss = VPSSProxy::Instance();
+        pss->OnSendPSSReadSystemExlapServerRequest();
+        pss->RequestExlap(pss->GetExlap());
+        return;
+    }
+    if (grp == 0xd2 && data && (sub == 1 || sub == 3)) {
+        VPSSProxy::Instance()->OnSendPSSWriteSystemExlapServerRequest(sub == 1);
+        if (VDisplayTask* task = VDisplayTask::Instance()) task->PostPssSubsystemMsg(grp, sub, data, len);
+        return;
+    }
     ProxyLogUnhandledOnce(&m_logged, "VAppConnectPopupProxy", grp, sub);
 }

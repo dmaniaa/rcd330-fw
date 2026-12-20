@@ -205,7 +205,7 @@ These are behaviour facts that the recreated hmi ([src/hmi/README.md](../src/hmi
   - Without that release, the held key (`0x00a0f76c`) blocks every other key.
 - **Language.** The default is index 1, which is **zh_CN**: `VDisplayProxy::Init` ([`0x531a8`](decompiled/5624/hmi/functions/0x531a8.c)) sets `+0x48 = 1`, and `hmi_wrapper_igdt_init` calls `0x31d210(1)`. The real language is decided once, early in boot, and the decision is a race:
   1. A platform-type change (`PA_OUT_VRM_INTO`, `VPowerProxy::RecieveVmfMsg` [`0x5bab4`](decompiled/5624/hmi/functions/0x5bab4.c)) sends `VPSSProxy::OnSendPSSReadSystemSetupStatusRequest` ([`0x1c3ce0`](decompiled/5624/hmi/functions/0x1c3ce0.c)): a read of PSS block `0x4b` (`HMI_SYSTEM_SETUP_PSS_NEWBLK`).
-  2. `VPSSProxy::RecieveVmfMsg` ([`0x1c5a90`](decompiled/5624/hmi/functions/0x1c5a90.c)) handles the reply. On a good read (status 0) the region is `pData[0xb]`. On a failed read (a status bit in `0x3ec`; always the case under QEMU) the region is 1, unless `VAppConnectProxy::GetRegionMode` ([`0x347498`](decompiled/5624/hmi/functions/0x347498.c), `+0x24`) is already 2 from the decoded App-Connect PSS coding. Then it is `0xff` on platform type 1 (`VPowerProxy +0x83`, `0x5a0a0`) and 0 otherwise.
+  2. `VPSSProxy::RecieveVmfMsg` ([`0x1c5a90`](decompiled/5624/hmi/functions/0x1c5a90.c)) handles the reply. On a good read (status 0) the region is `pData[0xb]`. On a failed read (a status bit in `0x3ec`) the region is 1, unless `VAppConnectProxy::GetRegionMode` ([`0x347498`](decompiled/5624/hmi/functions/0x347498.c), `+0x24`) is already 2 from the decoded App-Connect PSS coding. Then it is `0xff` on platform type 1 (`VPowerProxy +0x83`, `0x5a0a0`) and 0 otherwise.
   3. `0x50abc` → [`0x509b0`](decompiled/5624/hmi/functions/0x509b0.c) (stores `+0x44`) → `0x508f0` (stores `+0x48`, calls `0x6125c`) applies it. Regions 0..4 map to the same language index. For `0xff`, the BAP vehicle country (`0xb1fd4`, 0xa2:0x06 bytes 0/1) decides: without coding region 2, country 9 gives zh_CN and anything else en_US; with coding region 2, `0x0d` → 3, `0x15`/`6` → 2, `5`/`0x13` → 4, anything else → 0 (en_US).
   4. diag writes the App-Connect coding to PSS during boot, so whether it is decoded before the `0x4b` read fails depends on timing. Under QEMU the result is usually en_US.
   - Stock logs nothing for the switch: `0x508f0` and `0x6125c` don't log, and the setup write `0x1c3b18` logs `+0x35`/`+0x3c`.
@@ -343,3 +343,77 @@ Layer 5 contains Volume Setup (FE), Balance–Fader (F6) and Bass–Mid–Treble
 The volume popup (DE, layer 24) uses display slots 88 and 89 with a two-second timer. Region 0 uses a wider bar. A primary volume status refreshes the bar, while a volume key requests the popup. See [Sound VMF payloads](ipc-and-vgw.md#sound-settings-and-source-selection-5624-vw) and the [dual-QEMU test](../tools/tests/test_hmi_sound.py).
 
 All 37 unmasked frames per profile passed the 99.5% threshold against saved stock captures. Minimum matches were 99.941% for PQ and 99.672% for MQB. Both profiles matched the stock audio commands in order and payload.
+
+### System Setup main page (EE)
+
+[EE](../src/hmi/display/page/system_setup/vsystemsetupmainpage.cpp) builds 13 rows at 0x15716c. Each row has a height of 71 pixels and a pitch of 68 pixels. The viewport shows six rows. The constructor hides the activation row in region mode 0. The activation callback (0x156270) requests the opposite Exlap state. The state update (0x156388) selects the checkbox from the reported state.
+
+SetViewOption (0x155da4) requires platform 2 and separate diagnostic coding flags for Time and date (F2) and Units (F1). Region mode 2 enables Additional keyboard languages (E9). Phone availability controls Bluetooth visibility. The Bluetooth callback (0x155830) tests ACC, search and pairing in that order. The corresponding popups are 51, 42 and 4D. Otherwise it opens Bluetooth Setup (5D).
+
+Sound (0x155240) opens E6 without changing SetSoundEntry. Sound Back (0x1b47c0) checks the page stack for Media Setup (53) and Tuner Setup (FA). An audio source change across these two categories calls 0x54ab0. Otherwise Back removes E6. EE Back (0x155230) calls 0x54ab0 directly.
+
+Screen, Language, Factory settings, System information and Copyright open EF, ED, EB, F0 and EA. The media row (0x1558ac) opens a device selector. The recreated page uses the Media Setup unmount timer and media proxy for SD, USB and iPod.
+
+The main list uses tag `0x40102779`, mask `0x40100ad1` and scrollbar `0x401027c8`. The selector lists use `0x401027ef` and `0x401027d1`.
+ED uses slots 0–4 for English, Chinese, Portuguese, Russian and Spanish. Automatic uses region byte `ff`. It resolves to a language slot before display.
+E9 changes the keyboard selection separately. F0 shows system versions. EC alternates 16 labels with their values. The kernel release comes from uname. The bootloader version comes from the uboot_version argument. Power supplies VIP bootloader, VIP app, host app, RACE and TE driver versions. BAP supplies SSW and library versions. The other seven fields stay empty. F1 uses vehicle units. F2 opens the time and date editors F3 and E7.
+
+The [Setup test](../tools/tests/test_hmi_system_setup.py) compares unmasked frames at a 99.5% threshold. Both profiles passed navigation, screen edits, the language list, information, copyright and factory confirmation.
+The screen test supplies the same valid 27-byte read reply to both guests because the MQB guest starts without a readable setup block.
+It compares the ordered screen commands and PSS writes for each action. It checks acknowledgments separately because service timing varies.
+The language test selects region mode 1. Chinese matched 99.793% and English matched 99.831% on both profiles. Back matched 100%.
+The MQB distance menu matched 99.818%. PQ hides Units. The MQB clock test sets the format and vehicle restriction before opening F2. The time page matched 99.719%. The unavailable function dialog matched 99.725%.
+
+The lower list needs five scroll steps on PQ and seven on MQB. The test checks page IDs 240, 234 and 235 before comparing their images.
+System information and copyright matched 100% on both profiles. The Radio confirmation matched 99.964%. Cancel sent no Radio reset command.
+Confirmation sent one `8f:22 50 00 00` request. The factory list after reset matched 99.792% on both profiles.
+The [language test](../tools/tests/test_hmi_setup_languages.py) checks ED, E9, Tuner, Media, Phone and Sound without restarting the HMI.
+All 27 PQ frames and 28 MQB frames passed. The minimum matches were 99.793% and 99.539%, respectively.
+
+The EE presentation handler at 0x153e28 sets the active flag on event 8 and clears it on event 4.
+The ED presentation handler at 0x1666ec enables and disables input on these events through 0x614e4.
+The key handler at 0x166774 dispatches the selected row. The callback at 0x168b3c applies its region.
+
+The activation row sends c4:05 to stop Exlap and c4:04 to start it. The service reports the state on d2:03 or d2:01.
+The HMI saves that state in block 0x60. On d2:00, the MirrorLink proxy reports an empty IP address on c4:08 without a projection session.
+The keyboard and unmount menus use separate highlighted buttons `0x401027cb` and `0x401027e9` above the mask.
+
+The [editor test](../tools/tests/test_hmi_setup_calendar.py) exercises the MQB vehicle replies and checks the outgoing commands.
+All 17 Units frames matched 100%. The 18 calendar frames matched at least 99.832%. The test starts on February 29, 2024 at 11:59 am.
+The restart test uses four boots. Both HMIs start with 24-hour time and DD-MM-YYYY.
+The simulated vehicle supplies the selected format. The test checks a delayed reply and the format after reopening the page.
+The [reset test](../tools/tests/test_hmi_setup_resets.py) records full VMF messages for all seven categories on both profiles.
+All 98 frames matched at least 99.792%. A repeated confirmation can start another stock reset. The recreation consumes the confirmation once to prevent duplicate resets.
+
+The restart test uses a separate disposable PSS image for each HMI. Both use the same initial coding.
+The test requests blocks 0x4b and 0x56 from the PSS service on both boots. It checks each mirror, payload length and CRC.
+Both HMIs restored Spanish, Portuguese keyboard support and touch feedback on PQ and MQB.
+The PSS service needs WS_RUNNING before these requests. A valid voltage message and WS_IDLE flush deferred writes before shutdown.
+The service can return status 10 before WS_RUNNING. A filesystem sync alone does not flush its cache.
+
+EF uses the backlight timer. The first touch restores the display without changing the setting underneath.
+The next touch changes the setting. The VIP receives backlight commands on 8f:27 and touch feedback on 8f:1f.
+The standby clock page does not open during this sequence.
+
+The EA and EC viewports show nine lines. EA contains 2,095 lines. EC uses the version providers at 0x15b730 and the Back handler at 0x15d7bc.
+The normal Setup list opens F0 and EA. The EC check covers provider messages and viewport limits on the host. It does not exercise engineering mode.
+Phase 3f owns the Car page. The shared popup stack owns the remaining popup area writers.
+
+Before implementation, both profiles failed `test_routes` at the SETUP stub. Both also failed `test_presets_frames_and_trace`, `test_browse_frames_and_trace`, `test_media_main_frames_and_trace`, `test_phone_and_bt_screens_pixel_parity` and `test_hfp_releases_media_audio_focus`.
+MQB also failed `test_band_switch_frames_and_trace`, `test_main_page_frames_and_trace`, `test_radio_and_knob_trace`, `test_station_list_frames_and_trace`, `test_media_popups_frames_and_trace` and `test_media_setup_frames_and_trace`.
+
+After integration, PQ still failed Media main and Phone screen parity. MQB still failed Tuner presets, station list and both Phone tests.
+PQ failed `test_radio_and_knob_trace` during concurrent testing. The stock capture lacked a command. The isolated rerun passed.
+Boot, Interactive, general parity and Sound passed on both profiles.
+
+The PQ restart frames matched at least 99.677%. MQB matched at least 99.672%.
+The test synchronizes the tuner and supplies identical FM status before each comparison.
+All Setup frames in the main action and wake tests matched 100% on both profiles.
+The stock copyright arrow scrolls one 40-pixel line. The first scroll, return to the top and repeated Up matched 100% on both profiles.
+
+EE uses the list root `0x40102779`. Its first button is `0x4010277a`. The tag increases by six per row, with one fewer tag after the activation row.
+The key handler uses the shared Setup key path. Knob rotation moves focus through enabled rows. TUNE_OK opens the selected page.
+The first row opens Sound. The last row opens Copyright. The list skips the disabled unmount row when no device is available.
+The Setup scrollbars use the slider through Scrollbar. They do not call PushBack, the offset setter or GetAxisValue.
+The static lists use ordinary buttons and select buttons. Neither list uses an expandable row.
+When a push-up closes, 0x2f9ee8 clears the Media request through 0x6a200 if page 52 exists.

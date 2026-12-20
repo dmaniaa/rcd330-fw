@@ -8,6 +8,7 @@
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PHASE3_STUBS_H
 
 #include <stdint.h>
+#include <QtCore/QMutex>
 
 #include "service/utility/vbaseproxy.h"
 
@@ -30,11 +31,14 @@ private:
 class VCarPlayProxy : public VBaseProxy {
 public:
     static VCarPlayProxy* Instance();
+    void GetVersion(char* out, unsigned size) const;
     void Init();
     void SendVersionInfo();
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 private:
-    VCarPlayProxy() : m_logged(false) {}
+    VCarPlayProxy() : m_version(), m_logged(false) {}
+    mutable QMutex m_versionLock;
+    uint8_t m_version[7];
     bool m_logged;
 };
 
@@ -53,10 +57,13 @@ private:
 class VAndroidAutoProxy : public VBaseProxy {
 public:
     static VAndroidAutoProxy* Instance();
+    void GetVersion(char* out, unsigned size) const;
     void Init();
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 private:
-    VAndroidAutoProxy() : m_logged(false) {}
+    VAndroidAutoProxy() : m_version(), m_logged(false) {}
+    mutable QMutex m_versionLock;
+    uint8_t m_version[9];
     bool m_logged;
 };
 

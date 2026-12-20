@@ -116,6 +116,8 @@ private:
 typedef std::vector<uint8_t> BtCommand;
 BtCommand BtMakeCommand(uint8_t sub, const uint8_t* payload = 0, uint16_t length = 0,
                         uint8_t group = 0x22);
+std::string BtDefaultRadioName(int lang, uint8_t platform_sub);
+BtCommand BtLanguageNameCommand(const std::string& current, int lang);
 BtCommand BtPowerCommand(bool on);
 BtCommand BtDialCommand(const std::string& number);
 BtCommand BtIncomingCallCommand(uint8_t state, bool answer);
