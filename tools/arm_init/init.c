@@ -575,12 +575,29 @@ static void start_uart2_cmd_daemon(void) {
     }
 }
 
+static void write_sysctl(const char *path, const char *val) {
+    int fd = open(path, O_WRONLY);
+    if (fd >= 0) {
+        ssize_t r = write(fd, val, strlen(val));
+        (void)r;
+        close(fd);
+    }
+}
+
 int main(void) {
     mount("proc", "/proc", "proc", 0, NULL);
     mount("sysfs", "/sys", "sysfs", 0, NULL);
     mount("mdev", "/dev", "tmpfs", 0, "mode=0755");
     mount("tmpfs", "/tmp", "tmpfs", 0, NULL);
     mount("usbfs", "/proc/bus/usb", "usbfs", 0, NULL);
+
+    /* Linux 3.0 defaults AF_UNIX max_dgram_qlen to 10 (and VMF overwrites it to
+     * 200 unless guarded by hal_gpio_shim); under slower TCG hosts, concurrent
+     * MQB BAP boot bursts overflow client sockets and trip opt/vmf's 50-error
+     * disconnect circuit breaker. */
+    write_sysctl("/proc/sys/net/unix/max_dgram_qlen", "4096\n");
+    write_sysctl("/proc/sys/net/core/rmem_default", "4194304\n");
+    write_sysctl("/proc/sys/net/core/rmem_max", "8388608\n");
 
     mkdir("/dev/pts", 0755);
     mkdir("/dev/input", 0755);

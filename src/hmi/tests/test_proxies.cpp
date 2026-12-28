@@ -139,6 +139,243 @@ static void test_appconnect_pss_decoder() {
     CHECK_EQ(full.region_mode, 1u);
 }
 
+static void test_car_headline() {
+    CarStatus car = {};
+    uint8_t temp[] = {0x55,1,24,0,1};
+    CHECK(DecodeCarStatus(temp, 5, &car));
+    CHECK_EQ(CarHeadlineTemperature(car, true), -1000);
+    car.fsg[0x16].status = 2;
+    CHECK_EQ(CarHeadlineTemperature(car, true), 280);
+    CHECK_EQ(CarHeadlineTemperature(car, false), -1000);
+    temp[1] = 0xff;
+    temp[2] = 0x9c;
+    temp[3] = 1;
+    CHECK(DecodeCarStatus(temp, 5, &car));
+    CHECK_EQ(CarHeadlineTemperature(car, true), -100);
+    CHECK_EQ(car.temperatureUnit, 1);
+    temp[4] = 0;
+    CHECK(DecodeCarStatus(temp, 5, &car));
+    CHECK_EQ(CarHeadlineTemperature(car, true), -1000);
+    uint8_t first[] = {0x3f,1}, second[] = {0x40,1,0,0,0}, enable[] = {0x61,1,0,0,0};
+    CHECK(DecodeCarStatus(first, 2, &car));
+    CHECK(!DecodeCarStatus(second, 4, &car));
+    CHECK(DecodeCarStatus(second, 5, &car));
+    CHECK_EQ(CarHeadlineBranch(car, true), 0);
+    car.fsg[0x3c].status = 2;
+    car.fsg[0x3a].status = 2;
+    CHECK_EQ(CarHeadlineBranch(car, true), 1);
+    CHECK(!DecodeCarStatus(enable, 4, &car));
+    CHECK(DecodeCarStatus(enable, 5, &car));
+    CHECK_EQ(CarHeadlineBranch(car, true), 3);
+    CHECK_EQ(CarHeadlineBranch(car, false), 0);
+    car.fsg[0x3c].status = 0xff;
+    CHECK_EQ(CarHeadlineBranch(car, true), 2);
+    second[0] = 0x2b;
+    second[1] = 0;
+    CHECK(DecodeCarStatus(second, 5, &car));
+    CHECK_EQ(CarHeadlineBranch(car, true), 0);
+}
+
+static void test_car_adaptation() {
+    CarAdaptation state = {};
+    uint8_t record[62] = {0x70};
+    uint8_t* data = record + 1;
+    data[2] = 1;
+    data[0x14] = 3;
+    data[0x17] = 2;
+    data[47] = 15;
+    CHECK(!DecodeCarAdaptation(0xa1, 15, 0, 60, &state));
+    CHECK(!DecodeCarAdaptation(0xa1, 15, data, 60, 0));
+    CHECK(DecodeCarAdaptation(0xa1, 15, data, 60, &state));
+    CHECK_EQ(state.flags[2], 1);
+    CHECK_EQ(state.flags[47], 15);
+    data[2] = 2;
+    data[0x14] = 0;
+    data[0x17] = 1;
+    for (unsigned n = 0; n < 49; ++n) {
+        CHECK(!DecodeCarAdaptation(0x70, 1, record, n, &state));
+        if (n < 48 && n != 24) CHECK(!DecodeCarAdaptation(0xa1, 15, data, n, &state));
+    }
+    CHECK_EQ(state.flags[2], 1);
+    CHECK_EQ(state.flags[0x14], 3);
+    CHECK(DecodeCarAdaptation(0xa1, 15, data, 24, &state));
+    CHECK_EQ(state.flags[2], 1);
+    CHECK_EQ(state.flags[0x14] & 1, 0);
+    CHECK_EQ(state.flags[0x17] & 1, 1);
+    CHECK(DecodeCarAdaptation(0x70, 1, record, 49, &state));
+    CHECK_EQ(state.flags[2], 2);
+    data[2] = 0xf3;
+    CHECK(DecodeCarAdaptation(0xa1, 15, data, 48, &state));
+    CHECK_EQ(state.flags[2], 3);
+    data[2] = 0;
+    CHECK(DecodeCarAdaptation(0x70, 1, record, 62, &state));
+    CHECK_EQ(state.flags[2], 0);
+    record[0] = 0x71;
+    CHECK(!DecodeCarAdaptation(0x70, 1, record, 61, &state));
+    CHECK(!DecodeCarAdaptation(0xa1, 1, data, 60, &state));
+}
+
+static void test_car_status_lengths() {
+    CarStatus state = {};
+    uint8_t rows[][23] = {
+        {0x0a,0x90,2,1}, {0x1b,2,0,0,120}, {0x1c,2,1,44},
+        {0x1d,2,0,0,240}, {0x1e,2,2,88}, {0x53,2,128,0,7,1,0},
+        {0x55,0xff,0x9c,1,1},
+        {0x56,0,64,0,0,0,0,0,0,4,226,0,0,0,95,3,12,0,0,1,1,1},
+        {0x57,0,1}, {0x58,0,2}
+    };
+    const unsigned lengths[] = {4,5,4,5,4,7,5,19,19,19};
+    CHECK(!DecodeCarStatus(0, 23, &state));
+    CHECK(!DecodeCarStatus(rows[0], 4, 0));
+    for (unsigned i = 0; i < sizeof(rows)/sizeof(rows[0]); ++i) {
+        CarStatus before = state;
+        for (unsigned n = 0; n < lengths[i]; ++n) {
+            CHECK(!DecodeCarStatus(rows[i], n, &state));
+            CHECK(!memcmp(&state, &before, sizeof(state)));
+        }
+        CHECK(DecodeCarStatus(rows[i], lengths[i], &state));
+        CHECK(DecodeCarStatus(rows[i], sizeof(rows[i]), &state));
+    }
+    CHECK_EQ(state.fsg[0x90].status, 2);
+    CHECK_EQ(state.fsg[0x90].detail, 1);
+    CHECK_EQ(state.service[0].value, 12000);
+    CHECK_EQ(state.service[1].value, 300);
+    CHECK_EQ(state.service[2].value, 24000);
+    CHECK_EQ(state.service[3].value, 600);
+    CHECK_EQ(state.range, 640);
+    CHECK_EQ(state.temperature, -100);
+    CHECK(state.temperatureValid);
+    CHECK_EQ(state.trip[0].distance, 1250);
+    CHECK_EQ(state.trip[0].minutes, 95);
+    CHECK_EQ(state.trip[0].speed, 780);
+    CHECK_EQ(state.trip[0].consumption, 64);
+    CHECK_EQ(state.trip[1].consumption, 1);
+    CHECK_EQ(state.trip[2].consumption, 2);
+    uint8_t bad[] = {0x0a,0x91,2,1,0};
+    CHECK(!DecodeCarStatus(bad, 5, &state));
+    bad[0] = 0xff;
+    CHECK(!DecodeCarStatus(bad, 5, &state));
+    bad[0] = 0x55;
+    CHECK(DecodeCarStatus(bad, 5, &state));
+    CHECK(!state.temperatureValid);
+    CHECK(DecodeCarStatus(rows[6], 5, &state));
+    CHECK(state.temperatureValid);
+
+    uint8_t fpa[] = {0x49, 3};
+    CHECK(!DecodeCarStatus(fpa, 1, &state));
+    CHECK(DecodeCarStatus(fpa, 2, &state));
+    CHECK_EQ(state.drivingProfile, 3);
+    uint8_t clim[] = {0x5b, 1};
+    CHECK(!DecodeCarStatus(clim, 1, &state));
+    CHECK(DecodeCarStatus(clim, 2, &state));
+    CHECK_EQ(state.climatronicMode, 1);
+    uint8_t fsg_trip[] = {0x0a, 0x19, 2, 0};
+    CHECK(DecodeCarStatus(fsg_trip, 4, &state));
+    CHECK(state.tripEnabled[0]);
+    fsg_trip[2] = 0;
+    CHECK(DecodeCarStatus(fsg_trip, 4, &state));
+    CHECK(!state.tripEnabled[0]);
+    CHECK(ScreenHasPhase2Page(0x0a));
+    CHECK(ScreenHasPhase2Page(0x0e));
+    CHECK(ScreenHasPhase2Page(0x16));
+    CHECK(ScreenHasPhase2Page(0x17));
+    CHECK(ScreenHasPhase2Page(0x19));
+
+    uint8_t mfa45[10] = {0x45, 1, 0, 1, 1, 0, 1, 0, 1, 1};
+    CHECK(!DecodeCarStatus(mfa45, 9, &state));
+    CHECK(DecodeCarStatus(mfa45, 10, &state));
+    CHECK_EQ(state.mfaFlags[0], 1);
+    CHECK_EQ(state.mfaFlags[8], 1);
+    uint8_t mfa46[3] = {0x46, 1, 0};
+    CHECK(!DecodeCarStatus(mfa46, 2, &state));
+    CHECK(DecodeCarStatus(mfa46, 3, &state));
+    CHECK_EQ(state.mfaFlags[9], 1);
+    CHECK_EQ(state.mfaFlags[10], 0);
+    uint8_t mfa5e[10] = {0x5e, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    CHECK(DecodeCarStatus(mfa5e, 10, &state));
+    CHECK(state.mfaCfg[0] && state.mfaCfg[8]);
+    uint8_t ss9d[2] = {0x9d, 4};
+    CHECK(DecodeCarStatus(ss9d, 2, &state));
+    CHECK_EQ(state.ssState, 4);
+    uint8_t ssa2[8] = {0xa2, 1, 0, 0, 0, 2, 0x10, 0x12};
+    CHECK(!DecodeCarStatus(ssa2, 7, &state));
+    CHECK(DecodeCarStatus(ssa2, 8, &state));
+    CHECK_EQ(state.ssReasonCount, 2);
+    CHECK_EQ(state.ssReasons[0], 0x10);
+    CHECK_EQ(state.ssReasons[1], 0x12);
+    uint8_t ssa3[7] = {0xa3, 1, 0, 0, 0, 1, 0x34};
+    CHECK(!DecodeCarStatus(ssa3, 6, &state));
+    CHECK(DecodeCarStatus(ssa3, 7, &state));
+    CHECK_EQ(state.ssRestartCount, 1);
+    CHECK_EQ(state.ssRestartReason, 0x34);
+
+    // Task 6 coded vehicle settings decoders & phase2 screens.
+    const uint8_t t6_screens[] = {0x09, 0x0b, 0x0d, 0x0f, 0x11, 0x12, 0x13, 0x14, 0x15, 0x18, 0x1b, 0x58, 0xb1, 0xb2, 0xb3};
+    for (unsigned i = 0; i < sizeof(t6_screens); ++i) CHECK(ScreenHasPhase2Page(t6_screens[i]));
+
+    uint8_t esc10[2] = {0x10, 2};
+    CHECK(DecodeCarStatus(esc10, 2, &state));
+    CHECK_EQ(state.escStatus, 2);
+    uint8_t escb8[2] = {0xb8, 1};
+    CHECK(DecodeCarStatus(escb8, 2, &state));
+    CHECK_EQ(state.escTcType, 1);
+    uint8_t esc25[6] = {0x25, 1, 1, 0, 1, 0};
+    CHECK(DecodeCarStatus(esc25, 6, &state));
+    CHECK(state.escValid[0] && !state.escValid[1] && state.escValid[2] && state.escValid[3]);
+
+    uint8_t sight2c[4] = {0x2c, 1, 0, 1};
+    CHECK(DecodeCarStatus(sight2c, 4, &state));
+    CHECK_EQ(state.mirrorSync, 1);
+    CHECK_EQ(state.mirrorLower, 0);
+    CHECK_EQ(state.mirrorFold, 1);
+    uint8_t sight2d[2] = {0x2d, 1};
+    CHECK(DecodeCarStatus(sight2d, 2, &state));
+    CHECK_EQ(state.autoWiper, 1);
+    uint8_t sight2e[2] = {0x2e, 1};
+    CHECK(DecodeCarStatus(sight2e, 2, &state));
+    CHECK_EQ(state.rearWiper, 1);
+
+    uint8_t seat9c[2] = {0x9c, 1};
+    CHECK(DecodeCarStatus(seat9c, 2, &state));
+    CHECK_EQ(state.seatKeyActive, 1);
+    uint8_t seat89[3] = {0x89, 1, 0};
+    CHECK(DecodeCarStatus(seat89, 3, &state));
+    CHECK_EQ(state.seatEasyLeft, 1);
+    CHECK_EQ(state.seatEasyRight, 0);
+
+    uint8_t oc78[2] = {0x78, 2};
+    CHECK(DecodeCarStatus(oc78, 2, &state));
+    CHECK_EQ(state.winComfort, 2);
+    uint8_t oc20[3] = {0x20, 1, 2};
+    CHECK(DecodeCarStatus(oc20, 3, &state));
+    CHECK_EQ(state.doorUnlockZone, 1);
+    CHECK_EQ(state.doorUnlockMode, 2);
+
+    uint8_t light11[2] = {0x11, 75};
+    CHECK(DecodeCarStatus(light11, 2, &state));
+    CHECK_EQ(state.lightPanel, 75);
+    uint8_t light91[2] = {0x91, 2};
+    CHECK(DecodeCarStatus(light91, 2, &state));
+    CHECK_EQ(state.lightSwitchTime, 2);
+    uint8_t light95[2] = {0x95, 1};
+    CHECK(DecodeCarStatus(light95, 2, &state));
+    CHECK_EQ(state.lightTravelMode, 1);
+
+    uint8_t da7b[2] = {0x7b, 3};
+    CHECK(DecodeCarStatus(da7b, 2, &state));
+    CHECK_EQ(state.daAccDist, 3);
+    uint8_t da83[2] = {0x83, 4};
+    CHECK(DecodeCarStatus(da83, 2, &state));
+    CHECK_EQ(state.daSideBright, 4);
+
+    // Personalization 0x99 op=1 data record: count=1, slot 0 = "Driver 1" (type=1)
+    uint8_t pers99[16] = {0x99, 1, 0, 0, 0, 1, 1, 8, 'D','r','i','v','e','r',' ','1'};
+    CHECK(DecodeCarStatus(pers99, 16, &state));
+    CHECK_EQ(state.persUsers[0].type, 1);
+    CHECK_EQ(state.persUsers[0].len, 8);
+    CHECK_EQ(state.persUsers[0].name[0], 'D');
+}
+
 static void test_bap_and_audio_decoders() {
     BapExtTemp env = {0, 0, true, false};
     // 20.5 C => (20.5 + 50) * 2 = 141; unit=0 (C), valid=0, night=1.
@@ -209,6 +446,8 @@ static void test_display_page_tables() {
     // 0x003f3850: logical page -> IGDT screen id.
     CHECK_EQ(ScreenForPage(1), 0xf9);   // Tuner
     CHECK_EQ(ScreenForPage(2), 0x52);   // Media overview
+    CHECK_EQ(ScreenForPage(3), 0x0a);   // Car
+    CHECK(PageHasPhase2Screen(3));
     CHECK_EQ(ScreenForPage(9), 0x04);   // App-Connect idle
     CHECK_EQ(ScreenForPage(0x14), 0x59);
     CHECK_EQ(ScreenForPage(0x15), 0x00);  // past the table
@@ -256,6 +495,12 @@ static void test_media_main_page_is_phase2_supported() {
     CHECK(ScreenHasPhase2Page(0x77));
     CHECK(ScreenHasPhase2Page(0x7f));
     CHECK(ScreenHasPhase2Page(0xc9));
+    // Task 7 climate screens
+    const uint8_t clim_screens[] = {0x08, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0xa5};
+    for (unsigned i = 0; i < sizeof(clim_screens); ++i) CHECK(ScreenHasPhase2Page(clim_screens[i]));
+    // Task 8 OPS / PDC screens
+    CHECK(ScreenHasPhase2Page(0x10));
+    CHECK(ScreenHasPhase2Page(0x1a));
 
     // Boot with media as the last source: screen 0x52 is built directly.
     const int boot_page = MainPageForAudioSource(3);
@@ -284,8 +529,11 @@ static void test_media_main_page_is_phase2_supported() {
     show = -1;
     CHECK_EQ(ResolvePhase2Page(10, 0, &show), kPhase2PageIgnore);
     CHECK_EQ(show, -1);
-    // Non-main pages without a phase-2 screen never fall back.
-    CHECK_EQ(ResolvePhase2Page(0x0c, 0, &show), kPhase2PageIgnore);
+    // Phase-3f PDC setup page (0x0c -> screen 0x10) is implemented.
+    CHECK_EQ(ResolvePhase2Page(0x0c, 0, &show), kPhase2PageShow);
+    CHECK_EQ(show, 0x0c);
+    // Non-main pages without an implemented screen never fall back.
+    show = -1;
     CHECK_EQ(ResolvePhase2Page(0, 0, &show), kPhase2PageIgnore);
     CHECK_EQ(ResolvePhase2Page(0x15, 0, &show), kPhase2PageIgnore);
     CHECK_EQ(show, -1);
@@ -1344,9 +1592,211 @@ static void test_popup_hard_key_pass_through() {
     CHECK(!PopupKeyPasses(in));
 }
 
+static void test_climate_decoders_and_safecode() {
+    // SafeCode guards: only active when lockState == 1 && regionMode == 2.
+    CHECK(SafeCodeSuppressesScreen(1, 2, 0x1f));
+    CHECK(!SafeCodeSuppressesScreen(1, 2, 0x0a));
+    CHECK(!SafeCodeSuppressesScreen(1, 1, 0x1f));
+    CHECK(!SafeCodeSuppressesScreen(0, 2, 0x1f));
+    CHECK(SafeCodeAllowsPopup(1, 2, 0x6f));
+    CHECK(SafeCodeAllowsPopup(1, 2, 0x70));
+    CHECK(SafeCodeAllowsPopup(1, 2, 0x71));
+    CHECK(SafeCodeAllowsPopup(1, 2, 0xa8));
+    CHECK(!SafeCodeAllowsPopup(1, 2, 0x8d));
+    CHECK(!SafeCodeAllowsPopup(1, 2, 0x1f));
+    CHECK(SafeCodeAllowsPopup(0, 2, 0x8d));
+    CHECK(SafeCodeAllowsPopup(1, 1, 0x8d));
+    CHECK(SafeCodeSuppressesExlap(1, 2));
+    CHECK(!SafeCodeSuppressesExlap(1, 1));
+    CHECK(!SafeCodeSuppressesExlap(0, 2));
+
+    // Climate RX decoding across selectors 0x27..0xa5.
+    CarStatus car;
+    memset(&car, 0, sizeof(car));
+    const uint8_t p_prof[] = {0x27, 2};
+    CHECK(DecodeCarStatus(p_prof, sizeof(p_prof), &car));
+    CHECK_EQ(car.climProfile, 2);
+    const uint8_t p_auto[] = {0x28, 1};
+    CHECK(DecodeCarStatus(p_auto, sizeof(p_auto), &car));
+    CHECK_EQ(car.climAutoRecirc, 1);
+    const uint8_t p_sw[] = {0x40, 1, 1, 3, 1};
+    CHECK(DecodeCarStatus(p_sw, sizeof(p_sw), &car));
+    CHECK_EQ(car.climSwHeater[0], 1);
+    CHECK_EQ(car.climSwHeaterAuto, 1);
+    CHECK_EQ(car.climSwHeaterLevel, 3);
+    CHECK_EQ(car.climSwHeaterSync, 1);
+    const uint8_t p_tl[] = {0x3b, 0x00, 0xdc, 0};
+    CHECK(DecodeCarStatus(p_tl, sizeof(p_tl), &car));
+    CHECK_EQ(car.climTempLeft[0], 0x00);
+    CHECK_EQ(car.climTempLeft[1], 0xdc);
+    const uint8_t p_dur[] = {0x4e, 30, 10};
+    CHECK(DecodeCarStatus(p_dur, sizeof(p_dur), &car));
+    CHECK_EQ(car.climParkDuration, 30);
+    CHECK_EQ(car.climParkDurStep, 10);
+    const uint8_t p_seat[] = {0x4f, 3};
+    CHECK(DecodeCarStatus(p_seat, sizeof(p_seat), &car));
+    CHECK_EQ(car.climSeatFL, 3);
+    const uint8_t p_pure[] = {0x76, 5, 1};
+    CHECK(DecodeCarStatus(p_pure, sizeof(p_pure), &car));
+    CHECK_EQ(car.climPureAirActive, 5);
+    CHECK(car.climPureAirProgress);
+    const uint8_t p_cfg[] = {0x61, 1, 0, 0, 1};
+    CHECK(DecodeCarStatus(p_cfg, sizeof(p_cfg), &car));
+    CHECK(car.climCfgFlags[0]);
+    CHECK(!car.climCfgFlags[1]);
+    CHECK(car.climCfgFlags[2]);
+
+    // UpdateClimateFunctionList (0x000b6db8)
+    CarAdaptation adapt;
+    memset(&adapt, 0, sizeof(adapt));
+    adapt.flags[8] = 7;
+    adapt.flags[9] = 7;
+    car.fsg[0x30].status = 2;
+    car.fsg[0x79].status = 2;
+    car.fsg[0x80].status = 2;
+    car.fsg[0x7a].status = 2;
+    car.fsg[0x51].status = 2;
+    car.fsg[0x02].status = 2;
+    car.fsg[0x3c].status = 2;
+    car.fsg[0x3a].status = 2;
+    car.fsg[0x39].status = 2;
+    car.fsg[0x37].status = 2;
+    UpdateClimateFunctionList(&car, adapt, true);
+    CHECK_EQ(car.climFuncMaster, 2u);
+    CHECK_EQ(car.climFuncPureAir, 2u);
+    CHECK_EQ(car.climFuncSync, 2u);
+    CHECK_EQ(car.climFuncRearLock, 2u);
+    CHECK_EQ(car.climFuncRearTemp, 2u);
+    CHECK_EQ(car.climFuncSetup, 2u);
+    CHECK_EQ(car.climFuncWinHeater, 2u);
+    CHECK_EQ(car.climFuncSwHeater, 2u);
+    CHECK(car.climSeatFunc[0]);
+    CHECK(!car.climSeatFunc[1]);
+    CHECK(car.climSeatFunc[2]);
+
+    // ComputeClimateDisplayMode (0x000b7710)
+    CHECK_EQ(ComputeClimateDisplayMode(3, 0, 1, false, false), 1u);
+    CHECK_EQ(ComputeClimateDisplayMode(3, 0, 1, false, true), 2u);
+    CHECK_EQ(ComputeClimateDisplayMode(7, 0, 1, true, false), 3u);
+    CHECK_EQ(ComputeClimateDisplayMode(7, 0, 1, false, false), 4u);
+
+    // Timer decode & next-date computation (0x000b7970 / 0x000b7bfc)
+    CarStatus::ClimTimer t;
+    memset(&t, 0, sizeof(t));
+    // 2026-12-24 is Thursday (weekday 4). Asking for Friday (5) 07:30 -> 2026-12-25.
+    ComputeClimateTimerNextDate(30, 7, 5, 2026, 12, 24, 10, 0, &t);
+    CHECK_EQ(t.day, 25);
+    CHECK_EQ(t.month, 12);
+    CHECK_EQ(t.hour, 7);
+    CHECK_EQ(t.minute, 30);
+    // Same weekday (Thursday = 4) earlier than now -> rolls +7 days to Dec 31.
+    ComputeClimateTimerNextDate(0, 6, 4, 2026, 12, 24, 10, 0, &t);
+    CHECK_EQ(t.day, 31);
+    CHECK_EQ(t.month, 12);
+    // Same weekday later than now -> stays today (Dec 24).
+    ComputeClimateTimerNextDate(30, 18, 4, 2026, 12, 24, 10, 0, &t);
+    CHECK_EQ(t.day, 24);
+    // Out-of-range weekday clamps to Monday (1) -> Dec 28.
+    ComputeClimateTimerNextDate(0, 8, 8, 2026, 12, 24, 10, 0, &t);
+    CHECK_EQ(t.weekday, 1);
+    CHECK_EQ(t.day, 28);
+    // Mode 0 raw decode (BE year 2026 = 0x07ea, Dec 24 = Thursday = weekday 4).
+    const uint8_t raw[6] = {15, 8, 24, 12, 0x07, 0xea};
+    DecodeClimateTimerMode0(raw, 2026, 12, 24, 7, 0, &t);
+    CHECK_EQ(t.hour, 8);
+    CHECK_EQ(t.minute, 15);
+    CHECK_EQ(t.weekday, 4);
+    CHECK_EQ(t.day, 24);
+}
+
+static void test_ops_pdc_decoders_and_layout() {
+    CarStatus st;
+    memset(&st, 0, sizeof(st));
+    memset(st.opsDist, 0xff, sizeof(st.opsDist));
+    memset(st.opsStat, 0xff, sizeof(st.opsStat));
+
+    // Mute (0x00), trailer (0x09), PDC auto activate (0xa0), setup/OPS maneuver (0xa6, 0xa7).
+    const uint8_t m_mute[2] = {0x00, 1};
+    CHECK(DecodeCarStatus(m_mute, 2, &st));
+    CHECK(st.opsMute);
+    const uint8_t m_trailer[2] = {0x09, 1};
+    CHECK(DecodeCarStatus(m_trailer, 2, &st));
+    CHECK(st.opsTrailer);
+    const uint8_t m_auto[2] = {0xa0, 1};
+    CHECK(DecodeCarStatus(m_auto, 2, &st));
+    CHECK(st.pdcAutoActivate);
+    const uint8_t m_sman[2] = {0xa6, 1};
+    CHECK(DecodeCarStatus(m_sman, 2, &st));
+    CHECK(st.pdcSetupManeuver);
+    const uint8_t m_man[2] = {0xa7, 1};
+    CHECK(DecodeCarStatus(m_man, 2, &st));
+    CHECK(st.opsManeuver);
+
+    // Front/rear distances are reversed into [3,2,1,0] and [7,6,5,4]; side right/left stay in order.
+    const uint8_t d_front[5] = {0x01, 10, 20, 30, 40};
+    const uint8_t d_right[5] = {0x02, 11, 22, 33, 44};
+    const uint8_t d_rear[5]  = {0x03, 50, 60, 70, 80};
+    const uint8_t d_left[5]  = {0x04, 55, 66, 77, 88};
+    CHECK(DecodeCarStatus(d_front, 5, &st));
+    CHECK(DecodeCarStatus(d_right, 5, &st));
+    CHECK(DecodeCarStatus(d_rear, 5, &st));
+    CHECK(DecodeCarStatus(d_left, 5, &st));
+    CHECK_EQ(st.opsDist[3], 10); CHECK_EQ(st.opsDist[2], 20); CHECK_EQ(st.opsDist[1], 30); CHECK_EQ(st.opsDist[0], 40);
+    CHECK_EQ(st.opsDist[8], 11); CHECK_EQ(st.opsDist[9], 22); CHECK_EQ(st.opsDist[10], 33); CHECK_EQ(st.opsDist[11], 44);
+    CHECK_EQ(st.opsDist[7], 50); CHECK_EQ(st.opsDist[6], 60); CHECK_EQ(st.opsDist[5], 70); CHECK_EQ(st.opsDist[4], 80);
+    CHECK_EQ(st.opsDist[12], 55); CHECK_EQ(st.opsDist[13], 66); CHECK_EQ(st.opsDist[14], 77); CHECK_EQ(st.opsDist[15], 88);
+
+    // Sensor status (0x05..0x08) follows the same reversal for front/rear.
+    const uint8_t s_front[5] = {0x05, 0x0f, 0x0d, 0x01, 0x0e};
+    const uint8_t s_rear[5]  = {0x07, 0x02, 0x03, 0x04, 0x05};
+    CHECK(DecodeCarStatus(s_front, 5, &st));
+    CHECK(DecodeCarStatus(s_rear, 5, &st));
+    CHECK_EQ(st.opsStat[3], 0x0f); CHECK_EQ(st.opsStat[2], 0x0d); CHECK_EQ(st.opsStat[1], 0x01); CHECK_EQ(st.opsStat[0], 0x0e);
+    CHECK_EQ(st.opsStat[7], 0x02); CHECK_EQ(st.opsStat[6], 0x03); CHECK_EQ(st.opsStat[5], 0x04); CHECK_EQ(st.opsStat[4], 0x05);
+
+    // PDC front/rear tone & volume (0x42, 0x43): data[1]=freq, data[2]=vol (0x000b9970).
+    const uint8_t pdc_f[3] = {0x42, 5, 7};
+    const uint8_t pdc_r[3] = {0x43, 3, 9};
+    CHECK(DecodeCarStatus(pdc_f, 3, &st));
+    CHECK(DecodeCarStatus(pdc_r, 3, &st));
+    CHECK_EQ(st.pdcFrontFreq, 5); CHECK_EQ(st.pdcFrontVol, 7);
+    CHECK_EQ(st.pdcRearFreq, 3); CHECK_EQ(st.pdcRearVol, 9);
+
+    // Sensor layout (0x0c): 00 00 00 00 -> 4K(0), 04 04 00 00 -> 8K(1), 04 04 04 04 -> 360(2), malformed -> 4K(0).
+    const uint8_t cnt_4k[5]  = {0x0c, 0, 0, 0, 0};
+    const uint8_t cnt_8k[5]  = {0x0c, 4, 4, 0, 0};
+    const uint8_t cnt_360[5] = {0x0c, 4, 4, 4, 4};
+    const uint8_t cnt_bad[5] = {0x0c, 5, 0, 0xff, 0};
+    CHECK(DecodeCarStatus(cnt_4k, 5, &st));
+    CHECK_EQ(GetOpsSensorLayout(st), 0);
+    CHECK(DecodeCarStatus(cnt_8k, 5, &st));
+    CHECK_EQ(GetOpsSensorLayout(st), 1);
+    CHECK(DecodeCarStatus(cnt_360, 5, &st));
+    CHECK_EQ(GetOpsSensorLayout(st), 2);
+    CHECK(DecodeCarStatus(cnt_bad, 5, &st));
+    CHECK_EQ(GetOpsSensorLayout(st), 0);
+
+    // IsOpsAvailable (0x000afbe4): platform 1 (PQ) is unconditionally available;
+    // platform 2 (MQB) requires adapt[2] bit0, ignition (or bit1), and FSG 0x22..0x2b == 2.
+    CarAdaptation adapt;
+    memset(&adapt, 0, sizeof(adapt));
+    CHECK(IsOpsAvailable(1, st, adapt, false));
+    CHECK(!IsOpsAvailable(2, st, adapt, true));
+    adapt.flags[2] = 1;
+    CHECK(!IsOpsAvailable(2, st, adapt, true));
+    st.fsg[0x22].status = 2;
+    CHECK(IsOpsAvailable(2, st, adapt, true));
+    CHECK(!IsOpsAvailable(2, st, adapt, false));
+    adapt.flags[2] = 3;
+    CHECK(IsOpsAvailable(2, st, adapt, false));
+}
+
 int main() {
     RUN_TEST(test_power_decoders);
     RUN_TEST(test_appconnect_pss_decoder);
+    RUN_TEST(test_car_headline);
+    RUN_TEST(test_car_adaptation);
+    RUN_TEST(test_car_status_lengths);
     RUN_TEST(test_bap_and_audio_decoders);
     RUN_TEST(test_display_page_tables);
     RUN_TEST(test_media_main_page_is_phase2_supported);
@@ -1386,5 +1836,7 @@ int main() {
     RUN_TEST(test_media_error_popup_texts);
     RUN_TEST(test_popup_hard_key_pass_through);
     RUN_TEST(test_mix_repeat_subfolder_replay);
+    RUN_TEST(test_climate_decoders_and_safecode);
+    RUN_TEST(test_ops_pdc_decoders_and_layout);
     return test_summary();
 }

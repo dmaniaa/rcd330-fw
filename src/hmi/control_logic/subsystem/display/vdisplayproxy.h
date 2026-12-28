@@ -85,9 +85,17 @@ public:
     int GetPopPageState(uint32_t pop_id) const;
     void NotifyHmiOn();
     void UpdateBacklight();
+    void ScheduleBacklight(int ms);
     bool ScreenOffEnabled() const;
     void SetScreenOff(bool enabled);
     void ClearBacklightTimer();
+    // SafeCode lock state (+0xe0: 0xff=unknown, 0=unlocked, 1=locked).
+    uint8_t GetSafeCodeLockState() const;
+    void SetSafeCodeLockState(uint8_t state);
+    void SetSafeCodeRawState(uint8_t raw);
+    void SetSafeCodeUnlockSrc(uint8_t src);
+    void UnlockSafeCode();
+    void LockSafeCode();
     // Raw +0x2c / +0x30 stores (VControlTask 0x74:0x81 path); unlike
     // SetMainPageId they have no side effects.
     void SetMainPageValue(int page_id);
@@ -106,6 +114,12 @@ public:
     // ours.
     int GetMediaPlayContext() const;
     void SetMediaPlayContext(int context);
+    // +0xef: last selected Car main view (0 = Driving data, 1 = Vehicle status).
+    uint8_t GetCarViewType() const;
+    void SetCarViewType(uint8_t view);
+    // Stock 0x00054194 / 0x0005158c: Car FSG restriction popup (screen 0x0c) and reason code (+0xbc).
+    int ShowCarFsgOperatePop(int code);
+    int GetCarFsgReason() const;
 
     // The touch rects of the popup on screen (+0xf0, a vector of x, y, w,
     // h): 0x00052360 adds one, 0x00055328 clears them, 0x00055434 tells
@@ -144,6 +158,11 @@ private:
     int m_backlight_timer;    // +0x50
     int m_pending_popup;      // +0xd4
     int m_media_play_context; // +0xd8
+    int m_car_fsg_reason;     // +0xbc
+    uint8_t m_safecode_lock_state; // +0xe0 (0xff unknown, 0 unlocked, 1 locked)
+    uint8_t m_safecode_raw_state;  // +0xe2
+    uint8_t m_safecode_unlock_src; // +0xe3
+    volatile uint8_t m_car_view_type; // +0xef
     volatile uint8_t m_igdt_shown;  // +0xc8 (written on the igdtTask thread)
     mutable int m_touch_tone;  // +0x40, VMF read reply and display thread
     bool m_logged_phase3_page;  // ours: InsertPage log-once for phase-3 pages

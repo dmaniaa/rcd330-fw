@@ -108,15 +108,18 @@ def capture(side, hmi, category, image, duplicate=False):
     config = {"platform": setup.sound.OUT.name.upper(), "language": "en_US"}
     coding.write_text(json.dumps(setup.rcd330_coding.normalize_coding_config(config, "5624_vw")))
 
+    scale = max(1.0, parity.STEP_TIMEOUT_S / 30.0)
+
     def shot(name):
         p = path.with_name(path.name + "_" + name + ".ppm")
-        q.screendump_stable(p, interval=0.25, stable_frames=2)
+        q.screendump_stable(p, interval=0.5 if scale > 1.0 else 0.25,
+                            stable_frames=3 if scale > 1.0 else 2)
         w, h, frames[name] = parity.read_ppm(p)
         parity.write_png(p.with_suffix(".png"), w, h, frames[name])
 
     def tap(x, y, delay=2):
         q.tap(x, y)
-        time.sleep(delay)
+        time.sleep(delay * scale)
 
     def start():
         q.wait_hmi_ready(parity.BOOT_TIMEOUT_S, parity.FRAME_TIMEOUT_S)
@@ -152,12 +155,13 @@ def capture(side, hmi, category, image, duplicate=False):
         q.vmf_send(140, 0, 114, 0x4b, 0, 0, 0, 20)
         time.sleep(2)
         q.press("SETUP")
-        time.sleep(3)
+        q.wait_serial("VPageManager::ShowPage 238", max(10, parity.STEP_TIMEOUT_S))
+        time.sleep(5)
         for _ in range(7 if setup.sound.OUT.name == "mqb" else 5):
-            tap(750, 440, 1)
+            tap(750, 440, 1.5)
         time.sleep(2)
         tap(200, 300)
-        q.wait_serial("VPageManager::ShowPage 235", 10)
+        q.wait_serial("VPageManager::ShowPage 235", max(10, parity.STEP_TIMEOUT_S))
         before = blocks(q)
         path.with_suffix(".before").write_text(before)
         monitor(q, image.parent)
@@ -167,7 +171,7 @@ def capture(side, hmi, category, image, duplicate=False):
         row = ROWS[category]
         if row >= 6:
             for _ in range(3):
-                tap(750, 440, 1)
+                tap(750, 440, 1.5)
             time.sleep(2)
             row -= 3
         shot("list")
@@ -214,13 +218,14 @@ def capture(side, hmi, category, image, duplicate=False):
         q.vmf_send(140, 0, 114, 0x4b, 0, 0, 0, 20)
         time.sleep(2)
         q.press("SETUP")
-        q.wait_serial("VPageManager::ShowPage 238", 12)
-        time.sleep(3)
+        q.wait_serial("VPageManager::ShowPage 238", max(12, parity.STEP_TIMEOUT_S))
+        time.sleep(3 * scale)
         shot("restart")
         # Sample the active marker at the same point as the first boot.
         path.with_suffix(".restart").write_text(blocks(q))
         tap(200, 165, 3)
-        q.wait_serial("VPageManager::ShowPage 239", 12)
+        q.wait_serial("VPageManager::ShowPage 239", max(12, parity.STEP_TIMEOUT_S))
+        time.sleep(2 * scale)
         shot("screen")
     return frames, requests
 

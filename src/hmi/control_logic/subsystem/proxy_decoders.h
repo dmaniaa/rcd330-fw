@@ -8,6 +8,7 @@
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PROXY_DECODERS_H
 
 #include <stdint.h>
+#include "control_logic/subsystem/bap/vbap_com_if.h"
 #include "control_logic/subsystem/media/vmedia_com_def.h"
 
 struct MediaDecodedEvent { uint8_t item; uint16_t len; uint8_t data[0xd49]; };
@@ -60,6 +61,29 @@ struct AppConnectCoding {
 };
 // Updates only the fields the record carries; false for an unknown pData[2].
 bool DecodeAppConnectPss(const uint8_t* data, uint16_t len, AppConnectCoding* state);
+
+bool DecodeCarAdaptation(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t len, CarAdaptation* state);
+int CarHeadlineTemperature(const CarStatus& car, bool ignition);
+unsigned CarHeadlineBranch(const CarStatus& car, bool ignition);
+bool DecodeCarStatus(const uint8_t* data, uint16_t len, CarStatus* state);
+// Stock 0x000b6db8: computes climate function availability (+0x674..+0x697) from FSG, adaptation, speed and ignition.
+void UpdateClimateFunctionList(CarStatus* car, const CarAdaptation& adapt, bool ignition);
+// Stock 0x000b7710: computes climate display mode (1..4, +0x69c).
+uint32_t ComputeClimateDisplayMode(uint8_t powerState, uint8_t callNum, uint8_t audioMode,
+                                   bool standbyClock, bool screenOff);
+// Stock 0x000b7970 / 0x000b7bfc: portable climate timer date/weekday computation.
+void DecodeClimateTimerMode0(const uint8_t raw[6], int nowYear, int nowMonth, int nowDay,
+                             int nowHour, int nowMinute, CarStatus::ClimTimer* out);
+void ComputeClimateTimerNextDate(uint8_t minute, uint8_t hour, uint8_t weekday,
+                                 int nowYear, int nowMonth, int nowDay,
+                                 int nowHour, int nowMinute, CarStatus::ClimTimer* out);
+// SafeCode region-2 guards (0x00053020, 0x000530e4, 0x00053d94, 0x001c5a90).
+bool SafeCodeSuppressesScreen(uint8_t lockState, int regionMode, uint8_t scrId);
+bool SafeCodeAllowsPopup(uint8_t lockState, int regionMode, uint8_t popId);
+bool SafeCodeSuppressesExlap(uint8_t lockState, int regionMode);
+// OPS availability (0x000afbe4) and sensor layout (0x000b1ec0: 0=4K, 1=8K, 2=360).
+bool IsOpsAvailable(uint8_t platform, const CarStatus& car, const CarAdaptation& adapt, bool ignition);
+int GetOpsSensorLayout(const CarStatus& car);
 
 // BAP environment status (0xA2:0x05), VBAPProxy::RecieveVmfMsg 0x000b9970.
 struct BapExtTemp {

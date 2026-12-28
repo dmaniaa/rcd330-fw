@@ -43,17 +43,16 @@ command -v zig >/dev/null 2>&1 && HAVE_ZIG=1
 GL_SRC="$ROOT_DIR/tools/arm_gl/gl_fb_shim.c"
 GL_OUT="$BUILD_DIR/arm_gl/libEGL.so.1"
 if [[ $FORCE -eq 1 ]] || [[ ! -f "$GL_OUT" ]] || [[ "$GL_SRC" -nt "$GL_OUT" ]]; then
-    if [[ $HAVE_ARM_GCC -eq 1 ]]; then
-        echo "Building gl_fb_shim with arm-linux-gnueabi-gcc..."
-        arm-linux-gnueabi-gcc -O3 -g0 -ffile-prefix-map="$ROOT_DIR=." \
-            -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=softfp \
-            -ftree-vectorize -ffast-math \
-            -U_TIME_BITS -U_FILE_OFFSET_BITS \
-            -shared -fPIC -Wl,-s -Wl,-soname,libEGL.so.1 \
-            -o "$GL_OUT" "$GL_SRC"
-        cp -f "$GL_OUT" "$BUILD_DIR/arm_gl/libGLESv2.so.2"
-    elif [[ $HAVE_ZIG -eq 1 ]]; then
+    if [[ $HAVE_ZIG -eq 1 ]]; then
         ZIG_LIB="$(zig env | sed -n 's/.*lib_dir[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+        if [[ -n "$ZIG_LIB" && "$ZIG_LIB" != /* ]]; then
+            if [[ -d "$ZIG_LIB" ]]; then
+                ZIG_LIB="$(cd "$ZIG_LIB" && pwd -P)"
+            else
+                ZIG_BIN="$(command -v zig)"
+                ZIG_LIB="$(cd "$(dirname "$ZIG_BIN")" && cd "$ZIG_LIB" && pwd -P)"
+            fi
+        fi
         if [[ -n "$ZIG_LIB" && -d "$ZIG_LIB/libc/include/arm-linux-gnu" ]]; then
             echo "Building gl_fb_shim with zig clang (Cortex-A9 NEON softfp) + zig cc link..."
             GL_OBJ="$BUILD_DIR/arm_gl/gl_fb_shim.o"
@@ -73,11 +72,20 @@ if [[ $FORCE -eq 1 ]] || [[ ! -f "$GL_OUT" ]] || [[ "$GL_SRC" -nt "$GL_OUT" ]]; 
             rm -f "$GL_OBJ"
         else
             echo "Building gl_fb_shim with zig cc..."
-            zig cc -target arm-linux-gnueabi.2.13 -mcpu=cortex-a9+neon -mfpu=neon -mfloat-abi=softfp \
+            zig cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon -mfpu=neon -mfloat-abi=softfp \
                 -O3 -g0 -ffile-prefix-map="$ROOT_DIR=." -ftree-vectorize -ffast-math \
                 -shared -fPIC -Wl,-s -Wl,-soname,libEGL.so.1 \
                 -o "$GL_OUT" "$GL_SRC"
         fi
+        cp -f "$GL_OUT" "$BUILD_DIR/arm_gl/libGLESv2.so.2"
+    elif [[ $HAVE_ARM_GCC -eq 1 ]]; then
+        echo "Building gl_fb_shim with arm-linux-gnueabi-gcc..."
+        arm-linux-gnueabi-gcc -O3 -g0 -ffile-prefix-map="$ROOT_DIR=." \
+            -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=softfp \
+            -ftree-vectorize -ffast-math \
+            -U_TIME_BITS -U_FILE_OFFSET_BITS \
+            -shared -fPIC -Wl,-s -Wl,-soname,libEGL.so.1 \
+            -o "$GL_OUT" "$GL_SRC"
         cp -f "$GL_OUT" "$BUILD_DIR/arm_gl/libGLESv2.so.2"
     elif [[ -f "$PREBUILT_DIR/libEGL.so.1" ]]; then
         echo "Using prebuilt libEGL.so.1 / libGLESv2.so.2 from tools/prebuilt/..."
@@ -94,7 +102,13 @@ fi
 HAL_SRC="$ROOT_DIR/tools/arm_hal_shim/hal_gpio_shim.c"
 HAL_OUT="$BUILD_DIR/arm_hal_shim/libhal_gpio_shim.so"
 if [[ $FORCE -eq 1 ]] || [[ ! -f "$HAL_OUT" ]] || [[ "$HAL_SRC" -nt "$HAL_OUT" ]]; then
-    if [[ $HAVE_ARM_GCC -eq 1 ]] && [[ -f "$FW_LIB/libc.so.6" ]]; then
+    if [[ $HAVE_ZIG -eq 1 ]]; then
+        echo "Building hal_gpio_shim with zig cc..."
+        zig cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -O2 -g0 \
+            -ffile-prefix-map="$ROOT_DIR=." \
+            -Wframe-larger-than=1024 -Werror=frame-larger-than \
+            -shared -fPIC -Wl,-s -o "$HAL_OUT" "$HAL_SRC" -ldl -lpthread
+    elif [[ $HAVE_ARM_GCC -eq 1 ]] && [[ -f "$FW_LIB/libc.so.6" ]]; then
         echo "Building hal_gpio_shim with arm-linux-gnueabi-gcc (linked against target glibc 2.13)..."
         arm-linux-gnueabi-gcc -O2 -g0 -ffile-prefix-map="$ROOT_DIR=." \
             -march=armv7-a -mfpu=vfpv3 -mfloat-abi=softfp \
@@ -102,12 +116,6 @@ if [[ $FORCE -eq 1 ]] || [[ ! -f "$HAL_OUT" ]] || [[ "$HAL_SRC" -nt "$HAL_OUT" ]
             -shared -fPIC -nostdlib -Wl,-s \
             -Werror=frame-larger-than=1024 -o "$HAL_OUT" "$HAL_SRC" \
             "$FW_LIB/libdl.so.2" "$FW_LIB/libpthread.so.0" "$FW_LIB/libc.so.6" -lgcc
-    elif [[ $HAVE_ZIG -eq 1 ]]; then
-        echo "Building hal_gpio_shim with zig cc..."
-        zig cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -O2 -g0 \
-            -ffile-prefix-map="$ROOT_DIR=." \
-            -Wframe-larger-than=1024 -Werror=frame-larger-than \
-            -shared -fPIC -Wl,-s -o "$HAL_OUT" "$HAL_SRC" -ldl -lpthread
     elif [[ -f "$PREBUILT_DIR/libhal_gpio_shim.so" ]]; then
         echo "Using prebuilt libhal_gpio_shim.so from tools/prebuilt/..."
         cp -f "$PREBUILT_DIR/libhal_gpio_shim.so" "$HAL_OUT"

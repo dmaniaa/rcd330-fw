@@ -82,6 +82,8 @@ int hmi_wrapper_igdt_set_text_qstring(unsigned id, const QString& text); // 0x00
 // by replacing %<x> placeholders with a1..a3 and writes the result to text id.
 int hmi_wrapper_igdt_set_text_arg(unsigned id, uint32_t str_id, const IgdtWchar* a1,
                                   const IgdtWchar* a2 = 0, const IgdtWchar* a3 = 0);
+void hmi_wrapper_igdt_format_localized(IgdtWchar out[256], uint32_t str_id, const IgdtWchar* a1,
+                                       const IgdtWchar* a2 = 0, const IgdtWchar* a3 = 0);
 // set_text_arg with string ids as the arguments (each decoded in the
 // current language); kIgdtNoArg (0xffffffff) leaves an argument out.
 const uint32_t kIgdtNoArg = 0xffffffffu;

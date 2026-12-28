@@ -24,7 +24,8 @@ enum {
     kDisplayMsgAudio = 6,
     kDisplayMsgVmf = 7,
     kDisplayMsgMedia = 8,
-    kDisplayMsgBt = 9
+    kDisplayMsgBt = 9,
+    kDisplayMsgBap = 10
 };
 
 // Body of VDisplayTask::PostSubsystemMsg (0x00063bd8): zeroes *out, then

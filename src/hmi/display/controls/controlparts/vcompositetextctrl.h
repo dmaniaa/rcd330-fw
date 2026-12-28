@@ -25,11 +25,10 @@ class IgdtTextItem;
 // from ItemBase like IgdtTextItem and holds std::vectors inline. Apart
 // from SetText(const char*, int), the setters below are plain members; they
 // must become virtual overrides when TextItemBase is ported.
-// TODO(phase3f): the (str id, wchar_t*) and four-argument SetText
-// overloads (stock 0x002f77f4 / 0x002f73d8) forward to
-// IgdtTextItem::SetTextArg / SetTextArgIds (stock 0x002cf624 / 0x002cf668).
-// No tuner page reaches them; the first callers are the car and climate
-// pages.
+// Note: the (str id, wchar_t*) and four-argument SetText overloads
+// (stock 0x002f77f4 / 0x002f73d8 -> IgdtTextItem 0x002cf624 / 0x002cf668)
+// have no callers in Tuner or Phase 3f Car/Climate pages; port if a later
+// phase reaches them.
 class VCompositeTextCtrl : public ItemBase {
     Q_OBJECT
 public:

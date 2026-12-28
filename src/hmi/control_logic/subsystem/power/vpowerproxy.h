@@ -43,6 +43,8 @@ public:
     void SetHMIOff();
     // Backlight on unless the over-temperature logic holds it off.
     void RestoreBacklight();
+    // 0x00056ad4: direct backlight on (seat-heater display mode 4).
+    void TurnOnBacklightDirect();
     // Picks the page to show again after power-up (stock RecoverSetupMainPage).
     void RecoverSetupMainPage();
 
@@ -51,7 +53,13 @@ public:
         uint8_t ap[4], vip[4], bluetooth[2];
     };
     Versions GetVersions() const;
+    void onSendGetDateTimeValidStatus();
+    void onSendRequestClockDate();
+    void onSendGetFlatformType();
     void onSendGetVersionInfo();
+    void onSendGetDiagCodingInfo();
+    void onSendGetDeviceStatus();
+    void onSendGetHostStartStatus();
     uint8_t GetPlatformType() const;
     uint8_t GetPlatformSub() const;
     uint8_t GetVehicleModel() const;
@@ -61,11 +69,14 @@ public:
     // +0x9c: group 0x0c sub 0x12 data[0]; bit 0 = Bluetooth coded. Name is
     // ours.
     uint8_t GetBtCodingFlags() const;
+    void RecomputeBtCoding();
     // +0x66, the VIP ignition status (0 off).
     uint8_t GetIgnitionStatus() const;
     // Stock name; returns the backlight state SetBacklightOnOFF stored (+0x85).
     uint8_t IsHMIOn() const;
+    uint8_t GetRvcCoded() const;
     void SetRvcCoded(uint8_t coded);
+    int CheckBacklightAfterCamera();
     void SetStartupDone(uint8_t state);
     uint8_t GetAuxMode() const;
     bool HasUsbDevice() const;
@@ -144,6 +155,8 @@ private:
     uint8_t m_phone_wake;         // +0x8f
     uint8_t m_ign_mode_c;         // +0x9b: mode == 0x0c
     uint8_t m_bt_coding;          // +0x9c
+    uint8_t m_bt_coding_raw;      // ours: raw 0x0c:0x12 byte before platform/region arrives
+    bool m_bt_coding_received;
     int m_recover_page;           // +0xa0
     mutable int m_ecall_mute;    // +0xa4 (atomically published)
     uint8_t m_first_wake_reason;  // +0xa7

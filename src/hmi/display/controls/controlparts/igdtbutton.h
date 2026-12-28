@@ -53,6 +53,10 @@ public:
     IgdtTextItem* GetTextItem(int idx) const;
     // Stock slot 0x130 (0x002fdba8, not exported): the focus frame item.
     void SetCursor(ItemBase* cursor) { m_cursor = cursor; }
+    // Stock 0x0037a3a8 / 0x0037a6ac + 0x00272230 (SetButtonCenterAligned):
+    // dynamic icon/status child centered horizontally on SetSize when enabled.
+    void SetIcon(ItemBase* icon);
+    void SetCenterAligned(bool aligned) { m_centerAligned = aligned; }
     void AddTextItem(IgdtTextItem* item);
     int GetTextItemCount() const { return (int)m_texts.size(); }
     ButtonBackground* GetBackground() const { return m_background; }
@@ -79,6 +83,9 @@ private:
     ItemBase* m_cursor;               // +0xa0
     VDynamicBase m_dynamic;           // +0xa4
     TextItemContainer m_texts;        // +0xac
+    ItemBase* m_icon;                 // +0xb8 / +0xe0 (0x0037a3a8 / 0x0037a6ac)
+    bool m_centerAligned;             // +0xbc / +0xe4 (0x00272230)
+    int32_t m_centerOffset;           // +0xc0 / +0xe8
 };
 
 } // namespace STDPlusLogicalControlLibrary

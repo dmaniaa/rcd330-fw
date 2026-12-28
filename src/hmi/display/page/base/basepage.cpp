@@ -10,6 +10,7 @@
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
+#include "control_logic/subsystem/diag/vdiagproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "display/controls/controlbase/igdtbuttonbase.h"
@@ -118,29 +119,44 @@ void LogNull(const char* what, const char* func, int line) {
              line);
 }
 
-// Body of 0x0002ad60 (UpdateHeadlineDisplay): the outside temperature in
-// status text 8 off platform 2, from the raw VIP byte (C + 50) * 2 as
-// "%.1f" plus U+2103 (C) or U+2109 (F), with tabular digits.
-// TODO(phase3f): platform 2 shows BAP sensor icons (branch 0x1000005 1..3)
-// and the BAP temperature (+0x59e, 0x000b6cc8) instead.
+// Body of 0x0002ad60 (UpdateHeadlineDisplay).
 void RefreshHeadlineTemperature() {
-    hmi_wrapper_igdt_set_branch(kBranchTemperature, 0);
     VPowerProxy* power = VPowerProxy::Instance();
-    if (power->GetPlatformType() == 2) return;
-    const BapExtTemp& env = VBAPProxy::Instance()->GetEnvStatus();
-    if (env.invalid || power->GetIgnitionStatus() == 0) {
-        hmi_wrapper_igdt_set_text_qstring(8, QString());
-        return;
+    const uint8_t ignition = power->GetIgnitionStatus();
+    float value;
+    bool fahrenheit;
+    const bool mqb = power->GetPlatformType() == 2;
+    if (mqb) {
+        const CarStatus car = VBAPProxy::Instance()->GetCarStatus();
+        const unsigned branch = CarHeadlineBranch(car, ignition == 1);
+        hmi_wrapper_igdt_set_branch(kBranchTemperature, branch);
+        if (branch) return;
+        const int tenths = CarHeadlineTemperature(car, ignition != 0);
+        if (tenths == -1000) {
+            hmi_wrapper_igdt_set_text_qstring(8, QString());
+            return;
+        }
+        // MQB already supplies tenths in the selected unit (0x000b6d18).
+        fahrenheit = car.temperatureUnit != 0;
+        value = tenths / 10.0f;
+    } else {
+        hmi_wrapper_igdt_set_branch(kBranchTemperature, 0);
+        const BapExtTemp env = VBAPProxy::Instance()->GetEnvStatus();
+        if (env.invalid || !ignition) {
+            hmi_wrapper_igdt_set_text_qstring(8, QString());
+            return;
+        }
+        fahrenheit = env.unit_f != 0;
+        value = env.temp_half_c * 0.5f;
+        if (fahrenheit) value = value * 9.0f / 5.0f + 32.0f;
     }
-    float value = static_cast<float>(env.temp_half_c * 0.5);
-    if (env.unit_f) value = value * 9.0f / 5.0f + 32.0f;
     char text[16];
-    snprintf(text, sizeof(text), "%.1f", static_cast<double>(value));
+    snprintf(text, sizeof(text), fahrenheit && !mqb ? "%.0f" : "%.1f", static_cast<double>(value));
     IgdtWchar wtext[8];
     size_t n = strlen(text);
     if (n > 6) n = 6;
     for (size_t i = 0; i < n; ++i) wtext[i] = static_cast<unsigned char>(text[i]);
-    wtext[n] = env.unit_f ? 0x2109 : 0x2103;
+    wtext[n] = fahrenheit ? 0x2109 : 0x2103;
     wtext[n + 1] = 0;
     hmi_wrapper_igdt_set_text_tabular(8, wtext);
 }
@@ -243,9 +259,26 @@ void VBasePage::UpdateHeadlineDisplay() {
         LogNull("m_statusline", "UpdateHeadlineDisplay", 0x165);
         return;
     }
-    // TODO(phase3): BAP sensor 1 + phone link (0x001fcea4) set branch 1..5
-    // and text 7; without them stock takes the branch-0 path.
-    hmi_wrapper_igdt_set_branch(kBranchBapSensor, 0);
+    VPowerProxy* power = VPowerProxy::Instance();
+    const CarStatus car = VBAPProxy::Instance()->GetCarStatus();
+    if (power->GetPlatformType() == 2 && power->GetIgnitionStatus() == 1 &&
+        car.fsg[1].status == 2 && VDiagProxy::Instance()->AdaptationBit(0x11, 0)) {
+        uint16_t branch = 5;
+        uint32_t text_id = 0x18524;
+        switch (car.drivingProfile) {
+        case 1: branch = 1; text_id = 0x184b8; break;
+        case 3: branch = 2; text_id = 0x184c7; break;
+        case 4: branch = 3; text_id = 0x184d6; break;
+        case 5: branch = 4; text_id = 0x184e5; break;
+        case 6: branch = 5; text_id = 0x184fd; break;
+        case 7: branch = 5; text_id = 0x18515; break;
+        default: break;
+        }
+        hmi_wrapper_igdt_set_branch(kBranchBapSensor, branch);
+        hmi_wrapper_igdt_set_text_id(7, text_id);
+    } else {
+        hmi_wrapper_igdt_set_branch(kBranchBapSensor, 0);
+    }
     VAudioProxy* audio = VAudioProxy::Instance();
     if (g_headlineFirstTime) {
         g_headlineMute = audio->GetMuteStatus();

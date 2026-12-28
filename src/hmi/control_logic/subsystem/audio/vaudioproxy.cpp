@@ -339,6 +339,24 @@ void VAudioProxy::SetSetting(uint8_t selector, int value, uint8_t operation) {
     if (len) SendVmfMsg(msg, len);
 }
 
+// 0x00048184 VAudioProxy::onSetAudioLoweringValueCmd
+void VAudioProxy::onSetAudioLoweringValueCmd(uint8_t cmd, uint8_t val) {
+    const uint8_t msg[8] = {0x3e, 0x00, 0x00, 0x04, 0x03, 0x3f, cmd, val};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00049378 VAudioProxy::onSetRVCOnNotify
+void VAudioProxy::onSetRVCOnNotify() {
+    const uint8_t msg[7] = {0x3e, 0x00, 0x00, 0x03, 0x4b, 0x3f, 0x01};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00049450 VAudioProxy::onSetRVCOffNotify
+void VAudioProxy::onSetRVCOffNotify() {
+    const uint8_t msg[7] = {0x3e, 0x00, 0x00, 0x03, 0x4b, 0x3f, 0x00};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
 // 0x00049f24 VAudioProxy::RecieveVmfMsg
 void VAudioProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     if (!data || !len) return;

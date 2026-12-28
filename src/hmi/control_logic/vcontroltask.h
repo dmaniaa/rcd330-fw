@@ -79,6 +79,7 @@ public:
     // state: 1 pressed, 0 released.
     void PostBtAudioLost();
     void PostBtCallState(bool incoming, bool present);
+    void PostBtRing(bool internal_ring);
     void PostKeyEvent(uint8_t code, uint8_t state);
     // Any thread. VDisplayTask re-posts {2, 4, {4, 1, key, state}} here when
     // no IGDT page consumed SigKeyEventNotify(key, state).
@@ -99,6 +100,8 @@ public:
     // VMF thread (VMediaProxy): applies DEVICE_STATE_RET to VMediaProxy and
     // queues {notify, 3 / 4, {7, kind, ...}} to the media notify filter.
     void MediasubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    // Any thread: queues {notify, 3, {0x0b, 0x03, rvc}} to VCameraNotifyFilter (0x00032184).
+    void CameraSubsystemNotifyMsg(uint8_t rvc);
 
     // IFilterActions (task thread).
     virtual void SetMainPage(int audio_src, int force);
@@ -187,6 +190,8 @@ public:
     virtual int GetMirrorLinkState() const;
     virtual void StartKeyTimer(int ms);
     virtual void StopKeyTimer();
+    void SetBapAckTimer(int ms, bool startup) { emit SigBapAckTimerCtl(ms, startup); }
+
     // Arms the "remove safely" wait for device code (2 SD, 3 USB, 4 iPod);
     // UnmountingTimeOutSlot shows popup 0x21 if it is still armed after ms.
     // Callable from any thread.
@@ -196,9 +201,18 @@ public:
     virtual bool IsMultiHardkeyPermit() const;
     virtual void NotifyDisplayKey(uint8_t key, uint8_t state);
     virtual void NotifyBapKey(uint8_t key, uint8_t state);
+    virtual int GetOpsPopupMode() const;
+    virtual bool GetOpsRvcFlag() const;
+    virtual void SetRvcOnNotify();
+    virtual void SetRvcOffNotify();
+    virtual void CheckBacklightAfterCamera();
 
     // Ours: Qt 4 signals are protected, so VMediaProxy emits through this.
     void EmitUpdatePushup();
+
+    // 0x000343e0: start/stop the 200 ms VIP audio-mode retry timer (+0x78).
+    void StartAudioRequestTimer(int ms);
+    void StopAudioRequestTimer();
 
 signals:
     void SigAMFMsubsystemNotify(FILTER_MSG msg);
@@ -206,9 +220,11 @@ signals:
     void SigBtAudioLost();
     void SigBtHandover(bool visible);
     void SigBtCallState(bool incoming, bool present);
+    void SigBtRing(bool internal_ring);
     void SigVolumeKey(unsigned char operation, unsigned char steps);
     void SigBtSteeringKey(unsigned char key);
     void SigMediaSubsystemNotifyMsg(FILTER_MSG msg);
+    void SigCameraSubsystemNotifyMsg(FILTER_MSG msg);
     void SigPowerSubsystemNotifyMsg(FILTER_MSG msg);
     void SigKeySubsystemNotifyMsg(FILTER_MSG msg);
     void SigRemoveHighestPage();
@@ -227,6 +243,8 @@ signals:
     // Ours: carries Start / StopUnmountingTimer to the task thread (ms 0
     // stops).
     void SigUnmountingTimerCtl(int ms);
+    void SigBapAckTimerCtl(int ms, bool startup);
+    void SigAudioRequestTimerCtl(int ms);
 
 public slots:
     // Media source buttons of the pages (moc slot 0x2f): source 1 USB, 2 SD,
@@ -244,14 +262,21 @@ private slots:
     void BtAudioLostSlot();
     void BtHandoverSlot(bool visible);
     void BtCallStateSlot(bool incoming, bool present);
+    void BtRingSlot(bool internal_ring);
     void VolumeKeySlot(unsigned char operation, unsigned char steps);
     void BtSteeringKeySlot(unsigned char key);
     void MediasubsystemNotifySlot(FILTER_MSG msg);
+    void CamerasubsystemNotifySlot(FILTER_MSG msg);
     void PowersubsystemNotifySlot(FILTER_MSG msg);
     void HMISourceTimeSlot();
     void HMIKeyTimeOutSlot();
+    void StartBapAckTimer(int ms, bool startup);
+    void StopBapAckTimer();
+    void BapAckTimeOutSlot();
     void UnmountingTimeOutSlot();
     void UnmountingTimerCtlSlot(int ms);
+    void AudioRequestTimerCtlSlot(int ms);
+    void AudioRequesetTimeOutSlot();
     void OnIgdtRefreshNotify(unsigned char scr_id);
 
 private:
@@ -260,6 +285,9 @@ private:
 
     QTimer* m_source_timer;           // +0x18
     QTimer* m_key_timer;              // +0x14
+    QTimer* m_bapAckTimer;           // +0x7c
+    bool m_bapStartup;               // +0x80
+    QTimer* m_audio_req_timer;        // +0x78
     QTimer* m_unmount_timer;          // +0x70
     // +0x74: unmount wait device code, 0x11 none. Read and swapped with
     // __sync builtins (display, VMF and task threads).

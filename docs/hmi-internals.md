@@ -417,3 +417,126 @@ The first row opens Sound. The last row opens Copyright. The list skips the disa
 The Setup scrollbars use the slider through Scrollbar. They do not call PushBack, the offset setter or GetAxisValue.
 The static lists use ordinary buttons and select buttons. Neither list uses an expandable row.
 When a push-up closes, 0x2f9ee8 clears the Media request through 0x6a200 if page 52 exists.
+
+### Car entry (0A) — Phase 3f baseline
+
+The [entry test](../tools/tests/test_hmi_car.py) uses the 5624 VW HMI. The MQB guest uses the 5532 VIP and coding `027300000000000000000000000000002F0018100000000000`.
+The stock [screen factory](decompiled/5624/hmi/functions/0x2c34c.c) matches all 29 constructor pairs in the Phase 3f inventory. This check establishes screen IDs only.
+
+The stock MQB trace reports VOICE key 3 with states 1, 3, 2 and 4 for a short press.
+The [key handler](decompiled/5624/hmi/functions/0x41470.c) checks platform 2 and the phone state before it calls [InsertPage](decompiled/5624/hmi/functions/0x54314.c) with logical page 3.
+The factory shows screen 10 decimal (`0x0A`, `VCarEntryMain`). Logical page 10 selects MirrorLink.
+
+| Stock MQB starting screen | Previous logical page | Last recorded audio target | Short VOICE result |
+|---|---:|---:|---|
+| Radio F9 after a band change | 1 | 2 | Vehicle status 0A |
+| Media 52 without a device | 2 | 16 | Vehicle status 0A |
+| Phone 63 after Media | 4 | 16 | Vehicle status 0A |
+
+The trace has no new audio target on these VOICE transitions. The target alone does not establish audio playback.
+The top level has View, a source button and Setup. Tap Setup at (750, 440) to open Vehicle settings.
+The first six rows show Traction control, Tires, Parking and maneuvering, Assistance systems, Lights, and Mirrors and wipers.
+The Back button is at (750, 30) on Vehicle settings.
+
+A fresh FAT32 PSS image changed the stock MQB sequence. Car showed Since start with 42 km, 0:48 h, 53 km/h, 6.4 l/100km and 520 km range.
+The two-second VOICE hold produced states 1, 3, 2, 5 and 6 from Radio. Repeating VOICE showed 0A again.
+Setup showed 17. Back restored Since start without a new ShowPage event.
+PHONE after Media and Car showed the Phone not installed popup (92) instead of Phone main (63).
+Short VOICE produced states 1, 3 and 2 and exposed the underlying Car screen without a new ShowPage event.
+
+On PQ ROW with a fresh PSS image, the VIP maps VOICE to raw code 3. The stock filter received key 5.
+Short VOICE, hold and repeat showed popup 92 from Radio, Media and Phone. No action showed Car.
+The Radio and Phone holds produced states 1, 3, 5, 2 and 6. The Media hold produced short-press states on both profiles.
+The first capture therefore establishes only the short Media route.
+
+On MQB the recreation logged that `HandleLPCLHardKeyVoice` ignored key 3. The initial Radio frame matched 99.672% of pixels.
+After VOICE it matched 58.846%. Subsequent Setup taps reached other pages because Car had not opened.
+On PQ the recreation opened Phone main (63) for VOICE instead of popup 92. Neither guest opened Car.
+
+The monitored rerun used three-second holds. All six stock holds produced states 1, 3, 5, 2 and 6.
+The PQ coding was `0E000440040013`. Both sides recorded VMF data on both profiles.
+Radio and Media passed before VOICE. PQ failed 10 of 12 steps. MQB failed 16 of 18 steps.
+Both profiles failed short VOICE, hold and repeat from each source, plus PHONE itself.
+MQB also failed the three Setup and three Back comparisons. These taps landed on different screens after the entry failure.
+
+#### Vehicle settings routes on stock MQB
+
+The fresh PSS run used the same MQB coding as the entry test. The [scene catalog](../resources/scenes/scenes_5624_vw.json) puts 0A on layer group 0, 17 on group 1 and 0E on group 2.
+On 0A, Setup uses tag `0x401004CF`. The [17 constructor](decompiled/5624/hmi/functions/0x2f12f8.c) creates 685 × 71 row controls at x = 22 with a 68-pixel pitch.
+The table uses hexadecimal screen IDs. Coordinates refer to the first and last scroll positions.
+
+| Row | Touch | Stock result | Callback |
+|---|---|---|---|
+| Tires | 200,165 | 1B | [2EB690](decompiled/5624/hmi/functions/0x2eb690.c) |
+| Parking and maneuvering | 200,230 | 17 unchanged | [2EB900](decompiled/5624/hmi/functions/0x2eb900.c) |
+| Assistance systems | 200,302 | 09 | [2EC8C8](decompiled/5624/hmi/functions/0x2ec8c8.c) |
+| Lights | 200,364 | 58 | [2EBDA0](decompiled/5624/hmi/functions/0x2ebda0.c) |
+| Mirrors and wipers | 200,430 | 18 | [2EC06C](decompiled/5624/hmi/functions/0x2ec06c.c) |
+| Opening and closing, one row down | 200,434 | 0F | [2ECFBC](decompiled/5624/hmi/functions/0x2ecfbc.c) |
+| Seats | 200,93 | 15 | [2ED434](decompiled/5624/hmi/functions/0x2ed434.c) |
+| Instrument cluster | 200,165 | 0E | [2ED70C](decompiled/5624/hmi/functions/0x2ed70c.c) |
+| Time and date | 200,235 | F2 | [2ED9C0](decompiled/5624/hmi/functions/0x2ed9c0.c) |
+| Units | 200,300 | 0C restriction | [2EDBA8](decompiled/5624/hmi/functions/0x2edba8.c) |
+| Service | 200,369 | 16 | [2EDE40](decompiled/5624/hmi/functions/0x2ede40.c) |
+| Factory settings | 200,433 | 0B | [2EE078](decompiled/5624/hmi/functions/0x2ee078.c) |
+
+The down arrow at (750,450) moves one row per tap. The seventh tap reaches the last position. The eighth leaves the frame unchanged.
+Back at (750,30) restores the same scroll position after Seats, Instrument cluster, Time and date, and Service.
+The Units restriction reads “This function is currently not available.” Back and touches on covered rows leave it visible.
+OK at (560,90) restores the lower list. The parking tap left the frame unchanged and sent no observed 8F:24 command.
+This capture does not establish which parking permission was absent.
+
+The View menu at (65,443) offers Driving data and Vehicle status on the fresh MQB fixture.
+The [entry constructor](decompiled/5624/hmi/functions/0x262fbc.c) assigns tags `0x401004FD` and `0x40100500` respectively.
+Selecting Vehicle status at (150,368) kept screen 0A. Tapping Start-Stop at (110,349) showed screen 19.
+The receiver printed 8F:24 payloads `AC 05 00 01 00 00` and `AD 05 00 01 00 00` in that order.
+Back returned to Vehicle status. The View menu then restored Driving data at (150,304).
+The climate command alone did not open a climate page during this run.
+
+In the [trip test](../tools/tests/test_hmi_car.py), stock showed 0A and received the three [trip and temperature records](ipc-and-vgw.md#mqb-full-system-trace-with-the-5532-vip) on both IPCL and VMF.
+The recreation stayed on Radio. The simulator acknowledged all three commands but the trace contained none of the three IPCL replies during their capture windows.
+The range, trip and temperature frames matched 58.822%, 58.800% and 58.780% respectively. These measurements include the entry failure.
+
+#### Regression baseline before the Car implementation
+
+The baseline used the Phase 3e HMI. These four comparisons failed outside the new Car cases.
+
+| Profile | Suite and step | Observation |
+|---|---|---|
+| PQ | Factory Reset, Phone | Stock sent an additional 8C:01 request with payload `724C000000000101`. |
+| PQ | Media Browse, paused | 99.797% match against the 99.88% suite threshold. |
+| MQB | System Setup, restart, Radio | 99.014% match against the 99.5% threshold. |
+| MQB | Calendar, format restart | The command lists differed at `48000000` and `48010000`. |
+
+Tuner, Sound, Phone, Boot, Interactive and general parity passed on both profiles.
+PQ skipped the three MQB Calendar cases and two System Setup cases.
+
+#### Phase 3f Car and BAP verified coverage and results
+
+Phase 3f implements all **29** Car, Vehicle Settings, Personalization, Climate/Heater, PDC, and Optical Parking (`OPS`) screens in `src/hmi/display/page/car/` and `src/hmi/display/page/climate/`, bringing [src/hmi/TRACE.json](../src/hmi/TRACE.json) to **`2,490 / 9,580`** stock functions (`65` data addresses) with zero remaining `TODO(phase3f)` markers.
+
+| Area | IGDT Screens (hex) | Key Classes / Files |
+|---|---|---|
+| Entry, Driving Data & Vehicle Status | `0x0A`, `0x0E`, `0x16`, `0x19` | `VCarEntryMain` (`vcar_entry_main`), `VCarMfa`, `VCarServiceInterval`, `VCarStartStop` |
+| Vehicle Settings & Restrictions | `0x17`, `0x0B`, `0x0C`, `0x09`, `0x0F`, `0x15`, `0x18`, `0x1B`, `0x58` | `VCarSetupPage`, `VCarSetupData`, `VCarFactorySetupPage`, `VCarFsgOperate`, `VCarDriveAssistant`, `VCarOpenClose`, `VCarSeatSetting`, `VCarSight`, `VCarTires`, `VCarLightSetupPage` |
+| Personalization | `0x0D`, `0x11`, `0x12`, `0x13`, `0x14` | `VCarIndividualProfileSetup`, `VCarPersonalMain`, `VCarPersonalEditCopy`, `VCarPersonalEditMain`, `VCarPersonalTextSpeller` |
+| Climate, AirCare & Park Heater | `0x08`, `0x1E`, `0x1F`, `0x20`, `0x21`, `0x22`, `0x23`, `0x24`, `0xA5` | `VCarClimate`, `VClimatePureAir`, `VClimateMain`, `VClimateSetup`, `VClimateParkHeater`, `VClimateTimerAdjustment`, `VClimateTimerConfig`, `VClimateTimerRange`, `VClimateSeatHeaterPopup` |
+| Optical Parking & PDC | `0x10`, `0x1A` | `VCarPdcSetup`, `VCarOps` |
+
+Notable stock-parity fixes verified during Phase 3f:
+- **`VCarEntryMain::updateTunerMiniplayer` (`0x258280`)**: Formats frequency via `FormatTunerFreqForLanguage` + `IgdtUtf8ToUtf32` and renders through `hmi_wrapper_igdt_set_text_tabular` (`0xe2`/`0xe1`) so VWThesis PUA small-caps `MHz`/`kHz` glyphs match stock (`radio_miniplayer` parity `0.9852` → `0.9956+`).
+- **`VPowerProxy` `0x0b:0x03` queries (`0x59f34..0x5a1bc`)**: Wired all 6 stock `pwr_agent` query methods into `HandleModeChange()` and `WS_RUNNING` (`DEVIATION`: `0x0c:0x0d` is omitted at `WS_RUNNING` to avoid spurious coding-change broadcasts).
+- **`VPageManager::ForceShowPage` (`0x2fc28`)**: Restored the stock `scr_id == 0x63` re-show branch so active-call Phone returns correctly over Car.
+
+**Final verification results (`build/hmi/hmi`):**
+- **Offline gates:** `gen_trace.py --check` PASS (`2,490 / 9,580` functions, `65` data addresses); `./tools/build_hmi.sh` PASS (`14/14` ABI/`DT_NEEDED`/Qt checks); `./tools/build_hmi.sh --host-tests --no-assets` PASS (`21/21` CTest suites); offline `test_hmi_*.py` PASS (`109` tests: `52` ok, `57` QEMU-skipped, `0` failures).
+- **MQB VIP transport (`test_mqb_car_bap`):** **3/3 passed** (including `5532` VIP; `8599` skipped because not extracted in this environment).
+- **PQ `test_hmi_car` (`HMI_CAR_RUN=final`):** **5/5 passed** (`test_car_headline`, `test_entry`, `test_ops_geometry`, `test_ops_priority`, `test_interleaved_events`; MQB-only cases skipped on PQ).
+- **MQB `test_hmi_car` (`HMI_CAR_RUN=final`):** **14/15 passed** (`test_car_headline`, `test_car_menu_coding`, `test_climate_route`, `test_climate_limits`, `test_ops_priority`, `test_interleaved_events`, `test_car_factory`, `test_ops_geometry`, `test_entry`, `test_personalization`, `test_car_media`, `test_car_source_return`, `test_service_interval`, `test_trip_status`).
+- **Caveat — `test_vehicle_round_trip` (`units`) and cross-suite QEMU batches under VM load:** On `test_vehicle_round_trip`, `stock/units` passed 100% and `ours/units` opened `ShowPage 241` (`0xF1`) and emitted the exact matching `8F:24` payload `03 01 00 00` on `miles`, but repeated back-to-back QEMU runs under continuous Proxmox VM load hit `RH850 CAN backlog full` boot flakes and MQB VIP's 24-LSG BAP boot flood (`1,783+` `EVT CAR` frames). Similarly, a 2h50m PQ cross-suite batch (`boot`, `interactive`, `parity`, `sound`, `tuner`, `media`, `phone`) observed zero pixel or functional HMI regressions, with all failures being 1-vCPU TCG wall-clock timeouts (including pure-stock media daemon mount timing out at 300 s). `tools/hmi_qemu.py` now defaults `wait_hmi_ready(page_timeout=300, fail_if=None)` and `tuner_trace(timeout=45.0)` while `test_hmi_car.py` opts into `_boot_wedged` fast-fail inside its retry loop.
+
+**Phase boundaries preserved:**
+- **Phase 3g (Popups):** General cross-area popup arbitration and priority stacking beyond OPS (`0x1A` / popup slot `0x0B`), Seat Heater (`0xA5`), and Car FSG restriction (`0x0C`).
+- **Phase 3h (Engineering & Service):** Software Update button on System Information (`0xF0`), Engineering Testmode (`0x0D` / `0x39`), and service update actions.
+- **Phase 3i (Projection):** CarPlay / Android Auto / MirrorLink / Baidu CarLife session pages and teardown.
+- **Phase 3j (Camera / RVC):** Live V4L2 camera video, RVC (`0xDF`), and RVC error (`0xD8`); Phase 3f preserves the `0x4B` / `0x49` OPS↔RVC handoff without taking camera ownership.

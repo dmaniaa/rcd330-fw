@@ -77,6 +77,9 @@ public:
     void onSetBeepCmd();   // stock spelling
     void onSetMuteCmd();
     void onSetUnMuteCmd();
+    void onSetAudioLoweringValueCmd(uint8_t cmd, uint8_t val);
+    void onSetRVCOnNotify();
+    void onSetRVCOffNotify();
     // Media page source rows: device index 0 CD, 1 iPod, 2 USB, 3 SD, 4 AUX,
     // 5 BT -> target channel + InsertAudioMode + clearMediaData(0), then
     // VDisplayProxy::SetMainPage of the current mode.

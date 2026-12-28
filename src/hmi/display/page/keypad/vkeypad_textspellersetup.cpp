@@ -2,6 +2,7 @@
 #include "display/page/keypad/vkeypad_textspellersetup.h"
 
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
+#include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "display/base/controlcreator.h"
@@ -176,6 +177,10 @@ void VKeypad_TextSpellerSetupPage::Start() {
     if (m_title_type == 0 && m_edit) {
         const std::string cur = VBTProxy::Instance()->GetState().friendly_name;
         m_edit->SetString(QString::fromUtf8(cur.empty() ? "VW Radio" : cur.c_str()));
+    } else if (m_title_type == 1 && m_edit) {
+        const CarStatus car = VBAPProxy::Instance()->GetCarStatus();
+        const int idx = (car.persActiveUser >= 1 && car.persActiveUser <= 4) ? (car.persActiveUser - 1) : 0;
+        m_edit->SetString(QString::fromUtf8(car.persUsers[idx].name));
     }
     UpdateBtnStatus(m_edit ? m_edit->GetCharCount() : 0);
     VBasePage::Start();
@@ -228,6 +233,10 @@ void VKeypad_TextSpellerSetupPage::OnBtnOkClicked(Item*, int32_t, int32_t, int32
         payload[0] = static_cast<uint8_t>(utf8.size());
         for (int i = 0; i < utf8.size(); ++i) payload[1 + static_cast<size_t>(i)] = static_cast<uint8_t>(utf8[i]);
         VBTProxy::Instance()->SendCommand(BtMakeCommand(0x31, &payload[0], static_cast<uint16_t>(payload.size())));
+    } else if (m_title_type == 1 && !utf8.isEmpty()) {
+        const CarStatus car = VBAPProxy::Instance()->GetCarStatus();
+        const uint8_t idx = (car.persActiveUser >= 1 && car.persActiveUser <= 4) ? static_cast<uint8_t>(car.persActiveUser - 1) : 0;
+        VBAPProxy::Instance()->OnSetCarVsPersonalizationData(idx, utf8.constData(), static_cast<uint8_t>(utf8.size()));
     }
     VDisplayProxy::Instance()->RemovePage(kScreen);
 }

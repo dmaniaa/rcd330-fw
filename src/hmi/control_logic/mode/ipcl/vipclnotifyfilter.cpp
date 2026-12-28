@@ -1,7 +1,7 @@
 // Stock source: control_logic/mode/ipcl/vipclnotifyfilter.cpp
 //
 // The key state machine routes faceplate events to the source filters.
-// VOICE, EJECT and the remaining projection/camera paths are staged
+// EJECT and the remaining projection/camera paths are staged
 // for later phases.
 #include "control_logic/mode/ipcl/vipclnotifyfilter.h"
 
@@ -179,7 +179,7 @@ void DeactivateVoiceDialForSourceKey(IFilterActions& act) {
 
 // 0x0004398c VIPCLNotifyFilter::VIPCLNotifyFilter
 VIPCLNotifyFilter::VIPCLNotifyFilter(IFilterActions* actions)
-    : VBaseFilter(actions), m_radio_last_state(0), m_phone_last_state(0), m_logged_unknown_key(false),
+    : VBaseFilter(actions), m_radio_last_state(0), m_phone_last_state(0), m_voice_last_state(0), m_logged_unknown_key(false),
       m_logged_phase3_app(false) {
     memset(m_logged_key, 0, sizeof(m_logged_key));
     const int keys[10] = {2, 1, 5, 3, 4, 0x0b, 6, 7, 8, 10};
@@ -392,9 +392,25 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyPhone(const FILTER_MSG& msg) {
 }
 
 // 0x00041470 VIPCLNotifyFilter::HandleLPCLHardKeyVoice
-// Name is ours (stock logs nothing). TODO(phase3): voice / mute key.
+// Name is ours (stock logs nothing).
 FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyVoice(const FILTER_MSG& msg) {
-    return Phase3Key(msg, "HandleLPCLHardKeyVoice");
+    IFilterActions& act = *m_actions;
+    const int state = msg.para[3];
+    if (act.IsScreenShown(0x4f) && act.IsBrowsePlayModeTimerActive()) return msg;
+    if ((act.IsScreenInStack(kScrKeyDebounce) || act.GetCurrentScreen() == kScrKeyDebounce) &&
+        !AcceptDebouncedKeyState(m_voice_last_state, state)) return msg;
+    // PQ ROW translates raw key 3 to PHONE before this filter.
+    // TODO(phase3i): forward projection voice events outside platform 2.
+    if (act.GetPlatformType() != 2 || !IsKeyRelease(state)) return msg;
+    if (act.GetBtCallState(0) == kBtIncomingCall || act.GetBtCallState(1) == kBtIncomingCall) {
+        if (act.GetMainPage() != 4) act.ClosePopPage(0x2f);
+        const int mode = act.GetAudioMode();
+        if (mode == 0x0e || mode == 0x11 || mode == kAudioModePhone) act.RemoveAudioMode(mode);
+    }
+    DeactivateVoiceDialForSourceKey(act);
+    act.InsertPage(3);
+    // TODO(phase3j): camera release at 0x0004c8b0.
+    return msg;
 }
 
 // 0x00042088 VIPCLNotifyFilter::HandleLPCLHardKeySet

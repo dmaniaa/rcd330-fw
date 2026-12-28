@@ -149,4 +149,9 @@ int IgdtLayerHideScreen(IgdtRuntime& rt, const IgdtSkinTables& t, uint8_t screen
 // True (and cleared) when something changed since the last call. Name is ours.
 bool IgdtConsumeDirty(IgdtRuntime& rt);
 
+// Highest active layer whose screen covers the entire 800x480 display with an
+// opaque background (or 0 when none does). Lower layers are completely occluded
+// and can be skipped by IgdtSceneDrawLayers. Name is ours.
+int IgdtFirstVisibleLayer(const IgdtSkinTables& t, const IgdtRuntime& rt);
+
 #endif

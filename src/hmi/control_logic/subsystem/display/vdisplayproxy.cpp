@@ -76,6 +76,11 @@ VDisplayProxy::VDisplayProxy()
       m_backlight_timer(0),
       m_pending_popup(0),
       m_media_play_context(0),
+      m_car_fsg_reason(6),
+      m_safecode_lock_state(0xff),
+      m_safecode_raw_state(0),
+      m_safecode_unlock_src(0),
+      m_car_view_type(0),
       m_igdt_shown(0),
       m_touch_tone(true),
       m_logged_phase3_page(false),
@@ -208,6 +213,10 @@ void VDisplayProxy::InsertPage(int page_id) {
             ShowPopPage(0x78);
         }
     }
+    // Partial 0x00052ad4: popups with close-on-switch flag (0x967a81 != 0), e.g. seat heater 0x8d.
+    if (m_pop_state[0x8d] == kPopShown) {
+        ClosePopSlot(0x8d);
+    }
     // TODO(phase3): page history push (0x00052ad4) and VPowerProxy +0x15.
     m_cur_display_page = page_id;
     if (page_id >= 1 && page_id <= 10) {
@@ -221,8 +230,12 @@ void VDisplayProxy::InsertPage(int page_id) {
 
 // 0x000530e4 VDisplayProxy::PushPage
 void VDisplayProxy::PushPage(uint8_t scr_id) {
-    // TODO(phase3): region-2 units with the BAP flag (+0xe0) turn screen
-    // 0x1f into a BAP message instead (0x000b4ecc).
+    if (m_safecode_lock_state == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2 && scr_id == 0x1f) {
+        VBAPProxy* bap = VBAPProxy::Instance();
+        bap->OnSetBAPClimateCMD(0x0f0f0604u, 0x0f);
+        bap->SetClimatePopupShown(false);
+        return;
+    }
     if (m_sink == 0) {
         log_simple("INFO", " ==== HMI ==== INFO: VDisplayProxy: no display sink, screen 0x%02x not pushed\n", scr_id);
     } else {
@@ -239,7 +252,15 @@ void VDisplayProxy::PushPage(uint8_t scr_id) {
 // 0x00053020 VDisplayProxy::ForceShowScreen
 // Name is ours.
 void VDisplayProxy::ForceShowScreen(uint8_t scr_id) {
-    // TODO(phase3f): region-2 BAP climate popup (scr_id == 0x1f).
+    if (m_safecode_lock_state == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2 && scr_id == 0x1f) {
+        VBAPProxy* bap = VBAPProxy::Instance();
+        bap->OnSetBAPClimateCMD(0x0f0f0604u, 0x0f);
+        bap->SetClimatePopupShown(false);
+        return;
+    }
+    if (scr_id == 0x1f && m_pop_state[0x8d] == kPopShown) {
+        ClosePopSlot(0x8d);
+    }
     EmitForceShow(scr_id);
     if (scr_id >= 0x54 && scr_id <= 0x57) {
         m_main_page = kPageMirrorLink;
@@ -271,6 +292,10 @@ void VDisplayProxy::ShowPopPage(uint8_t pop_id) {
         m_pending_popup = pop_id;
         return;
     }
+    if (m_safecode_lock_state == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2 &&
+        pop_id != 0x6f && pop_id != 0x70 && pop_id != 0x71 && pop_id != 0xa8) {
+        return;
+    }
     PopTimerStart(pop_id, &m_pop_timer[pop_id]);
     m_pop_state[pop_id] = kPopShown;
     if (m_sink == 0) {
@@ -280,6 +305,14 @@ void VDisplayProxy::ShowPopPage(uint8_t pop_id) {
     // Screen 0x00 is VPopupCom (the shared message popup), shown like any
     // other popup screen.
     m_sink->SigShowPage(kPopPageScreen[pop_id]);
+    if (pop_id == 0x0b || pop_id == 0x0e) {
+        if (m_pop_state[10] == kPopShown) {
+            VBAPProxy::Instance()->CloseFpaPopup();
+        } else if (m_safecode_lock_state != 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2 &&
+                   (m_pop_state[0xa8] == kPopShown)) {
+            RemovePage(0xe8);
+        }
+    }
 }
 
 // 0x00054c50 VDisplayProxy::PopupTimeOutTick
@@ -353,7 +386,11 @@ void VDisplayProxy::ForceClosePage(uint8_t pop_id) {
     if (pop_id >= kPopPageCount || m_pop_state[pop_id] != kPopShown) {
         return;
     }
+    const uint8_t scr = kPopPageScreen[pop_id];
     ClosePopSlot(pop_id);
+    if (scr == 0x1a || scr == 0xdf) {
+        VBAPProxy::Instance()->CloseOpsPopup();
+    }
 }
 
 // 0x000506d0 VDisplayProxy::RemoveMainPage
@@ -502,10 +539,69 @@ void VDisplayProxy::UpdateBacklight() {
         }
     } else {
         m_backlight_timer = 10;
-        // TODO(phase3): stock skips this while the BAP climate popup flag
-        // (VBAPProxy +0x63d) is set.
+        if (VBAPProxy::Instance()->IsClimatePopupShown()) {
+            return;
+        }
     }
     power->RestoreBacklight();
+}
+
+// 0x000516f8 VDisplayProxy::ScheduleBacklight
+void VDisplayProxy::ScheduleBacklight(int ms) {
+    if (VDisplayTask* task = VDisplayTask::Instance()) {
+        task->ScheduleBacklight(ms);
+    }
+}
+
+// 0x00051b74 VDisplayProxy::GetSafeCodeLockState
+uint8_t VDisplayProxy::GetSafeCodeLockState() const {
+    return m_safecode_lock_state;
+}
+
+// 0x00051b7c VDisplayProxy::SetSafeCodeLockState
+void VDisplayProxy::SetSafeCodeLockState(uint8_t state) {
+    m_safecode_lock_state = state;
+}
+
+// 0x00051bd0 VDisplayProxy::SetSafeCodeRawState
+void VDisplayProxy::SetSafeCodeRawState(uint8_t raw) {
+    m_safecode_raw_state = raw;
+}
+
+// 0x00051bc0 VDisplayProxy::SetSafeCodeUnlockSrc
+void VDisplayProxy::SetSafeCodeUnlockSrc(uint8_t src) {
+    m_safecode_unlock_src = src;
+}
+
+// 0x00053a54 VDisplayProxy::UnlockSafeCode
+void VDisplayProxy::UnlockSafeCode() {
+    m_safecode_lock_state = 0;
+    if (m_safecode_unlock_src < 2) {
+        VBAPProxy::Instance()->OnSendNetworkSafecodeLockState(0);
+        VPSSProxy::Instance()->OnSendPSSWriteSystemSafecodeLockStateRequest(0);
+    }
+    VPSSProxy* pss = VPSSProxy::Instance();
+    if (pss->GetExlap()) {
+        pss->RequestExlap(true);
+    } else {
+        pss->RequestExlap(false);
+    }
+    if (VBAPProxy::Instance()->GetOpsPopupMode() != 0) {
+        if (VControlTask* ctrl = VControlTask::Instance()) ctrl->CameraSubsystemNotifyMsg(1);
+    }
+}
+
+// 0x000540b0 VDisplayProxy::LockSafeCode
+void VDisplayProxy::LockSafeCode() {
+    m_safecode_unlock_src = 0xff;
+    m_safecode_lock_state = 1;
+    VPSSProxy* pss = VPSSProxy::Instance();
+    pss->OnSendPSSWriteSystemSafecodeLockStateRequest(1);
+    VBAPProxy::Instance()->OnSendNetworkSafecodeLockState(1);
+    pss->RequestExlap(false);
+    if (VBAPProxy::Instance()->GetOpsPopupMode() != 0) {
+        if (VControlTask* ctrl = VControlTask::Instance()) ctrl->CameraSubsystemNotifyMsg(0);
+    }
 }
 
 // 0x000505a8 VDisplayProxy::SetMainPageValue
@@ -629,4 +725,58 @@ void VDisplayProxy::RestoreTouchTone(bool enabled) {
 void VDisplayProxy::SetTouchTone(bool enabled) {
     RestoreTouchTone(enabled);
     VPSSProxy::Instance()->OnSendPSSWriteSystemSetupStatusRequest();
+}
+
+// 0x00051c7c VDisplayProxy::GetCarViewType
+uint8_t VDisplayProxy::GetCarViewType() const {
+    return m_car_view_type;
+}
+
+// 0x00051c84 VDisplayProxy::SetCarViewType
+void VDisplayProxy::SetCarViewType(uint8_t view) {
+    m_car_view_type = view;
+}
+
+// 0x0005158c VDisplayProxy::GetCarFsgReason
+int VDisplayProxy::GetCarFsgReason() const {
+    return m_car_fsg_reason;
+}
+
+// 0x00054194 VDisplayProxy::ShowCarFsgOperatePop
+int VDisplayProxy::ShowCarFsgOperatePop(int code) {
+    uint8_t pop_slot = 9;
+    switch (code) {
+    case 1:
+    case 5:
+        m_car_fsg_reason = 5;
+        pop_slot = 4;
+        break;
+    case 2:
+    case 3:
+        m_car_fsg_reason = 0;
+        pop_slot = 5;
+        break;
+    case 4:
+        m_car_fsg_reason = 2;
+        pop_slot = 6;
+        break;
+    case 9:
+        m_car_fsg_reason = 3;
+        pop_slot = 3;
+        break;
+    case 10:
+        m_car_fsg_reason = 1;
+        pop_slot = 7;
+        break;
+    case 0x0c:
+        m_car_fsg_reason = 4;
+        pop_slot = 8;
+        break;
+    default:
+        m_car_fsg_reason = 6;
+        pop_slot = 9;
+        break;
+    }
+    ShowPopPage(pop_slot);
+    return 1;
 }

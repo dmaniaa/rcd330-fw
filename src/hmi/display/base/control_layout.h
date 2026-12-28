@@ -123,6 +123,7 @@ struct IgdtButtonNodes {
     const IgdtNode* content;      // the group holding the parts
     const IgdtNode* background;   // content[1]
     bool background_is_branch;    // content[1] is a branch of backgrounds
+    const IgdtNode* status_node;  // content[2] when a branch/state (button icon / status), else NULL
     const IgdtNode* text_root;    // node CreateButton builds text items from, or NULL
 };
 

@@ -26,7 +26,8 @@ VSystemSetupSystemInforPage::VSystemSetupSystemInforPage() {
         update->SetText(0, 0x19a46);
         update->SetTextColor(0xff1a1a1a, 0x66666666);
         if (IgdtTextItem* text = update->GetTextItem(0)) text->SetGlowIds(0x421002c0, 0x421002c1, 0x421002c2);
-        // TODO(phase3f): the engineering update flow owns OnUpdateBtnClicked.
+        // TODO(phase3h): OnUpdateBtnClicked (0x0014f60c) triggers VSysUpdateProxy (0x00201744)
+        // and 0xbe:0x01 update screens 0xe1/0xe2/0xe4 (0x0014f384); owned by Phase 3h.
     }
     for (int i = 0; i < 9; ++i) {
         m_text[i] = ControlCreator::CreateTextItem(this, 0xf0, 0x40102840 + i);

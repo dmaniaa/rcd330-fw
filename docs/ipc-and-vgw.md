@@ -507,3 +507,71 @@ The format payload is `48 date-format 12-hour-flag`. The date format codes are 0
 Unit selectors are 2 for temperature, 3 for distance and speed together, 4 for pressure, 5 for volume and 6 for consumption.
 Group `70`, sub-ID `01` returns the date, time and format under selectors `0d`, `0e` and `0f`. Unit replies use selectors `16` through `1a`.
 The [host vectors](../src/hmi/tests/test_time.cpp) check calendar command bytes. The live editor tests compare six unit requests and ten calendar requests.
+
+### Car adaptation delivery
+
+The stock [diagnostic receiver](decompiled/5624/hmi/functions/0x1fe10c.c) passes A1:0F directly to [the adaptation decoder](decompiled/5624/hmi/functions/0x1fd628.c).
+It checks screens 17 and EE separately after decoding. The [BAP receiver](decompiled/5624/hmi/functions/0xb9970.c) checks 70:01 selector 70, skips one byte, calls the same decoder and emits the parameterless signal at 0x3afd70.
+
+The last byte read is at offset 0x2F. A complete decode needs at least 48 bytes after any selector.
+Byte 2 bits 0 through 3 go to separate diagnostic object offsets 0x14, 0x2E, 0x48 and 0x62.
+Time and Units use bit 0 of payload offsets 0x14 and 0x17. The 24-byte Setup fixture covers these two fields only.
+The stock decoder checks the pointer but takes no length argument. The receiver must validate the length before calling it.
+
+For 70:01 selector 0A, the payload is `0A index status detail`. The [receiver](decompiled/5624/hmi/functions/0xb9970.c) requires four bytes and an index below 0x91.
+The [getter](decompiled/5624/hmi/functions/0xb691c.c) returns the two bytes at `VBAPProxy + 0x2D4 + 2 * index`.
+The [Vehicle settings reader](decompiled/5624/hmi/functions/0x2ead24.c) copies indices 2E, 2D, 7B and 81 to offsets E1, E3, E5 and E7 respectively when their branches apply.
+The [parking callback](decompiled/5624/hmi/functions/0x2eb900.c) tests those four status bytes separately from diagnostic coding.
+
+#### MQB full-system trace with the 5532 VIP
+
+The [Car test](../tools/tests/test_hmi_car.py) records `EVT CAR` at IPCL 0C:02 and reads VMF 70:01 independently.
+The [stock dispatch](decompiled/5624/hmi/functions/0xb9970.c) reads big-endian fields. Offsets and minimum lengths include the selector.
+The minimum covers the reads in this dispatch only.
+
+| Selector | Minimum bytes | Stock fields | Observed result |
+|---|---:|---|---|
+| 53 | 7 | Range at 1–2, second word at 3–4, flags at 5–6 | `53 02 80 00 00 00 00` displayed 640 km |
+| 55 | 5 | Temperature at 1–2, unit at 3, validity at 4 | `55 01 18 00 01` displayed 28.0°C |
+| 56 | 19 | Consumption at 1–2, distance at 7–10, minutes at 11–14, speed at 15–16 | `CAR_TRIP 0 1250 95 780 64` displayed 125 km, 1:35 h, 78 km/h and 6.4 l/100km |
+
+The 56 packet had 22 bytes. The last three bytes were `01 01 01` on both IPCL and VMF.
+For the transport control `HOSTCMD 0c 01 23 01`, the VIP returned `30 01`. The VMF receiver printed `30 01 00 00`.
+The two extra zeros belong to the receiver output. The transport control does not prove that the HMI sent a command.
+
+The separate fresh boot reported `0A index 00 00` for all four parking indices. The earlier menu run did not capture those initial reports.
+
+Selectors 1B and 1D need five bytes. Byte 1 is the status and byte 2 is the unit.
+The unsigned big-endian word at offset 3 gives hundreds of distance units.
+Selectors 1C and 1E need four bytes. Byte 1 is the status and the word at offset 2 gives days.
+The simulator returned `1B 02 00 00 78`, `1C 02 01 2C`, `1D 02 00 00 F0` and `1E 02 02 58` for 12000, 300, 24000 and 600 respectively.
+Selectors 57 and 58 use the same 19-byte layout as 56 and update separate memories.
+
+#### Car display notifications
+
+The [BAP receiver](decompiled/5624/hmi/functions/0xb9970.c) calls [0x640D0](decompiled/5624/hmi/functions/0x640d0.c) with the original group, sub-ID, payload and length.
+This sender sets display type 10. The length includes two bytes for the group and sub-ID and saturates at 0xFFF.
+The [display slot](decompiled/5624/hmi/functions/0x64d74.c) handles the queued message.
+
+Selector 70 also emits [signal 0x1F](decompiled/5624/hmi/functions/0x3afd70.c) without a payload.
+[Display initialization](decompiled/5624/hmi/functions/0x65238.c) connects `SigForceShowCarSetuppage()` to `OnForceShowCarSetupPage()` with a queued connection.
+[Qt method 0x4E](decompiled/5624/hmi/functions/0x3afd84.c) calls [0x66138](decompiled/5624/hmi/functions/0x66138.c), which refreshes 17 only if the page exists.
+The [ten boot queries](decompiled/5624/hmi/functions/0xb70b0.c) use the existing order `40 5C 58 59 5A 5B 3C 3D 3E 3F`.
+
+[Startup](decompiled/5624/hmi/functions/0xb2270.c) sends `57` on 8F:24.
+[Shutdown](decompiled/5624/hmi/functions/0xb2310.c) sends `72` on the same route.
+The [control timer](decompiled/5624/hmi/functions/0x35624.c) repeats the request every 200 ms until 70:01 reports selector `69` or `6B`.
+[Network startup](decompiled/5624/hmi/functions/0xb9854.c) uses a separate 8F:30 request with payload `01`.
+
+On MQB, selecting miles sends `03 01 00 00` on 8F:24. The simulator returns `17 01 00` on IPCL 0C:02.
+The VMF receiver reports `17 01 00 00` on 70:01.
+Selecting Fahrenheit sends `02 01 00 00`. IPCL returns `16 01` and `55 02 BA 01 01`.
+VMF reports `16 01 00 00` and `55 02 BA 01 01`.
+The transport control `HOSTCMD 0c 01 23 01` returns `30 01` independently of the HMI.
+
+#### Phase 3f Car, Climate, Personalization, OPS & Power wire notes
+
+- **MQB Personalization CAN gate (`0x16A9540A`):** In the `5532` MQB VIP (`docs/decompiled/diff-5624vs5532/vip/functions/0x518e8.c` and `0x3c7e0.c`), CAN ID `0x16A9540A` byte 3 (`bits 0..1`) controls Personalization availability and is forwarded over `IPCL 0x06:0x0C` (`[5, val]`) → `VMF 0xA2:0x09` into `VBAPProxy`.
+- **Units FSG vs. Time & Date FSG (`0x70:0x01` selector `0x0A`):** `VSystemSetupMainPage::OnBtnUnitsClicked` (`0x155594`) checks FSG indices `0x49..0x4D` (not `0x45..0x48`, which belong to Time & Date) alongside `VDiagProxy` adaptation offset `0x17` bits 0–3 (`+0x1f`, `+0x38`, `+0x52`, `+0x6c`).
+- **Ignition (`KL_15`) & OPS/Climate overlays (`VMF 0x0C:0x04`):** Loss of `KL_15` dismisses active OPS (`0x1A`) and climate overlays and suppresses further OPS activation until ignition is restored.
+- **`VPowerProxy` `pwr_agent` query commands (`VMF 0x0B:0x03`, `0x59f34..0x5a1bc`):** `opt/hmi` queries `pwr_agent` for current power/VRM/coding/feature states during `HandleModeChange()` and `WS_RUNNING` via 6 dedicated `0x0B:0x03` builders. In `src/hmi/`, the `0x0C:0x0D` coding broadcast at `WS_RUNNING` is intentionally omitted (`DEVIATION`) to avoid spurious coding-change notifications.

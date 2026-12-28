@@ -67,7 +67,7 @@ name is unknown starts with `// File name is ours; stock name unknown.`
 | `main.cpp` | `main` (0x10e58): stock startup order, then `QCoreApplication::exec()` |
 | `control_logic/` | `VControlTask` (control thread), notify filters (`mode/`), key / knob drivers (`input/`) |
 | `control_logic/subsystem/` | the `VBaseProxy` subsystem proxies (power, audio, display, AM/FM, media, BAP, PSS, App-Connect, diag, ...) and their portable decoders |
-| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/media/`, `page/tuner/`, `page/phone/`, `page/phone_setup/`, `page/keypad/`, `page/popup/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
+| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/media/`, `page/tuner/`, `page/phone/`, `page/phone_setup/`, `page/keypad/`, `page/popup/`, `page/sound/`, `page/system_setup/`, `page/system_time_calendar/`, `page/car/`, `page/climate/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
 | `display/cache/` | `VMediaBrowseCache` paged media directory records |
 | `display/igdt/` | IGDT: tables, runtime state, string lookup, `_ovg.bin` decode, GLES2 renderer, scene walk, FreeType text, touch hit-test, `igdtTask` render thread |
 | `service/` | libOSAL logging, libvmf_client (`VmfThread`, `VBaseProxy`), tslib, `VBaseTask` |
@@ -152,7 +152,7 @@ lists the ones that affect behaviour.
 
 ## Status
 
-Phases 0–2, Phase 3a (Tuner), Phase 3b (Media) and Phase 3c (Phone and Bluetooth) are complete.
+Phases 0–2 and Phases 3a–3f (Tuner, Media, Phone & Bluetooth, Sound, System Setup, Car & BAP) are complete (`2,490 / 9,580` stock functions traced in `TRACE.json`).
 
 - **Phase 0-1:** zig toolchain, ABI gate, IGDT tables, strings, `_ovg.bin`,
   the GLES2 / FreeType renderer.
@@ -228,6 +228,9 @@ Run the additional suites with the same environment and the module names
 `tools.tests.test_hmi_setup_languages`, `tools.tests.test_hmi_setup_calendar` and `tools.tests.test_hmi_setup_resets`.
 The calendar and units editors require MQB coding.
 
-Car, popups, service, projection and camera follow
+[Phase 3f](../../docs/superpowers/plans/completed/2026-12-20-hmi-phase3f-car-bap.md) adds all 29 [Car](display/page/car/) and [Climate](display/page/climate/) screens (Car entry/driving data/vehicle status, MFA, Service Interval, Start-Stop, coded Vehicle Settings, Personalization, Car Factory Settings, Climate/AirCare/Park Heater/Timers/Seat Heater popup, PDC Setup, and Optical Parking `OPS`), plus `VBAPProxy`/`VDiagProxy` adaptation/FSG decoding and `VPowerProxy` `0x0b:0x03` queries.
+Run `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_car -v` and repeat with `mqb` (plus `tools.tests.test_mqb_car_bap` for VIP transport). Verified live results: `5/5` PQ Car tests, `14/15` MQB Car tests, and `3/3` `test_mqb_car_bap` tests passed (see [Phase 3f verification notes](../../docs/hmi-internals.md#phase-3f-car-and-bap-verified-coverage-and-results) for the `test_vehicle_round_trip` VM-load timeout caveat).
+
+Popups (3g), engineering/service (3h), projection (3i), and camera/RVC (3j) follow
 before the Skoda overlay and device hardening.
 [Phase 3d Sound plan](../../docs/superpowers/plans/completed/2026-12-13-hmi-phase3d-sound.md)

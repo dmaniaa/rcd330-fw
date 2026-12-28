@@ -69,9 +69,9 @@ from hmi_qemu import Rcd330Qemu  # noqa: E402
 HMI = ROOT / "build/hmi/hmi"
 STOCK_HMI = ROOT / "extracted-fw/5624_vw/opt/hmi"
 OUT_DIR = ROOT / "build/hmi/parity"
-BOOT_TIMEOUT_S = 240
-FRAME_TIMEOUT_S = 120
-STEP_TIMEOUT_S = 30
+BOOT_TIMEOUT_S = int(os.getenv("HMI_BOOT_TIMEOUT_S", "240"))
+FRAME_TIMEOUT_S = int(os.getenv("HMI_FRAME_TIMEOUT_S", "120"))
+STEP_TIMEOUT_S = int(os.getenv("HMI_STEP_TIMEOUT_S", "30"))
 SETTLE_S = 3
 CLOCK = "TIME 2026 11 24 12 00 00"
 INFO_XY = (400, 438)  # VBtnInfo: touch tag 0x40100167 at (0, 0x18c) 800x0x54

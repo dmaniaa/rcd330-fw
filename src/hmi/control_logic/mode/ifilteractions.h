@@ -129,6 +129,13 @@ public:
     // VControlTask 0x00032a60 -> SigKeyEventNotify(key, state).
     virtual void NotifyDisplayKey(uint8_t key, uint8_t state) = 0;
     virtual void NotifyBapKey(uint8_t key, uint8_t state) = 0;  // VBAPProxy 0x000b014c
+
+    // OPS / Camera boundary (Task 8: VCameraNotifyFilter 0x000ac2e0)
+    virtual int GetOpsPopupMode() const { return 0; }           // VBAPProxy 0x000b6ca8
+    virtual bool GetOpsRvcFlag() const { return false; }        // VBAPProxy +0x96c
+    virtual void SetRvcOnNotify() {}                            // VAudioProxy 0x00049378
+    virtual void SetRvcOffNotify() {}                           // VAudioProxy 0x00049450
+    virtual void CheckBacklightAfterCamera() {}                 // VPowerProxy 0x0005a680
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_MODE_IFILTERACTIONS_H

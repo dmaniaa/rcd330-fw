@@ -25,10 +25,11 @@ public:
     Slider(ItemBase* movable, uint32_t touch_id, int32_t x, int32_t y, int32_t w, int32_t h);
     virtual ~Slider();
 
-    // Names ours (stock vtable slots +0xa4 / +0xa8).
+    // Names ours (stock vtable slots +0xa4 / +0xa8 / +0xac).
     virtual void SetRange(int32_t x, int32_t y, int32_t w, int32_t h);
     // Any pointer may be NULL.
     virtual void GetRange(int32_t* x, int32_t* y, int32_t* w, int32_t* h) const;
+    void SetOffset(int32_t off_x, int32_t off_y);
     virtual bool IgdtTouchScreenHandler(uint32_t touch_id, IgdtTouchEvent* ev);
     // Clamps (x, y) into the range, moves there and emits SigValueChanged
     // with the value (offset from the range origin).

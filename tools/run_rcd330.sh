@@ -572,6 +572,9 @@ VIP_QEMU_CMD=(
 )
 if [[ -n "$VIP_GDB" ]]; then
     VIP_QEMU_CMD+=(-gdb "tcp::${VIP_GDB}" -S)
+else
+    VIP_QEMU_CMD+=(-S)
+    QEMU_CMD+=(-global rcd330-vip.defer-vip-start=true)
 fi
 
 GUI_CMD=(

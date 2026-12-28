@@ -49,13 +49,13 @@ int IgdtDecodeUtf8Line(const char* utf8, IgdtWchar out[100]);
 // end; no terminator when text is that long). IGDT_ERR_PARAM when id is not
 // below text_layout_count (stock: 0xe3f) or text is NULL. The buffer
 // (t.text_buffer_len wchars, zero-filled) is created on first use.
-int IgdtSetRuntimeText(const IgdtSkinTables& t, unsigned id, const IgdtWchar* text);
+int IgdtSetRuntimeText(const IgdtSkinTables& t, unsigned id, const IgdtWchar* text, bool* changed = 0);
 
 // 0x00320ec8: the text of string str_id in language lang (en_US fallback,
 // IgdtLookupString) as at most 0x40 - 1 wchars, stored with
 // IgdtSetRuntimeText.
 int IgdtSetRuntimeTextId(const IgdtSkinTables& t, const IgdtStringTables& strings, unsigned id,
-                         uint32_t str_id, int lang);
+                         uint32_t str_id, int lang, bool* changed = 0);
 
 // Runtime text at wchar offset off (*(state + 0x2e088) + off, read by kind-5
 // text nodes in 0x0031f41c); NULL when off is outside the buffer. Always

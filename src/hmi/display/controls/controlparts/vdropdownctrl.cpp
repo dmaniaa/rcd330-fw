@@ -77,6 +77,11 @@ VDropdownCtrl::VDropdownCtrl(int32_t count, StaticList* list, uint32_t visibilit
 // 0x002df460 VDropdownCtrl::~VDropdownCtrl
 VDropdownCtrl::~VDropdownCtrl() {}
 
+// 0x002dfe68 VDropdownCtrl::SetDropDownVisibility
+void VDropdownCtrl::SetDropDownVisibility(bool visible) {
+    SetVisibility(visible);
+}
+
 // STOCK-QUIRK: in the wide layout the row-width loop only runs while the
 // previous lookup succeeded: with fewer than two rows (or a failed lookup in
 // the first loop) it logs "pTemp" for every row and resizes none, and after

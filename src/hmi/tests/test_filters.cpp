@@ -6,6 +6,7 @@
 #include "control_logic/mode/amfm/vamfmnotifyfilter.h"
 #include "control_logic/mode/amfm_filter_msg.h"
 #include "control_logic/mode/audio/vaudiocmdfilter.h"
+#include "control_logic/mode/camera/vcameranotifyfilter.h"
 #include "control_logic/mode/display/vdisplaycmdfilter.h"
 #include "control_logic/mode/ifilteractions.h"
 #include "control_logic/mode/ipcl/vhmikey.h"
@@ -76,6 +77,8 @@ struct MockActions : public IFilterActions {
     int actual_channel;
     int power_state;
     int platform_type;
+    int car_page_flag;
+    int car_page_state;
     bool remote_wake;
     int sd_slot_status;
     int disc_status;
@@ -96,6 +99,12 @@ struct MockActions : public IFilterActions {
     int bt_audio_completions_cleared;
     int phone_key_actions;
     bool track_audio_mode;  // SetAudioMode also updates audio_mode
+    int ops_popup_mode;
+    bool ops_rvc_flag;
+    int app_session_state;
+    int rvc_on_notifies;
+    int rvc_off_notifies;
+    int backlight_camera_checks;
 
     MockActions()
         : tuner_queries(0), scan_stops(0), beeps(0), hmi_on_notifies(0), backlight_updates(0), cur_display_page(0),
@@ -103,10 +112,12 @@ struct MockActions : public IFilterActions {
           tuner_state(0), prev_tuner_state(0), hmi_on(true), temp_protect(false), aux_mode(0), region_mode(2),
           app_device_type(0), browse_play_timer(false), media_flags(0), media_state(0), mirrorlink_state(0), active_key(0xffff),
           multi_permit(true), prev_audio_mode(0), secondary_channel(0), actual_channel(0), power_state(3),
-          platform_type(1), remote_wake(false), sd_slot_status(1), disc_status(0), key_wake_sets(0), sub_mode(0),
+          platform_type(1), car_page_flag(0), car_page_state(0), remote_wake(false), sd_slot_status(1), disc_status(0), key_wake_sets(0), sub_mode(0),
           carplay_state(0), mount_popup_device(0), mount_device(0xff), error_code(0), iap_active(0),
           bt_connected(0), bt_call_count(0), bt_voice_dial(false), bt_voice_dial_stops(0),
-          bt_audio_completions_cleared(0), phone_key_actions(0), track_audio_mode(false) {
+          bt_audio_completions_cleared(0), phone_key_actions(0), track_audio_mode(false),
+          ops_popup_mode(0), ops_rvc_flag(false), app_session_state(0),
+          rvc_on_notifies(0), rvc_off_notifies(0), backlight_camera_checks(0) {
         memset(pop_state, 0, sizeof(pop_state));
         memset(error_type, 0, sizeof(error_type));
         memset(device_ready, 0, sizeof(device_ready));
@@ -151,8 +162,8 @@ struct MockActions : public IFilterActions {
     bool IsScreenCovered(uint8_t scr) const { return Has(covered_screens, scr); }
     void RemoveMainPage(int src) { removed_main_pages.push_back(src); }
     void RemoveAudioMode(int mode) { removed_audio_modes.push_back(mode); }
-    int GetCarPageFlag() const { return 0; }
-    int GetCarPageState() const { return 0; }
+    int GetCarPageFlag() const { return car_page_flag; }
+    int GetCarPageState() const { return car_page_state; }
     int GetPrevAudioMode() const { return prev_audio_mode; }
     int GetSecondaryAudioChannel() const { return secondary_channel; }
     int GetActualAudioChannel() const { return actual_channel; }
@@ -238,6 +249,11 @@ struct MockActions : public IFilterActions {
     bool IsMultiHardkeyPermit() const { return multi_permit; }
     void NotifyDisplayKey(uint8_t key, uint8_t state) { key_events.push_back((key << 8) | state); }
     void NotifyBapKey(uint8_t key, uint8_t state) { bap_keys.push_back((key << 8) | state); }
+    int GetOpsPopupMode() const { return ops_popup_mode; }
+    bool GetOpsRvcFlag() const { return ops_rvc_flag; }
+    void SetRvcOnNotify() { ++rvc_on_notifies; }
+    void SetRvcOffNotify() { ++rvc_off_notifies; }
+    void CheckBacklightAfterCamera() { ++backlight_camera_checks; }
 };
 
 static FILTER_MSG MakeMsg(uint8_t valid, uint32_t type, uint8_t p0, uint8_t p1, uint8_t p2, uint8_t p3);
@@ -681,6 +697,51 @@ static void test_setup_key() {
 
 // Review focus 5: VOICE, PHONE, EJECT and unknown codes are
 // logged once and dropped without page changes; APP/RADIO still work after.
+static void test_voice_car_key() {
+    MockActions act;
+    VIPCLNotifyFilter filter(&act);
+    act.active_key = 3;
+    const FILTER_MSG release = MakeMsg(2, 4, 4, 1, 3, 4);
+    filter.HandleMsg(release);
+    CHECK(act.inserted_pages.empty());
+    act.platform_type = 2;
+    act.region_mode = 1;
+    act.browse_play_timer = true;
+    act.shown_screens.push_back(0x4f);
+    filter.HandleMsg(release);
+    CHECK(act.inserted_pages.empty());
+    act.browse_play_timer = false;
+    filter.HandleMsg(MakeMsg(2, 4, 4, 1, 3, 3));
+    CHECK(act.inserted_pages.empty());
+    filter.HandleMsg(release);
+    CHECK_EQ(act.inserted_pages.size(), 1u);
+    act.region_mode = 2;
+    filter.HandleMsg(MakeMsg(2, 4, 4, 1, 3, 6));
+    filter.HandleMsg(release);
+    CHECK_EQ(act.inserted_pages.size(), 3u);
+    CHECK(act.main_pages.empty());
+    CHECK(act.removed_audio_modes.empty());
+    act.base_screen = 0x63;
+    act.audio_mode = 9;
+    act.bt_call_state[0] = 2;
+    filter.HandleMsg(release);
+    CHECK_EQ(act.inserted_pages.size(), 4u);
+    CHECK(act.removed_audio_modes.empty());
+    act.bt_call_state[0] = 5;
+    filter.HandleMsg(release);
+    CHECK_EQ(act.removed_audio_modes.size(), 1u);
+    act.bt_call_state[0] = 0;
+    act.bt_voice_dial = true;
+    filter.HandleMsg(release);
+    CHECK_EQ(act.bt_voice_dial_stops, 1);
+    CHECK_EQ(act.removed_audio_modes.size(), 2u);
+    CHECK_EQ(act.inserted_pages.size(), 6u);
+    for (size_t i = 0; i < act.inserted_pages.size(); ++i) CHECK_EQ(act.inserted_pages[i], 3);
+    act.cur_screen = 0xec;
+    filter.HandleMsg(release);
+    CHECK_EQ(act.inserted_pages.size(), 6u);
+}
+
 static void test_ipcl_phase3_keys_are_safe() {
     MockActions act;
     VIPCLNotifyFilter f(&act);
@@ -1146,7 +1207,117 @@ static void test_amfm_notify_and_display_autostore_popup() {
     CHECK_EQ(act.shown_pops[1], 0x78);
 }
 
+static void test_media_filters_with_car_page_state() {
+    MockActions act;
+    act.platform_type = 2;
+    act.region_mode = 1;
+    act.power_state = 3;
+    act.audio_mode = 1;
+    VMediaNotifyFilter media(&act);
+
+    // Absent Car (0x0a not shown): mount shows popup 0x5f even if flag/state set.
+    act.car_page_flag = 1;
+    act.car_page_state = 1;
+    media.HandleMsg(MediaNotify(10, 1, 1));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(act.shown_pops[0], 0x5f);
+
+    // Current Car with flag=1, state=1: mount popup suppressed.
+    act.shown_pops.clear();
+    act.shown_screens.push_back(0x0a);
+    act.cur_screen = 0x0a;
+    media.HandleMsg(MediaNotify(10, 1, 1));
+    CHECK(act.shown_pops.empty());
+
+    // Current Car with flag=1, state=3 (view push-up): mount popup IS shown.
+    act.car_page_state = 3;
+    media.HandleMsg(MediaNotify(10, 1, 1));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(act.shown_pops[0], 0x5f);
+
+    // Covered Car (cur_screen != 0x0a, not in stack): mount popup IS shown.
+    act.shown_pops.clear();
+    act.car_page_state = 1;
+    act.cur_screen = 0xee;
+    media.HandleMsg(MediaNotify(10, 1, 1));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(act.shown_pops[0], 0x5f);
+
+    // Current Car with flag=0: mount popup IS shown.
+    act.shown_pops.clear();
+    act.cur_screen = 0x0a;
+    act.car_page_flag = 0;
+    media.HandleMsg(MediaNotify(10, 1, 1));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+
+    // HandleMediaError on MQB Car with flag=1: error 1 suppressed, error 2 shown.
+    act.shown_pops.clear();
+    act.car_page_flag = 1;
+    act.audio_mode = 5;
+    FILTER_MSG err1 = media.HandleMsg(MediaNotify(7, 1, 1));
+    CHECK(act.shown_pops.empty());
+    CHECK_EQ(err1.para[0], 4);
+
+    FILTER_MSG err2 = media.HandleMsg(MediaNotify(7, 1, 2));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(err2.para[0], 4);
+}
+
+static void test_camera_ops_priority() {
+    MockActions act;
+    VCameraNotifyFilter cam(&act);
+    FILTER_MSG msg;
+
+    // rvc = 1, mode 1 (OPS): shows popup 0x0b, closes 0x0e & 0x11, notifies RVC on, returns msg.
+    act.ops_popup_mode = 1;
+    msg = MakeMsg(kFilterNotify, 3, 0x0b, 3, 1, 0);
+    FILTER_MSG out = cam.HandleMsg(msg);
+    CHECK_EQ(out.valid, kFilterNotify);
+    CHECK_EQ(out.para[2], 1);
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(act.shown_pops[0], 0x0b);
+    CHECK_EQ(act.closed_pops.size(), 2u);
+    CHECK_EQ(act.closed_pops[0], 0x0e);
+    CHECK_EQ(act.closed_pops[1], 0x11);
+    CHECK_EQ(act.rvc_on_notifies, 1);
+
+    // rvc = 1, mode 5 (toggle) with RVC (0x0e) shown: switches to OPS (0x0b).
+    act.shown_pops.clear();
+    act.closed_pops.clear();
+    act.pop_state[0x0e] = 1;
+    act.ops_popup_mode = 5;
+    cam.HandleMsg(MakeMsg(kFilterNotify, 3, 0x0b, 3, 1, 0));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(act.shown_pops[0], 0x0b);
+    CHECK_EQ(act.closed_pops.size(), 2u);
+    CHECK_EQ(act.closed_pops[0], 0x0e);
+    CHECK_EQ(act.closed_pops[1], 0x11);
+    CHECK_EQ(act.rvc_on_notifies, 2);
+
+    // rvc = 1, mode 4 (direct RVC) with appSession = 0: shows RVC (0x0e), closes OPS (0x0b).
+    act.shown_pops.clear();
+    act.closed_pops.clear();
+    act.ops_popup_mode = 4;
+    cam.HandleMsg(MakeMsg(kFilterNotify, 3, 0x0b, 3, 1, 0));
+    CHECK_EQ(act.shown_pops.size(), 1u);
+    CHECK_EQ(act.shown_pops[0], 0x0e);
+    CHECK_EQ(act.closed_pops.size(), 1u);
+    CHECK_EQ(act.closed_pops[0], 0x0b);
+    CHECK_EQ(act.rvc_on_notifies, 3);
+
+    // rvc = 0 (dismiss): closes 0x0b & 0x0e, checks backlight, notifies RVC off.
+    act.closed_pops.clear();
+    act.pop_state[0x0b] = 1;
+    act.pop_state[0x0e] = 1;
+    cam.HandleMsg(MakeMsg(kFilterNotify, 3, 0x0b, 3, 0, 0));
+    CHECK_EQ(act.closed_pops.size(), 2u);
+    CHECK_EQ(act.backlight_camera_checks, 1);
+    CHECK_EQ(act.rvc_off_notifies, 1);
+}
+
 int main() {
+    RUN_TEST(test_camera_ops_priority);
+    RUN_TEST(test_media_filters_with_car_page_state);
     RUN_TEST(test_media_mount_and_remove_lifecycle);
     RUN_TEST(test_filter_chain_dedup);
     RUN_TEST(test_dispatch_stops_on_invalid_and_forwards_result);
@@ -1155,6 +1326,7 @@ int main() {
     RUN_TEST(test_hmikey_short_long_release);
     RUN_TEST(test_ipcl_app_and_radio_on_reposted_release);
     RUN_TEST(test_setup_key);
+    RUN_TEST(test_voice_car_key);
     RUN_TEST(test_ipcl_phase3_keys_are_safe);
     RUN_TEST(test_tune_down_long_release_requests_seek);
     RUN_TEST(test_radio_ultralong_beeps_then_init_auto_store);

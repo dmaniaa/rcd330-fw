@@ -121,6 +121,18 @@ QPlainTextEdit#vipLog {
 )";
 
 int main(int argc, char *argv[]) {
+    // Use host schemas and GTK modules when launched from the VS Code Snap.
+    for (const char *name : {"XDG_DATA_DIRS", "GSETTINGS_SCHEMA_DIR", "GTK_PATH",
+                             "GTK_EXE_PREFIX", "GTK_IM_MODULE_FILE", "GIO_MODULE_DIR"}) {
+        const auto original = qgetenv((QByteArray(name) + "_VSCODE_SNAP_ORIG").constData());
+        if (original.isNull() || !qgetenv(name).contains("/snap/code/"))
+            continue;
+        if (original.isEmpty())
+            qunsetenv(name);
+        else
+            qputenv(name, original);
+    }
+
     QApplication app(argc, argv);
     app.setApplicationName("rcd330_gui");
     app.setStyleSheet(kDarkStyle);

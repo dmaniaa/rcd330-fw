@@ -46,29 +46,30 @@ def install_replay(qemu, temp):
          str(sysroot / "lib/librt.so.1"), str(sysroot / "lib/libpthread.so.0")],
         check=True,
     )
-    encoded = base64.b64encode(sender.read_bytes())
-    mark = qemu.mark()
-    qemu.send_serial(b"\n: >/tmp/hmi_vmf_replay.b64\n")
-    for i in range(0, len(encoded), 192):
-        chunk = encoded[i:i + 192]
-        qemu.send_serial(b"printf %s " + chunk + b" >>/tmp/hmi_vmf_replay.b64\n")
-        # Acknowledge each block before filling the emulated UART again.
-        sentinel = f"replay-block-{i}".encode()
-        qemu.send_serial(b"printf '\\n%s\\n' " + sentinel + b"\n")
-        qemu.wait_serial(r"\n" + sentinel.decode() + r"\r?\n", 5, since=mark)
-        mark = qemu.mark()
-    qemu.send_serial(
-        b"/bin/busybox base64 -d /tmp/hmi_vmf_replay.b64 >/tmp/hmi_vmf_replay"
-        b" && chmod +x /tmp/hmi_vmf_replay && printf '\\nreplay-ready\\n'\n"
+    encoded = base64.b64encode(sender.read_bytes()).decode("ascii")
+    rc, out = qemu.exec_guest(": >/tmp/hmi_vmf_replay.b64", timeout=30)
+    if rc != 0:
+        raise AssertionError(f"install_replay init failed (rc={rc}): {out!r}")
+    for i in range(0, len(encoded), 512):
+        chunk = encoded[i:i + 512]
+        rc, out = qemu.exec_guest(f"printf %s {chunk} >>/tmp/hmi_vmf_replay.b64", timeout=30)
+        if rc != 0:
+            raise AssertionError(f"install_replay chunk {i} failed (rc={rc}): {out!r}")
+    rc, out = qemu.exec_guest(
+        "/bin/busybox base64 -d /tmp/hmi_vmf_replay.b64 >/tmp/hmi_vmf_replay"
+        " && chmod +x /tmp/hmi_vmf_replay",
+        timeout=30,
     )
-    qemu.wait_serial(r"\nreplay-ready\r?\n", 10, since=mark)
+    if rc != 0:
+        raise AssertionError(f"install_replay decode failed (rc={rc}): {out!r}")
 
 
 def replay_bt(qemu, sub, payload):
     mark = qemu.mark()
     args = " ".join(str(byte) for byte in (0x1f, sub, *payload))
-    qemu.send_serial(f"LD_LIBRARY_PATH=/opt/lib /tmp/hmi_vmf_replay {args}\n".encode())
-    qemu.wait_serial(r"VMF record sent\b", 15, since=mark)
+    rc, out = qemu.exec_guest(f"LD_LIBRARY_PATH=/opt/lib /tmp/hmi_vmf_replay {args}", timeout=30)
+    if rc != 0 or "VMF record sent" not in out:
+        raise AssertionError(f"replay_bt failed (rc={rc}): {out!r}")
     return mark
 
 

@@ -456,6 +456,7 @@ bool IgdtParseButtonNodes(const IgdtSkinTables& t, const IgdtNode* root, IgdtBut
     out->content = 0;
     out->background = 0;
     out->background_is_branch = false;
+    out->status_node = 0;
     out->text_root = 0;
 
     const IgdtNode* first = Child(t, root, 0);
@@ -490,6 +491,7 @@ bool IgdtParseButtonNodes(const IgdtSkinTables& t, const IgdtNode* root, IgdtBut
     const uint32_t kind = KindOf(third->tag);
     if (kind == IGDT_KIND_BRANCH || kind == IGDT_KIND_STATE) {
         out->dyn_id = IgdtNodeDynId(third);
+        out->status_node = third;
         if (content->child_count == 3) return true;
         out->text_root = Child(t, content, 3);
     } else {

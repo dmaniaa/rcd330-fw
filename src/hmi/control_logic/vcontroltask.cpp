@@ -6,6 +6,7 @@
 // notifications) and its signal are TODO(phase3); their notifications never
 // reach this task yet.
 #include "control_logic/vcontroltask.h"
+#include "display/page/car/vcar_entry_main.h"
 #include "display/vdisplaytask.h"
 
 #include <string.h>
@@ -91,6 +92,8 @@ const uint8_t kAudioModeAm = 2;
 VControlTask::VControlTask()
     : m_source_timer(0),
       m_key_timer(0),
+      m_bapAckTimer(0), m_bapStartup(false),
+      m_audio_req_timer(0),
       m_unmount_timer(0),
       m_unmount_code(kUnmountNone),
       m_browse_play_mode_timer_active(0),
@@ -156,6 +159,8 @@ VControlTask::~VControlTask() {
     delete m_audio_cmd;
     delete m_source_timer;
     delete m_key_timer;
+    delete m_bapAckTimer;
+    delete m_audio_req_timer;
     delete m_unmount_timer;
 }
 
@@ -208,11 +213,13 @@ void VControlTask::RegisterSignals() {
     connect(this, SIGNAL(SigBtAudioLost()), this, SLOT(BtAudioLostSlot()), Qt::QueuedConnection);
     connect(this, SIGNAL(SigBtHandover(bool)), this, SLOT(BtHandoverSlot(bool)), Qt::QueuedConnection);
     connect(this, SIGNAL(SigBtCallState(bool, bool)), this, SLOT(BtCallStateSlot(bool, bool)), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigBtRing(bool)), this, SLOT(BtRingSlot(bool)), Qt::QueuedConnection);
     connect(this, SIGNAL(SigVolumeKey(unsigned char, unsigned char)), this,
             SLOT(VolumeKeySlot(unsigned char, unsigned char)), Qt::QueuedConnection);
     connect(this, SIGNAL(SigBtSteeringKey(unsigned char)), this, SLOT(BtSteeringKeySlot(unsigned char)),
             Qt::QueuedConnection);
     connect(this, SIGNAL(SigMediaSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(MediasubsystemNotifySlot(FILTER_MSG)));
+    connect(this, SIGNAL(SigCameraSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(CamerasubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigPowerSubsystemNotifyMsg(FILTER_MSG)), this, SLOT(PowersubsystemNotifySlot(FILTER_MSG)));
     connect(this, SIGNAL(SigKeySubsystemNotifyMsg(FILTER_MSG)), this, SLOT(KeysubsystemNotifySlot(FILTER_MSG)));
     // DEVIATION: stock key drivers call KeyDriverNotifySlot directly on their
@@ -232,12 +239,19 @@ void VControlTask::Run() {
 
 // 0x00035624 VControlTask::InitializeSlot
 // TODO(phase3): the other fourteen stock timers (source, popup, scan, play
-// command, BT connect, audio request, BAP ack, ...).
+// command, BT connect, audio request, ...).
 void VControlTask::InitializeSlot() {
     m_source_timer = new QTimer(0);
     connect(m_source_timer, SIGNAL(timeout()), this, SLOT(HMISourceTimeSlot()));
     m_key_timer = new QTimer(0);
     connect(m_key_timer, SIGNAL(timeout()), this, SLOT(HMIKeyTimeOutSlot()));
+    m_bapAckTimer = new QTimer(0);
+    connect(m_bapAckTimer, SIGNAL(timeout()), this, SLOT(BapAckTimeOutSlot()));
+    connect(this, SIGNAL(SigBapAckTimerCtl(int,bool)), this, SLOT(StartBapAckTimer(int,bool)), Qt::QueuedConnection);
+    m_audio_req_timer = new QTimer(0);
+    connect(m_audio_req_timer, SIGNAL(timeout()), this, SLOT(AudioRequesetTimeOutSlot()));
+    connect(this, SIGNAL(SigAudioRequestTimerCtl(int)), this, SLOT(AudioRequestTimerCtlSlot(int)),
+            Qt::QueuedConnection);
     m_unmount_timer = new QTimer(0);
     connect(m_unmount_timer, SIGNAL(timeout()), this, SLOT(UnmountingTimeOutSlot()));
     connect(this, SIGNAL(SigUnmountingTimerCtl(int)), this, SLOT(UnmountingTimerCtlSlot(int)));
@@ -278,17 +292,32 @@ void VControlTask::PostBtCallState(bool incoming, bool present) {
     emit SigBtCallState(incoming, present);
 }
 
+void VControlTask::PostBtRing(bool internal_ring) {
+    emit SigBtRing(internal_ring);
+}
+
+void VControlTask::BtRingSlot(bool internal_ring) {
+    VPowerProxy* power = VPowerProxy::Instance();
+    if (!power->IsAccOn()) return;
+    const uint8_t target = internal_ring ? 0x0e : 0x11;
+    if (GetAudioMode() != target) {
+        SetAudioMode(target);
+        power->SendBtTelephoneStatus(1);
+    }
+}
+
 void VControlTask::BtCallStateSlot(bool incoming, bool present) {
     VPowerProxy* power = VPowerProxy::Instance();
     power->SetBtCallInterrupt(present);
     const int mode = GetAudioMode();
-    const bool phone_audio = mode == 9 || mode == 0x0e || mode == 0x11;
     if (!present) {
         ForceClosePopPage(0x2f);
         ForceClosePopPage(0x26);
         ForceClosePopPage(0x1c);
-        // During HFP the queue head tracks removals and band changes.
-        if (phone_audio) SetAudioMode(GetSecondaryAudioChannel());
+        // During HFP the queue head tracks removals and band changes; ringtone
+        // (0x0e / 0x11) is removed from the audio stack like stock 0x0003e68c.
+        if (mode == 0x0e || mode == 0x11) RemoveAudioMode(mode);
+        else if (mode == 9) SetAudioMode(GetSecondaryAudioChannel());
         power->SendBtTelephoneStatus(0);
     } else if (incoming) {
         if (GetBaseScreen() != 0x63 || GetCurrentScreen() != 0x63) ShowPopPage(0x2f);
@@ -394,6 +423,51 @@ void VControlTask::StopKeyTimer() {
 // DEVIATION: stock starts the QTimer directly from the caller's thread (the
 // setup page runs on VDisplayTask); ours stores the code and queues the start
 // to the task thread, which owns the timer.
+// 0x00034488 VControlTask::StartBapAckTimer
+// DEVIATION: serialize start and stop on the task thread. Zero means stop.
+void VControlTask::StartBapAckTimer(int ms, bool startup) {
+    if (!ms) {
+        StopBapAckTimer();
+        return;
+    }
+    m_bapStartup = startup;
+    m_bapAckTimer->start(ms);
+}
+
+// 0x000344c8 VControlTask::StopBapAckTimer
+void VControlTask::StopBapAckTimer() {
+    m_bapAckTimer->stop();
+}
+
+// 0x000344d8 VControlTask::BapAckTimeOutSlot
+void VControlTask::BapAckTimeOutSlot() {
+    VBAPProxy::Instance()->SendBapPowerRequest(m_bapStartup);
+}
+
+// 0x000343e0 VControlTask::StartAudioRequestTimer
+// DEVIATION: serialize start/stop on the task thread via queued signal because
+// VPowerProxy::WS_RUNNING and PowersubsystemNotifyMsg run on the VMF thread.
+void VControlTask::StartAudioRequestTimer(int ms) {
+    emit SigAudioRequestTimerCtl(ms > 0 ? ms : 200);
+}
+
+void VControlTask::StopAudioRequestTimer() {
+    emit SigAudioRequestTimerCtl(0);
+}
+
+void VControlTask::AudioRequestTimerCtlSlot(int ms) {
+    if (m_audio_req_timer == 0) return;
+    if (m_audio_req_timer->isActive()) m_audio_req_timer->stop();
+    if (ms > 0) m_audio_req_timer->start(ms);
+}
+
+// 0x00034428 VControlTask::AudioRequesetTimeOutSlot
+void VControlTask::AudioRequesetTimeOutSlot() {
+    CONTROL_LOG("AudioRequesetTimeOutSlot", 0x10eb,
+                " ==== HMI ==== INFO: [HMI ERROR]Can't receive audio mode form vip, retry");
+    VAudioProxy::Instance()->OnGetAudioModeFromVIP();
+}
+
 // 0x00031e58 VControlTask::StartUnmountingTimer
 void VControlTask::StartUnmountingTimer(int ms, int code) {
     __sync_lock_test_and_set(&m_unmount_code, code);
@@ -743,7 +817,7 @@ void VControlTask::PowersubsystemNotifyMsg(uint8_t grp, uint8_t sub, const uint8
     }
     if (id == 0x81 && len >= 5) {
         // MSG_VIPHMI_APHMI_AUDIO_MODE {0x81, cur, target, main page, prev page}.
-        // TODO(phase3): stock stops the audio request timer (+0x78) first.
+        StopAudioRequestTimer();
         VPowerProxy* power = VPowerProxy::Instance();
         VAudioProxy* audio = VAudioProxy::Instance();
         const int audio_mode = audio->GetAudioMode();
@@ -953,14 +1027,13 @@ bool VControlTask::IsScreenCovered(uint8_t scr_id) const {
     return m_page_query != 0 && m_page_query->IsScreenCovered(scr_id);
 }
 
-// TODO(phase3f): car page (screen 10) +0x1448 / +0x208 (0x0025cb18 /
-// 0x00262fb4); the car pages are not ported.
+// Stock 0x0025cb18 / 0x00262fb4: Car page push-up flag and state snapshots.
 int VControlTask::GetCarPageFlag() const {
-    return 0;
+    return VCarEntryMain::PublishedPushUpFlag();
 }
 
 int VControlTask::GetCarPageState() const {
-    return 0;
+    return VCarEntryMain::PublishedPushUpType();
 }
 
 int VControlTask::GetPopPageState(uint8_t pop_id) const {
@@ -1256,4 +1329,50 @@ int VControlTask::GetActiveKeyCode() const {
 
 bool VControlTask::IsMultiHardkeyPermit() const {
     return hmi_wrapper_igdt_get_mutihardkey_permit();
+}
+
+// 0x00032184 VControlTask::CameraSubsystemNotifyMsg
+void VControlTask::CameraSubsystemNotifyMsg(uint8_t rvc) {
+    FILTER_MSG msg;
+    msg.Reset();
+    msg.valid = kFilterNotify;
+    msg.type = 3;
+    msg.para[0] = 0x0b;
+    msg.para[1] = 0x03;
+    msg.para[2] = rvc;
+    emit SigCameraSubsystemNotifyMsg(msg);
+    if (rvc == 0) {
+        VPowerProxy* power = VPowerProxy::Instance();
+        VDisplayProxy* display = VDisplayProxy::Instance();
+        if (power->GetHmiRunFlag() == 0 && !display->ScreenOffEnabled() && power->IsHMIOn() == 0) {
+            power->SetHMIOff();
+        }
+    }
+}
+
+// Stock 0x00030c04 (no decompile export): VControlTask::CamerasubsystemNotifySlot.
+void VControlTask::CamerasubsystemNotifySlot(FILTER_MSG msg) {
+    if (m_camera_notify) {
+        m_camera_notify->DispatchMsg(msg);
+    }
+}
+
+int VControlTask::GetOpsPopupMode() const {
+    return VBAPProxy::Instance()->GetOpsPopupMode();
+}
+
+bool VControlTask::GetOpsRvcFlag() const {
+    return VBAPProxy::Instance()->GetOpsRvcFlag();
+}
+
+void VControlTask::SetRvcOnNotify() {
+    VAudioProxy::Instance()->onSetRVCOnNotify();
+}
+
+void VControlTask::SetRvcOffNotify() {
+    VAudioProxy::Instance()->onSetRVCOffNotify();
+}
+
+void VControlTask::CheckBacklightAfterCamera() {
+    VPowerProxy::Instance()->CheckBacklightAfterCamera();
 }

@@ -19,8 +19,6 @@ namespace STDPlusLogicalControlLibrary {
 
 class StaticList;
 
-// TODO(phase3f): 0x002dfe68, a SetVisibility forwarder that only the
-// climate pages call.
 class VDropdownCtrl : public ComplexControl {
     Q_OBJECT
 public:
@@ -30,6 +28,9 @@ public:
     VDropdownCtrl(int32_t count, StaticList* list, uint32_t visibility_id, uint32_t touch_id,
                   ItemBase* background, ItemBase* button);
     virtual ~VDropdownCtrl();
+
+    // 0x002dfe68: forwards visibility to ItemBase::SetVisibility (slot +0x94).
+    virtual void SetDropDownVisibility(bool visible);
 
     // 0: narrow layout, otherwise wide (row, list and button widths).
     virtual void SetDropDownType(int32_t type);

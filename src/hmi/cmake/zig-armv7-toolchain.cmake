@@ -42,10 +42,11 @@ if(NOT _zig_version_rc EQUAL 0 OR NOT _zig_version STREQUAL RCD330_ZIG_VERSION)
 endif()
 execute_process(
     COMMAND "${ZIG_EXECUTABLE}" env
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
     OUTPUT_VARIABLE _zig_env
     RESULT_VARIABLE _zig_env_rc)
 string(REGEX MATCH "lib_dir[^\"]*\"([^\"]+)\"" _zig_lib_match "${_zig_env}")
-set(ZIG_LIB_DIR "${CMAKE_MATCH_1}")
+get_filename_component(ZIG_LIB_DIR "${CMAKE_MATCH_1}" REALPATH BASE_DIR "${CMAKE_BINARY_DIR}")
 if(NOT _zig_env_rc EQUAL 0 OR NOT IS_DIRECTORY "${ZIG_LIB_DIR}/libc/include/arm-linux-gnu")
     message(FATAL_ERROR "cannot locate zig's bundled glibc headers via `zig env` (got '${ZIG_LIB_DIR}')")
 endif()

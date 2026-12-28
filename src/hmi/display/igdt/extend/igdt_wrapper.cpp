@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include <string.h>
 
+#include "control_logic/subsystem/diag/vdiagproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/vcontroltask.h"
 #include "display/igdt/extend/text_glow.h"
@@ -75,12 +76,6 @@ void LogInfo(const char* func, int line, const char* tag, const char* msg) {
     printlog(3, tag, kFile, func, line, "%s", msg);
 }
 
-// A runtime text change makes the next show redraw (stock: DAT_00a0fa58 = 1).
-int MarkTextDirty(int ret) {
-    if (ret == IGDT_OK) IgdtGetRuntime().dirty = true;
-    return ret;
-}
-
 // Per-text-id width delta (0x00c55af0) that 0x003220dc adds to the layout
 // width; 0 for an id without one. Name is ours.
 int16_t WidthDelta(unsigned id) {
@@ -89,7 +84,10 @@ int16_t WidthDelta(unsigned id) {
 
 // 0x00320ec8 SetTextFromId (under the lock)
 int SetTextFromId(unsigned id, uint32_t str_id) {
-    return MarkTextDirty(IgdtSetRuntimeTextId(g_igdtTablesVw, g_igdtStringsVw, id, str_id, g_igdtLang));
+    bool changed = false;
+    const int ret = IgdtSetRuntimeTextId(g_igdtTablesVw, g_igdtStringsVw, id, str_id, g_igdtLang, &changed);
+    if (ret == IGDT_OK && changed) IgdtGetRuntime().dirty = true;
+    return ret;
 }
 
 } // namespace
@@ -225,7 +223,10 @@ void hmi_wrapper_igdt_touch_event(int32_t x, int32_t y, int raw_type) {
         return;
     }
     // VDisplayTask::OnTouchEvent handles the screen-off gate before queueing.
-    // TODO(phase3f): diagnostic session gates at 0x001fce34 and 0x001fce44.
+    if (VDiagProxy::Instance()->GetDiagMode() == 1 || VDiagProxy::Instance()->GetEolTouchBlock() == 1) {
+        VDisplayProxy::Instance()->UpdateBacklight();
+        return;
+    }
     if (!g_touchPermit) return;
     LogInfo("hmi_wrapper_igdt_touch_event", 0x2a4, "FOR_FREEZE",
             " ==== HMI ==== FOR_FREEZE: 533269 hmi_wrapper_igdt_touch_event  b_touch_permit = true,lock brefore");
@@ -323,7 +324,10 @@ int hmi_wrapper_igdt_set_text_wstr(unsigned id, const IgdtWchar* wstr) {
         const IgdtWchar c = wstr[i];
         buf[i] = (c == 1 || c == 2 || c > 0x10000) ? 3 : c;
     }
-    return MarkTextDirty(IgdtSetRuntimeText(g_igdtTablesVw, id, buf));
+    bool changed = false;
+    const int ret = IgdtSetRuntimeText(g_igdtTablesVw, id, buf, &changed);
+    if (ret == IGDT_OK && changed) IgdtGetRuntime().dirty = true;
+    return ret;
 }
 
 // Stock decodes with its own UTF-8 decoder (IgdtDecodeUtf8Line: at most 99
@@ -387,6 +391,11 @@ int hmi_wrapper_igdt_set_text_arg(unsigned id, uint32_t str_id, const IgdtWchar*
     IgdtWchar buf[256];
     FormatLocalizedWstr(buf, str_id, hmi_wrapper_igdt_get_lang(), a1, a2, a3);
     return hmi_wrapper_igdt_set_text_wstr(id, buf);
+}
+
+void hmi_wrapper_igdt_format_localized(IgdtWchar out[256], uint32_t str_id, const IgdtWchar* a1,
+                                       const IgdtWchar* a2, const IgdtWchar* a3) {
+    FormatLocalizedWstr(out, str_id, hmi_wrapper_igdt_get_lang(), a1, a2, a3);
 }
 
 // Stock decodes each argument id (current language, 0x0031d1bc) into 0x3b
@@ -519,27 +528,24 @@ int hmi_wrapper_igdt_set_text_tabular_ascii(unsigned id, const char* text) {
     return (unsigned)ret > 1u ? 0 : 1 - ret;
 }
 
-// Stock goes through 0x003210e0, which takes the lock, calls 0x00322238 and
-// sets the redraw flag on success.
 // 0x00061958 hmi_wrapper_igdt_fit_text
+// DEVIATION: read-only text measurement does not dirty the scene (avoids
+// spurious full-screen redraws under software GL).
 int hmi_wrapper_igdt_fit_text(unsigned id, IgdtTextFit* fit) {
     IgdtLock lock;
-    return MarkTextDirty(IgdtFitText(g_igdtTablesVw, id, WidthDelta(id), fit));
+    return IgdtFitText(g_igdtTablesVw, id, WidthDelta(id), fit);
 }
 
-// Stock goes through 0x00321100, which takes the lock, calls 0x00322304 and
-// sets the redraw flag on success.
 // 0x00061984 hmi_wrapper_igdt_measure_text
 int hmi_wrapper_igdt_measure_text(unsigned id, IgdtTextFit* m) {
     IgdtLock lock;
-    return MarkTextDirty(IgdtMeasureText(g_igdtTablesVw, id, WidthDelta(id), m));
+    return IgdtMeasureText(g_igdtTablesVw, id, WidthDelta(id), m);
 }
 
-// Stock goes through 0x00321140 (lock, 0x003224b0, redraw flag on success).
 // 0x000619dc hmi_wrapper_igdt_get_glyph_metrics
 int hmi_wrapper_igdt_get_glyph_metrics(IgdtWchar c, unsigned font, IgdtGlyphInfo* out) {
     IgdtLock lock;
-    return MarkTextDirty(IgdtGlyphMetrics(c, font, out));
+    return IgdtGlyphMetrics(c, font, out);
 }
 
 // 0x0006125c hmi_wrapper_igdt_set_lang
@@ -575,7 +581,7 @@ int hmi_wrapper_igdt_set_state(uint32_t tag, uint16_t idx) {
 // 0x00061a8c hmi_wrapper_igdt_set_group_width
 int hmi_wrapper_igdt_set_group_width(uint32_t tag, int16_t width) {
     IgdtLock lock;
-    return MarkTextDirty(IgdtSetGroupWidth(IgdtGetRuntime(), tag, width));
+    return IgdtSetGroupWidth(IgdtGetRuntime(), tag, width);
 }
 
 // 0x00061700 hmi_wrapper_igdt_set_touch_area

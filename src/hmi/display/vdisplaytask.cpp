@@ -56,6 +56,7 @@ void VDisplayTask::Init() {
     connect(this, SIGNAL(SigSubsystemNotifyMsg(DISPLAY_MSG)), this, SLOT(SubsystemNotifyMsgSlot(DISPLAY_MSG)),
             Qt::QueuedConnection);
     connect(this, SIGNAL(SigShowPage(unsigned char)), this, SLOT(OnShowPage(unsigned char)), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigForceShowCarSetuppage()), this, SLOT(OnForceShowCarSetupPage()), Qt::QueuedConnection);
     connect(this, SIGNAL(SigForceShowPage(unsigned char)), this, SLOT(OnForceShowPage(unsigned char)),
             Qt::QueuedConnection);
     connect(this, SIGNAL(SigClosePage(unsigned char)), this, SLOT(OnClosePage(unsigned char)), Qt::QueuedConnection);
@@ -89,12 +90,10 @@ void VDisplayTask::InitializeSlot() {
     connect(m_display_timer, SIGNAL(timeout()), this, SLOT(OnDisplayTimeOut()), Qt::QueuedConnection);
     // TODO(phase3): the touch-scan, page-status and unsupported-popup timers
     // and the media / MFL / App-Connect / climate / phone-stack connections.
-    // TODO(phase3f): the MFL (steering-wheel) key slot 0x000658a4 (moc slot
-    // 0x45, keys 0x5b..0x5e / 0x9b..0x9e / 0xdb / 0xdc). It drives the media
-    // pages 0x4f / 0x52 and, with tuner audio and the tuner page active,
-    // the tuner page's inlined MFL{Next,Prev}{Short,LongPress,LongRelease}
-    // Handler (seek / repeat-seek / preset step, as OnTuneClicked and
-    // OnTuneLongPress). Its key source (VIP 0x83 / 0x8c) is not ported.
+    // TODO(phase3i): the MFL (steering-wheel) key slot 0x000658a4 (moc slot
+    // 0x45, keys 0x5b..0x5e / 0x9b..0x9e / 0xdb / 0xdc). Verified in 0x658a4.c
+    // to contain no Car logic: it drives Media (0x4f / 0x52), Tuner seek/preset,
+    // and App-Connect only. Its key source (VIP 0x83 / 0x8c) belongs to phase 3i.
     m_display_timer->start(kDisplayTickMs);
 }
 
@@ -130,11 +129,22 @@ void VDisplayTask::PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t
     emit SigSubsystemNotifyMsg(msg);
 }
 
+// 0x000640d0 VDisplayTask::PostBapMsg
+void VDisplayTask::PostBapMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (PackDisplayMsgType(kDisplayMsgBap, grp, sub, data, len, &msg)) emit SigSubsystemNotifyMsg(msg);
+}
+
+// 0x00066138 VDisplayTask::OnForceShowCarSetupPage
+void VDisplayTask::OnForceShowCarSetupPage() {
+    if (VPageManager::Instance()->IsScreenShown(0x17)) VDisplayProxy::Instance()->ForceShowScreen(0x17);
+}
+
 // 0x00063830 VDisplayTask::PostVersionMsg
 // DEVIATION: only forward version replies, sharing the sender with BAP.
 void VDisplayTask::PostVersionMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     DISPLAY_MSG msg;
-    if (PackDisplayMsgType(grp == 0x0c ? kDisplayMsgPower : 10, grp, sub, data, len, &msg))
+    if (PackDisplayMsgType(grp == 0x0c ? kDisplayMsgPower : kDisplayMsgBap, grp, sub, data, len, &msg))
         emit SigSubsystemNotifyMsg(msg);
 }
 

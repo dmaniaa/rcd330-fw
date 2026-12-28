@@ -177,7 +177,35 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/page/system_time_calendar/vsystem_dateadjust.h
     display/page/system_setup/vsystemsetup_internalversioninforpage.h
     display/page/system_setup/vsystemsetup_copyrightspage.h
+    display/page/car/vcar_climate.h
+    display/page/car/vcar_driveassistant.h
     display/page/car/vcar_fsg_operate.h
+    display/page/car/vcar_entry_main.h
+    display/page/car/vcar_factorysetuppage.h
+    display/page/car/vcar_individual_profile_setup.h
+    display/page/car/vcarlightsetuppage.h
+    display/page/car/vcar_mfa.h
+    display/page/car/vcar_openclose.h
+    display/page/car/vcar_ops.h
+    display/page/car/vcarpdcsetup.h
+    display/page/car/vcarpersonaleditcopy.h
+    display/page/car/vcarpersonaleditmain.h
+    display/page/car/vcarpersonalmain.h
+    display/page/car/vcarpersonaltextspeller.h
+    display/page/car/vcar_seat_setting.h
+    display/page/car/vcar_service_interval.h
+    display/page/car/vcar_sight.h
+    display/page/car/vcar_tires.h
+    display/page/car/vcarsetuppage.h
+    display/page/car/vcarstartstop.h
+    display/page/climate/vclimate_pureair.h
+    display/page/climate/vClimate_main.h
+    display/page/climate/vClimate_setup.h
+    display/page/climate/vClimate_parkheater.h
+    display/page/climate/vClimate_timer_adjustment.h
+    display/page/climate/vClimate_timer_config.h
+    display/page/climate/vClimate_timer_range.h
+    display/page/climate/vClimate_seatheater_popup.h
     display/page/sound/vsoundsetupmain.h
     display/page/sound/vtonesetuptmb.h
     display/page/sound/vtonesetupfaderbalance.h
@@ -198,6 +226,9 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/page/popup/vconfirmmediarcperrornofiles.h
     display/page/popup/vconfirmmixrepeatsubfolder.h
     display/page/popup/vconfirmprofileunableconnectpop.h
+    display/page/popup/vconfirmpersonalcommonpop.h
+    display/page/popup/vcarsetuppersonalkeyassign.h
+    display/page/popup/vconfirmcarsetuppersonaloff.h
     display/page/popup/vincomingcallpop.h
     display/page/popup/vinfoscontacterrgeneralpop.h
     display/page/popup/vphoneactivecallhandoverpop.h
@@ -262,7 +293,36 @@ add_executable(hmi
     display/page/system_time_calendar/vsystem_dateadjust.cpp
     display/page/system_setup/vsystemsetup_internalversioninforpage.cpp
     display/page/system_setup/vsystemsetup_copyrightspage.cpp
+    display/page/car/vcar_climate.cpp
+    display/page/car/vcar_driveassistant.cpp
     display/page/car/vcar_fsg_operate.cpp
+    display/page/car/vcar_entry_main.cpp
+    display/page/car/vcar_factorysetuppage.cpp
+    display/page/car/vcar_individual_profile_setup.cpp
+    display/page/car/vcarlightsetuppage.cpp
+    display/page/car/vcar_mfa.cpp
+    display/page/car/vcar_openclose.cpp
+    display/page/car/vcar_ops.cpp
+    display/page/car/vcarpdcsetup.cpp
+    display/page/car/vcarpersonaleditcopy.cpp
+    display/page/car/vcarpersonaleditmain.cpp
+    display/page/car/vcarpersonalmain.cpp
+    display/page/car/vcarpersonaltextspeller.cpp
+    display/page/car/vcar_seat_setting.cpp
+    display/page/car/vcar_service_interval.cpp
+    display/page/car/vcar_sight.cpp
+    display/page/car/vcar_tires.cpp
+    display/page/car/vcarsetupdata.cpp
+    display/page/car/vcarsetuppage.cpp
+    display/page/car/vcarstartstop.cpp
+    display/page/climate/vclimate_pureair.cpp
+    display/page/climate/vClimate_main.cpp
+    display/page/climate/vClimate_setup.cpp
+    display/page/climate/vClimate_parkheater.cpp
+    display/page/climate/vClimate_timer_adjustment.cpp
+    display/page/climate/vClimate_timer_config.cpp
+    display/page/climate/vClimate_timer_range.cpp
+    display/page/climate/vClimate_seatheater_popup.cpp
     display/page/sound/vsoundsetupmain.cpp
     display/page/sound/vtonesetuptmb.cpp
     display/page/sound/vtonesetupfaderbalance.cpp
@@ -294,6 +354,9 @@ add_executable(hmi
     display/page/popup/vconfirmbtswdlinprogress.cpp
     display/page/popup/vinfoscontacterrgeneralpop.cpp
     display/page/popup/vconfirmprofileunableconnectpop.cpp
+    display/page/popup/vconfirmpersonalcommonpop.cpp
+    display/page/popup/vcarsetuppersonalkeyassign.cpp
+    display/page/popup/vconfirmcarsetuppersonaloff.cpp
     display/page/phone/vphonevoicedialpage.cpp
     display/page/media/media_popup_text.cpp
     display/page/media/vmedia_btactivecall_pop.cpp

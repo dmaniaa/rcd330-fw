@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "control_logic/subsystem/phase3_stubs.h"
+#include "control_logic/subsystem/proxy_decoders.h"
 #include "control_logic/subsystem/pss/vpssproxy.h"
 #include "service/osal/osal_api.h"
 
@@ -18,7 +19,16 @@ VDiagProxy* g_diagProxy = 0;
 
 // TODO(phase3): stock member state.
 // 0x001ff3f4 VDiagProxy::VDiagProxy
-VDiagProxy::VDiagProxy() : m_summerCoding(false), m_timeCoding(false), m_unitsCoding(false), m_parkingAid(false), m_speakers(0), m_logged(false) {}
+VDiagProxy::VDiagProxy()
+    : m_summerCoding(false),
+      m_adaptation(),
+      m_parkingAid(false),
+      m_speakers(0),
+      m_diagMode(0),
+      m_eolTouchBlock(0),
+      m_speedLimit(0xff),
+      m_speedHyst(0),
+      m_logged(false) {}
 
 // 0x001ffc10 VDiagProxy::Instance
 VDiagProxy* VDiagProxy::Instance() {
@@ -61,11 +71,22 @@ void VDiagProxy::NotifyDiagReady() {
 // 0x001fd174 VDiagProxy::GetSummerTimeCoding
 bool VDiagProxy::GetSummerTimeCoding() const { return m_summerCoding; }
 
+// 0x001fd628 VDiagProxy::ApplyAdaptation
+bool VDiagProxy::ApplyAdaptation(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t len) {
+    QMutexLocker lock(&m_adaptationLock);
+    return DecodeCarAdaptation(group, sub, data, len, &m_adaptation);
+}
+
 // 0x001fceac VDiagProxy::GetTimeCoding
-bool VDiagProxy::GetTimeCoding() const { return m_timeCoding; }
+bool VDiagProxy::GetTimeCoding() const { return GetAdaptation().flags[0x14] & 1; }
+
+bool VDiagProxy::AdaptationBit(unsigned idx, unsigned bit) const {
+    if (idx >= sizeof(m_adaptation.flags) || bit >= 4) return false;
+    return ((GetAdaptation().flags[idx] >> bit) & 1) != 0;
+}
 
 // 0x001fcebc VDiagProxy::GetUnitsCoding
-bool VDiagProxy::GetUnitsCoding() const { return m_unitsCoding; }
+bool VDiagProxy::GetUnitsCoding() const { return GetAdaptation().flags[0x17] & 1; }
 
 // 0x001fdf44 VDiagProxy::HasParkingAid
 bool VDiagProxy::HasParkingAid() const {
@@ -77,9 +98,42 @@ uint8_t VDiagProxy::GetSpeakerCount() const {
     return m_speakers;
 }
 
+// 0x001fce34 VDiagProxy::GetDiagMode
+uint8_t VDiagProxy::GetDiagMode() const {
+    return m_diagMode;
+}
+
+// 0x001fce44 VDiagProxy::GetEolTouchBlock
+uint8_t VDiagProxy::GetEolTouchBlock() const {
+    return m_eolTouchBlock;
+}
+
+// 0x001fdca4 VDiagProxy::GetSpeedLimit
+uint8_t VDiagProxy::GetSpeedLimit() const {
+    return m_speedLimit;
+}
+
+// 0x001fdcac VDiagProxy::GetSpeedHyst
+uint8_t VDiagProxy::GetSpeedHyst() const {
+    return m_speedHyst;
+}
+
 // TODO(phase3): remaining diagnostic selectors.
 // 0x001fe10c VDiagProxy::RecieveVmfMsg
 void VDiagProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    if (grp == 0xa1 && sub == 0x09 && data && len >= 1) {
+        m_eolTouchBlock = data[0];
+        return;
+    }
+    if (grp == 0xa1 && sub == 0x10 && data && len >= 1) {
+        m_diagMode = data[0];
+        return;
+    }
+    if (grp == 0xa1 && sub == 0x11 && data && len >= 2) {
+        m_speedLimit = data[0];
+        m_speedHyst = data[1];
+        return;
+    }
     // MQB Diag_Provide_Coding (diag 0x13660) sends a0 1e <brand>.
     // Stock clears the saved radio name before installing the boot logo.
     if (grp == 0xa1 && sub == 0x0e && data && (len == 3 || len == 4) &&
@@ -95,10 +149,8 @@ void VDiagProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, ui
         m_summerCoding = data[0] == 1;
         return;
     }
-    // Stock 0x001fd628 decodes the low bit of each diagnostic coding byte.
-    if (grp == 0xa1 && sub == 0x0f && data && len >= 0x18) {
-        m_timeCoding = (data[0x14] & 1) != 0;
-        m_unitsCoding = (data[0x17] & 1) != 0;
+    if (grp == 0xa1 && sub == 0x0f) {
+        ApplyAdaptation(grp, sub, data, len);
         return;
     }
     if (grp == 0xa1 && sub == 0x13 && data && len >= 4) {

@@ -27,7 +27,35 @@
 #include "display/page/system_time_calendar/vsystem_dateadjust.h"
 #include "display/page/system_setup/vsystemsetup_internalversioninforpage.h"
 #include "display/page/system_setup/vsystemsetup_copyrightspage.h"
+#include "display/page/car/vcar_climate.h"
+#include "display/page/car/vcar_driveassistant.h"
 #include "display/page/car/vcar_fsg_operate.h"
+#include "display/page/car/vcar_entry_main.h"
+#include "display/page/car/vcar_factorysetuppage.h"
+#include "display/page/car/vcar_individual_profile_setup.h"
+#include "display/page/car/vcarlightsetuppage.h"
+#include "display/page/car/vcar_mfa.h"
+#include "display/page/car/vcar_openclose.h"
+#include "display/page/car/vcar_ops.h"
+#include "display/page/car/vcarpdcsetup.h"
+#include "display/page/car/vcarpersonaleditcopy.h"
+#include "display/page/car/vcarpersonaleditmain.h"
+#include "display/page/car/vcarpersonalmain.h"
+#include "display/page/car/vcarpersonaltextspeller.h"
+#include "display/page/car/vcar_seat_setting.h"
+#include "display/page/car/vcar_service_interval.h"
+#include "display/page/car/vcar_sight.h"
+#include "display/page/car/vcar_tires.h"
+#include "display/page/car/vcarsetuppage.h"
+#include "display/page/car/vcarstartstop.h"
+#include "display/page/climate/vclimate_pureair.h"
+#include "display/page/climate/vClimate_main.h"
+#include "display/page/climate/vClimate_setup.h"
+#include "display/page/climate/vClimate_parkheater.h"
+#include "display/page/climate/vClimate_timer_adjustment.h"
+#include "display/page/climate/vClimate_timer_config.h"
+#include "display/page/climate/vClimate_timer_range.h"
+#include "display/page/climate/vClimate_seatheater_popup.h"
 #include "display/page/sound/vsoundsetupmain.h"
 #include "display/page/sound/vsoundvolumesetup.h"
 #include "display/page/sound/vtonesetupfaderbalance.h"
@@ -64,6 +92,9 @@
 #include "display/page/popup/vconfirmbtswdlinprogress.h"
 #include "display/page/popup/vconfirmbtunableconnecta2dp.h"
 #include "display/page/popup/vconfirmprofileunableconnectpop.h"
+#include "display/page/popup/vconfirmpersonalcommonpop.h"
+#include "display/page/popup/vcarsetuppersonalkeyassign.h"
+#include "display/page/popup/vconfirmcarsetuppersonaloff.h"
 #include "display/page/popup/vincomingcallpop.h"
 #include "display/page/popup/vinfoscontacterrgeneralpop.h"
 #include "display/page/popup/vphoneactivecallhandoverpop.h"
@@ -166,6 +197,19 @@ VPageManager::VPageManager()
     // 0x00453620, 0xfc -> 0x0017375c at 0x0045362c, 0xfd -> 0x00178404 at
     // 0x00453638); ours registers them with the page manager.
     hmi_wrapper_igdt_set_screen_key_handler(0x05, VBtProfileSelectionPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x08, VCarClimatePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x0a, VCarEntryMain::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x0e, VCarMfaPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x10, VCarPdcSetupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x16, VCarServiceIntervalPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x17, VCarSetupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x19, VCarStartStop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x1a, VCarOpsPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x1f, VClimateMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x21, VClimateParkheaterPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x22, VClimateTimerAdjustmentPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x23, VClimateTimerConfigPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa5, VClimateSeatheaterPopupPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0x06, VPhoneMainDialPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0x07, VBtSearchResultPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0x5d, VPhoneSetupBluetoothSetupMainPage::IgdtKeyHandler);
@@ -407,6 +451,49 @@ void VPageManager::ShowPage(uint8_t scr_id) {
     case kScrTuner:
         page = new VTunerMainPage();
         break;
+    case 0x08:
+        page = new VCarClimatePage();
+        break;
+    case 0x0a:
+        page = new VCarEntryMain();
+        break;
+    case 0x0e:
+        page = new VCarMfaPage();
+        break;
+    case 0x16:
+        page = new VCarServiceIntervalPage();
+        break;
+    case 0x17:
+        page = new VCarSetupPage();
+        break;
+    case 0x19:
+        page = new VCarStartStop();
+        break;
+    case 0x1e:
+        page = new VClimatePureairPage();
+        break;
+    case 0x1f:
+        page = new VClimateMainPage();
+        break;
+    case 0x20:
+        page = new VClimateSetupPage();
+        break;
+    case 0x21:
+        page = new VClimateParkheaterPage();
+        break;
+    case 0x22:
+        page = new VClimateTimerAdjustmentPage();
+        break;
+    case 0x23:
+        page = new VClimateTimerConfigPage();
+        break;
+    case 0x24:
+        page = new VClimateTimerRangePage();
+        break;
+    case 0xa5:
+        if (FindPage(scr_id)) return;
+        page = new VClimateSeatheaterPopupPage();
+        break;
     case 0xee:
         page = new VSystemSetupMainPage();
         break;
@@ -443,8 +530,59 @@ void VPageManager::ShowPage(uint8_t scr_id) {
     case 0xea:
         page = new VSystemCopyrightsPage();
         break;
+    case 0x0b:
+        page = new VCarFactorySetupPage();
+        break;
     case 0x0c:
         page = new VCarFsgOperate();
+        break;
+    case 0x0f:
+        page = new VCarOpenClosePage();
+        break;
+    case 0x10:
+        page = new VCarPdcSetupPage();
+        break;
+    case 0x11:
+        page = new VCarPersonalMain();
+        break;
+    case 0x12:
+        page = new VCarPersonalEditCopy();
+        break;
+    case 0x13:
+        page = new VCarPersonalEditMain();
+        break;
+    case 0x09:
+        page = new VCarDriveAssistantPage();
+        break;
+    case 0x0d:
+        page = new VCarIndividualProfileSetupPage();
+        break;
+    case 0x14:
+        page = new VCarPersonalTextSpeller();
+        break;
+    case 0x15:
+        page = new VCarSeatSettingPage();
+        break;
+    case 0x18:
+        page = new VCarSightPage();
+        break;
+    case 0x1a:
+        page = new VCarOpsPage();
+        break;
+    case 0x1b:
+        page = new VCarTireMainPage();
+        break;
+    case 0x58:
+        page = new VCarLightSetupPage();
+        break;
+    case 0xb1:
+        page = new VConfirmPersonalCommonPop();
+        break;
+    case 0xb2:
+        page = new VConfirmPersonalAssignKeyPop();
+        break;
+    case 0xb3:
+        page = new VConfirmCarSetupPersonalOff();
         break;
     case 0xe6:
         page = new VSoundSetupMain();
@@ -647,8 +785,11 @@ void VPageManager::ForceShowPage(uint8_t scr_id) {
             tuner->HidePushUp();              // 0x0011e434
             if (!hmi_wrapper_igdt_is_page_shown(kScrTuner)) ShowIgdtScreen(kScrTuner);
         }
+    } else if (scr_id == 0x63 && layer < kLayerCount && m_layers[layer].scr_id == 0x63) {
+        // Stock 0x0002fc28: phone main (0x63) stays on its layer and only re-shows.
+        // TODO(phase3): VAudioProxy::CheckPhoneAudioMode (0x000475e8) when a call is active.
+        if (!hmi_wrapper_igdt_is_page_shown(0x63)) ShowIgdtScreen(0x63);
     } else {
-        // TODO(phase3): screen 99 re-shows like the tuner (0x00046b38 / 0x000475e8).
         ShowPage(scr_id);
     }
     RemovePagesAbove(layer);

@@ -64,6 +64,13 @@ void Slider::GetRange(int32_t* x, int32_t* y, int32_t* w, int32_t* h) const {
     if (h) *h = m_max_y - m_min_y;
 }
 
+// Stock slot +0xac (not exported): sets movable anchor offset from value point.
+void Slider::SetOffset(int32_t off_x, int32_t off_y) {
+    m_off_x = off_x;
+    m_off_y = off_y;
+    MoveTo(Moveable().GetRelaX(), Moveable().GetRelaY());
+}
+
 // STOCK-QUIRK: out-of-range values clamp to min or to max itself, so the
 // point can sit at max_x although the range is documented as [x, x + w).
 // 0x002e0a5c Slider::MoveTo

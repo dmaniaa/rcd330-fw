@@ -135,7 +135,21 @@ static void test_setup_text() {
     CHECK(!SetupVersionText(m, 2, text, sizeof(text)));
 }
 
+static void test_car_display_message() {
+    DISPLAY_MSG msg;
+    uint8_t payload[] = {0x55,1,24,0,1};
+    CHECK(PackDisplayMsgType(kDisplayMsgBap, 0x70, 1, payload, sizeof(payload), &msg));
+    CHECK_EQ(msg.type, 10);
+    CHECK_EQ(msg.len, 7);
+    CHECK_EQ(msg.grp, 0x70);
+    CHECK_EQ(msg.sub, 1);
+    CHECK(!memcmp(msg.data, payload, sizeof(payload)));
+    CHECK_EQ(msg.data[5], 0);
+    CHECK(!PackDisplayMsgType(kDisplayMsgBap, 0x70, 1, 0, 0, &msg));
+}
+
 int main() {
+    RUN_TEST(test_car_display_message);
     RUN_TEST(test_setup_text);
     fill_src();
     RUN_TEST(test_layout);

@@ -6,6 +6,8 @@
 #define RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_DIAG_VDIAGPROXY_H
 
 #include <stdint.h>
+#include <QtCore/QMutex>
+#include "control_logic/subsystem/bap/vbap_com_if.h"
 
 #include "service/utility/vbaseproxy.h"
 
@@ -15,10 +17,22 @@ public:
 
     void Init();
     bool GetSummerTimeCoding() const;
+    bool ApplyAdaptation(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t len);
+    CarAdaptation GetAdaptation() const {
+        QMutexLocker lock(&m_adaptationLock);
+        return m_adaptation;
+    }
+    bool AdaptationBit(unsigned idx, unsigned bit = 0) const;
     bool GetTimeCoding() const;
     bool GetUnitsCoding() const;
     bool HasParkingAid() const;
     uint8_t GetSpeakerCount() const;
+    // Stock 0x001fce34 (+0x7, 0xa1:0x10) and 0x001fce44 (+0xd, 0xa1:0x09).
+    uint8_t GetDiagMode() const;
+    uint8_t GetEolTouchBlock() const;
+    // Stock 0x001fdca4 (+0x80) and 0x001fdcac (+0x81) from 0xa1:0x11.
+    uint8_t GetSpeedLimit() const;
+    uint8_t GetSpeedHyst() const;
     // Sends a diag response; NULL or more than 0x32 bytes is dropped.
     void OnResponesToDIAG(const uint8_t* buf, uint32_t len);
     // Name is ours: the 0xa0:0x07 message Init sends.
@@ -30,10 +44,14 @@ private:
     VDiagProxy();
 
     bool m_summerCoding;
-    bool m_timeCoding;
-    bool m_unitsCoding;
+    mutable QMutex m_adaptationLock;
+    CarAdaptation m_adaptation;
     bool m_parkingAid;
     uint8_t m_speakers;
+    volatile uint8_t m_diagMode;      // +0x07 (0xa1:0x10)
+    volatile uint8_t m_eolTouchBlock; // +0x0d (0xa1:0x09)
+    volatile uint8_t m_speedLimit;    // +0x80 (0xa1:0x11)
+    volatile uint8_t m_speedHyst;     // +0x81 (0xa1:0x11)
     bool m_logged;
 };
 

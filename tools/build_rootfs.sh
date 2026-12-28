@@ -444,7 +444,12 @@ for path in "${GUEST_MEDIA_FILES[@]}"; do
         FACTORY_TAR_ARGS+=(--exclude="./$path")
     fi
 done
-(cd "$FACTORY_BASE_STAGE" && tar "${FACTORY_TAR_ARGS[@]}" .) | (cd "$STAGE_DIR" && tar -Uxf -)
+if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+    TAR_EXTRACT_ARGS=(-xf -)
+else
+    TAR_EXTRACT_ARGS=(-Uxf -)
+fi
+(cd "$FACTORY_BASE_STAGE" && tar "${FACTORY_TAR_ARGS[@]}" .) | (cd "$STAGE_DIR" && tar "${TAR_EXTRACT_ARGS[@]}")
 
 if [[ -n "$BASE_ROOTFS" ]]; then
     mkdir -p "$STAGE_DIR/usr/local/qte4.7.4/lib" "$STAGE_DIR/usr/lib"
@@ -506,6 +511,23 @@ else:
 p.write_text("".join(out), encoding="latin1")
 ' "$STAGE_DIR/usr/bin/msc"
     chmod 755 "$STAGE_DIR/usr/bin/msc"
+fi
+
+# On slower TCG hosts, guest daemons can take >10 guest seconds after
+# pa_host_start_complete to initialize, tripping pwr_agent's 10-ping health
+# watchdog (0xcdcc) and ordering VIP (0x31c02 case 3) into a hard reset.
+# Pass stock pwr_agent's built-in -n 99 flag to disable per-client health
+# resets while preserving VIP heartbeats (-v) and all power-state management.
+if [[ -f "$STAGE_DIR/opt/launch.sh" ]] && grep -q './pwr_agent -o -v &' "$STAGE_DIR/opt/launch.sh"; then
+    python3 -c '
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+p.write_text(p.read_text(encoding="latin1").replace(
+    "./pwr_agent -o -v &",
+    "./pwr_agent -o -v -n 99 &",
+    1,
+), encoding="latin1")
+' "$STAGE_DIR/opt/launch.sh"
 fi
 
 # Populate /pss1 from /opt defaults (matching rcS first-boot behavior)

@@ -49,11 +49,30 @@ const uint32_t kTouchReleaseOutside = 0x80000003u;
 const int32_t kHeaderRowType = 10;
 
 // The owner check of stock's IgdtTouchable interface (0x002c817c): the
-// item's touch group is touch_id (and not 0).
+// item's touch group is touch_id (and not 0), recursing through
+// ComplexControl rows such as VWithAssociateCtrl and VExpandButtonCtrl.
 IgdtButtonBase* TouchableOwning(ItemBase* item, uint32_t touch_id) {
-    IgdtButtonBase* button = dynamic_cast<IgdtButtonBase*>(item);
-    if (!button || button->GetTouchId() == 0 || button->GetTouchId() != touch_id) return 0;
-    return button;
+    if (IgdtButtonBase* button = dynamic_cast<IgdtButtonBase*>(item)) {
+        if (button->GetTouchId() != 0 && button->GetTouchId() == touch_id) return button;
+    }
+    if (ComplexControl* complex = dynamic_cast<ComplexControl*>(item)) {
+        const ItemContainer& children = complex->GetChildren();
+        for (ItemContainer::const_iterator it = children.begin(); it != children.end(); ++it) {
+            if (IgdtButtonBase* found = TouchableOwning(*it, touch_id)) return found;
+        }
+    }
+    return 0;
+}
+
+IgdtButtonBase* FirstTouchableButton(ItemBase* item) {
+    if (IgdtButtonBase* button = dynamic_cast<IgdtButtonBase*>(item)) return button;
+    if (ComplexControl* complex = dynamic_cast<ComplexControl*>(item)) {
+        const ItemContainer& children = complex->GetChildren();
+        for (ItemContainer::const_iterator it = children.begin(); it != children.end(); ++it) {
+            if (IgdtButtonBase* found = FirstTouchableButton(*it)) return found;
+        }
+    }
+    return 0;
 }
 } // namespace
 
@@ -659,11 +678,11 @@ void StaticList::SelectPrevRow() {
 }
 
 // DEVIATION: stock casts the selected row to the IgdtTouchable interface;
-// ours to IgdtButtonBase, the only touchable class the lists hold.
+// ours walks ComplexControl rows down to IgdtButtonBase.
 // 0x002d2abc StaticList::RREPushHandler
 void StaticList::RREPushHandler(int32_t key) {
     if (m_selected < 0 || m_selected >= GetItemOriginalNum()) return;
-    IgdtButtonBase* button = dynamic_cast<IgdtButtonBase*>(m_original[m_selected]->GetItem());
+    IgdtButtonBase* button = FirstTouchableButton(m_original[m_selected]->GetItem());
     if (!button) return;
     ++s_cursor_counter;
     IgdtTouchEvent ev;

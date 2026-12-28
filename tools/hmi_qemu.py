@@ -106,6 +106,7 @@ class Rcd330Qemu:
         self._vip_closed = False
         self._tuner_lock = threading.Lock()
         self._tuner_events = []
+        self._car_events = []
         self._tmpdir = None
         self.vip_port = None
         self.monitor_path = None
@@ -199,7 +200,7 @@ class Rcd330Qemu:
             self._proc.stdin.flush()
             time.sleep(0.01)
 
-    def wait_serial(self, pattern, timeout, since=0):
+    def wait_serial(self, pattern, timeout, since=0, fail_if=None):
         """Wait for pattern in the serial output from offset since (a mark())."""
         regex = re.compile(pattern)
         deadline = time.monotonic() + timeout
@@ -208,6 +209,10 @@ class Rcd330Qemu:
             match = regex.search(text, since)
             if match:
                 return match.group(0)
+            if fail_if is not None:
+                reason = fail_if(text)
+                if reason:
+                    raise AssertionError(f"{reason} before /{pattern}/ appeared; serial tail:\n{text[-3000:]}")
             if self._proc.poll() is not None:
                 raise AssertionError(
                     f"QEMU exited (rc={self._proc.returncode}) before /{pattern}/ appeared; "
@@ -216,7 +221,7 @@ class Rcd330Qemu:
                 raise AssertionError(f"/{pattern}/ not seen on serial within {timeout}s; serial tail:\n{text[-3000:]}")
             time.sleep(0.5)
 
-    def wait_hmi_ready(self, banner_timeout=240, page_timeout=120):
+    def wait_hmi_ready(self, banner_timeout=240, page_timeout=300, fail_if=None):
         """Waits until the hmi takes input, stock or recreated.
 
         Ready = the boot page (tuner, screen 0xf9) is on screen and pwr_agent's
@@ -228,9 +233,10 @@ class Rcd330Qemu:
         and may get it afterwards, when a page opened in between would be
         replaced by the main page again.
         """
-        self.wait_serial(r"\[HMI_START\]HMI main start", banner_timeout)
-        self.wait_serial(r"VPageManager::ShowPage 249\b[\s\S]*gl_fb_shim: eglSwapBuffers #1\b", page_timeout)
-        self.wait_serial(r"VPowerProxy::WS_RUNNING[\s\S]*wangqin cur main = ", page_timeout)
+        self.wait_serial(r"\[HMI_START\]HMI main start", banner_timeout, fail_if=fail_if)
+        self.wait_serial(r"VPageManager::ShowPage 249(?![0-9])[\s\S]*gl_fb_shim: eglSwapBuffers #1(?![0-9])",
+                         page_timeout, fail_if=fail_if)
+        self.wait_serial(r"VPowerProxy::WS_RUNNING[\s\S]*wangqin cur main = ", page_timeout, fail_if=fail_if)
 
     def _connect_cmd(self, timeout):
         deadline = time.monotonic() + timeout
@@ -381,7 +387,7 @@ class Rcd330Qemu:
             raise RuntimeError(f"HOSTCMD {grp:02x}:{sub:02x} failed: {reply!r}")
         return reply
 
-    def tuner_trace(self, on: bool, timeout=10.0):
+    def tuner_trace(self, on: bool, timeout=45.0):
         """Enable or disable asynchronous EVT TUNERCMD / EVT TUNER trace lines."""
         reply = self.vip(f"TUNER_TRACE {1 if on else 0}", timeout=timeout)
         if reply != "OK TUNER_TRACE":
@@ -409,8 +415,13 @@ class Rcd330Qemu:
                     raise ConnectionError(f"VIP control port 127.0.0.1:{self.vip_port} unreachable: {err}") from err
                 time.sleep(0.2)
 
+    def car_events(self, since=0):
+        """Return VIP IPCL 0C:02 payloads received after enabling CAR_TRACE."""
+        with self._vip_reply_cond:
+            return self._car_events[since:]
+
     def _drain_vip(self, sock):
-        # Demux unsolicited async notices & EVT TUNER* traces from synchronous command replies.
+        # Separate unsolicited notices and traces from synchronous command replies.
         sock.settimeout(None)
         buf = bytearray()
         try:
@@ -435,6 +446,10 @@ class Rcd330Qemu:
                         payload = bytes.fromhex(line[len("EVT TUNER "):].strip())
                         with self._tuner_lock:
                             self._tuner_events.append(("RX", payload))
+                    elif line.startswith("EVT CAR "):
+                        payload = bytes.fromhex(line[len("EVT CAR "):])
+                        with self._vip_reply_cond:
+                            self._car_events.append(payload)
                     elif line.startswith(("EVT ", "HOST_TX ", "AUDIO ",
                                           "BACKLIGHT ", "REBOOT ",
                                           "USB_PWR ", "DISP_PWR ")):
@@ -450,7 +465,7 @@ class Rcd330Qemu:
                 self._vip_closed = True
                 self._vip_reply_cond.notify_all()
 
-    def press(self, button, hold_s=0.3):
+    def press(self, button, hold_s=0.9):
         """Short press of a faceplate button (VIP BTN name: RADIO, APP, ...)."""
         self.vip(f"BTN {button} 1")
         time.sleep(hold_s)
@@ -470,7 +485,7 @@ class Rcd330Qemu:
             raise ValueError(f"touch ({x}, {y}) outside the 800x480 display")
         return int(round(x * 32767 / 799.0)), int(round(y * 32767 / 479.0))
 
-    def touch(self, x, y, hold_s=0.15):
+    def touch(self, x, y, hold_s=0.4):
         """Tap screen coordinate (x, y) of the 800x480 display.
 
         QMP input-send-event (absolute axes 0..32767) reaches the atmel_mxt

@@ -361,7 +361,7 @@ uint8_t ScreenForPage(int page_id) {
     return kScreenByPage[page_id];
 }
 
-const uint8_t kPhase2PageScreens[] = {0x00, 0xf9, 0x04, 0x03, 0xfa, 0xfb, 0xfc, 0xfd, 0xf8, 0xdd, 0x52, 0x4f, 0x53, 0x50, 0x51, 0x77, 0x7f, 0xb5, 0xc8, 0xc9, 0xca, 0xcb, 0xcc,
+const uint8_t kPhase2PageScreens[] = {0x00, 0x08, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x58, 0xa5, 0xb1, 0xb2, 0xb3, 0xf9, 0x04, 0x03, 0xfa, 0xfb, 0xfc, 0xfd, 0xf8, 0xdd, 0x52, 0x4f, 0x53, 0x50, 0x51, 0x77, 0x7f, 0xb5, 0xc8, 0xc9, 0xca, 0xcb, 0xcc,
     0x05, 0x06, 0x07, 0x5d, 0x5e, 0x5f, 0x60, 0x61, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a,
     0x6c, 0x7a, 0x8d, 0x8e, 0x8f, 0x92, 0xac, 0xaf, 0xb0, 0xb9, 0xbd, 0xf5,
     0xee, 0xed, 0xe9, 0xef, 0xeb, 0xf0, 0xf1, 0xf2, 0xf3, 0xe7, 0xec, 0xea, 0x0c, 0xde, 0xe6, 0xf6, 0xf7, 0xfe};
@@ -771,4 +771,775 @@ AudioVolumeAction AudioVolumeTransition(uint8_t channel, uint8_t volume, uint8_t
     *paused = !volume;
     *resumed = volume != 0;
     return action;
+}
+
+// 0x001fd628 DecodeCarAdaptation
+// DEVIATION: check the record length before reading any field. The short
+// diagnostic Setup fixture supplies only Time and Units enable bits.
+bool DecodeCarAdaptation(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t len, CarAdaptation* state) {
+    if (!data || !state) return false;
+    if (group == 0x70 && sub == 1) {
+        if (!len || *data != 0x70) return false;
+        ++data;
+        --len;
+    } else if (group == 0xa1 && sub == 0x0f) {
+        if (len == 24) {
+            state->flags[0x14] = (state->flags[0x14] & 0x0e) | (data[0x14] & 1);
+            state->flags[0x17] = (state->flags[0x17] & 0x0e) | (data[0x17] & 1);
+            return true;
+        }
+    } else {
+        return false;
+    }
+    if (len < sizeof(state->flags)) return false;
+    for (unsigned i = 0; i < sizeof(state->flags); ++i) state->flags[i] = data[i] & 15;
+    return true;
+}
+
+static uint16_t CarWord(const uint8_t* p) {
+    return (uint16_t(p[0]) << 8) | p[1];
+}
+
+static uint32_t CarDword(const uint8_t* p) {
+    return (uint32_t(CarWord(p)) << 16) | CarWord(p + 2);
+}
+
+// 0x000b9970 DecodeCarStatus
+// DEVIATION: validate all reads before publishing the selected record.
+// The proxy holds its snapshot lock for the duration of this call.
+bool DecodeCarStatus(const uint8_t* data, uint16_t len, CarStatus* state) {
+    if (!data || !len || !state) return false;
+    switch (data[0]) {
+    case 0x00:
+        if (len < 2) return false;
+        state->opsMute = data[1] != 0;
+        return true;
+    case 0x01:
+        if (len < 5) return false;
+        // Reversed: vla->[3], vlm->[2], vrm->[1], vra->[0] (+0x29a..+0x297)
+        state->opsDist[3] = data[1];
+        state->opsDist[2] = data[2];
+        state->opsDist[1] = data[3];
+        state->opsDist[0] = data[4];
+        return true;
+    case 0x02:
+        if (len < 5) return false;
+        state->opsDist[8] = data[1];
+        state->opsDist[9] = data[2];
+        state->opsDist[10] = data[3];
+        state->opsDist[11] = data[4];
+        return true;
+    case 0x03:
+        if (len < 5) return false;
+        // Reversed: hla->[7], hlm->[6], hrm->[5], hra->[4] (+0x29e..+0x29b)
+        state->opsDist[7] = data[1];
+        state->opsDist[6] = data[2];
+        state->opsDist[5] = data[3];
+        state->opsDist[4] = data[4];
+        return true;
+    case 0x04:
+        if (len < 5) return false;
+        state->opsDist[12] = data[1];
+        state->opsDist[13] = data[2];
+        state->opsDist[14] = data[3];
+        state->opsDist[15] = data[4];
+        return true;
+    case 0x05:
+        if (len < 5) return false;
+        state->opsStat[3] = data[1];
+        state->opsStat[2] = data[2];
+        state->opsStat[1] = data[3];
+        state->opsStat[0] = data[4];
+        return true;
+    case 0x06:
+        if (len < 5) return false;
+        state->opsStat[8] = data[1];
+        state->opsStat[9] = data[2];
+        state->opsStat[10] = data[3];
+        state->opsStat[11] = data[4];
+        return true;
+    case 0x07:
+        if (len < 5) return false;
+        state->opsStat[7] = data[1];
+        state->opsStat[6] = data[2];
+        state->opsStat[5] = data[3];
+        state->opsStat[4] = data[4];
+        return true;
+    case 0x08:
+        if (len < 5) return false;
+        state->opsStat[12] = data[1];
+        state->opsStat[13] = data[2];
+        state->opsStat[14] = data[3];
+        state->opsStat[15] = data[4];
+        return true;
+    case 0x09:
+        if (len < 2) return false;
+        state->opsTrailer = data[1] != 0;
+        return true;
+    case 0x0c:
+        if (len < 5) return false;
+        state->opsSensorCount[0] = data[1];
+        state->opsSensorCount[1] = data[2];
+        state->opsSensorCount[2] = data[3];
+        state->opsSensorCount[3] = data[4];
+        return true;
+    case 0x42:
+        if (len < 3) return false;
+        state->pdcFrontFreq = data[1];
+        state->pdcFrontVol = data[2];
+        return true;
+    case 0x43:
+        if (len < 3) return false;
+        state->pdcRearFreq = data[1];
+        state->pdcRearVol = data[2];
+        return true;
+    case 0xa0:
+        if (len < 2) return false;
+        state->pdcAutoActivate = data[1] == 1;
+        return true;
+    case 0xa6:
+        if (len < 2) return false;
+        state->pdcSetupManeuver = data[1] != 0;
+        return true;
+    case 0xa7:
+        if (len < 2) return false;
+        state->opsManeuver = data[1] != 0;
+        return true;
+    case 0x0a: {
+        if (len < 4 || data[1] >= 0x91) return false;
+        CarStatus::Feature feature = {data[2], data[3]};
+        state->fsg[data[1]] = feature;
+        state->tripEnabled[0] = state->fsg[0x19].status != 0;
+        state->tripEnabled[1] = state->fsg[0x18].status != 0;
+        state->tripEnabled[2] = state->fsg[0x17].status != 0;
+        return true;
+    }
+    case 0x10:
+        if (len < 2) return false;
+        state->escStatus = data[1];
+        return true;
+    case 0x11: if (len < 2) return false; state->lightPanel = data[1]; return true;
+    case 0x12: if (len < 2) return false; state->lightCockpit = data[1]; return true;
+    case 0x13: if (len < 2) return false; state->lightDoor = data[1]; return true;
+    case 0x14: if (len < 2) return false; state->lightFoot = data[1]; return true;
+    case 0x74: if (len < 2) return false; state->lightRoof = data[1]; return true;
+    case 0x7a: {
+        if (len < 6) return false;
+        if (data[1] == 5) {
+            state->fpaLength = CarWord(data + 4);
+            return true;
+        }
+        if (data[1] == 1) {
+            state->fpaStart = CarWord(data + 2);
+            state->fpaCount = CarWord(data + 4);
+            for (uint16_t i = 0; i < state->fpaCount && (state->fpaStart + i) < 32; ++i) {
+                const uint16_t off = static_cast<uint16_t>(8 + i * 6);
+                if (off + 6 > len) break;
+                CarStatus::FpaItem& it = state->fpaItems[state->fpaStart + i];
+                it.funcId = data[off];
+                it.validMask = (static_cast<uint32_t>(data[off + 1]) << 24) |
+                               (static_cast<uint32_t>(data[off + 2]) << 16) |
+                               (static_cast<uint32_t>(data[off + 3]) << 8) | data[off + 4];
+                it.curValue = data[off + 5];
+            }
+            return true;
+        }
+        return false;
+    }
+    case 0x7b: if (len < 2) return false; state->daAccDist = data[1]; return true;
+    case 0x7c: if (len < 2) return false; state->daAccLastDist = data[1] == 1 ? 1 : 0; return true;
+    case 0x7d: if (len < 2) return false; state->daAccProgram = data[1]; return true;
+    case 0x7e: if (len < 2) return false; state->daFrontActive = data[1] == 1 ? 1 : 0; return true;
+    case 0x7f: if (len < 2) return false; state->daFrontAdvWarn = data[1] == 1 ? 1 : 0; return true;
+    case 0x80: if (len < 2) return false; state->daFrontPrewarn = data[1]; return true;
+    case 0x81: if (len < 2) return false; state->daFrontDistWarn = data[1] == 1 ? 1 : 0; return true;
+    case 0x82: if (len < 2) return false; state->daSideActive = data[1] == 1 ? 1 : 0; return true;
+    case 0x83: if (len < 2) return false; state->daSideBright = data[1]; return true;
+    case 0x84: if (len < 2) return false; state->daBlindSound = data[1] == 1 ? 1 : 0; return true;
+    case 0x85: if (len < 2) return false; state->daLaneActive = data[1] == 1 ? 1 : 0; return true;
+    case 0x86: if (len < 2) return false; state->daLaneGuidance = data[1] == 1 ? 1 : 0; return true;
+    case 0x87: if (len < 2) return false; state->daLaneWarnStr = data[1]; return true;
+    case 0x88: if (len < 2) return false; state->daFatigue = data[1] == 1 ? 1 : 0; return true;
+    case 0x8a: if (len < 2) return false; state->daPreCrash = data[1] == 1 ? 1 : 0; return true;
+    case 0x8b: if (len < 2) return false; state->daRoadSign = data[1] == 1 ? 1 : 0; return true;
+    case 0x8c: if (len < 2) return false; state->daPedActive = data[1] == 1 ? 1 : 0; return true;
+    case 0x8d: if (len < 2) return false; state->daPedTiming = data[1]; return true;
+    case 0x8e: if (len < 2) return false; state->lightDynAssist = data[1] == 1 ? 1 : 0; return true;
+    case 0x8f: if (len < 2) return false; state->lightAssist = data[1] == 1 ? 1 : 0; return true;
+    case 0x90: if (len < 2) return false; state->lightAfs = data[1] == 1 ? 1 : 0; return true;
+    case 0x91: if (len < 2) return false; state->lightSwitchTime = data[1]; return true;
+    case 0x92: if (len < 2) return false; state->lightRain = data[1] == 1 ? 1 : 0; return true;
+    case 0x93: if (len < 2) return false; state->lightDaytime = data[1] == 1 ? 1 : 0; return true;
+    case 0x94: if (len < 2) return false; state->lightMotorway = data[1] == 1 ? 1 : 0; return true;
+    case 0x95: if (len < 2) return false; state->lightTravelMode = data[1]; return true;
+    case 0x96: if (len < 2) return false; state->lightHeadlight = data[1]; return true;
+    case 0x97: if (len < 2) return false; state->lightComing = data[1]; return true;
+    case 0x98: if (len < 2) return false; state->lightLeaving = data[1]; return true;
+    case 0x9a: if (len < 2) return false; state->daFrontCity = data[1] == 1 ? 1 : 0; return true;
+    case 0x9b: if (len < 2) return false; state->daBlindActive = data[1] == 1 ? 1 : 0; return true;
+    case 0x1f:
+        if (len < 2) return false;
+        state->winAutoClose = data[1];
+        return true;
+    case 0x20:
+        if (len < 3) return false;
+        state->doorUnlockZone = data[1];
+        state->doorUnlockMode = data[2];
+        return true;
+    case 0x21:
+        if (len < 2) return false;
+        state->autoLock = data[1];
+        return true;
+    case 0x22:
+        if (len < 2) return false;
+        state->autoUnlock = data[1];
+        return true;
+    case 0x23:
+        if (len < 2) return false;
+        state->alarmSystem = data[1];
+        return true;
+    case 0x24:
+        if (len < 2) return false;
+        state->intMonitor = data[1];
+        return true;
+    case 0x25:
+        if (len < 6) return false;
+        if (state->escTcType == 0) {
+            state->escValid[0] = data[4] != 0; // +0x75
+            state->escValid[1] = data[3] != 0; // +0x74
+        } else {
+            state->escValid[0] = data[4] != 0; // +0x75
+            state->escValid[1] = data[3] != 0; // +0x74
+            state->escValid[2] = data[2] != 0; // +0x73
+            state->escValid[3] = data[1] != 0; // +0x72
+            state->escValid[4] = data[5] != 0; // +0x76
+        }
+        return true;
+    case 0x27: if (len < 2) return false; state->climProfile = data[1]; return true;
+    case 0x28: if (len < 2) return false; state->climAutoRecirc = data[1]; return true;
+    case 0x29: if (len < 2) return false; state->climAutoAuxHeater = data[1]; return true;
+    case 0x2a: if (len < 2) return false; state->climAutoWinHeater = data[1]; return true;
+    case 0x2c:
+        if (len < 4) return false;
+        state->mirrorSync = data[1];
+        state->mirrorLower = data[2];
+        state->mirrorFold = data[3];
+        return true;
+    case 0x2d:
+        if (len < 2) return false;
+        state->autoWiper = data[1];
+        return true;
+    case 0x2e:
+        if (len < 2) return false;
+        state->rearWiper = data[1];
+        return true;
+    case 0x2f: if (len < 2) return false; state->climParkMode = data[1]; return true;
+    case 0x30:
+        if (len < 2) return false;
+        state->heaterPark = data[1] != 0 ? 1 : 0;
+        state->climParkActive = state->heaterPark;
+        return true;
+    case 0x31:
+        if (len < 5) return false;
+        for (int i = 0; i < 4; ++i) state->climParkStatus[i] = data[1 + i];
+        return true;
+    case 0x32: if (len < 2) return false; state->climParkTimerSel = data[1]; return true;
+    case 0x33:
+    case 0x34:
+    case 0x35: {
+        if (len < 4) return false;
+        const uint8_t mode = data[1];
+        if (mode == 1 || mode == 2) return false;
+        CarStatus::ClimTimer& t = state->climTimers[data[0] - 0x33];
+        if (mode == 3) {
+            memset(&t, 0, sizeof(t));
+            t.minute = data[2];
+            t.hour = data[3];
+            t.weekday = 8;
+            return true;
+        }
+        if (mode == 0) {
+            if (len < 8) return false;
+            return true;
+        }
+        return true;
+    }
+    case 0x3b:
+        if (len < 4) return false;
+        state->climTempLeft[0] = data[1];
+        state->climTempLeft[1] = data[2];
+        state->climTempLeft[2] = data[3];
+        return true;
+    case 0x3c:
+        if (len < 4) return false;
+        state->climTempRight[0] = data[1];
+        state->climTempRight[1] = data[2];
+        state->climTempRight[2] = data[3];
+        return true;
+    case 0x3d:
+        if (len < 6) return false;
+        for (int i = 0; i < 5; ++i) state->climZoneLeft[i] = data[1 + i];
+        return true;
+    case 0x3e:
+        if (len < 6) return false;
+        for (int i = 0; i < 5; ++i) state->climZoneRight[i] = data[1 + i];
+        return true;
+    case 0x4e:
+        if (len < 3) return false;
+        state->climParkDuration = data[1];
+        state->climParkDurStep = data[2];
+        return true;
+    case 0x4f: if (len < 2) return false; state->climSeatFL = data[1]; return true;
+    case 0x50: if (len < 2) return false; state->climSeatFR = data[1]; return true;
+    case 0x51: if (len < 2) return false; state->climSeatRL = data[1]; return true;
+    case 0x52: if (len < 2) return false; state->climSeatRR = data[1]; return true;
+    case 0x5c: if (len < 2) return false; state->climMaster = data[1]; return true;
+    case 0x6a: if (len < 2) return false; state->climParkRemain = data[1]; return true;
+    case 0x76:
+        if (len < 3) return false;
+        state->climPureAirActive = data[1];
+        state->climPureAirProgress = data[2] != 0;
+        return true;
+    case 0x9e: if (len < 2) return false; state->climSync = data[1]; return true;
+    case 0x9f:
+        if (len < 4) return false;
+        state->climTempRear[0] = data[1];
+        state->climTempRear[1] = data[2];
+        state->climTempRear[2] = data[3];
+        return true;
+    case 0xa5: if (len < 2) return false; state->climRearLock = data[1]; return true;
+    case 0x6e:
+        if (len < 4) return false;
+        state->mirrorCfg[0] = data[1] != 0; // lower (+0x292)
+        state->mirrorCfg[1] = data[2] != 0; // fold (+0x293)
+        state->mirrorCfg[2] = data[3] != 0; // sync (+0x294)
+        return true;
+    case 0x77:
+        if (len < 2) return false;
+        state->easyOpen = data[1];
+        return true;
+    case 0x78:
+        if (len < 2) return false;
+        state->winComfort = data[1];
+        return true;
+    case 0x79:
+        if (len < 2) return false;
+        state->winRainClose = data[1];
+        return true;
+    case 0x89:
+        if (len < 3) return false;
+        state->seatEasyLeft = data[1];
+        state->seatEasyRight = data[2];
+        return true;
+    case 0x99: {
+        if (len < 6) return false;
+        const uint8_t op = data[1];
+        if (op == 5) return true;
+        if (op == 1) {
+            uint16_t count = CarWord(data + 4);
+            if (count > 4) count = 4;
+            uint16_t pos = 6;
+            for (uint16_t i = 0; i < count; ++i) {
+                if (pos + 2u > len) break;
+                uint8_t type = data[pos];
+                uint8_t nlen = data[pos + 1];
+                if (nlen > 66) nlen = 66;
+                if (pos + 2u + nlen > len) break;
+                state->persUsers[i].type = type;
+                state->persUsers[i].len = nlen;
+                memcpy(state->persUsers[i].name, data + pos + 2, nlen);
+                state->persUsers[i].name[nlen] = '\0';
+                pos = static_cast<uint16_t>(pos + 2u + data[pos + 1]);
+            }
+            return true;
+        }
+        return false;
+    }
+    case 0xa9:
+        if (len < 2) return false;
+        state->persActiveUser = data[1];
+        return true;
+    case 0xaa:
+        if (len < 3) return false;
+        state->persSystemActive = data[1] != 0 ? 1 : 0;
+        state->persKeyAssign = data[2];
+        return true;
+    case 0xab:
+        if (len < 2) return false;
+        state->persStatus = data[1];
+        return true;
+    case 0xb7:
+        if (len < 4) return false;
+        state->persCfg[0] = data[1] != 0;
+        state->persCfg[1] = data[2] != 0;
+        state->persCfg[2] = data[3] != 0;
+        return true;
+    case 0x9c:
+        if (len < 2) return false;
+        state->seatKeyActive = data[1];
+        return true;
+    case 0xa8:
+        if (len < 2) return false;
+        state->bootCover = data[1];
+        return true;
+    case 0xac:
+        if (len < 4) return false;
+        state->doorUnlockValid[0] = data[1] != 0;
+        state->doorUnlockValid[1] = data[2] != 0;
+        state->doorUnlockValid[2] = data[3] != 0;
+        return true;
+    case 0xb8:
+        if (len < 2) return false;
+        state->escTcType = data[1];
+        return true;
+    case 0xb9:
+        if (len < 3) return false;
+        state->seatEasyCfg[0] = data[1] != 0;
+        state->seatEasyCfg[1] = data[2] != 0;
+        return true;
+    case 0x45:
+        if (len < 10) return false;
+        for (int i = 0; i < 9; ++i) state->mfaFlags[i] = data[1 + i];
+        return true;
+    case 0x46:
+        if (len < 3) return false;
+        state->mfaFlags[9] = data[1];   // eco tips (+0x269)
+        state->mfaFlags[10] = data[2];  // convenience consumers (+0x268)
+        return true;
+    case 0x49:
+        if (len < 2) return false;
+        state->drivingProfile = data[1];
+        return true;
+    case 0x4a:
+        if (len < 2) return false;
+        state->drivingLock = data[1] != 0;
+        return true;
+    case 0x5b:
+        if (len < 2) return false;
+        state->climatronicMode = data[1];
+        return true;
+    case 0x5e:
+        if (len < 10) return false;
+        for (int i = 0; i < 9; ++i) state->mfaCfg[i] = data[1 + i] != 0;
+        return true;
+    case 0x5f:
+        if (len < 3) return false;
+        state->mfaCfg[9] = data[1] != 0;
+        state->mfaCfg[10] = data[2] != 0;
+        return true;
+    case 0x9d:
+        if (len < 2) return false;
+        state->ssState = data[1];
+        return true;
+    case 0xa2: {
+        if (len < 6) return false;
+        const uint8_t op = data[1];
+        if (op != 5 && op != 1) return false;
+        const uint16_t cnt = CarWord(data + 4);
+        if (op == 1 && len < 6u + cnt) return false;
+        state->ssReasonCount = cnt;
+        if (cnt == 0) {
+            memset(state->ssReasons, 0, sizeof(state->ssReasons));
+        } else if (op == 1) {
+            const uint16_t n = cnt < sizeof(state->ssReasons) ? cnt : static_cast<uint16_t>(sizeof(state->ssReasons));
+            memcpy(state->ssReasons, data + 6, n);
+        }
+        return true;
+    }
+    case 0xa3: {
+        if (len < 6) return false;
+        const uint8_t op = data[1];
+        if (op != 5 && op != 1) return false;
+        const uint8_t cnt = data[5];
+        if (op == 1 && cnt != 0 && len < 7) return false;
+        state->ssRestartCount = cnt;
+        if (cnt == 0) state->ssRestartReason = 0;
+        else if (op == 1) state->ssRestartReason = data[6];
+        return true;
+    }
+    case 0xa4: {
+        if (len < 6) return false;
+        const uint8_t op = data[1];
+        if (op != 5 && op != 1) return false;
+        const uint16_t cnt = CarWord(data + 4);
+        if (op == 1 && len < 6u + cnt) return false;
+        state->ssProhibitCount = cnt;
+        if (cnt == 0) {
+            memset(state->ssProhibitReasons, 0, sizeof(state->ssProhibitReasons));
+        } else if (op == 1) {
+            const uint16_t n = cnt < sizeof(state->ssProhibitReasons) ? cnt : static_cast<uint16_t>(sizeof(state->ssProhibitReasons));
+            memcpy(state->ssProhibitReasons, data + 6, n);
+        }
+        return true;
+    }
+    case 0x1b:
+    case 0x1c:
+    case 0x1d:
+    case 0x1e: {
+        const bool distance = data[0] & 1;
+        if (len < (distance ? 5 : 4)) return false;
+        CarStatus::Service service = {};
+        service.status = data[1];
+        if (distance) service.unit = data[2];
+        service.value = distance ? CarWord(data + 3) * 100u : CarWord(data + 2);
+        state->service[data[0] - 0x1b] = service;
+        return true;
+    }
+    case 0x3f:
+        if (len < 2) return false;
+        state->sensor1 = data[1];
+        state->heaterWindow = data[1] != 0 ? 1 : 0;
+        state->climWinHeater = data[1];
+        return true;
+    case 0x2b:
+    case 0x40:
+        if (len < 5) return false;
+        state->sensor2 = data[1];
+        state->climSwHeater[0] = data[1];
+        state->climSwHeater[1] = data[2];
+        state->climSwHeater[2] = data[3];
+        state->climSwHeater[3] = data[4];
+        state->climSwSyncSeat = data[4];
+        state->heaterSteer = data[1] != 0 ? 1 : 0;
+        state->climSwHeaterAuto = data[2] != 0 ? 1 : 0;
+        state->climSwHeaterLevel = data[3];
+        state->climSwHeaterSync = data[4] != 0 ? 1 : 0;
+        return true;
+    case 0x61:
+        if (len < 5) return false;
+        state->sensor2Enabled = data[1] != 0;
+        state->climCfgFlags[0] = data[1] != 0;
+        state->climCfgFlags[1] = data[2] != 0;
+        state->climCfgFlags[2] = data[4] != 0;
+        return true;
+    case 0x53:
+        if (len < 7) return false;
+        state->range = CarWord(data + 1);
+        state->secondaryRange = CarWord(data + 3);
+        state->rangeUnit = data[5];
+        state->rangeStatus = data[6];
+        return true;
+    case 0x55:
+        if (len < 5) return false;
+        state->temperature = static_cast<int16_t>(CarWord(data + 1));
+        state->temperatureUnit = data[3];
+        state->temperatureValid = data[4] == 1;
+        return true;
+    case 0x56:
+    case 0x57:
+    case 0x58: {
+        if (len < 19) return false;
+        CarStatus::Trip trip = {true, CarWord(data + 1), CarWord(data + 3), data[5], data[6],
+                                CarDword(data + 7), CarDword(data + 11), CarWord(data + 15), data[17], data[18]};
+        state->trip[data[0] - 0x56] = trip;
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+// 0x000b6cc8 CarHeadlineTemperature
+// Includes the ignition and FSG checks from 0x0002ad60.
+int CarHeadlineTemperature(const CarStatus& car, bool ignition) {
+    return ignition && car.fsg[0x16].status == 2 && car.temperatureValid ? car.temperature : -1000;
+}
+
+// 0x0002ad60 CarHeadlineBranch
+// Stock 0x000b6db8 maps FSG states other than 0, 1 and FF to available.
+unsigned CarHeadlineBranch(const CarStatus& car, bool ignition) {
+    if (!ignition) return 0;
+    const unsigned first = car.fsg[0x3c].status, second = car.fsg[0x3a].status;
+    const bool a = first > 1 && first != 0xff && car.sensor1 == 1;
+    const bool b = second > 1 && second != 0xff && car.sensor2Enabled && car.sensor2 == 1;
+    return (a ? 1u : 0u) | (b ? 2u : 0u);
+}
+
+static uint32_t ClimateFsgLevel(uint8_t status) {
+    if (status == 0) return 0;
+    if (status == 1 || status == 0xff) return 1;
+    return 2;
+}
+
+// 0x000b6db8 UpdateClimateFunctionList
+void UpdateClimateFunctionList(CarStatus* car, const CarAdaptation& adapt, bool ignition) {
+    if (!car) return;
+    const uint8_t a9 = adapt.flags[9];
+    bool any_setup_fsg = false;
+    bool any_setup_avail = false;
+    for (unsigned id = 2; id <= 10; ++id) {
+        if (car->fsg[id].status != 0) any_setup_fsg = true;
+        if (car->fsg[id].status == 2) any_setup_avail = true;
+    }
+    if ((a9 & 1) == 0 || !any_setup_fsg) {
+        car->climFuncSetup = 0;
+    } else if (!ignition && ((a9 >> 1) & 1) == 0) {
+        car->climFuncSetup = 1;
+    } else if (car->vehicleSpeed != 0 && ((a9 >> 3) & 1) != 0) {
+        car->climFuncSetup = 1;
+    } else if (car->speedDrivingLock && ((a9 >> 2) & 1) == 0) {
+        car->climFuncSetup = 1;
+    } else {
+        car->climFuncSetup = any_setup_avail ? 2u : 1u;
+    }
+    car->climFuncMaster = ClimateFsgLevel(car->fsg[0x30].status);
+    car->climFuncPureAir = ClimateFsgLevel(car->fsg[0x79].status);
+    car->climFuncSync = ClimateFsgLevel(car->fsg[0x80].status);
+    car->climFuncRearTemp = ClimateFsgLevel(car->fsg[0x51].status);
+    car->climFuncWinHeater = ClimateFsgLevel(car->fsg[0x3c].status);
+    if (car->fsg[0x3a].status == 0 || !car->climCfgFlags[0]) {
+        car->climFuncSwHeater = 0;
+    } else {
+        car->climFuncSwHeater = ClimateFsgLevel(car->fsg[0x3a].status);
+    }
+    car->climSeatFunc[0] = car->fsg[0x39].status != 0;
+    car->climSeatFunc[1] = car->fsg[0x38].status != 0;
+    car->climSeatFunc[2] = car->fsg[0x37].status != 0;
+    car->climSeatFunc[3] = car->fsg[0x36].status != 0;
+    car->climFuncRearLock = ClimateFsgLevel(car->fsg[0x7a].status);
+}
+
+// 0x000b7710 ComputeClimateDisplayMode
+uint32_t ComputeClimateDisplayMode(uint8_t powerState, uint8_t callNum, uint8_t audioMode,
+                                   bool standbyClock, bool screenOff) {
+    if (powerState == 7) {
+        if (callNum == 0) {
+            if (audioMode != 0x0c) {
+                return standbyClock ? 3u : 4u;
+            }
+            // CarPlay active during standby falls through to mode 3/4 unless voice/call active.
+            return standbyClock ? 3u : 4u;
+        }
+        return 1u;
+    }
+    if (screenOff) {
+        return callNum == 0 ? 2u : 1u;
+    }
+    return 1u;
+}
+
+static bool IsLeapYear(int y) {
+    return (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0);
+}
+
+static int DaysInMonth(int y, int m) {
+    static const int kDays[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (m < 1 || m > 12) return 31;
+    if (m == 2 && IsLeapYear(y)) return 29;
+    return kDays[m - 1];
+}
+
+// Returns 1=Monday .. 7=Sunday (matches QDate::dayOfWeek()).
+static uint8_t DayOfWeekIso(int y, int m, int d) {
+    static const int t[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    int yy = y;
+    if (m < 3) --yy;
+    int dow0 = (yy + yy / 4 - yy / 100 + yy / 400 + t[m - 1] + d) % 7;
+    return static_cast<uint8_t>(dow0 == 0 ? 7 : dow0);
+}
+
+static void AddDays(int* y, int* m, int* d, int delta) {
+    int yy = *y, mm = *m, dd = *d + delta;
+    while (dd > DaysInMonth(yy, mm)) {
+        dd -= DaysInMonth(yy, mm);
+        if (++mm > 12) {
+            mm = 1;
+            ++yy;
+        }
+    }
+    *y = yy;
+    *m = mm;
+    *d = dd;
+}
+
+// 0x000b7bfc ComputeClimateTimerNextDate
+void ComputeClimateTimerNextDate(uint8_t minute, uint8_t hour, uint8_t weekday,
+                                 int nowYear, int nowMonth, int nowDay,
+                                 int nowHour, int nowMinute, CarStatus::ClimTimer* out) {
+    if (!out) return;
+    if (minute > 59) minute = 59;
+    if (hour > 23) hour = 23;
+    if (weekday < 1 || weekday > 7) weekday = 1;
+    const uint8_t nowDow = DayOfWeekIso(nowYear, nowMonth, nowDay);
+    int delta = 0;
+    if (weekday == nowDow) {
+        const int nowMins = nowHour * 60 + nowMinute;
+        const int tgtMins = hour * 60 + minute;
+        delta = (tgtMins > nowMins) ? 0 : 7;
+    } else if (weekday < nowDow) {
+        delta = 7 - (nowDow - weekday);
+    } else {
+        delta = weekday - nowDow;
+    }
+    int y = nowYear, m = nowMonth, d = nowDay;
+    AddDays(&y, &m, &d, delta);
+    out->minute = minute;
+    out->hour = hour;
+    out->weekday = weekday;
+    out->day = static_cast<uint8_t>(d);
+    out->month = static_cast<uint8_t>(m);
+    out->yearHi = static_cast<uint8_t>((y >> 8) & 0xff);
+    out->yearLo = static_cast<uint8_t>(y & 0xff);
+    out->pad = 0;
+}
+
+// 0x000b7970 DecodeClimateTimerMode0
+void DecodeClimateTimerMode0(const uint8_t raw[6], int nowYear, int nowMonth, int nowDay,
+                             int nowHour, int nowMinute, CarStatus::ClimTimer* out) {
+    if (!raw || !out) return;
+    uint8_t minute = raw[0] > 59 ? 59 : raw[0];
+    uint8_t hour = raw[1] > 23 ? 23 : raw[1];
+    int day = raw[2];
+    if (day == 0) day = 1;
+    else if (day > 31) day = 31;
+    int month = raw[3];
+    if (month == 0) month = 1;
+    else if (month > 12) month = 12;
+    int year = (static_cast<int>(raw[4]) << 8) | raw[5];
+    if (year < 2000) year = 2000;
+    else if (year > 0x8ce) year = 0x8ce;
+    const int maxDay = DaysInMonth(year, month);
+    if (day > maxDay) day = maxDay;
+    const uint8_t dow = DayOfWeekIso(year, month, day);
+    ComputeClimateTimerNextDate(minute, hour, dow, nowYear, nowMonth, nowDay, nowHour, nowMinute, out);
+}
+
+// 0x00053020 SafeCodeSuppressesScreen
+// Shared with 0x000530e4 (PushPage).
+bool SafeCodeSuppressesScreen(uint8_t lockState, int regionMode, uint8_t scrId) {
+    return lockState == 1 && regionMode == 2 && scrId == 0x1f;
+}
+
+// 0x00053d94 SafeCodeAllowsPopup
+bool SafeCodeAllowsPopup(uint8_t lockState, int regionMode, uint8_t popId) {
+    if (lockState != 1 || regionMode != 2) return true;
+    return popId == 0x6f || popId == 0x70 || popId == 0x71 || popId == 0xa8;
+}
+
+// 0x001c5a90 SafeCodeSuppressesExlap
+// Shared with 0x003abb40 (VExlapProxy).
+bool SafeCodeSuppressesExlap(uint8_t lockState, int regionMode) {
+    return lockState == 1 && regionMode == 2;
+}
+
+// 0x000afbe4 IsOpsAvailable
+bool IsOpsAvailable(uint8_t platform, const CarStatus& car, const CarAdaptation& adapt, bool ignition) {
+    if (platform == 1) return true;
+    const uint8_t a2 = adapt.flags[2];
+    if ((a2 & 1) == 0) return false;
+    if (!ignition && ((a2 >> 1) & 1) == 0) return false;
+    for (unsigned id = 0x22; id <= 0x2b; ++id) {
+        if (car.fsg[id].status == 2) return true;
+    }
+    return false;
+}
+
+// 0x000b1ec0 GetOpsSensorLayout
+int GetOpsSensorLayout(const CarStatus& car) {
+    const uint8_t nf = car.opsSensorCount[0];
+    const uint8_t nr = car.opsSensorCount[2];
+    const uint8_t nl = car.opsSensorCount[3];
+    if (static_cast<uint8_t>(nr - 1) < 4u || static_cast<uint8_t>(nl - 1) < 4u) return 2;
+    if (static_cast<uint8_t>(nf - 1) < 4u) return 1;
+    return 0;
 }

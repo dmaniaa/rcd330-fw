@@ -5,11 +5,14 @@ static MediaVmfMsg msg(uint8_t group,uint8_t sub,const uint8_t* p,uint8_t n) {
     MediaVmfMsg m; memset(&m,0,sizeof(m));
     if (n>12) return m;
     m.bytes[0]=group; m.bytes[1]=sub; m.bytes[3]=n;
-    if(n) memcpy(m.bytes+4,p,n); m.len=(uint16_t)(4+n); return m;
+    if (n) memcpy(m.bytes + 4, p, n);
+    m.len = (uint16_t)(4 + n);
+    return m;
 }
 static MediaVmfMsg c(uint8_t item,const uint8_t* p,uint8_t n) {
     uint8_t b[13]; if(n>12)return msg(0x29,0,0,13); b[0]=item;
-    if(n)memcpy(b+1,p,n); return msg(0x29,0,b,(uint8_t)(n+1));
+    if (n) memcpy(b + 1, p, n);
+    return msg(0x29, 0, b, (uint8_t)(n + 1));
 }
 MediaVmfMsg BuildMediaPlay(uint8_t a,uint8_t d,uint8_t f){uint8_t p[]={a,d,f};return c(3,p,3);}
 MediaVmfMsg BuildMediaPause(uint8_t a,uint8_t d){uint8_t p[]={a,d};return c(4,p,2);}
@@ -38,7 +41,7 @@ MediaVmfMsg BuildMediaDirectSeek(uint32_t seconds, uint8_t ballache) {
                                static_cast<uint8_t>(seconds % 60), ballache};
     return c(0x1a, payload, sizeof(payload));
 }
-MediaVmfMsg BuildMediaAutoModeScope(bool b){uint8_t p[]={b?1:0};return c(0x20,p,1);}
+MediaVmfMsg BuildMediaAutoModeScope(bool b){uint8_t p[]={static_cast<uint8_t>(b ? 1 : 0)};return c(0x20,p,1);}
 MediaVmfMsg BuildMediaNotifyLanguage(uint8_t l){uint8_t p[]={l};return c(0x23,p,1);}
 MediaVmfMsg BuildMediaUsbReset(){uint8_t p[]={0,0,0};return c(0x2a,p,3);}
 MediaVmfMsg BuildMediaGetMsg(uint8_t i){uint8_t p[]={0x17,0x2a,1,i};return msg(0x28,0x00,p,4);}

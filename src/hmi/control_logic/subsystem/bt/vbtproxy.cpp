@@ -272,6 +272,12 @@ void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint
         if (data && len >= 3) RemoteSPPkeyParse(data);
         return;
     }
+    if ((grp == 0x1f || grp == 0x20) && sub == 0x1c && len >= 1) {
+        if (VControlTask* control = VControlTask::Instance()) {
+            control->PostBtRing(data[0] != 0);
+        }
+        return;
+    }
     bool incoming = false;
     bool present = false;
     bool calls_changed = false;

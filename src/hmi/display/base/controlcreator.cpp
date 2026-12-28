@@ -65,6 +65,18 @@ uint32_t DynamicOrZero(uint32_t tag) {
     return (tag & IGDT_TAG_DYNAMIC) ? tag : 0;
 }
 
+// Stock 0x002dc1c4 / 0x002de43c: dynamic state/branch status child becomes a
+// VMoveableItem centered on SetSize when SetButtonCenterAligned is enabled.
+void AttachButtonIcon(IgdtButton* btn, const IgdtNode* status_node) {
+    if (!btn || !status_node || (status_node->tag & IGDT_TAG_DYNAMIC) == 0) return;
+    const uint32_t kind = (status_node->tag & IGDT_TAG_KIND_MASK) >> 24;
+    if (kind == IGDT_KIND_STATE || (kind == IGDT_KIND_BRANCH && status_node->child_count != 0)) {
+        int32_t ix = 0, iy = 0, iw = 0, ih = 0;
+        RectToXYWH(IgdtGetElementRect(g_igdtTablesVw, status_node), &ix, &iy, &iw, &ih);
+        btn->SetIcon(new VMoveableItem(ix, iy, iw, ih, status_node->tag));
+    }
+}
+
 } // namespace
 
 // No origin tag: GetElementRoot is IgdtFindNodeByTag (control_layout.cpp).
@@ -134,8 +146,10 @@ IgdtButton* ControlCreator::CreateButton(const IgdtNode* root, int32_t x, int32_
     const int n = IgdtCollectButtonTexts(g_igdtTablesVw, nodes, parts, 8);
     TextItemContainer texts;
     for (int i = 0; i < n; ++i) texts.push_back(NewTextItem(parts[i]));
-    return new IgdtButton(x, y, w, h, root->tag, nodes.visibility_id, nodes.touch_id, nodes.dyn_id, bg, texts, 0,
-                          DynamicOrZero(root->tag));
+    IgdtButton* btn = new IgdtButton(x, y, w, h, root->tag, nodes.visibility_id, nodes.touch_id, nodes.dyn_id, bg,
+                                     texts, 0, DynamicOrZero(root->tag));
+    AttachButtonIcon(btn, nodes.status_node);
+    return btn;
 }
 
 // Name is ours: stock logs this walk as "CreateButton" / "ParseButtonStatus".
@@ -162,8 +176,10 @@ VSelectButtonCtrl* ControlCreator::CreateSelectButton(const IgdtNode* root, int3
     for (int i = 0; i < n; ++i) texts.push_back(NewTextItem(parts[i]));
     // Stock member order: status parts 0, 1, 3, 2.
     const uint32_t members[VSelectButtonCtrl::kStatusCount] = {status[0], status[1], status[3], status[2]};
-    return new VSelectButtonCtrl(x, y, w, h, root->tag, nodes.visibility_id, nodes.touch_id, nodes.dyn_id, bg,
-                                 texts, 0, DynamicOrZero(root->tag), members, 0);
+    VSelectButtonCtrl* btn = new VSelectButtonCtrl(x, y, w, h, root->tag, nodes.visibility_id, nodes.touch_id,
+                                                   nodes.dyn_id, bg, texts, 0, DynamicOrZero(root->tag), members, 0);
+    AttachButtonIcon(btn, nodes.status_node);
+    return btn;
 }
 
 // Name is ours.

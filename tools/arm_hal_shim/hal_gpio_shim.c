@@ -776,6 +776,10 @@ static int shim_open_impl(int (*real_open_fn)(const char *, int, ...),
         if (strcmp(pathname, "/dev/mtd0") == 0) {
             return open_optional_mtd0(real_open_fn, pathname, flags, has_mode, mode);
         }
+        if (strcmp(pathname, "/proc/sys/net/unix/max_dgram_qlen") == 0 &&
+            (flags & O_ACCMODE) != O_RDONLY) {
+            return real_open_fn("/dev/null", O_WRONLY | (flags & O_CLOEXEC));
+        }
     }
     int fd = has_mode ? real_open_fn(pathname, flags, mode) : real_open_fn(pathname, flags);
     if (pathname &&
@@ -815,6 +819,28 @@ int open64(const char *pathname, int flags, ...) {
     return shim_open_impl(real_open64, pathname, flags, has_mode, mode);
 }
 
+FILE *fopen(const char *pathname, const char *mode) {
+    static FILE *(*real_fopen)(const char *, const char *) = NULL;
+    if (!real_fopen) real_fopen = dlsym(RTLD_NEXT, "fopen");
+    if (pathname && mode &&
+        strcmp(pathname, "/proc/sys/net/unix/max_dgram_qlen") == 0 &&
+        (strchr(mode, 'w') != NULL || strchr(mode, 'a') != NULL || strchr(mode, '+') != NULL)) {
+        return real_fopen("/dev/null", mode);
+    }
+    return real_fopen(pathname, mode);
+}
+
+FILE *fopen64(const char *pathname, const char *mode) {
+    static FILE *(*real_fopen64)(const char *, const char *) = NULL;
+    if (!real_fopen64) real_fopen64 = dlsym(RTLD_NEXT, "fopen64");
+    if (pathname && mode &&
+        strcmp(pathname, "/proc/sys/net/unix/max_dgram_qlen") == 0 &&
+        (strchr(mode, 'w') != NULL || strchr(mode, 'a') != NULL || strchr(mode, '+') != NULL)) {
+        return real_fopen64("/dev/null", mode);
+    }
+    return real_fopen64(pathname, mode);
+}
+
 int access(const char *pathname, int mode) {
     static int (*real_access)(const char *, int) = NULL;
     if (!real_access) real_access = dlsym(RTLD_NEXT, "access");
@@ -822,6 +848,38 @@ int access(const char *pathname, int mode) {
         return 0;
     }
     return real_access(pathname, mode);
+}
+
+/* On slower TCG hosts, stock daemons (pss/media/audio_proc/bt/hmi) can take
+ * longer than pwr_agent's 1-2 s WS_IDLE group transition timer (0xeb88,
+ * event_mask=2) to subscribe to VMF and report wakeState=1, causing pwr_agent
+ * to fire WS_RUNNING before the daemon has subscribed. Extending the one-shot
+ * group timer has zero cost on fast hosts because pwr_agent cancels it as soon
+ * as all clients in the group reply. */
+int os_timer_start_one_shot_milliseconds(uint32_t timer, uint32_t ms, uint32_t event_mask) {
+    static int (*real_fn)(uint32_t, uint32_t, uint32_t) = NULL;
+    static int is_pwr_agent = -1;
+    if (!real_fn) {
+        real_fn = dlsym(RTLD_NEXT, "os_timer_start_one_shot_milliseconds");
+    }
+    if (is_pwr_agent < 0) {
+        char comm[32] = {0};
+        FILE *f = fopen("/proc/self/comm", "r");
+        if (f) {
+            if (fgets(comm, sizeof(comm), f)) {
+                size_t n = strlen(comm);
+                while (n > 0 && (comm[n - 1] == '\n' || comm[n - 1] == '\r')) {
+                    comm[--n] = '\0';
+                }
+            }
+            fclose(f);
+        }
+        is_pwr_agent = (strcmp(comm, "pwr_agent") == 0) ? 1 : 0;
+    }
+    if (is_pwr_agent == 1 && event_mask == 2 && ms > 0 && ms < 10000) {
+        ms *= 5;
+    }
+    return real_fn ? real_fn(timer, ms, event_mask) : 0;
 }
 
 static pthread_once_t g_log_tags_once = PTHREAD_ONCE_INIT;

@@ -57,6 +57,8 @@ public:
     void PostSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     // Any thread (VMediaProxy): as PostSubsystemMsg with type kDisplayMsgMedia.
     void ScheduleBacklight(int delayMs);
+    void PostCarAdaptation() { emit SigForceShowCarSetuppage(); }
+    void PostBapMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostVersionMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostCalendarMsg(const uint8_t* data, uint16_t len);
     void PostLanguageMsg(uint8_t lang);
@@ -71,6 +73,7 @@ public:
 signals:
     // IDisplaySink: emitted from any thread, queued to the On* slots.
     void SigShowPage(unsigned char scr_id);
+    void SigForceShowCarSetuppage();
     void SigForceShowPage(unsigned char scr_id);
     void SigClosePage(unsigned char scr_id);
     void SigRemoveAllPage();
@@ -84,6 +87,7 @@ private slots:
     virtual void InitializeSlot();
     void SlotMediaPlayPauseNotify();
     void OnShowPage(unsigned char scr_id);
+    void OnForceShowCarSetupPage();
     void OnForceShowPage(unsigned char scr_id);
     void OnClosePage(unsigned char scr_id);
     void OnRemoveAllPage();

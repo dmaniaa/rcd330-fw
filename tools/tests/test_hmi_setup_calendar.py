@@ -3,10 +3,12 @@ import json
 import os
 import pathlib
 import re
+import sys
 import tempfile
 import time
 import unittest
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_hmi_system_setup as setup
 
 parity, tuner = setup.parity, setup.tuner

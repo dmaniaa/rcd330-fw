@@ -159,11 +159,24 @@ bool VPSSProxy::GetExlap() const {
 }
 
 // 0x003abac8 VPSSProxy::RequestExlap
-// DEVIATION: share the enable and disable (0x003abb04) senders here.
+// DEVIATION: share the enable and disable (0x003abb04) senders here, and apply
+// the SafeCode lock gate from VExlapProxy (0x003abb40:40).
 void VPSSProxy::RequestExlap(bool enabled) {
+    if (enabled && VDisplayProxy::Instance()->GetSafeCodeLockState() == 1 &&
+        VAppConnectProxy::Instance()->GetRegionMode() == 2) {
+        return;
+    }
     // Stock 0x003abac8 enables the server and 0x003abb04 disables it.
     const uint8_t cmd[] = {0xc4, static_cast<uint8_t>(enabled ? 4 : 5), 0, 0};
     if (!SendVmfMsg(cmd, sizeof(cmd))) log_simple("ERROR", "Exlap server command send failed");
+}
+
+// 0x001c4c00 VPSSProxy::OnSendPSSWriteSystemSafecodeLockStateRequest
+void VPSSProxy::OnSendPSSWriteSystemSafecodeLockStateRequest(uint8_t locked) {
+    const uint8_t msg[12] = {0x8c, 1, 0, 8, 0x72, 0x5a, 0, 0, 0, 0, 1, locked};
+    PSS_LOG("OnSendPSSWriteSystemSafecodeLockStateRequest", 0x8e5,
+            " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteSystemSafecodeLockStateRequest %d %d", 12, locked);
+    SendVmfMsg(msg, sizeof(msg));
 }
 
 // 0x001c4204 VPSSProxy::OnSendPSSWriteSystemExlapServerRequest
@@ -347,9 +360,21 @@ void VPSSProxy::HandleReply(uint8_t grp, uint8_t sub, const uint8_t* data, uint1
         }
         return;
     }
+    if (sub == kPssReadReplySub && data[0] == 0x5a) {
+        if (data[1] == 0 && len >= 8) {
+            VDisplayProxy* display = VDisplayProxy::Instance();
+            if (display->GetSafeCodeLockState() == 0xff) {
+                display->SetSafeCodeLockState(data[7]);
+            }
+        }
+        return;
+    }
     if (sub == kPssReadReplySub && data[0] == 0x60) {
         bool enabled;
-        // TODO(phase3f): suppress normalization if display +0xe0 == 1 and region mode == 2.
+        if (VDisplayProxy::Instance()->GetSafeCodeLockState() == 1 &&
+            VAppConnectProxy::Instance()->GetRegionMode() == 2) {
+            return;
+        }
         if (DecodeExlapReply(data, len, &enabled)) {
             RequestExlap(enabled);
             OnSendPSSWriteSystemExlapServerRequest(enabled);

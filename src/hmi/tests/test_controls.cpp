@@ -400,6 +400,45 @@ static void test_popup_loading() {
     CHECK(IgdtCollectCompositeParts(g_igdtTablesVw, bg, parts, 16) > 0);
     CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0xed, 0x40102778u) != 0);
 }
+// Climate screen IGDT scene tags check (screens 0x08, 0x1e..0x24, 0xa5).
+static void test_climate_screen_nodes() {
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x08, 0x4010036bu) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x1e, 0x40100b6du) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x1f, 0x40100b7au) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x20, 0x40100c0cu) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x21, 0x40100c50u) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x22, 0x40100c93u) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x23, 0x40100ce3u) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0x24, 0x40100cfau) != 0);
+    CHECK(IgdtFindNodeByTag(g_igdtTablesVw, 0xa5, 0x40102388u) != 0);
+
+    // Climate Main (0x1f) footer buttons have dynamic branch/state status nodes
+    // that AttachButtonIcon (0x002dc1c4 / 0x002de43c) wraps in a VMoveableItem
+    // so SetCenterAligned(true) + SetSize centers them inside resized buttons.
+    const uint32_t selBtns[] = {0x40100b9du, 0x40100ba3u, 0x40100ba9u, 0x40100bbbu, 0x40100b8bu};
+    for (unsigned i = 0; i < sizeof(selBtns) / sizeof(selBtns[0]); ++i) {
+        const IgdtNode* root = IgdtFindNodeByTag(g_igdtTablesVw, 0x1f, selBtns[i]);
+        CHECK(root != 0);
+        IgdtButtonNodes bn;
+        uint32_t st[4] = {0, 0, 0, 0};
+        CHECK(IgdtParseSelectButtonNodes(g_igdtTablesVw, root, &bn, st));
+        CHECK(bn.status_node != 0);
+        CHECK((bn.status_node->tag & IGDT_TAG_DYNAMIC) != 0);
+        const uint32_t kind = (bn.status_node->tag & IGDT_TAG_KIND_MASK) >> 24;
+        CHECK(kind == IGDT_KIND_STATE || (kind == IGDT_KIND_BRANCH && bn.status_node->child_count != 0));
+        int x = 0, y = 0, w = 0, h = 0;
+        CHECK(IgdtCalcNodeRect(g_igdtTablesVw, bn.status_node, &x, &y, &w, &h));
+        CHECK(w > 0 && h > 0);
+    }
+    const IgdtNode* heaterRoot = IgdtFindNodeByTag(g_igdtTablesVw, 0x1f, 0x40100bb5u);
+    CHECK(heaterRoot != 0);
+    IgdtButtonNodes hbn;
+    CHECK(IgdtParseButtonNodes(g_igdtTablesVw, heaterRoot, &hbn));
+    CHECK(hbn.status_node != 0);
+    CHECK((hbn.status_node->tag & IGDT_TAG_DYNAMIC) != 0);
+    const uint32_t hkind = (hbn.status_node->tag & IGDT_TAG_KIND_MASK) >> 24;
+    CHECK(hkind == IGDT_KIND_STATE || (hkind == IGDT_KIND_BRANCH && hbn.status_node->child_count != 0));
+}
 #endif
 
 static void test_button_touch_state_machine() {
@@ -1413,6 +1452,7 @@ int main() {
     RUN_TEST(test_composite_text_nodes);
     RUN_TEST(test_presets_bar_tags);
     RUN_TEST(test_popup_loading);
+    RUN_TEST(test_climate_screen_nodes);
 #endif
     RUN_TEST(test_button_touch_state_machine);
     RUN_TEST(test_auto_add_line_wraps_at_spaces);

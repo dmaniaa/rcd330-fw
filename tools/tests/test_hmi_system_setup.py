@@ -76,6 +76,10 @@ def capture(hmi, side, language=None, settings=False, route="", pss_img=None):
                 def step(name, action, delay=2.5):
                     mark = q.mark()
                     action(q)
+                    page = {"setup": 238, "screen": 239, "language": 237, "units": 241,
+                            "info": 240, "copyright": 234, "factory": 235, "time": 242, "blocked": 12, "keyboards": 233}.get(name)
+                    if page:
+                        q.wait_serial(rf"VPageManager::ShowPage {page}(?![0-9])", max(15, parity.STEP_TIMEOUT_S), since=mark)
                     if name in ("setup", "screen"):
                         delay = 6
                     if route == "_wake":
@@ -83,27 +87,25 @@ def capture(hmi, side, language=None, settings=False, route="", pss_img=None):
                         count = {"enabled": 2, "wake": 3, "next": 2, "disable": 2}.get(name)
                         if count:
                             pattern = r"@VMF_TEST_RCV: data is 4  0  0  0  "
-                            q.wait_serial(r"[\s\S]*?".join([pattern] * count), 9, since=mark)
+                            q.wait_serial(r"[\s\S]*?".join([pattern] * count), max(9, parity.STEP_TIMEOUT_S // 2), since=mark)
                         elif name == "off":
-                            q.wait_serial(r"@VMF_TEST_RCV: data is 5  0  0  0  ", 30, since=mark)
+                            q.wait_serial(r"@VMF_TEST_RCV: data is 5  0  0  0  ", max(30, parity.STEP_TIMEOUT_S), since=mark)
                             delay = 1
                     time.sleep(delay)
                     path = OUT / f"{side}_{name}.ppm"
                     q.screendump_stable(path, interval=0.25, stable_frames=2)
                     w, h, pixels = parity.read_ppm(path)
-                    if name in ("setup", "screen", "sound", "sound_back", "keyboard", "close_keyboard",
+                    if name in ("setup", "screen", "sound", "back", "sound_back", "keyboard", "close_keyboard",
                                 "bluetooth", "bluetooth_back", "copyright_down", "copyright_up", "copyright_back",
                                 "info", "info_back", "factory", "confirm", "cancel", "reconfirm", "reset_radio"):
                         previous = next(reversed(frames.values()))
-                        deadline = time.monotonic() + 10
+                        deadline = time.monotonic() + max(10, parity.STEP_TIMEOUT_S)
                         while pixels == previous and time.monotonic() < deadline:
                             q.screendump_stable(path, interval=0.5, stable_frames=2)
                             w, h, pixels = parity.read_ppm(path)
                     frames[name] = pixels
                     parity.write_png(path.with_suffix(".png"), w, h, frames[name])
                     log = q.serial_text()[mark:]
-                    page = {"setup": 238, "screen": 239, "language": 237, "units": 241,
-                            "info": 240, "copyright": 234, "factory": 235, "time": 242, "blocked": 12, "keyboards": 233}.get(name)
                     if page and f"VPageManager::ShowPage {page}" not in log:
                         raise AssertionError(f"{side} did not reach {name}")
                     traffic[name] = list(messages(log, route == "_wake"))
@@ -233,7 +235,7 @@ def capture(hmi, side, language=None, settings=False, route="", pss_img=None):
                     def scroll(q):
                         for _ in range(7 if sound.OUT.name == "mqb" else 5):
                             q.tap(750, 440)
-                            time.sleep(0.8)
+                            time.sleep(1.5)
                     step("bottom", scroll)
                     if route == "_main":
                         step("no_device", sound.tap(550, 235))

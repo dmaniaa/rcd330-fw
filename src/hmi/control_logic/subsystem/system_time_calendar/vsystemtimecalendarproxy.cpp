@@ -16,7 +16,8 @@ VSystemTimeCalendarProxy* g_systemTimeCalendarProxy = 0;
 
 // 0x00202190 VSystemTimeCalendarProxy::VSystemTimeCalendarProxy
 VSystemTimeCalendarProxy::VSystemTimeCalendarProxy() : m_have_time(false), m_have_date(false) {
-    const Calendar initial = {2014,6,13,0,0,0,false,false,1,1,1};
+    // Stock 0x001eef08 initializes time-format byte +8 to 0 (12-hour) until 0x70:0x0f arrives.
+    const Calendar initial = {2014,6,13,0,0,0,true,false,1,1,1};
     m_calendar = initial;
 }
 

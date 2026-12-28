@@ -36,6 +36,7 @@ public:
     bool ResetFactoryCategory(int row);
     bool FactoryResetAvailableNow(int row) const;
     void OnSendPSSWriteSystemExlapServerRequest(bool enabled);
+    void OnSendPSSWriteSystemSafecodeLockStateRequest(uint8_t locked);
     void ReadAdditionalSetupBlocks();
     void OnSendPSSReadSystemExlapServerRequest();
     void OnSendPSSWriteBTFriendlyNameRequest(const uint8_t* name, unsigned length);

@@ -438,8 +438,9 @@ bool IgdtSceneDrawLayers(const IgdtSkinTables& t, const IgdtRuntime& rt) {
     IgdtBeginFrame();
     IgdtClearFrame();
     const Scene sc = {t, rt};
+    const int first_layer = IgdtFirstVisibleLayer(t, rt);
     bool drawn = false;
-    for (int layer = 0; layer < IGDT_LAYER_COUNT; ++layer) {
+    for (int layer = first_layer; layer < IGDT_LAYER_COUNT; ++layer) {
         const uint8_t sid = rt.layers[layer];
         if (sid == IGDT_SCREEN_NONE || sid >= t.screen_count) continue;
         DrawScreen(sc, t.screens[sid]);

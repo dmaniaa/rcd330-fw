@@ -1,6 +1,7 @@
 // Stock source: control_logic/subsystem/appconnect/vappconnectproxy.cpp
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 
+#include "control_logic/subsystem/power/vpowerproxy.h"
 #include "service/osal/osal_api.h"
 
 namespace {
@@ -134,6 +135,7 @@ void VAppConnectProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* da
                        len, d2);
             return;
         }
+        VPowerProxy::Instance()->RecomputeBtCoding();
         // TODO(phase3): stock posts the reply to VDisplayTask (0x00063830).
         return;
     }

@@ -17,6 +17,7 @@
 #include "control_logic/subsystem/amfm/vamfmproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
+#include "control_logic/subsystem/bap/vbapproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/proxy_decoders.h"
 #include "service/osal/osal_api.h"
@@ -65,6 +66,9 @@ public:
 NullPowerNotifySink g_nullPowerSink;
 VPowerProxy* g_powerProxy = 0;
 
+// 0x0096995d g_firstNetworkStart
+bool g_firstNetworkStart = true;
+
 // 0x0096995e g_firstWakeReason
 // Set until the first PA_OUT_WAKE_UP_REASON arrives. Name is ours.
 bool g_firstWakeReason = true;
@@ -106,6 +110,8 @@ VPowerProxy::VPowerProxy()
       m_phone_wake(0),
       m_ign_mode_c(0),
       m_bt_coding(1),
+      m_bt_coding_raw(1),
+      m_bt_coding_received(false),
       m_recover_page(kNoRecoverPage),
       m_ecall_mute(0),
       m_first_wake_reason(0xff),
@@ -197,6 +203,11 @@ void VPowerProxy::RestoreBacklight() {
     SetBacklightOnOFF(1);
     // TODO(phase3): with the HMI running stock also refreshes popup 0x13
     // (0x0004ffa4).
+}
+
+// 0x00056ad4 VPowerProxy::TurnOnBacklightDirect
+void VPowerProxy::TurnOnBacklightDirect() {
+    SetBacklightOnOFF(1);
 }
 
 // 0x0005b520 VPowerProxy::RecoverSetupMainPage
@@ -315,14 +326,49 @@ uint8_t VPowerProxy::GetBtCodingFlags() const {
     return m_bt_coding;
 }
 
+void VPowerProxy::RecomputeBtCoding() {
+    if (!m_bt_coding_received) return;
+    const int region = m_platform_type == 1 ? VAppConnectProxy::Instance()->GetRegionMode() : 0;
+    if (m_platform_type == 2 || (m_platform_type == 1 && (region == 1 || region == 2))) {
+        m_bt_coding = m_bt_coding_raw;
+    } else {
+        m_bt_coding = 1;
+    }
+}
+
 // 0x0005a0b8 VPowerProxy::IsHMIOn
 uint8_t VPowerProxy::IsHMIOn() const {
     return m_backlight_on;
 }
 
+// 0x0005a39c VPowerProxy::GetRvcCoded
+uint8_t VPowerProxy::GetRvcCoded() const {
+    return m_rvc_coded;
+}
+
 // 0x0005a394 VPowerProxy::SetRvcCoded
 void VPowerProxy::SetRvcCoded(uint8_t coded) {
     m_rvc_coded = coded;
+}
+
+// 0x0005a680 VPowerProxy::CheckBacklightAfterCamera
+int VPowerProxy::CheckBacklightAfterCamera() {
+    if (m_remote_wake != 0 || m_phone_wake != 0) return 0;
+    VDisplayProxy* display = VDisplayProxy::Instance();
+    if (m_power_state == 3 || m_power_state == 6 || m_power_state == 12) {
+        if (!display->ScreenOffEnabled()) return 0;
+        display->ScheduleBacklight(300);
+        return 1;
+    }
+    if (m_power_state == 7) {
+        if (!VBAPProxy::Instance()->IsClimatePopupShown()) {
+            display->ForceClosePage(0x8d);
+            VBAPProxy::Instance()->CloseFpaPopup();
+            SetHMIOff();
+            return 1;
+        }
+    }
+    return 1;
 }
 
 // 0x0005a3ec VPowerProxy::SetStartupDone
@@ -438,7 +484,7 @@ void VPowerProxy::GetPwrCurStateToPowerAgent() {
 // Part of 0x0005bab4: the RUN / TEMP_ON / IGN branch of PA_OUT_MODE_CHG.
 bool VPowerProxy::HandleRunMode(uint8_t mode) {
     m_run_state = mode;
-    // TODO(phase3): BAP/clock refresh when the climate popup is up (0x000b8208).
+    VBAPProxy::Instance()->OnSetBAPHMIStartUp();
     m_ign_mode_c = mode == kPwrStateIgnOn;
     PowerRunFlags flags = {m_startup_state, m_hmi_run, m_running_init};
     const PowerRunAction action = EvaluatePowerRunMode(&flags, VAudioProxy::Instance()->GetAudioMode());
@@ -489,9 +535,15 @@ bool VPowerProxy::HandleModeChange(const uint8_t* data, uint16_t len) {
     if (mode == 11 || ((mode == 2 || mode == 7) && m_startup_state != 1 && mode != m_power_state))
         VAudioProxy::Instance()->SetAudioFlag49(1);
     m_power_state = mode;
-    // TODO(phase3): BAP / status-line refresh (0x000b7710, 0x00059f34..
-    // 0x0005a168), CarPlay / CarLife / Android Auto standby messages
-    // (0x0005ba34) and the climate popup close.
+    // Stock 0x0005bab4: refresh power-agent state on every PA_OUT_MODE_CHG.
+    onSendRequestClockDate();
+    onSendGetDateTimeValidStatus();
+    onSendGetFlatformType();
+    onSendGetVersionInfo();
+    onSendGetDeviceStatus();
+    // TODO(phase3): BAP status-line refresh (0x000b7710), CarPlay / CarLife /
+    // Android Auto standby messages (0x0005ba34) and the climate popup close.
+    if (mode == 7) VBAPProxy::Instance()->OnSetBAPHMIStartUp();
     if (IsRunMode(mode)) {
         return HandleRunMode(mode);
     }
@@ -530,8 +582,18 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
         } else if (sub == kPaOutDevSts) {
             PowerDevStatus dev;
             if (DecodePowerDevStatus(data, len, &dev)) {
-                // TODO(phase3): ignition / ACC edges drive the phone reminder,
-                // clock and camera pages (0x0005c7b4..0x0005c7ec).
+                const uint8_t prev_ign = m_ignition_status;
+                if (dev.ignition_status == 0 && prev_ign == 1) {
+                    VDisplayProxy* display = VDisplayProxy::Instance();
+                    VBAPProxy* bap = VBAPProxy::Instance();
+                    bap->CloseFpaPopup();
+                    if (display->GetPopPageState(0x0f) == VDisplayProxy::kPopShown) {
+                        display->ClosePage(0x0f);
+                    }
+                    display->ClosePage(0x0e);
+                    display->ClosePage(0x0b);
+                    bap->SetOpsPopupMode(0);
+                }
                 m_ignition_status = dev.ignition_status;
                 m_acc_status = dev.acc_status;
                 POWER_LOG("RecieveVmfMsg", 0x73d,
@@ -544,6 +606,7 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                     m_aux_mode = row_lowline ? 0 : static_cast<uint8_t>((data[1] & 0x0c) >> 2);
                     m_sd_slot_status = static_cast<uint8_t>((data[1] & 0x30) >> 4);
                 }
+                if (VDisplayTask* task = VDisplayTask::Instance()) task->PostVersionMsg(grp, sub, data, len);
             }
         } else if (sub == kPaOutVrmInfo && len >= 3) {
             POWER_LOG("RecieveVmfMsg", 0x836,
@@ -558,6 +621,7 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             m_platform_type = data[0];
             m_platform_sub = data[1];
             m_vrm_info = data[2];
+            RecomputeBtCoding();
             if (len >= 15) {
                 QMutexLocker lock(&m_version_lock);
                 memcpy(m_versions.part, data + 4, 11);
@@ -589,12 +653,9 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
         } else if (sub == kPaOutBtCoding && len >= 1) {
             // Platform 2 takes the coding byte; platform 1 only with an
             // App-Connect region of 1 or 2; every other platform reads coded.
-            const int region = m_platform_type == 1 ? VAppConnectProxy::Instance()->GetRegionMode() : 0;
-            if (m_platform_type == 2 || (m_platform_type == 1 && (region == 1 || region == 2))) {
-                m_bt_coding = data[0];
-            } else {
-                m_bt_coding = 1;
-            }
+            m_bt_coding_raw = data[0];
+            m_bt_coding_received = true;
+            RecomputeBtCoding();
         }
         // TODO(phase3): temperature (7), voltage (8), ...
     } else if (grp == kGrpPower0d) {
@@ -612,17 +673,25 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             VSystemTimeCalendarProxy::Instance()->RestoreDate(data + 4);
         if (sub == kWakeStateNotify && len >= 1) {
             PowerRunFlags flags = {m_startup_state, m_hmi_run, m_running_init};
+            const bool was_running = m_startup_state == 2;
             const bool running_cascade = ApplyPowerWakeState(&flags, data[0]);
             m_startup_state = flags.startup_state;
             m_running_init = flags.running_init;
             if (data[0] == kWakeStateIdle) {
                 POWER_LOG("RecieveVmfMsg", 0x13d, " ==== HMI ==== INFO: -------VPowerProxy::WS_IDLE 555555555555");
-                // TODO(phase3): close the climate / standby popups and stop
-                // the BAP clock (0x000b6714, 0x000b2310).
+                VDisplayProxy* display = VDisplayProxy::Instance();
+                display->ClosePage(0x6b);
+                display->ClosePage(0x64);
+                VBAPProxy::Instance()->CloseFpaPopup();
+                if (was_running) VBAPProxy::Instance()->OnSetBAPHMIShutDown();
                 SendWakeStateToPowerAgent(1);
             } else if (data[0] == kWakeStateRunning) {
                 // TODO(phase3): the rest of the WS_RUNNING cascade re-reads
                 // PSS, media, diag and BT state (0x0005c040..0x0005c0b8).
+                if (g_firstNetworkStart) {
+                    VBAPProxy::Instance()->OnSendNetworkHMIStartUp();
+                    g_firstNetworkStart = false;
+                }
                 if (running_cascade) {
                     // Re-read the App-Connect coding: diag writes it to PSS
                     // during boot, possibly after the query from main().
@@ -639,6 +708,7 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                     // wake-state cycle after the boot page (our hmi starts
                     // faster than stock) left hmi_run 0 and every key dropped.
                     VAudioProxy::Instance()->OnGetAudioModeFromVIP();
+                    if (VControlTask* ctrl = VControlTask::Instance()) ctrl->StartAudioRequestTimer(200);
                 }
                 POWER_LOG("RecieveVmfMsg", 0x1b3, " ==== HMI ==== INFO: -------VPowerProxy::WS_RUNNING 6666666");
                 // TODO(phase3): 0x000ebb38 / 0x000ebd1c come first in stock.
@@ -647,6 +717,21 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             }
             m_hmi_run = flags.hmi_run;
             VDisplayProxy::Instance()->UpdateBacklight();
+            if (data[0] == kWakeStateRunning) {
+                // Stock 0x0005bab4 (lines 1923..1929): refresh power-agent state
+                // after WS_RUNNING so platform type, clock flags and ignition are
+                // populated before the main page is constructed.
+                // DEVIATION: omit onSendGetDiagCodingInfo() (0x0c:0x0d) here — our
+                // HMI reaches WS_RUNNING before opt/diag populates pwr_agent's
+                // rvc_coding_flag from VIP, which would clobber main()'s stdplus.ini
+                // RVC flag to 0; live 0x0c:0x0d broadcasts from diag still apply.
+                onSendRequestClockDate();
+                onSendGetDateTimeValidStatus();
+                onSendGetFlatformType();
+                onSendGetVersionInfo();
+                onSendGetDeviceStatus();
+                onSendGetHostStartStatus();
+            }
         } else if (sub == 0xd9) {
             SendHeartbeatToPowerAgent(1, 0);
         } else if (sub == 1 && len >= 5) {
@@ -699,8 +784,44 @@ VPowerProxy::Versions VPowerProxy::GetVersions() const {
     return m_versions;
 }
 
+// 0x00059f34 VPowerProxy::onSendGetDateTimeValidStatus
+void VPowerProxy::onSendGetDateTimeValidStatus() {
+    const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x09, 0x09};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00059f88 VPowerProxy::onSendRequestClockDate
+void VPowerProxy::onSendRequestClockDate() {
+    const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x11, 0x11};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00059fdc VPowerProxy::onSendGetFlatformType
+void VPowerProxy::onSendGetFlatformType() {
+    const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x06, 0x06};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
 // 0x0005a0c0 VPowerProxy::onSendGetVersionInfo
 void VPowerProxy::onSendGetVersionInfo() {
     const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x0a, 0x0a};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005a114 VPowerProxy::onSendGetDiagCodingInfo
+void VPowerProxy::onSendGetDiagCodingInfo() {
+    const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x0d, 0x0d};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005a168 VPowerProxy::onSendGetDeviceStatus
+void VPowerProxy::onSendGetDeviceStatus() {
+    const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x04, 0x04};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005a1bc VPowerProxy::onSendGetHostStartStatus
+void VPowerProxy::onSendGetHostStartStatus() {
+    const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x0f, 0x0f};
     SendVmfMsg(msg, sizeof(msg));
 }

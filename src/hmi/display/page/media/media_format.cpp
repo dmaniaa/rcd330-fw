@@ -5,7 +5,9 @@
 bool FormatMediaTime(uint32_t s,bool hours,char* out,size_t n){if(!out||!n)return false;if(hours||s>=3600)snprintf(out,n,"%u:%02u:%02u",(unsigned)(s/3600),(unsigned)((s/60)%60),(unsigned)(s%60));else snprintf(out,n,"%02u:%02u",(unsigned)(s/60),(unsigned)(s%60));return true;}
 uint16_t ComputeMediaProgressWidth(uint32_t e,uint32_t t,uint16_t w){if(!t)return 0;if(e>t)e=t;return (uint16_t)(((uint64_t)e*w)/t);}
 size_t DecodeMediaTextBytes(const uint8_t* s,size_t n,uint8_t enc,uint32_t* out,size_t cap){
-    if(!s||!out)return 0;size_t i=0,k=0;bool be=enc==3;
+    if (!s || !out) return 0;
+    size_t i = 0, k = 0;
+    bool be = enc == 3;
     if(n>=2&&s[0]==0xff&&s[1]==0xfe){enc=2;be=false;i=2;}
     else if(n>=2&&s[0]==0xfe&&s[1]==0xff){enc=3;be=true;i=2;}
     if (enc == 2 || enc == 3) {
@@ -62,7 +64,8 @@ size_t DecodeMediaTextBytes(const uint8_t* s,size_t n,uint8_t enc,uint32_t* out,
         }
         return k;
     }
-    while(i<n&&k<cap)out[k++]=s[i++];return k;
+    while (i < n && k < cap) out[k++] = s[i++];
+    return k;
 }
 
 void FormatMediaElapsedText(int h, int m, int s, char* out, size_t out_sz) {

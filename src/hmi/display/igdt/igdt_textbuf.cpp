@@ -201,7 +201,8 @@ int IgdtDecodeUtf8Line(const char* utf8, IgdtWchar out[100]) {
 }
 
 // 0x003223d4 IgdtSetRuntimeText
-int IgdtSetRuntimeText(const IgdtSkinTables& t, unsigned id, const IgdtWchar* text) {
+int IgdtSetRuntimeText(const IgdtSkinTables& t, unsigned id, const IgdtWchar* text, bool* changed) {
+    if (changed) *changed = false;
     if (id >= t.text_layout_count || !text) return IGDT_ERR_PARAM;
     const IgdtTextLayout& layout = t.text_layouts[id];
     std::vector<IgdtWchar>& buf = RuntimeBuffer(t);
@@ -210,24 +211,34 @@ int IgdtSetRuntimeText(const IgdtSkinTables& t, unsigned id, const IgdtWchar* te
         // layout is not a runtime-buffer slot are refused here.
         return IGDT_ERR_PARAM;
     }
-    // TODO(phase3): stock skips the copy when wcsncmp finds the text unchanged
-    // and otherwise marks the id dirty (bit id & 7 of 0x00a11050[(id & 0x7ff) >> 3]).
+    // Stock skips the copy and dirty flag when the padded text matches dst.
     IgdtWchar* dst = &buf[layout.off];
+    bool diff = false;
     size_t i = 0;
-    for (; i < layout.max_chars && text[i] != 0; ++i) dst[i] = text[i];
-    for (; i < layout.max_chars; ++i) dst[i] = 0;
+    for (; i < layout.max_chars && text[i] != 0; ++i) {
+        if (dst[i] != text[i]) {
+            dst[i] = text[i];
+            diff = true;
+        }
+    }
+    for (; i < layout.max_chars; ++i) {
+        if (dst[i] != 0) {
+            dst[i] = 0;
+            diff = true;
+        }
+    }
+    if (changed) *changed = diff;
     return IGDT_OK;
 }
 
 // 0x00320ec8 IgdtSetRuntimeTextId
 int IgdtSetRuntimeTextId(const IgdtSkinTables& t, const IgdtStringTables& strings, unsigned id,
-                         uint32_t str_id, int lang) {
+                         uint32_t str_id, int lang, bool* changed) {
     // Stock decodes the compressed block straight to wchar (0x0031d1bc); our
     // tables hold UTF-8.
     IgdtWchar text[kTextIdMaxChars];
     IgdtUtf8ToUtf32(IgdtLookupString(strings, str_id, lang), text, kTextIdMaxChars);
-    // TODO(phase3): DAT_00a0fa58 = 1 (redraw request) on success.
-    return IgdtSetRuntimeText(t, id, text);
+    return IgdtSetRuntimeText(t, id, text, changed);
 }
 
 const IgdtWchar* IgdtRuntimeText(const IgdtSkinTables& t, uint32_t off) {

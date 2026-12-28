@@ -33,7 +33,10 @@ IgdtButton::IgdtButton(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t tag,
       m_background(background),
       m_cursor(cursor),
       m_dynamic(dyn_id, VDynamicBase::DYN_NONE),
-      m_texts(texts) {
+      m_texts(texts),
+      m_icon(0),
+      m_centerAligned(false),
+      m_centerOffset(0) {
     Visibility().SetVisibilityId(visibility_id);
     SetMoveId(move_id);
     if (m_background && m_background->GetItem()) m_background->GetItem()->SetParent(this);
@@ -51,7 +54,10 @@ IgdtButton::IgdtButton(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t tag,
       m_tag(tag),
       m_background(background),
       m_cursor(cursor),
-      m_dynamic(dyn_id, VDynamicBase::DYN_NONE) {
+      m_dynamic(dyn_id, VDynamicBase::DYN_NONE),
+      m_icon(0),
+      m_centerAligned(false),
+      m_centerOffset(0) {
     Visibility().SetVisibilityId(visibility_id);
     SetMoveId(move_id);
     if (text) m_texts.push_back(text);
@@ -75,14 +81,28 @@ void IgdtButton::Init(int32_t w, int32_t h) {
 }
 
 // No origin tag: stock's destructor is not exported as a separate function.
-IgdtButton::~IgdtButton() {}
+IgdtButton::~IgdtButton() {
+    delete m_icon;
+    m_icon = 0;
+}
+
+void IgdtButton::SetIcon(ItemBase* icon) {
+    if (m_icon == icon) return;
+    delete m_icon;
+    m_icon = icon;
+    if (m_icon) m_icon->SetParent(this);
+}
 
 // 0x002cd438 IgdtButton::SetSize
+// Also covers 0x0037a2b0 / 0x0037a330 center-aligned icon repositioning.
 void IgdtButton::SetSize(int32_t w, int32_t h) {
     ItemBase::SetSize(w, h);
     if (m_background && m_background->GetItem()) m_background->GetItem()->SetSize(w, h);
     SetTouchArea(GetAbsX(), GetAbsY(), w, h);
     if (IsSelected()) SetSelected(true);
+    if (m_centerAligned && m_icon) {
+        m_icon->SetRelX(m_centerOffset + ((w - m_icon->GetWidth()) >> 1));
+    }
 }
 
 // No origin tag: stock slot 0x54 (0x002cd3e8) is not exported.

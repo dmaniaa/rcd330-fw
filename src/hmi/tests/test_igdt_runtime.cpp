@@ -136,6 +136,39 @@ static void test_init_values_and_reset() {
     CHECK_EQ(IgdtLayerHideScreen(rt, g_igdtTablesVw, 0x04), IGDT_OK);
     CHECK_EQ(rt.layers[5], 0xfe);
 }
+
+void test_first_visible_layer_culling() {
+    IgdtRuntime rt;
+    IgdtRuntimeInit(rt, g_igdtTablesVw);
+    // Base Radio (layer 0) alone -> start at layer 0.
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0xf9), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 0);
+
+    // Seat-heater popup (0xa5, layer 18) with hidden full-screen backdrop (branch 0x41000080 -> 1)
+    // must NOT cull Radio underneath.
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0xa5), IGDT_OK);
+    CHECK_EQ(IgdtSetBranch(rt, 0x41000080u, 1), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 0);
+    CHECK_EQ(IgdtLayerHideScreen(rt, g_igdtTablesVw, 0xa5), IGDT_OK);
+
+    // Stacked opaque full-screen climate pages: 0x21 (layer 2), 0x23 (layer 3), 0x24 (layer 4).
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0x21), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 2);
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0x23), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 3);
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0x24), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 4);
+
+    // Translucent popup (0x0c FsgOperate, layer 18) over 0x24 must NOT cull layer 4.
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0x0c), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 4);
+
+    // Volume popup (0xde, layer 24) and VPopupCom (0x00, layer 18) must NOT cull layer 4.
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0xde), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 4);
+    CHECK_EQ(IgdtLayerShowScreen(rt, g_igdtTablesVw, 0x00), IGDT_OK);
+    CHECK_EQ(IgdtFirstVisibleLayer(g_igdtTablesVw, rt), 4);
+}
 #endif
 
 int main() {
@@ -143,6 +176,7 @@ int main() {
     RUN_TEST(test_init_and_mutations);
     RUN_TEST(test_out_of_range_rejected);
     RUN_TEST(test_init_values_and_reset);
+    RUN_TEST(test_first_visible_layer_culling);
 #endif
     return test_summary();
 }

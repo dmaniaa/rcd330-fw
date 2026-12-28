@@ -90,6 +90,7 @@ hmi_add_test(test_filters "${HMI_MODE}/vbasefilter.cpp" "${HMI_MODE}/amfm_filter
     "${HMI_MODE}/amfm/vamfmnotifyfilter.cpp"
     "${HMI_MODE}/ipcl/vhmikey.cpp" "${HMI_MODE}/ipcl/vipclnotifyfilter.cpp"
     "${HMI_MODE}/power/vpowernotifyfilter.cpp" "${HMI_MODE}/display/vdisplaycmdfilter.cpp"
+    "${HMI_MODE}/camera/vcameranotifyfilter.cpp"
     "${HMI_MODE}/media/vmedianotifyfilter.cpp" "${HMI_MODE}/audio/vaudiocmdfilter.cpp"
     "${HMI_SRC}/control_logic/subsystem/media/media_proxy_state.cpp"
     "${HMI_SRC}/control_logic/subsystem/display/pop_page_table.cpp")

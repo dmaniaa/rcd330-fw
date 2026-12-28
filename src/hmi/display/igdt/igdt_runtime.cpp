@@ -485,3 +485,147 @@ bool IgdtConsumeDirty(IgdtRuntime& rt) {
     rt.dirty = false;
     return dirty;
 }
+
+namespace {
+
+const int kCullScreenW = 800;
+const int kCullScreenH = 480;
+
+bool IsIdentityMatrix(const float m[9]) {
+    return m[0] == 1.0f && m[1] == 0.0f && m[2] == 0.0f &&
+           m[3] == 0.0f && m[4] == 1.0f && m[5] == 0.0f &&
+           m[6] == 0.0f && m[7] == 0.0f && m[8] == 1.0f;
+}
+
+bool ClipCoversScreen(int ox, int oy, const IgdtClipRect& c) {
+    return (ox + c.x) <= 0 && (oy + c.y) <= 0 &&
+           (ox + c.x + c.w) >= kCullScreenW && (oy + c.y + c.h) >= kCullScreenH;
+}
+
+bool IsOpaqueFullBgPath(const char* path) {
+    return path && strcmp(path, "gresfiles/img_app_connect_view_bg_ovg.bin") == 0;
+}
+
+bool IsOpaqueNineSlicePath(const char* path) {
+    return path && (strcmp(path, "gresfiles/img_popup_com_bg_ul_ovg.bin") == 0 ||
+                    strcmp(path, "gresfiles/img_popup_com_bg_ml_ovg.bin") == 0);
+}
+
+bool NineSliceCoversScreen(const IgdtSkinTables& t, const IgdtRuntime& rt, const IgdtNode& n, int ox, int oy) {
+    if (n.child_first < 0 || n.child_count != 9) return false;
+    for (int i = 0; i < 9; ++i) {
+        const IgdtNode& c = t.nodes[n.child_first + i];
+        if (Kind(c.tag) != kKindImg || !IsDynamic(c.tag)) return false;
+        const uint32_t cidx = Index(c.tag);
+        if (cidx >= IGDT_DYN_IMG_COUNT || c.eidx >= t.tex_count) return false;
+        const IgdtDynImgState& di = rt.dyn_img[cidx];
+        if (di.alpha != 0xff) return false;
+        if (!IsOpaqueNineSlicePath(t.textures[c.eidx].path)) return false;
+        if (di.matrix[1] != 0.0f || di.matrix[2] != 0.0f || di.matrix[3] != 0.0f ||
+            di.matrix[5] != 0.0f || di.matrix[6] != 0.0f || di.matrix[7] != 0.0f || di.matrix[8] != 1.0f) {
+            return false;
+        }
+    }
+    const IgdtNode& c0 = t.nodes[n.child_first];
+    const IgdtNode& c8 = t.nodes[n.child_first + 8];
+    const IgdtDynImgState& d0 = rt.dyn_img[Index(c0.tag)];
+    const IgdtDynImgState& d8 = rt.dyn_img[Index(c8.tag)];
+    const IgdtTexEntry& t8 = t.textures[c8.eidx];
+    const int x0 = ox + d0.x;
+    const int y0 = oy + d0.y;
+    const int x1 = ox + d8.x + static_cast<int>(t8.w * d8.matrix[0] + 0.5f);
+    const int y1 = oy + d8.y + static_cast<int>(t8.h * d8.matrix[4] + 0.5f);
+    return x0 <= 0 && y0 <= 0 && x1 >= kCullScreenW && y1 >= kCullScreenH;
+}
+
+bool NodesCoverScreen(const IgdtSkinTables& t, const IgdtRuntime& rt, int32_t first, uint16_t count,
+                      int ox, int oy, int depth);
+
+bool GroupOrBranchCoversScreen(const IgdtSkinTables& t, const IgdtRuntime& rt, const IgdtNode& n,
+                               int ox, int oy, int depth) {
+    if (depth > 8) return false;
+    const uint32_t k = Kind(n.tag);
+    const uint32_t idx = Index(n.tag);
+    if (k == kKindGroup) {
+        if (n.eidx >= t.grp_flag_count) return false;
+        const IgdtGrpFlags& flags = t.grp_flags[n.eidx];
+        if ((flags.flags & 0xc) != 0xc) return false;
+        if (!IsDynamic(n.tag)) {
+            if (idx >= t.static_grp_count) return false;
+            const IgdtGrpRecord& rec = t.static_grps[idx];
+            if (rec.alpha != 0xff || !IsIdentityMatrix(rec.matrix)) return false;
+            if ((flags.flags & 3) && flags.clip_idx < t.clip_count &&
+                !ClipCoversScreen(ox, oy, t.clips[flags.clip_idx])) {
+                return false;
+            }
+            return NodesCoverScreen(t, rt, n.child_first, n.child_count, ox, oy, depth + 1);
+        }
+        if (idx >= IGDT_DYN_GRP_COUNT) return false;
+        const IgdtDynGrpState& d = rt.dyn_grp[idx];
+        if (d.alpha != 0xff || !IsIdentityMatrix(d.matrix)) return false;
+        const int nx = ox + d.x;
+        const int ny = oy + d.y;
+        if ((flags.flags & 3) && !ClipCoversScreen(nx, ny, d.touch_clip)) return false;
+        if (NineSliceCoversScreen(t, rt, n, nx, ny)) return true;
+        return NodesCoverScreen(t, rt, n.child_first, n.child_count, nx, ny, depth + 1);
+    }
+    if (n.child_first >= 0 && n.eidx < IGDT_BRANCH_COUNT) {
+        int nx = ox;
+        int ny = oy;
+        if (IsDynamic(n.tag) && idx < IGDT_BRANCH_DYN_COUNT) {
+            const IgdtBranchDynState& s = rt.branch_dyn[idx];
+            if (s.alpha != 0xff) return false;
+            nx += s.x;
+            ny += s.y;
+        }
+        const uint16_t sel = rt.branch[n.eidx];
+        if (sel >= n.child_count) return false;
+        return GroupOrBranchCoversScreen(t, rt, t.nodes[n.child_first + sel], nx, ny, depth + 1);
+    }
+    return false;
+}
+
+bool NodesCoverScreen(const IgdtSkinTables& t, const IgdtRuntime& rt, int32_t first, uint16_t count,
+                      int ox, int oy, int depth) {
+    if (first < 0 || depth > 8) return false;
+    for (uint16_t i = 0; i < count; ++i) {
+        const IgdtNode& n = t.nodes[first + i];
+        const uint32_t k = Kind(n.tag);
+        const uint32_t idx = Index(n.tag);
+        if (k == kKindGroup || k == kKindBranch) {
+            if (GroupOrBranchCoversScreen(t, rt, n, ox, oy, depth)) return true;
+        } else if (k == kKindImg && !IsDynamic(n.tag)) {
+            if (idx < t.static_img_count && n.eidx < t.tex_count) {
+                const IgdtImgRecord& rec = t.static_imgs[idx];
+                const IgdtTexEntry& tex = t.textures[n.eidx];
+                if (rec.alpha == 0xff && IsIdentityMatrix(rec.matrix) &&
+                    (ox + rec.x) <= 0 && (oy + rec.y) <= 0 &&
+                    (ox + rec.x + tex.w) >= kCullScreenW && (oy + rec.y + tex.h) >= kCullScreenH &&
+                    IsOpaqueFullBgPath(tex.path)) {
+                    return true;
+                }
+            }
+        } else if (k == ((uint32_t)IGDT_KIND_RECT << 24) && !IsDynamic(n.tag)) {
+            if (idx < t.rect_count && n.eidx < t.rect_count &&
+                t.rects[idx].alpha == 0xff &&
+                t.rects[n.eidx].w == kCullScreenW && t.rects[n.eidx].h == kCullScreenH) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+int IgdtFirstVisibleLayer(const IgdtSkinTables& t, const IgdtRuntime& rt) {
+    for (int layer = IGDT_LAYER_COUNT - 1; layer >= 0; --layer) {
+        const uint8_t sid = rt.layers[layer];
+        if (sid == IGDT_SCREEN_NONE || sid >= t.screen_count) continue;
+        const IgdtScreen& sc = t.screens[sid];
+        if (NodesCoverScreen(t, rt, (int32_t)sc.root_first, sc.root_count, 0, 0, 0)) {
+            return layer;
+        }
+    }
+    return 0;
+}

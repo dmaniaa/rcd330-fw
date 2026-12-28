@@ -223,9 +223,9 @@ void VTunerPresetsBar::SetText(int32_t index, const QString& text, int tabular) 
     }
 }
 
-// TODO(phase3f): stock slots 0x100 / 0x104 (0x002fe164 / 0x002fe254) wait
-// for VCompositeTextCtrl 0x002f77f4 / 0x002f73d8 (see there). No tuner
-// page calls them.
+// Note: stock slots 0x100 / 0x104 (0x002fe164 / 0x002fe254) forward to
+// VCompositeTextCtrl 0x002f77f4 / 0x002f73d8; neither Tuner nor Car/Climate
+// pages call them.
 // No origin tag: stock slot 0xfc (0x002fe07c) is not exported.
 void VTunerPresetsBar::SetText(int32_t index, uint32_t str_id) {
     for (int g = 0; g < kTextGroups; ++g) {
