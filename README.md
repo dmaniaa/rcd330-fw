@@ -60,9 +60,11 @@ The emulator runs the retail firmware or the recreated HMI. The archive document
 
 ### 1. Clone (with the modified QEMU submodule)
 ```sh
-git clone --recurse-submodules --shallow-submodules https://github.com/dmaniaa/rcd330-fw.git
+git clone https://github.com/dmaniaa/rcd330-fw.git
 cd rcd330-fw
+git submodule update --init --depth 1 qemu
 ```
+> **Note:** Do not use `--recurse-submodules` — QEMU's own nested `roms/*` submodules (e.g. `edk2` → `libspdm` → `openssl` → `pyca-cryptography`) are unnecessary for building `arm-softmmu` / `rh850-softmmu`, download ~6.5 GB, and exceed Windows' 260-character path limit.
 
 ### 2. Prerequisites
 - **macOS**:
