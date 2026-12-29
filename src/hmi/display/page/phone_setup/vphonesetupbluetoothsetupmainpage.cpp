@@ -15,6 +15,7 @@
 #include "display/controls/controlparts/vselectbuttonctrl.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/page/base/pagemanager.h"
+#include "display/page/base/vpopupmanager.h"
 #include "display/page/phone/vphonedata.h"
 
 using STDPlusLogicalControlLibrary::CompositeBackground;
@@ -329,8 +330,9 @@ void VPhoneSetupBluetoothSetupMainPage::OnBtnBackClicked(Item*, int32_t, int32_t
 
 // 0x000a1b58 VPhoneSetupBluetoothSetupMainPage::OnBtnBluetoothEnabledClicked
 void VPhoneSetupBluetoothSetupMainPage::OnBtnBluetoothEnabledClicked(Item*, int32_t, int32_t, int32_t) {
-    VBTProxy* bt = VBTProxy::Instance();
-    bt->SendCommand(BtPowerCommand(!bt->GetState().powered));
+    const bool powered = VBTProxy::Instance()->GetState().powered;
+    vpopupmanager::Instance()->setBluetoothPopType(
+        powered ? vpopupmanager::kBtPopEnableEngine : vpopupmanager::kBtPopToggleEngine);
 }
 
 // 0x000a1ce0 VPhoneSetupBluetoothSetupMainPage::OnBtnVisibilityClicked

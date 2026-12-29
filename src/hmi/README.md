@@ -152,7 +152,7 @@ lists the ones that affect behaviour.
 
 ## Status
 
-Phases 0–2 and Phases 3a–3f (Tuner, Media, Phone & Bluetooth, Sound, System Setup, Car & BAP) are complete (`2,490 / 9,580` stock functions traced in `TRACE.json`).
+Phases 0–2 and Phases 3a–3g (Tuner, Media, Phone & Bluetooth, Sound, System Setup, Car & BAP, Popups & Priority Arbitration) are complete (`3,030 / 9,580` stock functions traced in `TRACE.json`).
 
 - **Phase 0-1:** zig toolchain, ABI gate, IGDT tables, strings, `_ovg.bin`,
   the GLES2 / FreeType renderer.
@@ -231,6 +231,9 @@ The calendar and units editors require MQB coding.
 [Phase 3f](../../docs/superpowers/plans/completed/2026-12-20-hmi-phase3f-car-bap.md) adds all 29 [Car](display/page/car/) and [Climate](display/page/climate/) screens (Car entry/driving data/vehicle status, MFA, Service Interval, Start-Stop, coded Vehicle Settings, Personalization, Car Factory Settings, Climate/AirCare/Park Heater/Timers/Seat Heater popup, PDC Setup, and Optical Parking `OPS`), plus `VBAPProxy`/`VDiagProxy` adaptation/FSG decoding and `VPowerProxy` `0x0b:0x03` queries.
 Run `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_car -v` and repeat with `mqb` (plus `tools.tests.test_mqb_car_bap` for VIP transport). Verified live results: `5/5` PQ Car tests, `14/15` MQB Car tests, and `3/3` `test_mqb_car_bap` tests passed (see [Phase 3f verification notes](../../docs/hmi-internals.md#phase-3f-car-and-bap-verified-coverage-and-results) for the `test_vehicle_round_trip` VM-load timeout caveat).
 
-Popups (3g), engineering/service (3h), projection (3i), and camera/RVC (3j) follow
+[Phase 3g](../../docs/superpowers/plans/completed/2026-12-28-hmi-phase3g-popups.md) adds the 10-slot popup priority arbitration engine (`control_logic/subsystem/display/pop_page_table.{h,cpp}` + `vdisplayproxy.{h,cpp}`), `vpopupmanager` (`display/page/base/vpopupmanager.{h,cpp}`), and all 75 remaining non-projection, non-camera popup screens across System/Power/Thermal (`display/page/system_setup/`), SafeCode (`display/page/system_setup/` & `display/page/popup/`), Car/FPA/TPMS/Climate/Personalization, Bluetooth, and Phone/Info/Voice Dial (`display/page/popup/`).
+Run `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_popups -v` and repeat with `mqb` (see [Phase 3g verification notes](../../docs/hmi-internals.md#phase-3g-popups-and-priority-arbitration-verified-coverage-and-results) for exact PQ/MQB pixel parity and fixture caveats).
+
+Engineering/service (3h), projection (3i), and camera/RVC (3j) follow
 before the Skoda overlay and device hardening.
 [Phase 3d Sound plan](../../docs/superpowers/plans/completed/2026-12-13-hmi-phase3d-sound.md)

@@ -43,6 +43,58 @@ public:
     bool ConfirmPair(bool accept);
     bool RequestConnect(uint8_t device_id, uint16_t profile);
     bool SetBTAudioEnabled(uint8_t enable);
+    void OnSetBTOnCmd();                                   // 0x000bf9c8
+    void OnSetBTOffCmd();                                  // 0x000bfa64
+    void OnBTDisConnectCmd(uint8_t dev_id, uint16_t service, uint8_t reason); // 0x000bfcc0
+    void OnBTReqDeletedDeviceListCmd(uint8_t dev_id);      // 0x000c03d8
+    void OnBTPbDownloadAgainCmd(uint8_t mode);             // 0x000c1ae4
+    void OnBTDelOneFavoriteCmd(uint8_t index);             // 0x000c1c28
+    void OnBTDelAllFavoritesCmd();                         // 0x000c1cd4
+    void OnBTDelOneProfileCmd(uint32_t dev_id);            // 0x000c1ea8
+    void OnBTDelAllProfilesCmd();                          // 0x000c1f54
+    void OnBTReqVoiceDialCmd();                            // 0x000c1674
+    void OnBTDeactiveVoiceDialCmd();                       // 0x000c21e8
+    void OnBTCancelGetRemoteSDPCmd();                      // 0x000c2274
+    bool IsReminderEnabled() const;                        // 0x000c2a98
+    void SetReminderEnabled(bool enabled);                 // 0x000c2aa8
+    bool IsVoiceAvailable() const;                         // 0x000c2d10
+    bool IsVoiceDialActive() const;                        // 0x000c54ec
+    QString GetDialFailedNum() const;                      // 0x000c6aac
+    uint8_t GetDialFailedStatus() const;                   // 0x000c5ca4
+    void SetDialFailedStatus(uint8_t status);              // 0x000c5c94
+    uint8_t GetDisconnLostService() const;                 // 0x000c8944
+    QString GetHfpConnectedDevName() const;
+    bool HasServiceReqDevice() const;
+    void CommitOverwriteReq();                             // 0x000c94c8
+    uint8_t GetHfpConnectState() const;                    // 0x000c2c00
+    uint8_t IsBtPowered() const;                           // 0x000c32d0
+    uint8_t IsPinCodeRequired() const;                     // 0x000c35c0
+    void SetConnectFrom(uint8_t dev_id, uint8_t idx, uint8_t from); // 0x000c55cc
+    uint8_t GetConnectFrom() const;                                 // 0x000c5700
+    bool GetConnectCancelAddr(uint8_t from, uint8_t out_addr[8]) const;
+    void OnBTConnectCancelCmd(const uint8_t addr[8]);               // 0x000c1fe0
+    uint16_t GetProfileSelNo() const;                      // 0x000c6954
+    void SetProfileSelNo(uint16_t sel_no);                 // 0x000c68dc
+    struct OverwriteReq {
+        BtDevice device;
+        uint8_t index;
+        uint8_t from_page;
+        uint16_t keep_profile;
+    };
+    OverwriteReq GetOverwriteReqDevice() const;
+    void SetOverwriteReqDevice(const BtDevice& dev, uint8_t idx, uint8_t from, uint16_t keep_profile);
+    QString GetPasskeyString() const;
+    QString GetRemoteDeviceName() const;
+    QString GetServiceReqDeviceName() const;
+    QString GetFailConnDevName() const;        // 0x000c5880
+    QString GetPairStatusDevName() const;      // 0x000c5cb4
+    QString GetBTRemoteDevName() const;        // 0x000c55f4
+    QString GetSSPPairingDevName() const;      // 0x000c3328
+    void GetDisConnDev(uint32_t* result, uint16_t* profile, QString* name) const; // 0x000c355c
+    QString GetAbortBondDevName() const;       // 0x000c5974
+    void GetAbortConnDev(uint16_t* profile, QString* name) const; // 0x000c5874
+    bool GetConnUserAbort() const;                                // 0x000ca124
+    void SetConnUserAbort(bool abort);                            // 0x000ca12c
     QString GetA2dpUnableConnectedDeviceName() const;
     void SetA2dpUnableConnectedDeviceName(const QString& name);
     bool GetRejectingFlag() const;
@@ -60,8 +112,36 @@ private:
     uint8_t m_coding;  // Coding bit 0 and bit 2 back stock +4 and +5.
     uint8_t m_source_page;  // +0x12 (name ours)
     QString m_a2dp_unable_name;
+    QString m_serv_req_name;
+    QString m_remote_dev_name;
+    QString m_fail_conn_dev_name;
+    QString m_pair_status_name;
+    QString m_disconn_dev_name;
+    uint32_t m_disconn_dev_result;
+    uint16_t m_disconn_dev_profile;
+    uint16_t m_disconn_remain_services;
+    uint8_t m_disconn_lost_service;
+    QString m_dial_failed_num;
+    uint8_t m_dial_failed_status;
+    bool m_reminder_enabled;
+    QString m_abort_conn_name;
+    uint8_t m_abort_conn_dev_id;
+    uint16_t m_abort_conn_profile;
+    bool m_conn_user_abort;
     bool m_rejecting_call;
     bool m_accepting_call;
+    // TODO(phase3h): update from BT PIN-request notification (stock IsPinCodeRequired).
+    bool m_pin_required;
+    bool m_serv_req_valid;
+    uint8_t m_serv_req_addr[8];
+    uint16_t m_profile_sel_no;
+    uint8_t m_connect_dev_id;
+    uint8_t m_connect_idx;
+    uint8_t m_connect_from;
+    uint8_t m_connecting_addr[8];
+    OverwriteReq m_overwrite_req;
+    OverwriteReq m_overwrite_active;
+    bool m_overwrite_pending;
 };
 
 #endif

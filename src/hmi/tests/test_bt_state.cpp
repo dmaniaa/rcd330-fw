@@ -1,4 +1,7 @@
 #include "control_logic/subsystem/bt/bt_state.h"
+#include "control_logic/subsystem/display/pop_page_table.h"
+#include "control_logic/subsystem/proxy_decoders.h"
+#include "display/page/base/vpopupmanager.h"
 
 #include "tests/test_runner.h"
 #include <string.h>
@@ -294,6 +297,260 @@ void test_command_bytes() {
     CHECK(BtCyclePlayerMode(3, 0, 0x08).empty());
 }
 
+void test_bt_popup_manager() {
+    // 1. startBTToggleEngine decision branches (0x001ffff4):
+    // Searching -> push screen 0x8e; ACC off -> show pop 0x51; BT off & ACC on -> enable engine.
+    CHECK(BtDecideToggleEngine(true, true, false) == kBtTogglePushSearchCancel);
+    CHECK(BtDecideToggleEngine(false, false, false) == kBtToggleShowIgnitionOff);
+    CHECK(BtDecideToggleEngine(false, true, true) == kBtToggleNoOp);
+    CHECK(BtDecideToggleEngine(false, true, false) == kBtToggleProceedEnable);
+
+    // 2. startBTEnableEngine decision branches (0x001fff50):
+    // BT on + HFP not connected -> show wait pop 0x59 & power off.
+    // BT on + HFP connected -> show disable-engine confirm pop 0x5d.
+    // BT off + CarPlay active (region 1 or 2) -> show pop 0xa1.
+    // BT off + no CarPlay -> show wait pop 0x59 & power on.
+    CHECK(BtDecideEnableEngine(true, false, 1, false) == kBtEnableShowWaitAndPowerOff);
+    CHECK(BtDecideEnableEngine(true, true, 1, false) == kBtEnableShowDisableConfirm);
+    CHECK(BtDecideEnableEngine(false, false, 1, true) == kBtEnableShowCarPlayBlock);
+    CHECK(BtDecideEnableEngine(false, false, 2, true) == kBtEnableShowCarPlayBlock);
+    CHECK(BtDecideEnableEngine(false, false, 3, true) == kBtEnableShowWaitAndPowerOn);
+    CHECK(BtDecideEnableEngine(false, false, 2, false) == kBtEnableShowWaitAndPowerOn);
+
+    // 3. startBTConnect decision branches (0x002000d8):
+    // Non-zero blocked flag -> no-op.
+    // 'j' (Phone/HFP): HFP disconnected -> direct connect (profile 2);
+    //   HFP connected on same device -> no-op; HFP connected on different device -> overwrite confirm (0x49).
+    // 'P' (Media/A2DP): A2DP disconnected -> direct connect (profile 4);
+    //   A2DP connected on same device -> no-op; A2DP connected on different device -> overwrite confirm (0x49).
+    CHECK(BtDecideConnect(true, 'j', false, false) == kBtConnectNoOp);
+    CHECK(BtDecideConnect(false, 'j', false, false) == kBtConnectDirectHfp);
+    CHECK(BtDecideConnect(false, 'j', true, true) == kBtConnectNoOp);
+    CHECK(BtDecideConnect(false, 'j', true, false) == kBtConnectConfirmOverwriteHfp);
+    CHECK(BtDecideConnect(false, 'P', false, false) == kBtConnectDirectA2dp);
+    CHECK(BtDecideConnect(false, 'P', true, true) == kBtConnectNoOp);
+    CHECK(BtDecideConnect(false, 'P', true, false) == kBtConnectConfirmOverwriteA2dp);
+    CHECK(BtDecideConnect(false, 'X', false, false) == kBtConnectNoOp);
+
+    // 4. startBTBondingCarIsDrivingNotOKay decision branches (0x002005d8):
+    // PQ (platform 1): speed > 599 -> driving warning (pop 0x31).
+    // MQB (platform 2): threshold 0xfe or speed >= threshold*100 (and threshold != 0xff) -> pop 0x31.
+    // Otherwise: pin required -> push screen 0x5b (closing 0x57 if shown); pin not required -> no-op.
+    CHECK(BtDecideDrivingBonding(1, 0xff, 600, true) == kBtDrivingShowWarning);
+    CHECK(BtDecideDrivingBonding(1, 0xff, 599, true) == kBtDrivingPushPinEntry);
+    CHECK(BtDecideDrivingBonding(2, 0xfe, 0, true) == kBtDrivingShowWarning);
+    CHECK(BtDecideDrivingBonding(2, 10, 1000, true) == kBtDrivingShowWarning);
+    CHECK(BtDecideDrivingBonding(2, 10, 999, true) == kBtDrivingPushPinEntry);
+    CHECK(BtDecideDrivingBonding(2, 0xff, 5000, true) == kBtDrivingPushPinEntry);
+    CHECK(BtDecideDrivingBonding(2, 10, 0, false) == kBtDrivingNoOp);
+
+    // 5. SSP passkey confirmation/rejection commands (0x75 / 0x76 -> 0x22:0x1a / 0x22:0x1b),
+    // delete-paired-device confirmation commands (0xa7 / 0xa8 -> OnBTReqDeletedDeviceListCmd 0x22:0x10),
+    // service-request cancel (0xd4 -> OnBTCancelGetRemoteSDPCmd 0x22:0x47),
+    // and profile disconnect (0xae / 0xbc -> OnBTDisConnectCmd 0x22:0x09).
+    const uint8_t ssp_accept[] = {0x22, 0x1a, 0, 0};
+    const uint8_t ssp_reject[] = {0x22, 0x1b, 0, 0};
+    expect(BtMakeCommand(0x1a), ssp_accept);
+    expect(BtMakeCommand(0x1b), ssp_reject);
+    const uint8_t del_one_id = 17;
+    const uint8_t del_one[] = {0x22, 0x10, 0, 1, 17};
+    expect(BtMakeCommand(0x10, &del_one_id, 1), del_one);
+    const uint8_t del_all_id = 0x55;
+    const uint8_t del_all[] = {0x22, 0x10, 0, 1, 0x55};
+    expect(BtMakeCommand(0x10, &del_all_id, 1), del_all);
+    const uint8_t sdp_addr[8] = {0x11, 0x22, 0x33, 0x00, 0x44, 0x55, 0x66, 0x00};
+    const uint8_t cancel_sdp[] = {0x22, 0x47, 0, 8, 0x11, 0x22, 0x33, 0x00, 0x44, 0x55, 0x66, 0x00};
+    expect(BtMakeCommand(0x47, sdp_addr, sizeof(sdp_addr)), cancel_sdp);
+    const uint8_t disc_payload[4] = {17, 0, 2, 0};
+    const uint8_t disc_cmd[] = {0x22, 0x09, 0, 4, 17, 0, 2, 0};
+    expect(BtMakeCommand(0x09, disc_payload, sizeof(disc_payload)), disc_cmd);
+
+    // 6. Progress spinner state transitions (0xd2 / 0xd3):
+    // SSP user confirm request (0x1f:0x05) sets passkey + remote device;
+    // pair status (0x1f:0x3c) records pairing_result for auto-dismiss.
+    BtState st;
+    uint8_t ssp[0x90] = {};
+    ssp[0] = 0x40; ssp[1] = 0xe2; ssp[2] = 0x01; ssp[3] = 0x00; // 123456
+    ssp[0x0c] = 5;
+    memcpy(ssp + 0x0d, "Phone", 5);
+    CHECK(st.Apply(0x1f, 5, ssp, sizeof(ssp)));
+    CHECK(st.passkey == 123456 && st.remote_device.name == "Phone");
+    uint8_t pair_ok[0x90] = {};
+    pair_ok[0] = 0; // success
+    CHECK(st.Apply(0x1f, 0x3c, pair_ok, sizeof(pair_ok)));
+    CHECK(st.pairing_result == 0);
+}
+
+void test_bt_alert_popups() {
+    // 1. All 19 BT alert/error screens must be registered in kPhase2PageScreens.
+    const uint8_t kAlertScreens[19] = {
+        0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c,
+        0x99, 0x9a, 0x9b, 0x9c, 0x9d, 0x9e
+    };
+    for (unsigned i = 0; i < sizeof(kAlertScreens); ++i) {
+        CHECK(ScreenHasPhase2Page(kAlertScreens[i]));
+    }
+
+    // 2. Verify exact stock popup priorities (90 for 0x32..0x35; 100 for the rest).
+    CHECK(PopPagePriority(0x32) == 90);
+    CHECK(PopPagePriority(0x33) == 90);
+    CHECK(PopPagePriority(0x34) == 90);
+    CHECK(PopPagePriority(0x35) == 90);
+    const uint32_t kPrio100Pops[] = {
+        0x31, 0x36, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x5a, 0x5c, 0x8c
+    };
+    for (unsigned i = 0; i < sizeof(kPrio100Pops) / sizeof(kPrio100Pops[0]); ++i) {
+        CHECK(PopPagePriority(kPrio100Pops[i]) == 100);
+    }
+
+    // 3. Verify BT error/abort/disconnect/engine/service/A2DP VMF notifications map to exact stock popup IDs
+    //    and extract device-name placeholders.
+    std::string dev_name;
+
+    // 0x1f:0x2b connect fail -> pop 0x32 (scr 0x82) + device name at +2 (len at +1).
+    uint8_t conn_fail[16] = {1, 9};
+    memcpy(conn_fail + 2, "TestPhone", 9);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x2b, conn_fail, sizeof(conn_fail), false, false, false, &dev_name) == 0x32);
+    CHECK(dev_name == "TestPhone");
+
+    // 0x1f:0x3c pair status error=4 -> pop 0x33 (scr 0x83); error=0x0e timeout -> pop 0x35 (scr 0x85).
+    uint8_t pair_err[0x90] = {};
+    pair_err[0] = 4;
+    pair_err[0x0d] = 5;
+    memcpy(pair_err + 0x0e, "Pixel", 5);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x3c, pair_err, sizeof(pair_err), false, false, false, &dev_name) == 0x33);
+    CHECK(dev_name == "Pixel");
+    pair_err[0] = 0x0e;
+    CHECK(BtAlertPopupForVmf(0x1f, 0x3c, pair_err, sizeof(pair_err), false, false, false, &dev_name) == 0x35);
+    CHECK(dev_name == "Pixel");
+    pair_err[0] = 0;
+    CHECK(BtAlertPopupForVmf(0x1f, 0x3c, pair_err, sizeof(pair_err), false, false, false, &dev_name) == 0);
+
+    // 0x1f:0x3d remote service procedure error (mode=0, status!=0 && status!=0x0b) -> pop 0x36 (scr 0x86).
+    uint8_t serv_err[0x94] = {};
+    serv_err[0] = 1;
+    serv_err[4] = 0;
+    serv_err[0x10] = 6;
+    memcpy(serv_err + 0x11, "iPhone", 6);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x3d, serv_err, sizeof(serv_err), false, false, false, &dev_name) == 0x36);
+    CHECK(dev_name == "iPhone");
+    serv_err[0] = 0x0b;
+    CHECK(BtAlertPopupForVmf(0x1f, 0x3d, serv_err, sizeof(serv_err), false, false, false, &dev_name) == 0);
+
+    // 0x1f:0x08 disconnect failed (result!=0, profile & 0x0a != 0) -> pop 0x40 (scr 0x8c).
+    uint8_t disc_fail[0x8c] = {};
+    disc_fail[0] = 1;
+    disc_fail[6] = 2; // HFP
+    disc_fail[0x0b] = 4;
+    memcpy(disc_fail + 0x0c, "Moto", 4);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x08, disc_fail, sizeof(disc_fail), false, false, false, &dev_name) == 0x40);
+    CHECK(dev_name == "Moto");
+    disc_fail[0] = 0;
+    CHECK(BtAlertPopupForVmf(0x1f, 0x08, disc_fail, sizeof(disc_fail), false, false, false, &dev_name) == 0);
+
+    // 0x1f:0x13 BT off status fail (wait 0x59 shown, data[0]==1||3) -> pop 0x3d (scr 0x9b).
+    const uint8_t err1[4] = {1, 0, 0, 0};
+    const uint8_t err3[4] = {3, 0, 0, 0};
+    CHECK(BtAlertPopupForVmf(0x1f, 0x13, err1, sizeof(err1), true, false, false, &dev_name) == 0x3d);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x13, err3, sizeof(err3), true, false, false, &dev_name) == 0x3d);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x13, err1, sizeof(err1), false, false, false, &dev_name) == 0);
+
+    // 0x1f:0x14 BT on status fail (wait 0x59 shown, data[0]==1||3) -> pop 0x5c (scr 0x9c).
+    CHECK(BtAlertPopupForVmf(0x1f, 0x14, err1, sizeof(err1), true, false, false, &dev_name) == 0x5c);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x14, err3, sizeof(err3), true, false, false, &dev_name) == 0x5c);
+
+    // 0x1f:0x3e A2DP not enabled (wait 0x59 shown, data[0]==1 && data[1]==0) -> pop 0x8c (scr 0x80).
+    const uint8_t a2dp_off[2] = {1, 0};
+    CHECK(BtAlertPopupForVmf(0x1f, 0x3e, a2dp_off, sizeof(a2dp_off), true, false, false, &dev_name) == 0x8c);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x3e, a2dp_off, sizeof(a2dp_off), false, false, false, &dev_name) == 0);
+
+    // 0x1f:0x2d connect procedure: data[0]==1 starts connect (no alert); data[0]==0 with user abort -> pop 0x3b (scr 0x9a).
+    const uint8_t conn_start[6] = {1, 0, 2, 0, 0, 0};
+    const uint8_t abort_buf[4] = {0, 0, 0, 0};
+    CHECK(BtAlertPopupForVmf(0x1f, 0x2d, conn_start, sizeof(conn_start), false, true, true, &dev_name) == 0);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x2d, abort_buf, sizeof(abort_buf), false, true, true, &dev_name) == 0x3b);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x2d, abort_buf, sizeof(abort_buf), false, true, false, &dev_name) == 0);
+
+    // 0x1f:0x4b remote service status: st==4 or (st==0 && (service & 6)==0) -> pop 0x36 (scr 0x86).
+    const uint8_t sdp_err4[6] = {4, 0, 0, 0, 2, 0};
+    const uint8_t sdp_nosvc[6] = {0, 0, 0, 0, 0, 0};
+    const uint8_t sdp_ok[6] = {0, 0, 0, 0, 2, 0};
+    CHECK(BtAlertPopupForVmf(0x1f, 0x4b, sdp_err4, sizeof(sdp_err4), false, false, false, &dev_name) == 0x36);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x4b, sdp_nosvc, sizeof(sdp_nosvc), false, false, false, &dev_name) == 0x36);
+    CHECK(BtAlertPopupForVmf(0x1f, 0x4b, sdp_ok, sizeof(sdp_ok), false, false, false, &dev_name) == 0);
+
+    // 4. Verify PopStack priority arbitration & OK dismissal: prio 90 (0x32) stacks above prio 100 (0x36).
+    PopStack stack;
+    PopStackInit(&stack);
+    PopArbitrateResult r1 = PopStackArbitrateShow(&stack, 0x36);
+    CHECK(r1.inserted && PopStackTop(stack) == 0x36);
+    PopArbitrateResult r2 = PopStackArbitrateShow(&stack, 0x32);
+    CHECK(r2.inserted && PopStackState(stack, 0x32) == 1 && PopStackState(stack, 0x36) == 1);
+    CHECK(PopStackClose(&stack, 0x32) == -1 && PopStackTop(stack) == 0x36);
+    CHECK(PopStackClose(&stack, 0x36) == -1 && PopStackTop(stack) == VPopPage::kCount);
+}
+
+void test_phone_info_voice_popups() {
+    // 1. All 14 Phone, Info & Voice Dial popup screens must be registered in kPhase2PageScreens.
+    const uint8_t kScreens[14] = {
+        0x90, 0x91, 0xb7, 0xb8, 0xba, 0xbb, 0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xdc
+    };
+    for (unsigned i = 0; i < sizeof(kScreens); ++i) {
+        CHECK(ScreenHasPhase2Page(kScreens[i]));
+    }
+
+    // 2. Verify stock popup table attributes for all 14 popup slots.
+    // "Do not forget your phone" (0x2a -> 0xdc): prio 90, wake 1, auto_ms 10000.
+    CHECK(PopPagePriority(0x2a) == 90);
+    CHECK(PopPageWakeOnStandby(0x2a));
+    CHECK(PopPageAutoCloseMs(0x2a) == 10000);
+    // Phone battery warning (0x4e -> 0xc0), service connection lost (0x52 -> 0xc3): prio 90.
+    CHECK(PopPagePriority(0x4e) == 90 && PopPageAutoCloseMs(0x4e) == 0);
+    CHECK(PopPagePriority(0x52) == 90 && PopPageAutoCloseMs(0x52) == 5000);
+    // Contacts available (0x50 -> 0xc1), contacts incomplete (0x5b -> 0xc2), user connect (0x30 -> 0xc5).
+    CHECK(PopPagePriority(0x50) == 100 && PopPageAutoCloseMs(0x50) == 5000 && PopPageHoldMs(0x50) == 2000);
+    CHECK(PopPagePriority(0x5b) == 100 && PopPageAutoCloseMs(0x5b) == 5000 && PopPageHoldMs(0x5b) == 2000);
+    CHECK(PopPagePriority(0x30) == 100 && PopPageAutoCloseMs(0x30) == 5000 && PopPageHoldMs(0x30) == 2000);
+    // Voice dial error (0xa7 -> 0xc6), voice dial not supported (0x8a -> 0xc7): prio 100, auto_ms 2000.
+    CHECK(PopPagePriority(0xa7) == 100 && PopPageAutoCloseMs(0xa7) == 2000);
+    CHECK(PopPagePriority(0x8a) == 100 && PopPageAutoCloseMs(0x8a) == 2000);
+    // Dial failed (0x27), no line (0x28), favorite/profile delete confirmations (0x2b..0x2e): prio 100.
+    const uint32_t kConfirmPops[6] = {0x27, 0x28, 0x2b, 0x2c, 0x2d, 0x2e};
+    for (unsigned i = 0; i < 6; ++i) {
+        CHECK(PopPagePriority(kConfirmPops[i]) == 100);
+    }
+
+    // 3. "Do not forget your phone" (0x2a) wakes display in STANDBY (power_state = 2, hmi_run = 0).
+    PopCheckShowInput standby_in = {0x2a, 2, 0, 0, 1, 1};
+    CHECK(PopCheckShow(standby_in, 0));
+    PopStack stack;
+    PopStackInit(&stack);
+    CHECK(PopStackArbitrateShow(&stack, 0x2a).inserted);
+    CHECK(PopStackHasActiveWake(stack));
+    CHECK(PopStackClose(&stack, 0x2a) == -1 && !PopStackHasActiveWake(stack));
+
+    // 4. BtState tracks VR availability (0x1f:0x2a) and dial/delete commands match stock wire format.
+    BtState st;
+    CHECK(!st.voice_available);
+    const uint8_t vr_on[1] = {1};
+    const uint8_t vr_off[1] = {0};
+    CHECK(st.Apply(0x1f, 0x2a, vr_on, sizeof(vr_on)) && st.voice_available);
+    CHECK(st.Apply(0x1f, 0x2a, vr_off, sizeof(vr_off)) && !st.voice_available);
+
+    // 5. Delete favorite / profile VMF commands (0x22:0x38, 0x39, 0x3a, 0x3b) & VR commands (0x25, 0x4d).
+    const uint8_t del_fav_slot = 2;
+    const uint8_t del_fav_one[] = {0x22, 0x38, 0, 1, 2};
+    const uint8_t del_fav_all[] = {0x22, 0x39, 0, 0};
+    const uint8_t del_prof_all[] = {0x22, 0x3b, 0, 0};
+    const uint8_t vr_req[] = {0x22, 0x25, 0, 0};
+    const uint8_t vr_deact[] = {0x22, 0x4d, 0, 0};
+    expect(BtMakeCommand(0x38, &del_fav_slot, 1), del_fav_one);
+    expect(BtMakeCommand(0x39), del_fav_all);
+    expect(BtMakeCommand(0x3b), del_prof_all);
+    expect(BtMakeCommand(0x25), vr_req);
+    expect(BtMakeCommand(0x4d), vr_deact);
+}
+
 } // namespace
 
 int main() {
@@ -307,5 +564,8 @@ int main() {
     test_phone_profile_records_and_commands();
     test_command_bytes();
     test_steering_call_commands();
+    test_bt_popup_manager();
+    test_bt_alert_popups();
+    test_phone_info_voice_popups();
     return test_summary();
 }

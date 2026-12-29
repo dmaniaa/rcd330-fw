@@ -99,11 +99,14 @@ bool LoadFace(unsigned slot) {
     return true;
 }
 
-// Style font and, for 0..23, its CJK fallback in slot font + 24.
+// Style font (0..23's CJK fallback in slot font + 24 is loaded lazily on first
+// glyph miss in CharIndex / LayoutLine).
+// DEVIATION: stock 0x0031d5ec eagerly opens the 18 MB FZHT_GB18030.ttf fallback
+// alongside every Latin style; deferring it until FT_Get_Char_Index returns 0
+// produces identical glyphs while avoiding ~15 s per new font slot on QEMU TCG.
 // 0x0031d5ec LoadFaces
 void LoadFaces(unsigned font) {
     LoadFace(font);
-    if (font < kCjkSlot) LoadFace(font + kCjkSlot);
 }
 
 // Face for character c in style font: the style's face, else its fallback
@@ -114,12 +117,13 @@ FT_UInt CharIndex(unsigned font, FT_ULong c, FT_Face* face, FT_GlyphSlot* glyph,
     *face = Face(font);
     if (*face) *glyph = (*face)->glyph;
     *slot_out = font;
-    FT_UInt index = FT_Get_Char_Index(*face, c);
-    if (index == 0) {
+    FT_UInt index = *face ? FT_Get_Char_Index(*face, c) : 0;
+    if (index == 0 && font < kCjkSlot) {
+        LoadFace(font + kCjkSlot);
         *face = Face(font + kCjkSlot);
         if (*face) *glyph = (*face)->glyph;
         *slot_out = font + kCjkSlot;
-        index = FT_Get_Char_Index(*face, c);
+        index = *face ? FT_Get_Char_Index(*face, c) : 0;
     }
     return index;
 }
@@ -227,9 +231,10 @@ int LayoutLine(LineLayout& l, unsigned font, unsigned trunc_mode, IgdtWchar* out
     if (l.ellipsis && (trunc_mode & 2)) {
         face = Face(font);
         if (face) glyph = face->glyph;
-        if (FT_Get_Char_Index(face, '.') == 0) {
+        if (FT_Get_Char_Index(face, '.') == 0 && font < kCjkSlot) {
             // STOCK-QUIRK: the fallback face is used even when it is NULL
             // (FT_Load_Char then fails and the last glyph's advance is used).
+            LoadFace(font + kCjkSlot);
             face = Face(font + kCjkSlot);
             if (face) glyph = face->glyph;
         }

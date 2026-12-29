@@ -25,6 +25,9 @@ public:
 
     static unsigned IgdtKeyHandler(const IgdtKeyEvent* ev);
 
+    uint8_t GetDeleteFavSlot() const;          // 0x00130800
+    QString GetDeleteFavName() const;          // 0x00130438
+
 private slots:
     void OnDelButton(Item* item, int32_t x, int32_t y, int32_t press_type);
     void OnBackButton(Item* item, int32_t x, int32_t y, int32_t press_type);
@@ -34,6 +37,7 @@ private:
     void InitDataToDynamicWare();
     void UpdatePreset();
 
+    uint8_t m_del_slot;
     STDPlusLogicalControlLibrary::IgdtButton* m_btn_del_all;
     STDPlusLogicalControlLibrary::VEditFavoriteButtonCtrl* m_tiles[4];
 };

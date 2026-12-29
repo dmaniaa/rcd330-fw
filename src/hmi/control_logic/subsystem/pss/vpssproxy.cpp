@@ -114,13 +114,22 @@ void VPSSProxy::OnSendPSSReadSystemExlapServerRequest() {
     if (!SendVmfMsg(msg, sizeof(msg))) log_simple("ERROR", "Exlap read failed");
 }
 
-// DEVIATION: group the power-up reads here (name 0x001c3700, speller 0x001c498c).
+// DEVIATION: group the power-up reads here (name 0x001c3700, speller 0x001c498c,
+// SafeCode 0x001c4aa4 / 0x001c4b5c / 0x001c4cb4 / 0x001c4e18).
 void VPSSProxy::ReadAdditionalSetupBlocks() {
     const uint8_t name[] = {0x8c, 0, 0, 6, 0x72, 0x0b, 0, 0, 0, 40};
     const uint8_t speller[] = {0x8c, 0, 0, 6, 0x72, 0x56, 0, 0, 0, 3};
+    const uint8_t sc_pw[] = {0x8c, 0, 0, 6, 0x72, 0x58, 0, 0, 0, 5};
+    const uint8_t sc_rem[] = {0x8c, 0, 0, 6, 0x72, 0x59, 0, 0, 0, 1};
+    const uint8_t sc_lock[] = {0x8c, 0, 0, 6, 0x72, 0x5a, 0, 0, 0, 1};
+    const uint8_t sc_asm[] = {0x8c, 0, 0, 6, 0x72, 0x5c, 0, 0, 0, 2};
     SendVmfMsg(name, sizeof(name));
     OnSendPSSReadSystemExlapServerRequest();
     SendVmfMsg(speller, sizeof(speller));
+    SendVmfMsg(sc_pw, sizeof(sc_pw));
+    SendVmfMsg(sc_rem, sizeof(sc_rem));
+    SendVmfMsg(sc_lock, sizeof(sc_lock));
+    SendVmfMsg(sc_asm, sizeof(sc_asm));
 }
 
 // 0x001c360c VPSSProxy::OnSendPSSWriteBTFriendlyNameRequest
@@ -176,6 +185,22 @@ void VPSSProxy::OnSendPSSWriteSystemSafecodeLockStateRequest(uint8_t locked) {
     const uint8_t msg[12] = {0x8c, 1, 0, 8, 0x72, 0x5a, 0, 0, 0, 0, 1, locked};
     PSS_LOG("OnSendPSSWriteSystemSafecodeLockStateRequest", 0x8e5,
             " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteSystemSafecodeLockStateRequest %d %d", 12, locked);
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00051b8c VPSSProxy::OnSendPSSWriteSystemSafecodeRemainingAttemptRequest
+void VPSSProxy::OnSendPSSWriteSystemSafecodeRemainingAttemptRequest(uint8_t attempts) {
+    uint8_t msg[12];
+    BuildSafeCodeRemainingAttemptWrite(attempts, msg);
+    PSS_LOG("OnSendPSSWriteSystemSafecodeRemainingAttemptRequest", 0x91f,
+            " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteSystemSafecodeRemainingAttemptRequest %d %d", 12, attempts);
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x001c4ed0 VPSSProxy::OnSendPSSWriteSystemSafecodeAssemblyUnlockRequest
+void VPSSProxy::OnSendPSSWriteSystemSafecodeAssemblyUnlockRequest(uint8_t enable, uint8_t count) {
+    uint8_t msg[13];
+    BuildSafeCodeAssemblyUnlockWrite(enable, count, msg);
     SendVmfMsg(msg, sizeof(msg));
 }
 
@@ -360,12 +385,50 @@ void VPSSProxy::HandleReply(uint8_t grp, uint8_t sub, const uint8_t* data, uint1
         }
         return;
     }
+    if (sub == kPssReadReplySub && data[0] == 0x58) {
+        char pin[5] = {};
+        if (DecodeSafeCodePasswordPss(data, len, pin)) {
+            VDisplayProxy::Instance()->SetSystemSafecode(QString::fromAscii(pin));
+        }
+        return;
+    }
+    if (sub == kPssReadReplySub && data[0] == 0x59) {
+        VDisplayProxy* display = VDisplayProxy::Instance();
+        if (data[1] == 0 && len >= 8) {
+            if (display->GetSafeCodeRemainingAttempt() == 0xff) {
+                display->SetSafeCodeRemainingAttempt(data[7] < 3 ? data[7] : 2);
+            }
+        } else if (display->GetSafeCodeRemainingAttempt() == 0xff) {
+            display->SetSafeCodeRemainingAttempt(2);
+        }
+        return;
+    }
     if (sub == kPssReadReplySub && data[0] == 0x5a) {
         if (data[1] == 0 && len >= 8) {
             VDisplayProxy* display = VDisplayProxy::Instance();
             if (display->GetSafeCodeLockState() == 0xff) {
                 display->SetSafeCodeLockState(data[7]);
             }
+        }
+        return;
+    }
+    if (sub == kPssReadReplySub && data[0] == 0x5c) {
+        VDisplayProxy* display = VDisplayProxy::Instance();
+        if (data[1] == 0 && len >= 9) {
+            if (display->GetSafeCodeAssemblyUnlockEnable() == 0xff) {
+                display->SetSafeCodeAssemblyUnlockEnable(data[7]);
+            }
+            if (display->GetSafeCodeAssemblyUnlockCount() == 0xff && data[8] < 0x33) {
+                display->SetSafeCodeAssemblyUnlockCount(data[8]);
+            }
+        } else {
+            if (display->GetSafeCodeAssemblyUnlockEnable() == 0xff) {
+                display->SetSafeCodeAssemblyUnlockEnable(2);
+            }
+            if (display->GetSafeCodeAssemblyUnlockCount() == 0xff) {
+                display->SetSafeCodeAssemblyUnlockCount(0x32);
+            }
+            display->SyncSafeCodeAssemblyUnlockToPSS();
         }
         return;
     }

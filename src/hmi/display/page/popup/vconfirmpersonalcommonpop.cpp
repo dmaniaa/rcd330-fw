@@ -51,24 +51,38 @@ void VConfirmPersonalCommonPop::OnCancelClicked() {
 // 0x00394f38 VConfirmPersonalCommonPop::OnConfirmClicked
 void VConfirmPersonalCommonPop::OnConfirmClicked() {
     VBAPProxy* bap = VBAPProxy::Instance();
+    VDisplayProxy* disp = VDisplayProxy::Instance();
     const uint8_t action = bap->GetPersAction();
     const uint8_t target = bap->GetPersTargetUser();
-    VDisplayProxy::Instance()->ClosePage(0xa6);
     switch (action) {
     case 1:
         bap->OnSetBAPUserProfileAction(0, 1, 0);
+        disp->ForceClosePage(0xa6);
+        disp->ShowPopPage(0xa5);
         break;
     case 2:
+        disp->ForceClosePage(0xa6);
+        bap->OnSetBAPUserProfileAction(0, 4, target);
+        break;
     case 3:
+        disp->ForceClosePage(0xa6);
+        if (bap->GetCarStatus().vehicleSpeed <= 499) {
+            disp->ShowPopPage(0xb2);
+        }
         bap->OnSetBAPUserProfileAction(0, 4, target);
         break;
     case 4:
         bap->OnSetBAPUserProfileAction(0, 2, 0);
+        disp->ForceClosePage(0xa6);
+        disp->ShowPopPage(0xa5);
         break;
     case 5:
         bap->OnSetBAPUserProfileAction(0, 3, target);
+        disp->ForceClosePage(0xa6);
+        disp->ShowPopPage(0xa5);
         break;
     default:
+        disp->ClosePage(0xa6);
         break;
     }
 }

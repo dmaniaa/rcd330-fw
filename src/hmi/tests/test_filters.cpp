@@ -105,6 +105,8 @@ struct MockActions : public IFilterActions {
     int rvc_on_notifies;
     int rvc_off_notifies;
     int backlight_camera_checks;
+    bool popup_consumed_key;
+    int remove_highest_calls;
 
     MockActions()
         : tuner_queries(0), scan_stops(0), beeps(0), hmi_on_notifies(0), backlight_updates(0), cur_display_page(0),
@@ -117,7 +119,8 @@ struct MockActions : public IFilterActions {
           bt_connected(0), bt_call_count(0), bt_voice_dial(false), bt_voice_dial_stops(0),
           bt_audio_completions_cleared(0), phone_key_actions(0), track_audio_mode(false),
           ops_popup_mode(0), ops_rvc_flag(false), app_session_state(0),
-          rvc_on_notifies(0), rvc_off_notifies(0), backlight_camera_checks(0) {
+          rvc_on_notifies(0), rvc_off_notifies(0), backlight_camera_checks(0),
+          popup_consumed_key(false), remove_highest_calls(0) {
         memset(pop_state, 0, sizeof(pop_state));
         memset(error_type, 0, sizeof(error_type));
         memset(device_ready, 0, sizeof(device_ready));
@@ -161,6 +164,9 @@ struct MockActions : public IFilterActions {
     bool HasScreenEntry(uint8_t scr) const { return Has(screen_entries, scr); }
     bool IsScreenCovered(uint8_t scr) const { return Has(covered_screens, scr); }
     void RemoveMainPage(int src) { removed_main_pages.push_back(src); }
+    bool GetPopupConsumedKey() const { return popup_consumed_key; }
+    void SetPopupConsumedKey(bool consumed) { popup_consumed_key = consumed; }
+    void RemoveHighestPage() { ++remove_highest_calls; }
     void RemoveAudioMode(int mode) { removed_audio_modes.push_back(mode); }
     int GetCarPageFlag() const { return car_page_flag; }
     int GetCarPageState() const { return car_page_state; }
@@ -1315,6 +1321,68 @@ static void test_camera_ops_priority() {
     CHECK_EQ(act.rvc_off_notifies, 1);
 }
 
+static void test_popup_key_blocking_and_consume() {
+    // 1. PopPageBlocksKeys blocks hard keys in PopupKeyPasses.
+    CHECK(PopPageBlocksKeys(0x78));
+    CHECK(!PopPageBlocksKeys(0x64));
+    PopupKeyPassInput in;
+    in.key = 2;
+    in.platform = 1;
+    in.group = 6;
+    in.audio_mode = 7;
+    in.popup_blocks = PopPageBlocksKeys(0x78);
+    in.tuner_blocks = false;
+    in.page_1f_shown = false;
+    in.phone_page_shown = false;
+    in.page_67_shown = false;
+    CHECK(!PopupKeyPasses(in));
+    in.popup_blocks = PopPageBlocksKeys(0x64);
+    CHECK(PopupKeyPasses(in));
+
+    // 2. VIPCLNotifyFilter honors popup-consumed MEDIA key flag (0x00050b88 / 0x002018e4).
+    MockActions act;
+    act.active_key = 2;
+    VIPCLNotifyFilter ipcl(&act);
+    act.audio_mode = 1;      // Tuner
+    act.media_flags = 0x04;  // SD available
+    act.cur_screen = 0xf9;
+    act.popup_consumed_key = true;
+    FILTER_MSG out = ipcl.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 2, 4));
+    CHECK(!act.popup_consumed_key);       // cleared after consuming
+    CHECK(out.valid != kFilterCmd);       // did not switch media source
+
+    // Subsequent MEDIA release switches normally once flag is clear.
+    out = ipcl.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 2, 4));
+    CHECK_EQ(out.valid, kFilterCmd);
+    CHECK_EQ(out.para[0], 2);
+
+    // 3. Covered media screen 0x52 calls RemoveHighestPage before InsertPage(2).
+    act.audio_mode = 7;
+    act.base_screen = 0x52;
+    act.cur_screen = 0x4f;
+    act.covered_screens.push_back(0x52);
+    act.inserted_pages.clear();
+    ipcl.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 2, 4));
+    CHECK_EQ(act.remove_highest_calls, 1);
+    CHECK_EQ(act.inserted_pages.size(), 1u);
+    if (!act.inserted_pages.empty()) CHECK_EQ(act.inserted_pages[0], 2);
+
+    // 4. VDisplayCmdFilter handles para[0] == 0x10 (close popup 0x43) and 0x0e.
+    VDisplayCmdFilter disp(&act);
+    act.closed_pops.clear();
+    disp.HandleMsg(MakeMsg(kFilterCmd, 2, 0x10, 5, 0, 0));
+    CHECK_EQ(act.closed_pops.size(), 1u);
+    CHECK_EQ(act.closed_pops[0], 0x43);
+    disp.HandleMsg(MakeMsg(kFilterCmd, 2, 0x10, 6, 0, 0));
+    CHECK_EQ(act.closed_pops.size(), 2u);
+    CHECK_EQ(act.closed_pops[1], 0x43);
+    disp.HandleMsg(MakeMsg(kFilterCmd, 2, 0x10, 1, 0, 0));
+    CHECK_EQ(act.closed_pops.size(), 2u);
+    FILTER_MSG res_0e = disp.HandleMsg(MakeMsg(kFilterCmd, 2, 0x0e, 1, 0, 0));
+    CHECK_EQ(res_0e.para[0], 0x0e);
+    CHECK_EQ(res_0e.para[1], 1);
+}
+
 int main() {
     RUN_TEST(test_camera_ops_priority);
     RUN_TEST(test_media_filters_with_car_page_state);
@@ -1341,5 +1409,6 @@ int main() {
     RUN_TEST(test_media_error_popups);
     RUN_TEST(test_amfm_filter_msg_mapping);
     RUN_TEST(test_amfm_notify_and_display_autostore_popup);
+    RUN_TEST(test_popup_key_blocking_and_consume);
     return test_summary();
 }

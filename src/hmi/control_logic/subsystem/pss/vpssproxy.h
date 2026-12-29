@@ -37,6 +37,8 @@ public:
     bool FactoryResetAvailableNow(int row) const;
     void OnSendPSSWriteSystemExlapServerRequest(bool enabled);
     void OnSendPSSWriteSystemSafecodeLockStateRequest(uint8_t locked);
+    void OnSendPSSWriteSystemSafecodeRemainingAttemptRequest(uint8_t attempts);
+    void OnSendPSSWriteSystemSafecodeAssemblyUnlockRequest(uint8_t enable, uint8_t count);
     void ReadAdditionalSetupBlocks();
     void OnSendPSSReadSystemExlapServerRequest();
     void OnSendPSSWriteBTFriendlyNameRequest(const uint8_t* name, unsigned length);

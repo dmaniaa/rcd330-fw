@@ -3,10 +3,15 @@
 
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
+#include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/pss/vpssproxy.h"
 #include "control_logic/vcontroltask.h"
+#include "display/page/base/pagemanager.h"
 #include "display/vdisplaytask.h"
 #include "service/osal/osal_api.h"
+
+#include <stdio.h>
+#include <string.h>
 
 namespace {
 
@@ -33,7 +38,36 @@ bool IsConnectReply(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t le
 
 } // namespace
 
-VBTProxy::VBTProxy() : m_coding(0), m_source_page(0), m_rejecting_call(false), m_accepting_call(false) {}
+VBTProxy::VBTProxy()
+    : m_coding(0),
+      m_source_page(0),
+      m_disconn_dev_result(0),
+      m_disconn_dev_profile(0),
+      m_disconn_remain_services(0),
+      m_disconn_lost_service(0),
+      m_dial_failed_status(0),
+      m_reminder_enabled(true),
+      m_abort_conn_dev_id(0),
+      m_abort_conn_profile(0),
+      m_conn_user_abort(false),
+      m_rejecting_call(false),
+      m_accepting_call(false),
+      m_pin_required(false),
+      m_serv_req_valid(false),
+      m_profile_sel_no(0),
+      m_connect_dev_id(0),
+      m_connect_idx(0),
+      m_connect_from(0),
+      m_overwrite_pending(false) {
+    memset(m_serv_req_addr, 0, sizeof(m_serv_req_addr));
+    memset(m_connecting_addr, 0, sizeof(m_connecting_addr));
+    m_overwrite_req.index = 0;
+    m_overwrite_req.from_page = 0;
+    m_overwrite_req.keep_profile = 0;
+    m_overwrite_active.index = 0;
+    m_overwrite_active.from_page = 0;
+    m_overwrite_active.keep_profile = 0;
+}
 
 // 0x000bf734 VBTProxy::Instance
 VBTProxy* VBTProxy::Instance() {
@@ -212,6 +246,10 @@ bool VBTProxy::RequestConnect(uint8_t device_id, uint16_t profile) {
     const uint16_t support = profile == kBtProfileAvrcp ? kBtProfileAvrcp | kBtProfileA2dp : profile;
     for (size_t i = 0; device_id && i < state.paired.size(); ++i) {
         if (state.paired[i].id == device_id && (state.paired[i].services & support)) {
+            {
+                QMutexLocker lock(&m_mutex);
+                memcpy(m_connecting_addr, state.paired[i].address, sizeof(m_connecting_addr));
+            }
             return SendCommand(BtConnectCommand(state.paired[i], profile));
         }
     }
@@ -221,6 +259,321 @@ bool VBTProxy::RequestConnect(uint8_t device_id, uint16_t profile) {
 // 0x000c5710 VBTProxy::SetBTAudioEnabled
 bool VBTProxy::SetBTAudioEnabled(uint8_t enable) {
     return SendCommand(BtMakeCommand(0x3c, &enable, 1));
+}
+
+// 0x000bf9c8 VBTProxy::OnSetBTOnCmd
+void VBTProxy::OnSetBTOnCmd() {
+    SendCommand(BtPowerCommand(true));
+}
+
+// 0x000bfa64 VBTProxy::OnSetBTOffCmd
+void VBTProxy::OnSetBTOffCmd() {
+    SendCommand(BtPowerCommand(false));
+}
+
+// 0x000bfcc0 VBTProxy::OnBTDisConnectCmd
+void VBTProxy::OnBTDisConnectCmd(uint8_t dev_id, uint16_t service, uint8_t reason) {
+    const uint8_t payload[4] = {
+        dev_id,
+        static_cast<uint8_t>(service >> 8),
+        static_cast<uint8_t>(service & 0xff),
+        reason
+    };
+    SendCommand(BtMakeCommand(0x09, payload, sizeof(payload)));
+}
+
+// 0x000c03d8 VBTProxy::OnBTReqDeletedDeviceListCmd
+void VBTProxy::OnBTReqDeletedDeviceListCmd(uint8_t dev_id) {
+    SendCommand(BtMakeCommand(0x10, &dev_id, 1));
+}
+
+// 0x000c1ae4 VBTProxy::OnBTPbDownloadAgainCmd
+void VBTProxy::OnBTPbDownloadAgainCmd(uint8_t mode) {
+    SendCommand(BtMakeCommand(0x35, &mode, 1));
+}
+
+// 0x000c1c28 VBTProxy::OnBTDelOneFavoriteCmd
+void VBTProxy::OnBTDelOneFavoriteCmd(uint8_t index) {
+    SendCommand(BtMakeCommand(0x38, &index, 1));
+}
+
+// 0x000c1cd4 VBTProxy::OnBTDelAllFavoritesCmd
+void VBTProxy::OnBTDelAllFavoritesCmd() {
+    SendCommand(BtMakeCommand(0x39));
+}
+
+// 0x000c1ea8 VBTProxy::OnBTDelOneProfileCmd
+void VBTProxy::OnBTDelOneProfileCmd(uint32_t dev_id) {
+    SendCommand(BtDeleteProfileCommand(dev_id));
+}
+
+// 0x000c1f54 VBTProxy::OnBTDelAllProfilesCmd
+void VBTProxy::OnBTDelAllProfilesCmd() {
+    SendCommand(BtMakeCommand(0x3b));
+}
+
+// 0x000c1674 VBTProxy::OnBTReqVoiceDialCmd
+void VBTProxy::OnBTReqVoiceDialCmd() {
+    SendCommand(BtMakeCommand(0x25));
+}
+
+// 0x000c21e8 VBTProxy::OnBTDeactiveVoiceDialCmd
+void VBTProxy::OnBTDeactiveVoiceDialCmd() {
+    SendCommand(BtMakeCommand(0x4d));
+}
+
+// 0x000c2a98 VBTProxy::IsReminderEnabled
+bool VBTProxy::IsReminderEnabled() const {
+    QMutexLocker lock(&m_mutex);
+    return m_reminder_enabled;
+}
+
+// 0x000c2aa8 VBTProxy::SetReminderEnabled
+void VBTProxy::SetReminderEnabled(bool enabled) {
+    QMutexLocker lock(&m_mutex);
+    m_reminder_enabled = enabled;
+}
+
+// 0x000c2d10 VBTProxy::IsVoiceAvailable
+bool VBTProxy::IsVoiceAvailable() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.voice_available;
+}
+
+// 0x000c54ec VBTProxy::IsVoiceDialActive
+bool VBTProxy::IsVoiceDialActive() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.voice_dial;
+}
+
+// 0x000c6aac VBTProxy::GetDailFailedNum
+QString VBTProxy::GetDialFailedNum() const {
+    QMutexLocker lock(&m_mutex);
+    return m_dial_failed_num;
+}
+
+// 0x000c5ca4 VBTProxy::GetDialFailedStatus
+uint8_t VBTProxy::GetDialFailedStatus() const {
+    QMutexLocker lock(&m_mutex);
+    return m_dial_failed_status;
+}
+
+// 0x000c5c94 VBTProxy::SetDialFailedStatus
+void VBTProxy::SetDialFailedStatus(uint8_t status) {
+    QMutexLocker lock(&m_mutex);
+    m_dial_failed_status = status;
+}
+
+// 0x000c8944 VBTProxy::GetDisconnLostService
+uint8_t VBTProxy::GetDisconnLostService() const {
+    QMutexLocker lock(&m_mutex);
+    return m_disconn_lost_service;
+}
+
+QString VBTProxy::GetHfpConnectedDevName() const {
+    QMutexLocker lock(&m_mutex);
+    if (const BtDevice* dev = m_state.Connected(kBtProfileHfp)) {
+        return QString::fromUtf8(dev->name.c_str());
+    }
+    return QString();
+}
+
+// 0x000c2274 VBTProxy::OnBTCancelGetRemoteSDPCmd
+void VBTProxy::OnBTCancelGetRemoteSDPCmd() {
+    uint8_t addr[8];
+    {
+        QMutexLocker lock(&m_mutex);
+        if (!m_serv_req_valid) return;
+        memcpy(addr, m_serv_req_addr, sizeof(addr));
+        m_serv_req_valid = false;
+    }
+    SendCommand(BtMakeCommand(0x47, addr, sizeof(addr)));
+}
+
+bool VBTProxy::HasServiceReqDevice() const {
+    QMutexLocker lock(&m_mutex);
+    return m_serv_req_valid;
+}
+
+// 0x000c94c8 VBTProxy::CommitOverwriteReq
+void VBTProxy::CommitOverwriteReq() {
+    QMutexLocker lock(&m_mutex);
+    m_overwrite_active = m_overwrite_req;
+    m_overwrite_pending = true;
+}
+
+// 0x000c2c00 VBTProxy::GetHfpConnectState
+uint8_t VBTProxy::GetHfpConnectState() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.Connected(kBtProfileHfp) != 0 ? 1 : 0;
+}
+
+// 0x000c32d0 VBTProxy::IsBtPowered
+uint8_t VBTProxy::IsBtPowered() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.powered ? 1 : 0;
+}
+
+// 0x000c35c0 VBTProxy::IsPinCodeRequired
+uint8_t VBTProxy::IsPinCodeRequired() const {
+    QMutexLocker lock(&m_mutex);
+    return m_pin_required ? 1 : 0;
+}
+
+// 0x000c55cc VBTProxy::SetConnectFrom
+void VBTProxy::SetConnectFrom(uint8_t dev_id, uint8_t idx, uint8_t from) {
+    QMutexLocker lock(&m_mutex);
+    m_connect_dev_id = dev_id;
+    m_connect_idx = idx;
+    m_connect_from = from;
+}
+
+// 0x000c5700 VBTProxy::GetConnectFrom
+uint8_t VBTProxy::GetConnectFrom() const {
+    QMutexLocker lock(&m_mutex);
+    return m_connect_from;
+}
+
+bool VBTProxy::GetConnectCancelAddr(uint8_t from, uint8_t out_addr[8]) const {
+    if (!out_addr) return false;
+    QMutexLocker lock(&m_mutex);
+    if (from == 7) {
+        if (m_serv_req_valid) {
+            memcpy(out_addr, m_serv_req_addr, 8);
+            return true;
+        }
+    } else if (from == 0x67 || from == 0x50 || from == 0x6a) {
+        const uint8_t target_id = m_abort_conn_dev_id != 0 ? m_abort_conn_dev_id : m_connect_dev_id;
+        for (size_t i = 0; i < m_state.paired.size(); ++i) {
+            if (m_state.paired[i].id == target_id) {
+                memcpy(out_addr, m_state.paired[i].address, 8);
+                return true;
+            }
+        }
+    }
+    for (int i = 0; i < 8; ++i) {
+        if (m_connecting_addr[i] != 0) {
+            memcpy(out_addr, m_connecting_addr, 8);
+            return true;
+        }
+    }
+    return false;
+}
+
+// 0x000c1fe0 VBTProxy::OnBTConnectCancelCmd
+void VBTProxy::OnBTConnectCancelCmd(const uint8_t addr[8]) {
+    if (!addr) return;
+    {
+        QMutexLocker lock(&m_mutex);
+        if (memcmp(m_connecting_addr, addr, sizeof(m_connecting_addr)) == 0) {
+            m_connect_dev_id = 0;
+            m_connect_idx = 0xff;
+            m_connect_from = 0;
+            memset(m_connecting_addr, 0, sizeof(m_connecting_addr));
+        }
+    }
+    SendCommand(BtMakeCommand(0x30, addr, 8));
+}
+
+// 0x000c6954 VBTProxy::GetProfileSelNo
+uint16_t VBTProxy::GetProfileSelNo() const {
+    QMutexLocker lock(&m_mutex);
+    return m_profile_sel_no;
+}
+
+// 0x000c68dc VBTProxy::SetProfileSelNo
+void VBTProxy::SetProfileSelNo(uint16_t sel_no) {
+    QMutexLocker lock(&m_mutex);
+    m_profile_sel_no = sel_no;
+}
+
+// 0x000c68d0 VBTProxy::GetOverwriteReqDevice
+VBTProxy::OverwriteReq VBTProxy::GetOverwriteReqDevice() const {
+    QMutexLocker lock(&m_mutex);
+    return m_overwrite_req;
+}
+
+void VBTProxy::SetOverwriteReqDevice(const BtDevice& dev, uint8_t idx, uint8_t from, uint16_t keep_profile) {
+    QMutexLocker lock(&m_mutex);
+    m_overwrite_req.device = dev;
+    m_overwrite_req.index = idx;
+    m_overwrite_req.from_page = from;
+    m_overwrite_req.keep_profile = keep_profile;
+}
+
+QString VBTProxy::GetPasskeyString() const {
+    QMutexLocker lock(&m_mutex);
+    if (m_state.passkey > 999999) return QString();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%06u", static_cast<unsigned>(m_state.passkey));
+    return QString::fromAscii(buf);
+}
+
+QString VBTProxy::GetRemoteDeviceName() const {
+    QMutexLocker lock(&m_mutex);
+    return QString::fromUtf8(m_state.remote_device.name.c_str());
+}
+
+QString VBTProxy::GetServiceReqDeviceName() const {
+    QMutexLocker lock(&m_mutex);
+    return m_serv_req_name;
+}
+
+// 0x000c5880 VBTProxy::GetFailConnDevName
+QString VBTProxy::GetFailConnDevName() const {
+    QMutexLocker lock(&m_mutex);
+    return m_fail_conn_dev_name;
+}
+
+// 0x000c5cb4 VBTProxy::GetPairStatusDevName
+QString VBTProxy::GetPairStatusDevName() const {
+    QMutexLocker lock(&m_mutex);
+    return m_pair_status_name;
+}
+
+// 0x000c55f4 VBTProxy::GetBTRemoteDevName
+QString VBTProxy::GetBTRemoteDevName() const {
+    QMutexLocker lock(&m_mutex);
+    return m_remote_dev_name;
+}
+
+// 0x000c3328 VBTProxy::GetSSPPairingDevName
+QString VBTProxy::GetSSPPairingDevName() const {
+    QMutexLocker lock(&m_mutex);
+    return QString::fromUtf8(m_state.remote_device.name.c_str());
+}
+
+// 0x000c355c VBTProxy::GetDisConnDev
+void VBTProxy::GetDisConnDev(uint32_t* result, uint16_t* profile, QString* name) const {
+    QMutexLocker lock(&m_mutex);
+    if (result) *result = m_disconn_dev_result;
+    if (profile) *profile = m_disconn_dev_profile;
+    if (name) *name = m_disconn_dev_name;
+}
+
+// 0x000c5974 VBTProxy::GetAbortBondDevName
+QString VBTProxy::GetAbortBondDevName() const {
+    QMutexLocker lock(&m_mutex);
+    return m_serv_req_name;
+}
+
+// 0x000c5874 VBTProxy::GetAbortConnDev
+void VBTProxy::GetAbortConnDev(uint16_t* profile, QString* name) const {
+    QMutexLocker lock(&m_mutex);
+    if (profile) *profile = m_abort_conn_profile;
+    if (name) *name = m_abort_conn_name;
+}
+
+// 0x000ca124 VBTProxy::GetConnUserAbort
+bool VBTProxy::GetConnUserAbort() const {
+    QMutexLocker lock(&m_mutex);
+    return m_conn_user_abort;
+}
+
+// 0x000ca12c VBTProxy::SetConnUserAbort
+void VBTProxy::SetConnUserAbort(bool abort) {
+    QMutexLocker lock(&m_mutex);
+    m_conn_user_abort = abort;
 }
 
 // 0x000c491c VBTProxy::getA2dpUnableConnectedDeviceName
@@ -282,21 +635,274 @@ void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint
     bool present = false;
     bool calls_changed = false;
     bool audio_lost = false;
+    bool ssp_internal = false;
+    bool hfp_connected = false;
+    bool handled_popup_sub = false;
+    if ((grp == 0x1f || grp == 0x20) && data) {
+        if (sub == 0x3d && len >= 0x94) {
+            QMutexLocker lock(&m_mutex);
+            const uint8_t mode = data[4];
+            if (mode == 1) {
+                memcpy(m_serv_req_addr, data + 8, sizeof(m_serv_req_addr));
+                m_serv_req_valid = true;
+            } else if (mode == 0) {
+                m_serv_req_valid = false;
+            }
+            const unsigned nlen = data[0x10] > 0x80 ? 0x80u : static_cast<unsigned>(data[0x10]);
+            if (nlen > 0) {
+                m_remote_dev_name = QString::fromUtf8(
+                    reinterpret_cast<const char*>(data + 0x11), static_cast<int>(nlen));
+            }
+            handled_popup_sub = true;
+        } else if (sub == 0x2d && len >= 1) {
+            if (data[0] == 1 && len >= 5) {
+                QMutexLocker lock(&m_mutex);
+                m_abort_conn_dev_id = data[1];
+                m_abort_conn_profile = static_cast<uint16_t>(data[2] | (data[3] << 8));
+                const unsigned avail = static_cast<unsigned>(len - 5);
+                unsigned nlen = data[4] > 0x80 ? 0x80u : static_cast<unsigned>(data[4]);
+                if (nlen > avail) nlen = avail;
+                m_abort_conn_name = nlen > 0
+                    ? QString::fromUtf8(reinterpret_cast<const char*>(data + 5), static_cast<int>(nlen))
+                    : QString();
+            }
+            handled_popup_sub = true;
+        } else if (sub == 0x2b && len >= 2) {
+            QMutexLocker lock(&m_mutex);
+            if (data[1] > 0) {
+                const unsigned avail = len > 2 ? static_cast<unsigned>(len - 2) : 0u;
+                unsigned nlen = data[1] > 0x80 ? 0x80u : static_cast<unsigned>(data[1]);
+                if (nlen > avail) nlen = avail;
+                m_fail_conn_dev_name = QString::fromUtf8(reinterpret_cast<const char*>(data + 2),
+                                                         static_cast<int>(nlen));
+            }
+            handled_popup_sub = true;
+        } else if (sub == 0x08 && len >= 0x8c) {
+            QMutexLocker lock(&m_mutex);
+            m_disconn_dev_result = data[0] | (static_cast<uint32_t>(data[1]) << 8) |
+                                   (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
+            m_disconn_dev_profile = static_cast<uint16_t>(data[6] | (data[7] << 8));
+            m_disconn_remain_services = static_cast<uint16_t>(data[8] | (data[9] << 8));
+            const unsigned nlen = data[0x0b] > 0x80 ? 0x80u : static_cast<unsigned>(data[0x0b]);
+            m_disconn_dev_name = nlen > 0
+                ? QString::fromUtf8(reinterpret_cast<const char*>(data + 0x0c), static_cast<int>(nlen))
+                : QString();
+            if (m_disconn_dev_result == 0 && data[4] == 3 &&
+                (m_disconn_remain_services == 0 || m_disconn_dev_profile == 2 || m_disconn_dev_profile == 8)) {
+                m_disconn_lost_service = (m_disconn_remain_services == 0) ? 0
+                                                                          : static_cast<uint8_t>(m_disconn_dev_profile);
+            }
+            if (m_disconn_dev_result != 0 || data[4] == 3) handled_popup_sub = true;
+        } else if (sub == 0x07 && len >= 0x8c) {
+            QMutexLocker lock(&m_mutex);
+            const unsigned nlen = data[9] > 0x80 ? 0x80u : static_cast<unsigned>(data[9]);
+            if (nlen > 0) {
+                m_abort_conn_name = QString::fromUtf8(reinterpret_cast<const char*>(data + 10),
+                                                      static_cast<int>(nlen));
+            }
+            handled_popup_sub = true;
+        } else if (sub == 0x44 && len >= 1) {
+            // Ensure voice-dial notifications (including data[0]==0 when voice_dial
+            // was already false) always reach VDisplayTask::SubsystemNotifyMsgSlot.
+            handled_popup_sub = true;
+        } else if (sub == 0x48 && len >= 2) {
+            QMutexLocker lock(&m_mutex);
+            m_dial_failed_status = data[0];
+            const unsigned avail = static_cast<unsigned>(len - 2);
+            unsigned nlen = data[1];
+            if (nlen > 0x1e) nlen = 0x1e;
+            if (nlen > avail) nlen = avail;
+            m_dial_failed_num = nlen > 0
+                ? QString::fromUtf8(reinterpret_cast<const char*>(data + 2), static_cast<int>(nlen))
+                : QString();
+            handled_popup_sub = true;
+        } else if (sub == 0x3c && len >= 0x90) {
+            QMutexLocker lock(&m_mutex);
+            const unsigned nlen = data[0x0d] > 0x80 ? 0x80u : static_cast<unsigned>(data[0x0d]);
+            m_pair_status_name = nlen > 0
+                ? QString::fromUtf8(reinterpret_cast<const char*>(data + 0x0e), static_cast<int>(nlen))
+                : QString();
+            handled_popup_sub = true;
+        } else if (sub == 0x37 || sub == 0x13 || sub == 0x14 || sub == 0x27 || sub == 0x44 || sub == 0x4b ||
+                   sub == 0x56) {
+            handled_popup_sub = true;
+        }
+    }
     {
         QMutexLocker lock(&m_mutex);
         const bool was_incoming = m_state.IncomingCall() != 0;
         const bool was_present = m_state.CurrentCall() != 0;
         const bool had_audio = m_state.Connected(kBtProfileA2dp) != 0;
         if (!m_state.Apply(grp, sub, data, len) && !IsBrowseNotification(grp, sub) &&
-            !IsConnectReply(grp, sub, data, len)) return;
+            !IsConnectReply(grp, sub, data, len) && !handled_popup_sub) return;
         incoming = m_state.IncomingCall() != 0;
         present = m_state.CurrentCall() != 0;
         calls_changed = incoming != was_incoming || present != was_present;
         audio_lost = had_audio && !m_state.Connected(kBtProfileA2dp);
+        hfp_connected = m_state.Connected(kBtProfileHfp) != 0;
+        if ((grp == 0x1f || grp == 0x20) && sub == 5 && len >= 0x90) {
+            bool any_nonzero = false;
+            for (int i = 0; i < 8; ++i) {
+                if (m_connecting_addr[i] != 0) any_nonzero = true;
+            }
+            ssp_internal = any_nonzero && memcmp(m_connecting_addr, data + 4, 8) == 0;
+        }
     }
     if (VControlTask* control = VControlTask::Instance()) {
         if (audio_lost) control->PostBtAudioLost();
         if (calls_changed) control->PostBtCallState(incoming, present);
+    }
+    if ((grp == 0x1f || grp == 0x20) && data) {
+        VDisplayProxy* disp = VDisplayProxy::Instance();
+        if (sub == 5 && len >= 0x90) {
+            disp->ShowPopPage(ssp_internal ? 0x43 : 0x47);
+        } else if (sub == 6) {
+            if (disp->GetPopPageState(0x59) == 1) disp->ClosePage(0x59);
+        } else if (sub == 7 && len >= 0x8c) {
+            const uint16_t req_svc = static_cast<uint16_t>(data[4] | (data[5] << 8));
+            const uint16_t conn_svc = static_cast<uint16_t>(data[6] | (data[7] << 8));
+            uint8_t batt = 0xff;
+            {
+                QMutexLocker lock(&m_mutex);
+                batt = m_state.battery;
+            }
+            if ((req_svc & 2) && (conn_svc & 2) && batt == 0) {
+                disp->ShowPopPage(0x4e);
+            }
+        } else if (sub == 8) {
+            if (disp->GetPopPageState(0x49) == 1) disp->ForceClosePage(0x49);
+            const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, false, false, false);
+            if (alert != 0) {
+                disp->ShowPopPage(alert);
+            } else {
+                if (len >= 0x8c) {
+                    const uint32_t res = data[0] | (static_cast<uint32_t>(data[1]) << 8) |
+                                         (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
+                    const uint16_t disconn_svc = static_cast<uint16_t>(data[6] | (data[7] << 8));
+                    const uint16_t remain_svc = static_cast<uint16_t>(data[8] | (data[9] << 8));
+                    if (res == 0 && data[4] == 3 &&
+                        (remain_svc == 0 || disconn_svc == 2 || disconn_svc == 8)) {
+                        disp->ShowPopPage(0x52);
+                    }
+                }
+                OverwriteReq pending;
+                bool do_reconnect = false;
+                {
+                    QMutexLocker lock(&m_mutex);
+                    if (m_overwrite_pending) {
+                        pending = m_overwrite_active;
+                        m_overwrite_pending = false;
+                        do_reconnect = true;
+                    }
+                }
+                if (do_reconnect && pending.device.id != 0) {
+                    const uint16_t prof = (pending.from_page == 'j') ? kBtProfileHfp : kBtProfileAvrcp;
+                    RequestConnect(pending.device.id, prof);
+                }
+            }
+        } else if (sub == 0x13 && len >= 1) {
+            const bool wait59 = disp->GetPopPageState(0x59) == 1;
+            const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, wait59, false, false);
+            if (alert != 0) {
+                disp->ClosePage(0x59);
+                disp->ShowPopPage(alert);
+            }
+        } else if (sub == 0x14 && len >= 1) {
+            const bool wait59 = disp->GetPopPageState(0x59) == 1;
+            const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, wait59, false, false);
+            if (alert != 0) {
+                disp->ForceClosePage(0x59);
+                disp->ShowPopPage(alert);
+            }
+        } else if (sub == 0x27 && len >= 1) {
+            if (data[0] == 0) {
+                if (hfp_connected) disp->ShowPopPage(0x4e);
+            } else {
+                disp->ClosePage(0x4e);
+            }
+        } else if (sub == 0x2b && len >= 2) {
+            if (disp->GetPopPageState(0x57) == 1) disp->ForceClosePage(0x57);
+            const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, false, false, false);
+            if (alert != 0) disp->ShowPopPage(alert);
+        } else if (sub == 0x2d && len >= 1 && data[0] != 1) {
+            const bool conn57 = disp->GetPopPageState(0x57) == 1;
+            bool user_abort = false;
+            bool has_abort_name = false;
+            {
+                QMutexLocker lock(&m_mutex);
+                if (conn57) {
+                    user_abort = m_conn_user_abort;
+                    m_conn_user_abort = false;
+                }
+                has_abort_name = !m_abort_conn_name.isEmpty();
+            }
+            if (conn57) {
+                disp->ForceClosePage(0x57);
+                const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, false, conn57, user_abort);
+                if (alert != 0) disp->ShowPopPage(alert);
+            }
+            if (hfp_connected && disp->GetPopPageState(0x30) != 1 && has_abort_name) {
+                disp->ShowPopPage(0x30);
+            }
+        } else if (sub == 0x37 && len >= 10) {
+            const uint32_t res = data[0] | (static_cast<uint32_t>(data[1]) << 8) |
+                                 (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
+            if (data[9] & 2) {
+                if (res == 0) disp->ShowPopPage(0x50);
+                else if (hfp_connected) disp->ShowPopPage(0x44);
+            }
+        } else if (sub == 0x48 && len >= 2) {
+            disp->ShowPopPage(0x27);
+        } else if (sub == 0x56 && len >= 6) {
+            if (data[0] == 0) disp->ShowPopPage(0x5b);
+        } else if (sub == 0x3c && len >= 0x90) {
+            {
+                QMutexLocker lock(&m_mutex);
+                if (memcmp(m_connecting_addr, data + 4, sizeof(m_connecting_addr)) == 0) {
+                    memset(m_connecting_addr, 0, sizeof(m_connecting_addr));
+                }
+            }
+            if (!VPageManager::Instance()->HasScreenEntry(0x88)) {
+                const uint32_t st = data[0] | (static_cast<uint32_t>(data[1]) << 8) |
+                                    (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
+                if (st == 0) {
+                    if (disp->GetPopPageState(0x54) == 1) disp->ForceClosePage(0x54);
+                    if (data[0x0c] == 2) disp->ShowPopPage(0x4f);
+                } else if (st == 4 || st == 0x0e) {
+                    if (disp->GetPopPageState(0x47) == 1) disp->ClosePage(0x47);
+                    if (disp->GetPopPageState(0x43) == 1) disp->ClosePage(0x43);
+                    if (disp->GetPopPageState(0x54) == 1) disp->ForceClosePage(0x54);
+                    if (st == 4 && disp->GetPopPageState(0x57) == 1) disp->ForceClosePage(0x57);
+                    const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, false, false, false);
+                    if (alert != 0) disp->ShowPopPage(alert);
+                }
+            }
+        } else if (sub == 0x3d && len >= 0x94) {
+            const uint32_t st = data[0] | (static_cast<uint32_t>(data[1]) << 8) |
+                                (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
+            const uint8_t mode = data[4];
+            if (st == 0 && mode == 1) {
+                disp->ShowPopPage(0x58);
+            } else if (mode == 0) {
+                disp->ClosePage(0x58);
+                const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, false, false, false);
+                if (alert != 0) disp->ShowPopPage(alert);
+            }
+        } else if (sub == 0x3e) {
+            const bool wait59 = disp->GetPopPageState(0x59) == 1;
+            const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, wait59, false, false);
+            if (alert != 0) {
+                disp->ForceClosePage(0x59);
+                disp->ShowPopPage(alert);
+            } else if (wait59) {
+                disp->ClosePage(0x59);
+            }
+            if (disp->GetPopPageState(0x46) == 1) disp->ForceClosePage(0x46);
+            if (disp->GetPopPageState(0x45) == 1) disp->ForceClosePage(0x45);
+        } else if (sub == 0x4b && len >= 6) {
+            const uint8_t alert = BtAlertPopupForVmf(grp, sub, data, len, false, false, false);
+            if (alert != 0) disp->ShowPopPage(alert);
+        }
     }
     log_simple("INFO", " ==== HMI ==== INFO: BT RX %02x:%02x length=%u", grp, sub, len);
     if ((grp == 0x1f || grp == 0x20) && (sub == 0x16 || sub == 0x3c)) RequestPairedDevices();

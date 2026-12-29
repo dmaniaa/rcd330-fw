@@ -9,8 +9,11 @@ const char kFile[] = "control_logic/mode/display/vdisplaycmdfilter.cpp";
 
 const uint8_t kCmdDisplayOps = 0x07;
 const uint8_t kCmdAmfm = 0x0c;
+const uint8_t kCmdLog0e = 0x0e;
+const uint8_t kCmdClosePop43 = 0x10;
 const uint8_t kAmfmInitAutoStore = 0x10;
 const uint8_t kPopAutoStore = 0x78;
+const uint8_t kPopId43 = 0x43;
 const uint8_t kOpInsertPage = 2;
 const uint8_t kOpShowPopPage = 5;
 const uint8_t kOpClosePage = 6;
@@ -35,18 +38,29 @@ int OpLength(uint8_t op) {
 VDisplayCmdFilter::VDisplayCmdFilter(IFilterActions* actions) : VBaseFilter(actions), m_logged_phase3_op(false) {}
 
 // 0x00040e38 VDisplayCmdFilter::HandleCmdMsg
-// TODO(phase3g): para[0] 0x0e, 0x10 (close popup 0x43) and 1 (BT) commands;
-// ops 1, 3, 4 and 7 (page stack calls 0x0004ff98, 0x0004ffa4, 0x0004ffd0,
-// 0x0004ffec).
 // DEVIATION: stock walks para[1] ops over a 0x1004-byte para and loops on an
 // unknown op without advancing; here the walk stops at an unknown op or at
-// the end of para.
+// the end of para. Stock's VDisplayProxy 0x000500b0 after popup ops is a no-op.
 FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
     FilterLog(kFile, "HandleCmdMsg", 0x4e, " ==== HMI ==== INFO: VDisplayCmdFilter::HandleCmdMsg %d %d", msg.para[0],
               msg.para[1]);
     if (msg.para[0] == kCmdAmfm) {
         if (msg.para[1] == kAmfmInitAutoStore && m_actions->GetTopPopPage() != kPopAutoStore) {
             m_actions->ShowPopPage(kPopAutoStore);
+        }
+        return msg;
+    }
+    if (msg.para[0] == kCmdLog0e) {
+        if (msg.para[1] == 1) {
+            FilterLog(kFile, "HandleCmdMsg", 0x93,
+                      " ==== HMI ==== INFO: VDisplayCmdFilter::HandleCmdMsg msg.para[0]=%d,msg.para[1]=%d",
+                      msg.para[0], msg.para[1]);
+        }
+        return msg;
+    }
+    if (msg.para[0] == kCmdClosePop43) {
+        if (msg.para[1] == 5 || msg.para[1] == 6) {
+            m_actions->ClosePopPage(kPopId43);
         }
         return msg;
     }
@@ -65,7 +79,9 @@ FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
             m_actions->InsertPage(msg.para[pos + 1]);
             page_changed = true;
         } else if (op == kOpShowPopPage) {
-            m_actions->ShowPopPage(msg.para[pos + 1]);
+            const uint8_t pop = msg.para[pos + 1];
+            m_actions->ShowPopPage(pop);
+            m_actions->ResetPopTimer(pop);
         } else if (op == kOpClosePage) {
             m_actions->ClosePopPage(msg.para[pos + 1]);
         } else if (!m_logged_phase3_op) {
@@ -77,6 +93,5 @@ FILTER_MSG VDisplayCmdFilter::HandleCmdMsg(const FILTER_MSG& msg) {
     if (page_changed) {
         m_actions->NotifyHmiOn();
     }
-    // TODO(phase3g): popup ops end with VDisplayProxy 0x000500b0.
     return msg;
 }

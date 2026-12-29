@@ -84,6 +84,8 @@ bool SafeCodeSuppressesExlap(uint8_t lockState, int regionMode);
 // OPS availability (0x000afbe4) and sensor layout (0x000b1ec0: 0=4K, 1=8K, 2=360).
 bool IsOpsAvailable(uint8_t platform, const CarStatus& car, const CarAdaptation& adapt, bool ignition);
 int GetOpsSensorLayout(const CarStatus& car);
+// FPA driving-profile availability (0x000afcc0).
+bool IsFpaAvailable(const CarStatus& car, const CarAdaptation& adapt, bool ignition);
 
 // BAP environment status (0xA2:0x05), VBAPProxy::RecieveVmfMsg 0x000b9970.
 struct BapExtTemp {
@@ -292,5 +294,75 @@ enum { kAmfmStatusPs = 2, kAmfmStatusBand = 10, kAmfmStatusPreset = 11, kAmfmSta
 // (outside 0x3b..0x44) return false: stock neither stores nor forwards them.
 // `out` is unspecified when false is returned.
 bool DecodeAmfmMsg(const uint8_t* data, uint16_t len, uint8_t proxy_state, uint8_t* out, uint16_t* out_len);
+
+// Phase 3g Task 2: System popup trigger evaluators (portable non-Qt logic).
+// BEM battery low / shutdown warnings (VBAPProxy 0x000b7130 / 0x000b71f4).
+struct BatteryWarningState {
+    uint8_t warn1;     // +0x5a2 -> popup 0x6b (screen 0xbe)
+    uint8_t warn2;     // +0x5a3 -> popup 0x64 (screen 0x93)
+    uint8_t last_ign;  // +0x5a4
+};
+struct BatteryWarningAction {
+    bool close_6b;
+    bool close_64;
+    bool show_6b;
+    bool show_64;
+};
+BatteryWarningAction EvaluateBatteryLowWarning(
+    BatteryWarningState* state, uint8_t power_state, uint8_t platform_type,
+    uint8_t ignition, uint8_t warn1, uint8_t warn2,
+    bool safecode_locked_region2, bool scr_be_shown, bool scr_93_shown);
+
+// VIP temperature warning & display protection (VPowerProxy 0x0005bab4 sub 7).
+struct VipTempAction {
+    bool show_69;
+    bool show_6a;
+    bool show_6d;
+    bool close_69;
+    bool close_6a;
+    bool close_6d;
+    bool turn_off_backlight;
+    bool restore_backlight_check;
+    bool reset_media_temp_ui;
+};
+VipTempAction EvaluateVipTemperature(
+    uint8_t* prev_temp_state, uint8_t* temp_protect,
+    int16_t disp_temp, uint8_t temp_state,
+    bool pop_69_shown, bool pop_6a_shown);
+
+// Climate error popup 0x65 (VBAPProxy::showClimateErrorPOP 0x000b80f4).
+bool ShouldShowClimateErrorPopup(uint8_t platform_type, uint8_t fsg_id,
+                                 uint8_t fsg35_status, uint8_t fsg35_detail,
+                                 uint8_t climate_err_once_flag);
+
+// OPS error popup 0x66 (VBAPProxy::showOpsErrorPOP 0x000b8180).
+bool ShouldShowOpsErrorPopup(uint8_t fsg_id, uint8_t status, uint8_t detail,
+                             uint8_t ops_err_once_flag);
+
+// Phase 3g Task 3: SafeCode anti-theft helpers (portable non-Qt logic).
+// PSS block 0x58 password decode (VPSSProxy 0x001c5a90).
+bool DecodeSafeCodePasswordPss(const uint8_t* data, uint16_t len, char out[5]);
+// Exact VMF TX frame builders for SafeCode PSS/VIP commands.
+void BuildSafeCodeRemainingAttemptWrite(uint8_t attempts, uint8_t out[12]);
+void BuildSafeCodeAssemblyUnlockWrite(uint8_t enable, uint8_t count, uint8_t out[13]);
+void BuildSafeCodeShutdownRadioMsg(uint8_t out[6]);
+void BuildSafeCodeDisableHourModeMsg(bool disable, uint8_t out[6]);
+
+enum SafeCodePinResult {
+    kSafeCodePinMatch = 0,
+    kSafeCodePinWrong = 1,
+    kSafeCodePinWrongLock = 2,
+};
+// VSystemSafecodeInputPage::OnOkClicked (0x0037d034).
+SafeCodePinResult EvaluateSafeCodePinSubmit(const char* entered, const char* expected,
+                                            uint8_t* remaining_attempts);
+
+struct SafeCodeAssemblyAction {
+    bool unlock;
+    bool sync_pss;
+};
+// VPowerProxy::RecieveVmfMsg 0x74:0x01 0x83 assembly-line key unlock (0x0005bab4).
+SafeCodeAssemblyAction EvaluateSafeCodeAssemblyUnlock(uint8_t key_code, uint8_t* key_flag,
+                                                      uint8_t* enable, uint8_t* count);
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PROXY_DECODERS_H

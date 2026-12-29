@@ -62,6 +62,7 @@ public:
     void PostVersionMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostCalendarMsg(const uint8_t* data, uint16_t len);
     void PostLanguageMsg(uint8_t lang);
+    void PostDisplayMsg(uint8_t sub_code);
     void PostAudioSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostPssSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
@@ -91,6 +92,7 @@ private slots:
     void OnForceShowPage(unsigned char scr_id);
     void OnClosePage(unsigned char scr_id);
     void OnRemoveAllPage();
+    void OnRemoveHighestPage();
     void SubsystemNotifyMsgSlot(DISPLAY_MSG msg);
     void OnDisplayTimeOut();
     void OnTouchEvent(VMULTITOUCH_DATA data);

@@ -439,6 +439,39 @@ static void test_climate_screen_nodes() {
     const uint32_t hkind = (hbn.status_node->tag & IGDT_TAG_KIND_MASK) >> 24;
     CHECK(hkind == IGDT_KIND_STATE || (hkind == IGDT_KIND_BRANCH && hbn.status_node->child_count != 0));
 }
+
+// System/thermal/battery/OPS/climate/speller popup IGDT scene tags check.
+static void test_system_popup_nodes() {
+    struct CompCheck { uint8_t scr; uint32_t tag; int expected_parts; };
+    const CompCheck comps[] = {
+        {0x7e, 0x401021cbu, 9},
+        {0x93, 0x40102288u, 9},
+        {0x94, 0x40102289u, 9}, {0x94, 0x4010228au, 1},
+        {0x95, 0x40102291u, 9}, {0x95, 0x40102292u, 1},
+        {0x96, 0x40102299u, 9}, {0x96, 0x4010229au, 1},
+        {0x97, 0x401022a1u, 9},
+        {0x98, 0x401022a2u, 9},
+        {0xbe, 0x40102506u, 9}, {0xbe, 0x40102507u, 1},
+    };
+    for (unsigned i = 0; i < sizeof(comps) / sizeof(comps[0]); ++i) {
+        const IgdtNode* root = IgdtFindNodeByTag(g_igdtTablesVw, comps[i].scr, comps[i].tag);
+        CHECK(root != 0);
+        IgdtImagePart parts[16];
+        CHECK_EQ(IgdtCollectCompositeParts(g_igdtTablesVw, root, parts, 16), comps[i].expected_parts);
+    }
+    struct BtnCheck { uint8_t scr; uint32_t tag; };
+    const BtnCheck btns[] = {
+        {0x94, 0x4010228bu}, {0x95, 0x40102293u}, {0x96, 0x4010229bu}, {0xbe, 0x40102508u},
+    };
+    for (unsigned i = 0; i < sizeof(btns) / sizeof(btns[0]); ++i) {
+        const IgdtNode* root = IgdtFindNodeByTag(g_igdtTablesVw, btns[i].scr, btns[i].tag);
+        CHECK(root != 0);
+        IgdtButtonNodes bn;
+        CHECK(IgdtParseButtonNodes(g_igdtTablesVw, root, &bn));
+        IgdtTextPart tparts[8];
+        CHECK(IgdtCollectButtonTexts(g_igdtTablesVw, bn, tparts, 8) >= 1);
+    }
+}
 #endif
 
 static void test_button_touch_state_machine() {
@@ -1453,6 +1486,7 @@ int main() {
     RUN_TEST(test_presets_bar_tags);
     RUN_TEST(test_popup_loading);
     RUN_TEST(test_climate_screen_nodes);
+    RUN_TEST(test_system_popup_nodes);
 #endif
     RUN_TEST(test_button_touch_state_machine);
     RUN_TEST(test_auto_add_line_wraps_at_spaces);

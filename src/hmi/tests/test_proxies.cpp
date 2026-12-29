@@ -1791,6 +1791,445 @@ static void test_ops_pdc_decoders_and_layout() {
     CHECK(IsOpsAvailable(2, st, adapt, false));
 }
 
+static void test_popup_stack_arbitration() {
+    // Verify 0x00967a68 metadata column accessors.
+    CHECK_EQ(PopPagePriority(0x64), 20u);
+    CHECK_EQ(PopPagePriority(0x5f), 100u);
+    CHECK_EQ(PopPagePriority(0x78), 99u);
+    CHECK_EQ(PopPagePriority(0x8d), 100u);
+    CHECK_EQ(PopPagePriority(0x6d), 40u);
+    CHECK_EQ(PopPagePriority(0x70), 25u);
+    CHECK_EQ(PopPagePriority(0xa8), 26u);
+    CHECK_EQ(PopPagePriority(0xb4), 0xffu);
+    CHECK(PopPageAllowNotReady(0x64));
+    CHECK(PopPageAllowNotReady(0x5f));
+    CHECK(!PopPageAllowNotReady(0x78));
+    CHECK(PopPageDismissOnHigher(0x5f));
+    CHECK(!PopPageDismissOnHigher(0x78));
+    CHECK(PopPageWakeOnStandby(0x64));
+    CHECK(PopPageWakeOnStandby(0x6d));
+    CHECK(PopPageWakeOnStandby(0x8d));
+    CHECK(!PopPageWakeOnStandby(0x78));
+
+    // Higher-priority popup (0x64 prio 20) dismisses lower-priority dismiss=1 (0x5f prio 100).
+    PopStack st;
+    PopStackInit(&st);
+    CHECK_EQ(PopStackTop(st), 0xb4u);
+    PopArbitrateResult r = PopStackArbitrateShow(&st, 0x5f);
+    CHECK(r.inserted);
+    CHECK_EQ(r.dismiss_pop_id, -1);
+    CHECK_EQ(r.hide_pop_id, -1);
+    CHECK_EQ(PopStackTop(st), 0x5fu);
+
+    r = PopStackArbitrateShow(&st, 0x64);
+    CHECK(r.inserted);
+    CHECK_EQ(r.dismiss_pop_id, 0x5f);
+    CHECK_EQ(r.hide_pop_id, -1);
+    CHECK_EQ(PopStackClose(&st, 0x5f), -1);
+    CHECK_EQ(PopStackTop(st), 0x64u);
+    CHECK_EQ(PopStackClose(&st, 0x64), -1);
+    CHECK_EQ(PopStackTop(st), 0xb4u);
+
+    // Higher-priority popup (0x64 prio 20) over lower-priority dismiss=0 (0x78 prio 99):
+    // stock 0x00053454 leaves 0x78 in state 1 on its lower IGDT layer while 0x64 is on top;
+    // when 0x64 closes, 0x78 is already active and becomes top again.
+    PopStackInit(&st);
+    PopStackArbitrateShow(&st, 0x78);
+    CHECK_EQ(PopStackTop(st), 0x78u);
+    r = PopStackArbitrateShow(&st, 0x64);
+    CHECK(r.inserted);
+    CHECK_EQ(r.dismiss_pop_id, -1);
+    CHECK_EQ(r.hide_pop_id, -1);
+    CHECK_EQ(st.counts[0], 2);
+    CHECK_EQ(st.counts[3], 0);
+    CHECK_EQ(PopStackTop(st), 0x64u);
+    int32_t restored = PopStackClose(&st, 0x64);
+    CHECK_EQ(restored, -1);
+    CHECK_EQ(PopStackTop(st), 0x78u);
+    CHECK_EQ(st.counts[0], 1);
+
+    // Equal-priority replacement: dismiss=1 (0x5f prio 100) -> dismissed; dismiss=0 (0x00 prio 100) -> hidden.
+    PopStackInit(&st);
+    PopStackArbitrateShow(&st, 0x5f);
+    r = PopStackArbitrateShow(&st, 0x16);
+    CHECK_EQ(r.dismiss_pop_id, 0x5f);
+    CHECK_EQ(r.hide_pop_id, -1);
+    PopStackClose(&st, 0x5f);
+    PopStackClose(&st, 0x16);
+
+    PopStackInit(&st);
+    PopStackArbitrateShow(&st, 0x00);
+    r = PopStackArbitrateShow(&st, 0x16);
+    CHECK_EQ(r.dismiss_pop_id, -1);
+    CHECK_EQ(r.hide_pop_id, 0x00);
+    CHECK_EQ(st.counts[3], 1);
+    CHECK_EQ(PopStackState(st, 0x00), 4);
+    CHECK_EQ(PopStackState(st, 0x16), 1);
+    CHECK_EQ(PopStackClose(&st, 0x16), 0x00);
+    CHECK_EQ(PopStackTop(st), 0x00u);
+
+    // Equal-priority dismissal chain (0x00 hidden -> 0x5f shown -> 0x16 dismisses 0x5f):
+    // closing dismissed 0x5f must NOT prematurely restore hidden 0x00 on top of 0x16;
+    // 0x00 stays hidden until 0x16 closes.
+    PopStackInit(&st);
+    PopStackArbitrateShow(&st, 0x00);  // prio 100, dismiss=0 -> state 1
+    r = PopStackArbitrateShow(&st, 0x5f);  // prio 100, dismiss=1 -> hides 0x00 in state 4
+    CHECK_EQ(r.hide_pop_id, 0x00);
+    CHECK_EQ(r.dismiss_pop_id, -1);
+    r = PopStackArbitrateShow(&st, 0x16);  // prio 100 -> dismisses 0x5f (moved to state 4)
+    CHECK_EQ(r.dismiss_pop_id, 0x5f);
+    CHECK_EQ(r.hide_pop_id, -1);
+    CHECK_EQ(PopStackState(st, 0x5f), 4);
+    CHECK_EQ(PopStackState(st, 0x16), 1);
+    CHECK_EQ(PopStackClose(&st, 0x5f), -1);  // must NOT restore 0x00 while 0x16 is shown
+    CHECK_EQ(st.counts[0], 1);
+    CHECK_EQ(st.counts[3], 1);
+    CHECK_EQ(PopStackState(st, 0x00), 4);
+    CHECK_EQ(PopStackTop(st), 0x16u);
+    CHECK_EQ(PopStackClose(&st, 0x16), 0x00);  // now 0x00 restores
+    CHECK_EQ(PopStackTop(st), 0x00u);
+    CHECK_EQ(st.counts[3], 0);
+
+    // Seat-heater 0x8d over prio 100 dismiss=1 (0x5f): dismisses 0x5f.
+    PopStackInit(&st);
+    PopStackArbitrateShow(&st, 0x5f);
+    r = PopStackArbitrateShow(&st, 0x8d);
+    CHECK_EQ(r.dismiss_pop_id, 0x5f);
+    CHECK_EQ(r.hide_pop_id, -1);
+
+    // 10-slot capacity saturation: fill 10 distinct dismiss=0 popups; 11th does not overflow.
+    PopStackInit(&st);
+    const uint32_t ids[10] = {0x00, 0x01, 0x02, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x11};
+    for (int i = 0; i < 10; ++i) {
+        r = PopStackArbitrateShow(&st, ids[i]);
+        CHECK(r.inserted);
+    }
+    CHECK_EQ(st.counts[0] + st.counts[3], 10);
+    r = PopStackArbitrateShow(&st, 0x78);
+    CHECK(!r.inserted);
+    CHECK_EQ(st.counts[0] + st.counts[3], 10);
+}
+
+static void test_popup_timers_and_hold() {
+    // Hold: PopTimerStart adds +1000 ms to non-zero hold; ClosePage during hold sets pending=1.
+    PopTimerSlot slot;
+    PopTimerStart(0x5f, &slot);
+    CHECK_EQ(slot.auto_ms, 0u);
+    CHECK_EQ(slot.hold_ms, 3000u);
+    CHECK_EQ(slot.pending, 0u);
+    slot.pending = 1;
+    CHECK(!PopTimerTick(0x5f, &slot));
+    CHECK_EQ(slot.hold_ms, 2000u);
+    CHECK(!PopTimerTick(0x5f, &slot));
+    CHECK_EQ(slot.hold_ms, 1000u);
+    CHECK(PopTimerTick(0x5f, &slot));
+    CHECK_EQ(slot.hold_ms, 0u);
+
+    // Auto-close: 0x16 has auto_ms=2000, hold_ms=0.
+    PopTimerStart(0x16, &slot);
+    CHECK_EQ(slot.auto_ms, 2000u);
+    CHECK_EQ(slot.hold_ms, 0u);
+    bool bl_off = false;
+    CHECK(!PopTimerTick(0x16, &slot, &bl_off));
+    CHECK(!bl_off);
+    CHECK(!PopTimerTick(0x16, &slot, &bl_off));
+    CHECK(!bl_off);
+    CHECK(PopTimerTick(0x16, &slot, &bl_off));
+    CHECK(!bl_off);
+
+    // Popup 0x6d (temp protect): auto_ms=10000, hold_ms=2000 -> signals backlight off (0x00056a00).
+    PopTimerStart(0x6d, &slot);
+    CHECK_EQ(slot.auto_ms, 10000u);
+    CHECK_EQ(slot.hold_ms, 3000u);
+    bl_off = false;
+    for (int i = 0; i < 10; ++i) {
+        CHECK(!PopTimerTick(0x6d, &slot, &bl_off));
+        CHECK(!bl_off);
+    }
+    CHECK(PopTimerTick(0x6d, &slot, &bl_off));
+    CHECK(bl_off);
+    CHECK_EQ(slot.hold_ms, 0u);
+}
+
+static void test_popup_standby_wake_and_redim() {
+    PopCheckShowInput in;
+    in.cur_display_page = 1;
+    in.power_state = 7;  // standby
+    in.hmi_run = 0;
+    in.hmi_ready = 0;
+    in.region_mode = 1;
+
+    // Standby: non-wake rejected, wake allowed.
+    in.pop_id = 0x16;
+    CHECK(!PopCheckShow(in));
+    in.pop_id = 0x78;
+    CHECK(!PopCheckShow(in));
+    in.pop_id = 0x64;
+    CHECK(PopCheckShow(in));
+    in.pop_id = 0x0b;
+    CHECK(PopCheckShow(in));
+
+    // RUN mode but HMI not ready (+0x15 == 0): non-wake rejected except region-2 SafeCode 0xa8 / 0x70.
+    in.power_state = 3;
+    in.hmi_run = 1;
+    in.hmi_ready = 0;
+    in.pop_id = 0x16;
+    CHECK(!PopCheckShow(in));
+    in.pop_id = 0x64;
+    CHECK(PopCheckShow(in));
+
+    bool set_ready = false;
+    in.region_mode = 1;
+    in.pop_id = 0xa8;
+    CHECK(!PopCheckShow(in, &set_ready));
+    CHECK(!set_ready);
+
+    in.region_mode = 2;
+    in.pop_id = 0xa8;
+    CHECK(PopCheckShow(in, &set_ready));
+    CHECK(set_ready);
+
+    set_ready = false;
+    in.pop_id = 0x70;
+    CHECK(PopCheckShow(in, &set_ready));
+    CHECK(!set_ready);
+
+    // Re-dim tracking: PopStackHasActiveWake is true while a wake popup is shown or hidden, false after close.
+    PopStack st;
+    PopStackInit(&st);
+    CHECK(!PopStackHasActiveWake(st));
+    PopStackArbitrateShow(&st, 0x78);  // non-wake
+    CHECK(!PopStackHasActiveWake(st));
+    PopStackArbitrateShow(&st, 0x64);  // wake=1
+    CHECK(PopStackHasActiveWake(st));
+    PopStackClose(&st, 0x64);
+    CHECK(!PopStackHasActiveWake(st));
+}
+
+static void test_system_popup_triggers() {
+    // All 9 system popup screens must be registered in ScreenHasPhase2Page.
+    const uint8_t screens[] = {0x7e, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0xbe, 0xbf};
+    for (unsigned i = 0; i < sizeof(screens); ++i) {
+        CHECK(ScreenHasPhase2Page(screens[i]));
+    }
+
+    // BEM battery low / shutdown warnings (VBAPProxy 0x000b7130 / 0x000b71f4).
+    BatteryWarningState b = {0, 0, 0};
+    // PQ (platform 1), RUN (3), ignition off (0), warn1=1 -> shows 0x6b (confirm battery low).
+    BatteryWarningAction ba = EvaluateBatteryLowWarning(&b, 3, 1, 0, 1, 0, false, false, false);
+    CHECK(ba.show_6b && !ba.show_64 && !ba.close_6b && !ba.close_64);
+    CHECK_EQ(b.warn1, 1);
+    CHECK_EQ(b.warn2, 0);
+    // Escalate to warn2=1 -> shows 0x64 (shutdown alert) and closes 0x6b.
+    ba = EvaluateBatteryLowWarning(&b, 3, 1, 0, 1, 1, false, true, false);
+    CHECK(ba.show_64 && ba.close_6b && !ba.show_6b && !ba.close_64);
+    CHECK_EQ(b.warn2, 1);
+    // Drop warn2 back to 0 while warn1=1 -> closes 0x64 and re-shows 0x6b.
+    ba = EvaluateBatteryLowWarning(&b, 3, 1, 0, 1, 0, false, false, true);
+    CHECK(ba.close_64 && ba.show_6b && !ba.show_64);
+    // PQ ignition turns on (1) while warn1=1 -> closes 0x6b.
+    ba = EvaluateBatteryLowWarning(&b, 3, 1, 1, 1, 0, false, true, false);
+    CHECK(ba.close_6b && !ba.show_6b);
+    // MQB (platform 2) shows even with ignition on (1).
+    b.warn1 = 0; b.warn2 = 0; b.last_ign = 1;
+    ba = EvaluateBatteryLowWarning(&b, 3, 2, 1, 0, 1, false, false, false);
+    CHECK(ba.show_64 && ba.close_6b);
+    // Power state OFF (8) resets warn flags and closes active battery screens.
+    ba = EvaluateBatteryLowWarning(&b, 8, 2, 1, 1, 1, false, true, true);
+    CHECK(ba.close_6b && ba.close_64 && !ba.show_6b && !ba.show_64);
+    CHECK_EQ(b.warn1, 0);
+    CHECK_EQ(b.warn2, 0);
+
+    // VIP thermal warnings (VPowerProxy 0x0005bab4 sub 7: 0x69 high, 0x6a low, 0x6d display).
+    uint8_t prev_temp = 2;
+    uint8_t temp_prot = 0;
+    // High temp (state 3) from normal (2) -> shows 0x69.
+    VipTempAction ta = EvaluateVipTemperature(&prev_temp, &temp_prot, 40, 3, false, false);
+    CHECK(ta.show_69 && !ta.show_6a && !ta.show_6d && ta.reset_media_temp_ui);
+    CHECK_EQ(prev_temp, 3);
+    // Return to normal (state 2) with normal display temp -> closes 0x69.
+    ta = EvaluateVipTemperature(&prev_temp, &temp_prot, 40, 2, true, false);
+    CHECK(ta.close_69 && !ta.show_6d && temp_prot == 0);
+    // Low temp (state 0) from normal (2) -> shows 0x6a.
+    ta = EvaluateVipTemperature(&prev_temp, &temp_prot, 0, 0, false, false);
+    CHECK(ta.show_6a && !ta.show_69 && ta.reset_media_temp_ui);
+    // Return to normal (state 2) with hot display (>= 82 C) -> closes 0x6a, shows 0x6d, sets temp_protect.
+    ta = EvaluateVipTemperature(&prev_temp, &temp_prot, 85, 2, false, true);
+    CHECK(ta.close_6a && ta.show_6d && temp_prot == 1 && ta.reset_media_temp_ui);
+    // Display cools into [-31, 66] -> clears temp_protect, closes 0x6d, restores backlight.
+    ta = EvaluateVipTemperature(&prev_temp, &temp_prot, 60, 2, false, false);
+    CHECK(ta.close_6d && ta.restore_backlight_check && temp_prot == 0);
+    // Freezing display (<= -37 C) -> turns off backlight and sets temp_protect without showing 0x6d.
+    ta = EvaluateVipTemperature(&prev_temp, &temp_prot, -40, 2, false, false);
+    CHECK(ta.turn_off_backlight && !ta.show_6d && temp_prot == 1);
+
+    // OPS error popup 0x66 (VBAPProxy::showOpsErrorPOP 0x000b8180).
+    CHECK(ShouldShowOpsErrorPopup(0x25, 1, 1, 1));
+    CHECK(ShouldShowOpsErrorPopup(0x28, 1, 5, 1));
+    CHECK(!ShouldShowOpsErrorPopup(0x24, 1, 1, 1));
+    CHECK(!ShouldShowOpsErrorPopup(0x29, 1, 1, 1));
+    CHECK(!ShouldShowOpsErrorPopup(0x25, 2, 1, 1));
+    CHECK(!ShouldShowOpsErrorPopup(0x25, 1, 2, 1));
+    CHECK(!ShouldShowOpsErrorPopup(0x25, 1, 1, 0));
+
+    // Climate error popup 0x65 (VBAPProxy::showClimateErrorPOP 0x000b80f4).
+    CHECK(ShouldShowClimateErrorPopup(2, 0x35, 1, 1, 1));
+    CHECK(ShouldShowClimateErrorPopup(2, 0x35, 1, 5, 1));
+    CHECK(!ShouldShowClimateErrorPopup(1, 0x35, 1, 1, 1));
+    CHECK(!ShouldShowClimateErrorPopup(2, 0x34, 1, 1, 1));
+    CHECK(!ShouldShowClimateErrorPopup(2, 0x35, 0, 1, 1));
+    CHECK(!ShouldShowClimateErrorPopup(2, 0x35, 1, 2, 1));
+    CHECK(!ShouldShowClimateErrorPopup(2, 0x35, 1, 1, 0));
+}
+
+static void test_safecode_lock_gate() {
+    // All 4 SafeCode screens must be registered in ScreenHasPhase2Page.
+    CHECK(ScreenHasPhase2Page(0xe8));
+    CHECK(ScreenHasPhase2Page(0xd9));
+    CHECK(ScreenHasPhase2Page(0xda));
+    CHECK(ScreenHasPhase2Page(0xdb));
+
+    // While locked (1) in region mode 2, only SafeCode popups (0x6f, 0x70, 0x71, 0xa8) are allowed.
+    CHECK(SafeCodeAllowsPopup(1, 2, 0x6f));
+    CHECK(SafeCodeAllowsPopup(1, 2, 0x70));
+    CHECK(SafeCodeAllowsPopup(1, 2, 0x71));
+    CHECK(SafeCodeAllowsPopup(1, 2, 0xa8));
+    CHECK(!SafeCodeAllowsPopup(1, 2, 0x66));
+    CHECK(!SafeCodeAllowsPopup(1, 2, 0x69));
+    CHECK(!SafeCodeAllowsPopup(1, 2, 0x6b));
+    CHECK(!SafeCodeAllowsPopup(1, 2, 0x64));
+    CHECK(!SafeCodeAllowsPopup(1, 2, 0x16));
+    CHECK(SafeCodeAllowsPopup(0, 2, 0x66));
+    CHECK(SafeCodeAllowsPopup(1, 1, 0x66));
+
+    // PSS block 0x58 password decode (0x001c5a90).
+    char pin[5] = {};
+    const uint8_t pss_pw[12] = {0x58, 0, 0, 0, 0, 0, 5, 0, 1, 2, 3, 4};
+    CHECK(DecodeSafeCodePasswordPss(pss_pw, sizeof(pss_pw), pin));
+    CHECK_EQ(pin[0], '1');
+    CHECK_EQ(pin[1], '2');
+    CHECK_EQ(pin[2], '3');
+    CHECK_EQ(pin[3], '4');
+    CHECK_EQ(pin[4], '\0');
+    const uint8_t pss_pw_bad[12] = {0x58, 1, 0, 0, 0, 0, 5, 0, 1, 2, 3, 4};
+    CHECK(!DecodeSafeCodePasswordPss(pss_pw_bad, sizeof(pss_pw_bad), pin));
+    CHECK(!DecodeSafeCodePasswordPss(pss_pw, 11, pin));
+
+    // Exact VMF TX frames for SafeCode remaining attempts, assembly unlock, shutdown, hour mode.
+    uint8_t rem_msg[12] = {};
+    BuildSafeCodeRemainingAttemptWrite(1, rem_msg);
+    const uint8_t expect_rem[12] = {0x8c, 1, 0, 8, 0x72, 0x59, 0, 0, 0, 0, 1, 1};
+    for (int i = 0; i < 12; ++i) CHECK_EQ(rem_msg[i], expect_rem[i]);
+
+    uint8_t asm_msg[13] = {};
+    BuildSafeCodeAssemblyUnlockWrite(1, 49, asm_msg);
+    const uint8_t expect_asm[13] = {0x8c, 1, 0, 9, 0x72, 0x5c, 0, 0, 0, 0, 2, 1, 49};
+    for (int i = 0; i < 13; ++i) CHECK_EQ(asm_msg[i], expect_asm[i]);
+
+    uint8_t shut_msg[6] = {};
+    BuildSafeCodeShutdownRadioMsg(shut_msg);
+    const uint8_t expect_shut[6] = {0x8f, 0x2e, 0, 2, 4, 0};
+    for (int i = 0; i < 6; ++i) CHECK_EQ(shut_msg[i], expect_shut[i]);
+
+    uint8_t hr_msg[6] = {};
+    BuildSafeCodeDisableHourModeMsg(true, hr_msg);
+    CHECK_EQ(hr_msg[4], 4);
+    CHECK_EQ(hr_msg[5], 1);
+    BuildSafeCodeDisableHourModeMsg(false, hr_msg);
+    CHECK_EQ(hr_msg[4], 4);
+    CHECK_EQ(hr_msg[5], 2);
+
+    // PIN submission state transitions (0x0037d034).
+    uint8_t attempts = 2;
+    CHECK_EQ(EvaluateSafeCodePinSubmit("9999", "1234", &attempts), kSafeCodePinWrong);
+    CHECK_EQ(attempts, 1);
+    CHECK_EQ(EvaluateSafeCodePinSubmit("9999", "1234", &attempts), kSafeCodePinWrongLock);
+    CHECK_EQ(attempts, 0);
+    attempts = 2;
+    CHECK_EQ(EvaluateSafeCodePinSubmit("1234", "1234", &attempts), kSafeCodePinMatch);
+    CHECK_EQ(attempts, 2);
+
+    // Assembly-line key unlock transitions (VPowerProxy 0x0005bab4 0x74:0x01 0x83).
+    uint8_t key_flag = 1, asm_en = 1, asm_cnt = 1;
+    SafeCodeAssemblyAction act = EvaluateSafeCodeAssemblyUnlock(0x55, &key_flag, &asm_en, &asm_cnt);
+    CHECK(!act.unlock && key_flag == 1 && asm_cnt == 1);
+    act = EvaluateSafeCodeAssemblyUnlock(0x54, &key_flag, &asm_en, &asm_cnt);
+    CHECK(act.unlock && act.sync_pss && key_flag == 0 && asm_cnt == 0 && asm_en == 0);
+    // Once disabled/exhausted, next key is rejected.
+    key_flag = 1;
+    act = EvaluateSafeCodeAssemblyUnlock(0x94, &key_flag, &asm_en, &asm_cnt);
+    CHECK(!act.unlock && key_flag == 0);
+    // Mode 2 (unlimited factory mode) unlocks without PSS sync.
+    key_flag = 1; asm_en = 2; asm_cnt = 0;
+    act = EvaluateSafeCodeAssemblyUnlock(0xd4, &key_flag, &asm_en, &asm_cnt);
+    CHECK(act.unlock && !act.sync_pss && key_flag == 0);
+}
+
+static void test_car_fpa_tpms_popups() {
+    // All 11 Car / FPA / TPMS / Climate / Personalization popup screens must be registered.
+    const uint8_t screens[] = {0x74, 0x9f, 0xa0, 0xa2, 0xa4, 0xa6, 0xb4, 0xb6, 0xc4, 0xd5, 0xd6};
+    for (unsigned i = 0; i < sizeof(screens); ++i) {
+        CHECK(ScreenHasPhase2Page(screens[i]));
+    }
+
+    // Selector 0x44 (TPMS calc result) and 0x60 (FPA available profiles) decoding.
+    CarStatus car = {};
+    const uint8_t tpms44[2] = {0x44, 2};
+    CHECK(!DecodeCarStatus(tpms44, 1, &car));
+    CHECK(DecodeCarStatus(tpms44, 2, &car));
+    CHECK_EQ(car.tpmsCalcResult, 2);
+
+    // 0x60: [1]=comfort, [2]=normal, [3]=sport, [4]=offroad, [5]=eco, [6]=race, [7]=individual.
+    const uint8_t fpa60[8] = {0x60, 1, 1, 1, 0, 1, 0, 1};
+    CHECK(!DecodeCarStatus(fpa60, 7, &car));
+    CHECK(DecodeCarStatus(fpa60, 8, &car));
+    CHECK(car.fpaProfiles[0]);   // comfort (+0x524)
+    CHECK(car.fpaProfiles[1]);   // normal (+0x525)
+    CHECK(car.fpaProfiles[2]);   // sport (+0x526)
+    CHECK(car.fpaProfiles[3]);   // eco (+0x527)
+    CHECK(!car.fpaProfiles[4]);  // race (+0x528)
+    CHECK(!car.fpaProfiles[5]);  // offroad (+0x529)
+    CHECK(car.fpaProfiles[6]);   // individual (+0x52a)
+
+    // IsFpaAvailable (0x000afcc0): adapt[0x11] bits 0..3 + ign + speed + drivingLock + fsg[1]==2.
+    CarAdaptation adapt = {};
+    car.fsg[1].status = 2;
+    CHECK(!IsFpaAvailable(car, adapt, true));
+    adapt.flags[0x11] = 0x01;  // bit 0 enabled
+    CHECK(IsFpaAvailable(car, adapt, true));
+    CHECK(!IsFpaAvailable(car, adapt, false));  // bit 1 = 0 requires ignition
+    adapt.flags[0x11] = 0x03;  // bit 0 + bit 1
+    CHECK(IsFpaAvailable(car, adapt, false));
+    car.vehicleSpeed = 500;
+    adapt.flags[0x11] = 0x09;  // bit 3 standstill lock
+    CHECK(!IsFpaAvailable(car, adapt, true));
+    car.vehicleSpeed = 0;
+    car.speedDrivingLock = true;
+    adapt.flags[0x11] = 0x01;  // bit 2 = 0 -> blocked by driving lock
+    CHECK(!IsFpaAvailable(car, adapt, true));
+    adapt.flags[0x11] = 0x05;  // bit 2 = 1 -> allowed while driving
+    CHECK(IsFpaAvailable(car, adapt, true));
+    car.fsg[1].status = 1;
+    CHECK(!IsFpaAvailable(car, adapt, true));
+
+    // Popup priority arbitration: OPS (0x0b, prio 29) preempts FPA (0x0a, prio 29).
+    PopStack st;
+    PopStackInit(&st);
+    PopArbitrateResult r = PopStackArbitrateShow(&st, 0x0a);
+    CHECK(r.inserted);
+    CHECK_EQ(PopStackTop(st), 0x0au);
+    r = PopStackArbitrateShow(&st, 0x0b);
+    CHECK(r.inserted);
+    CHECK_EQ(r.hide_pop_id, 0x0a);
+    CHECK_EQ(PopStackTop(st), 0x0bu);
+
+    // Timer table verification for TPMS calc result (0x94) and personalization operation (0xac).
+    CHECK_EQ(PopPageAutoCloseMs(0x94), 5000u);
+    CHECK_EQ(PopPageHoldMs(0x94), 2000u);
+    CHECK_EQ(PopPageAutoCloseMs(0xac), 5000u);
+    CHECK_EQ(PopPageHoldMs(0xac), 0u);
+}
+
 int main() {
     RUN_TEST(test_power_decoders);
     RUN_TEST(test_appconnect_pss_decoder);
@@ -1838,5 +2277,11 @@ int main() {
     RUN_TEST(test_mix_repeat_subfolder_replay);
     RUN_TEST(test_climate_decoders_and_safecode);
     RUN_TEST(test_ops_pdc_decoders_and_layout);
+    RUN_TEST(test_popup_stack_arbitration);
+    RUN_TEST(test_popup_timers_and_hold);
+    RUN_TEST(test_popup_standby_wake_and_redim);
+    RUN_TEST(test_system_popup_triggers);
+    RUN_TEST(test_safecode_lock_gate);
+    RUN_TEST(test_car_fpa_tpms_popups);
     return test_summary();
 }

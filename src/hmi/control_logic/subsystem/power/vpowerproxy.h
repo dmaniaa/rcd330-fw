@@ -45,6 +45,10 @@ public:
     void RestoreBacklight();
     // 0x00056ad4: direct backlight on (seat-heater display mode 4).
     void TurnOnBacklightDirect();
+    // 0x00056a00: backlight off + standby screen 0x13 (popup 0x6d auto-close / standby re-dim).
+    void TurnOffBacklightForPopup();
+    // 0x0005a650: clear shutdown timer (if startup_state == 1) + TurnOffBacklightForPopup() (for 0xdc close).
+    void ClearShutdownTimerAndOff();
     // Picks the page to show again after power-up (stock RecoverSetupMainPage).
     void RecoverSetupMainPage();
 
@@ -96,6 +100,9 @@ public:
     void SetBtCallInterrupt(bool active);
     // +0x8d, set by the temperature-protection power mode.
     uint8_t GetTempProtect() const;
+    // 0x0005b950: once-per-ignition error popup gates (+0xac, +0xad OPS, +0xae Climate).
+    uint8_t GetErrorPopupOnceFlag(int type) const;
+    void ClearErrorPopupOnceFlag(int type);
     // +0x88: bit 1 of a PSS coding byte (names ours). The lowline tuner page
     // keeps the band on RADIO while it is 1.
     void SetCodingFlag88(const uint8_t* coding_byte);
@@ -106,11 +113,18 @@ public:
     void SendHeartbeatToPowerAgent(uint8_t status, uint8_t reason);
     // 0x00056524: sends VIP/pwr_agent active-call handover ACK (0x8f:0x2e {1}).
     void SendActiveCallHandoverAck();
+    // SafeCode VIP power commands (0x0005656c / 0x00056614 / 0x000566c8).
+    void RequestShutdownRadio();
+    void RequestDisableHourMode(bool disable);
+    void SetSafeCodeHourModeDisable(bool disable);
     uint32_t GetHandoverTime() const { return m_handover_time; }
     void SetSavedHandoverTicks(uint32_t ticks);
     // +0x04: set while the HMI is running (RUN / TEMP_ON), read by
     // VDisplayProxy and VAudioProxy.
     uint8_t GetHmiRunFlag() const { return m_hmi_run; }
+    // +0x15: set once the first page is inserted (VDisplayProxy::InsertPage / 0xa8).
+    uint8_t GetHmiReadyFlag() const { return m_hmi_ready; }
+    void SetHmiReadyFlag(uint8_t ready) { m_hmi_ready = ready; }
     // +0x06, read inline by stock (e.g. VAudioProxy::InsertAudioMode).
     uint8_t GetStartupState() const { return m_startup_state; }
 
@@ -134,6 +148,7 @@ private:
     uint8_t m_aux_mode;           // +0x1e
     uint8_t m_key_wake;           // +0x0b
     uint8_t m_disc_status;        // +0x14
+    uint8_t m_hmi_ready;          // +0x15
     uint8_t m_sd_slot_status;     // +0x17
     uint8_t m_running_init;       // +0x16: 1 after WS_RUNNING
     uint8_t m_audio_mode;         // +0x64: VIP audio mode (0x74:0x01 0x81)
@@ -160,7 +175,15 @@ private:
     int m_recover_page;           // +0xa0
     mutable int m_ecall_mute;    // +0xa4 (atomically published)
     uint8_t m_first_wake_reason;  // +0xa7
+    uint8_t m_safecode_hour_mode_disable; // +0xa8 (0xff unset, 0/1)
+    uint8_t m_err_flag_ac;        // +0xac
+    uint8_t m_err_flag_ad;        // +0xad (OPS error popup once-per-ignition)
+    uint8_t m_err_flag_ae;        // +0xae (Climate error popup once-per-ignition)
     uint8_t m_wake_reason;        // +0xaf
+    int16_t m_temp_mode;          // +0x76
+    int16_t m_temp_disp;          // +0x78
+    int16_t m_temp_mech;          // +0x7a
+    uint8_t m_prev_temp_state;    // DAT_00969960 (initial 2)
     uint32_t m_handover_time;     // +0x0c
     uint32_t m_saved_handover_ticks; // +0x10
 };

@@ -12,6 +12,7 @@
 #include "control_logic/subsystem/phase3_stubs.h"
 #include "control_logic/subsystem/pss/vpssproxy.h"
 #include "control_logic/vcontroltask.h"
+#include "display/page/base/pagemanager.h"
 #include "display/vdisplaytask.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
 #include "service/osal/osal_api.h"
@@ -33,7 +34,10 @@ VBAPProxy* g_bapProxy = 0;
 } // namespace
 
 // 0x000af434 VBAPProxy::VBAPProxy
-VBAPProxy::VBAPProxy() : m_car(), m_savedTrip(0), m_persAction(0), m_persTargetUser(1), m_env_p0(0), m_env_p6(0), m_country_valid(0), m_country(0), m_keys_enabled(false), m_logged(false), m_bapStopped(true), m_fsgChanged(false) {
+VBAPProxy::VBAPProxy() : m_car(), m_savedTrip(0), m_persAction(0), m_persTargetUser(1), m_env_p0(0), m_env_p6(0), m_country_valid(0), m_country(0), m_keys_enabled(false), m_logged(false), m_bapStopped(true), m_bapAckRetries(0), m_fsgChanged(false) {
+    m_batteryWarn.warn1 = 0;
+    m_batteryWarn.warn2 = 0;
+    m_batteryWarn.last_ign = 0;
     for (unsigned i = 0; i < 6; ++i) m_units[i] = 0;
     m_car.range = 0xffff;
     m_car.secondaryRange = 0xffff;
@@ -109,6 +113,7 @@ void VBAPProxy::OnSendNetworkHMIStartUp() {
 void VBAPProxy::OnSetBAPHMIStartUp() {
     if (!m_bapStopped) return;
     m_bapStopped = false;
+    __sync_lock_test_and_set(&m_bapAckRetries, 0);
     SendBapPowerRequest(true);
     VControlTask::Instance()->SetBapAckTimer(200, true);
 }
@@ -116,6 +121,7 @@ void VBAPProxy::OnSetBAPHMIStartUp() {
 // 0x000b2310 VBAPProxy::OnSetBAPHMIShutDown
 void VBAPProxy::OnSetBAPHMIShutDown() {
     m_bapStopped = true;
+    __sync_lock_test_and_set(&m_bapAckRetries, 0);
     SendBapPowerRequest(false);
     VControlTask::Instance()->SetBapAckTimer(200, false);
 }
@@ -124,7 +130,11 @@ void VBAPProxy::OnSetBAPHMIShutDown() {
 void VBAPProxy::SendBapPowerRequest(bool startup) {
     const uint8_t msg[] = {0x8f, 0x24, 0, 1, static_cast<uint8_t>(startup ? 0x57 : 0x72)};
     if (startup) log_simple("INFO", " ==== HMI ==== INFO: VBAPProxy::OnSetBAPHMIStartUp");
-    SendVmfMsg(msg, sizeof(msg));
+    // DEVIATION: cap unacknowledged retries on PQ (where VIP never sends BAP ack 0x69)
+    // so the 200 ms timer does not flood opt/vgw and opt/vmf during slow QEMU boots.
+    if (!SendVmfMsg(msg, sizeof(msg)) || __sync_add_and_fetch(&m_bapAckRetries, 1) >= 10) {
+        VControlTask::Instance()->SetBapAckTimer(0, false);
+    }
 }
 
 // 0x000b70b0 VBAPProxy::RequestSensorInfo
@@ -715,6 +725,22 @@ void VBAPProxy::OnSetBAPFpaPopUp(uint8_t op, uint8_t id) {
     SendVmfMsg(msg, sizeof(msg));
 }
 
+// 0x0029b5e8 VBAPProxy::OnsetBapSelectProfile
+// Stock inlines this {0x8f,0x24,0,2,0x47,profile} sender across VCarFpaPage's 7 profile slots.
+void VBAPProxy::OnsetBapSelectProfile(uint8_t profile) {
+    const uint8_t msg[6] = {0x8f, 0x24, 0, 2, 0x47, profile};
+    log_simple("INFO", " ==== HMI ==== INFO: VBAPProxy::OnsetBapEscStatus");
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x000afcc0 VBAPProxy::IsFpaAvailable
+bool VBAPProxy::IsFpaAvailable() const {
+    const CarStatus car = GetCarStatus();
+    const CarAdaptation adapt = VDiagProxy::Instance()->GetAdaptation();
+    const bool ign = VPowerProxy::Instance()->GetIgnitionStatus() != 0;
+    return ::IsFpaAvailable(car, adapt, ign);
+}
+
 // 0x000b6714 VBAPProxy::CloseFpaPopup
 void VBAPProxy::CloseFpaPopup() {
     bool shown = false;
@@ -1213,14 +1239,50 @@ void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
         } else if (data[0] == 0x4c) {
             HandleClimateDisplayMode(data, len);
         } else if (data[0] == 0x4d && len >= 3) {
+            VDisplayProxy* disp = VDisplayProxy::Instance();
             if (data[1] == 1) {
-                if (data[2] == 1 || data[2] == 2) {
-                    QMutexLocker lock(&m_statusLock);
-                    m_car.fpaPopupId = data[2];
+                const uint8_t req = data[2];
+                if (req == 1 || req == 2) {
+                    if (!IsFpaAvailable()) {
+                        OnSetBAPFpaPopUp(4, req);
+                    } else {
+                        OnSetBAPFpaPopUp(3, req);
+                        QMutexLocker lock(&m_statusLock);
+                        m_car.fpaPopupId = req;
+                    }
+                } else if (req == 0) {
+                    uint8_t prevId = 0;
+                    {
+                        QMutexLocker lock(&m_statusLock);
+                        prevId = static_cast<uint8_t>(m_car.fpaPopupId);
+                    }
+                    OnSetBAPFpaPopUp(4, prevId);
+                }
+                if (req != 0 &&
+                    (disp->GetPopPageState(0x0e) == VDisplayProxy::kPopShown ||
+                     disp->GetPopPageState(0x0b) == VDisplayProxy::kPopShown)) {
+                    CloseOpsPopup();
                 }
             } else if (data[1] == 2) {
-                QMutexLocker lock(&m_statusLock);
-                m_car.fpaPopupShown = (data[2] == 1 || data[2] == 2);
+                if (data[2] == 1 || data[2] == 2) {
+                    {
+                        QMutexLocker lock(&m_statusLock);
+                        m_car.fpaPopupShown = true;
+                    }
+                    disp->ShowPopPage(0x0a);
+                } else if (data[2] == 0) {
+                    {
+                        QMutexLocker lock(&m_statusLock);
+                        m_car.fpaPopupShown = false;
+                    }
+                    if (VPageManager::Instance()->HasScreenEntry(0x0d)) {
+                        disp->ClosePage(0xa9);
+                    }
+                    if (disp->GetPopPageState(8) == VDisplayProxy::kPopShown) {
+                        disp->ClosePage(8);
+                    }
+                    disp->ClosePage(0x0a);
+                }
             }
         } else {
             uint8_t follow_up = 0;
@@ -1260,6 +1322,49 @@ void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
                 }
             }
             if (update_clim_fn) UpdateClimateFunctions();
+            if (data[0] == 0x44 && len >= 2 && (data[1] == 2 || data[1] == 3 || data[1] == 4)) {
+                VDisplayProxy::Instance()->ShowPopPage(0x94);
+            } else if (data[0] == 0xab && len >= 2) {
+                VDisplayProxy* disp = VDisplayProxy::Instance();
+                const uint8_t st = data[1];
+                if (st >= 2 && st <= 4) {
+                    disp->ClosePage(0xa5);
+                }
+                if (st == 3 || st == 4) {
+                    bool showOp = false;
+                    {
+                        QMutexLocker lock(&m_statusLock);
+                        if (m_persAction == 6 || m_persAction == 7) {
+                            m_persAction = 0;
+                            showOp = true;
+                        }
+                    }
+                    if (showOp) {
+                        disp->ShowPopPage(0xac);
+                        disp->ClosePage(0xae);
+                    }
+                } else {
+                    disp->ClosePage(0xac);
+                }
+            }
+            if (data[0] == 0x0a && len >= 4 && data[1] < 0x91) {
+                VPowerProxy* pwr = VPowerProxy::Instance();
+                VDisplayProxy* disp = VDisplayProxy::Instance();
+                CarStatus::Feature fsg35;
+                {
+                    QMutexLocker lock(&m_statusLock);
+                    fsg35 = m_car.fsg[0x35];
+                }
+                if (ShouldShowClimateErrorPopup(pwr->GetPlatformType(), data[1], fsg35.status, fsg35.detail,
+                                                pwr->GetErrorPopupOnceFlag(2))) {
+                    disp->ShowPopPage(0x65);
+                    pwr->ClearErrorPopupOnceFlag(2);
+                }
+                if (ShouldShowOpsErrorPopup(data[1], data[2], data[3], pwr->GetErrorPopupOnceFlag(1))) {
+                    disp->ShowPopPage(0x66);
+                    pwr->ClearErrorPopupOnceFlag(1);
+                }
+            }
             if (follow_up == 1) RequestStartStopProhibitReasons();
             else if (follow_up == 2) RequestStartStopStopReasonItems(0, 3);
             else if (follow_up == 3) RequestStartStopRestartReasonItems(0, 1);
@@ -1327,7 +1432,10 @@ void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
                                    m_country_valid, m_country, display->GetLanguage(), &lang)) {
             display->SetLanguage(lang);
         }
-        // TODO(phase3): BEM battery warnings, trunk / reverse state and version strings.
+        if (len >= 4) {
+            SetSystemBatteryLowWarningOnOff(data[2], data[3]);
+        }
+        // TODO(phase3): trunk / reverse state and version strings.
         return;
     }
     if (grp == kGrpBapEnv && sub == 7 && len >= 17) {
@@ -1375,4 +1483,28 @@ void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
     // TODO(phase3): remaining 0x7b messages,
     // 0xa2 subs 0..4 and 7.., and the power 0x0c:0x04 hook.
     ProxyLogUnhandledOnce(&m_logged, "VBAPProxy", grp, sub);
+}
+
+// 0x000b71f4 VBAPProxy::SetSystemBatteryLowWarningOnOff
+void VBAPProxy::SetSystemBatteryLowWarningOnOff(uint8_t warn1, uint8_t warn2) {
+    VPowerProxy* pwr = VPowerProxy::Instance();
+    VDisplayProxy* disp = VDisplayProxy::Instance();
+    const bool safecode_locked =
+        disp->GetSafeCodeLockState() == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2;
+    // DEVIATION: query VDisplayProxy's lock-free popup state (0x6b -> screen 0xbe,
+    // 0x64 -> screen 0x93) instead of VPageManager::FindPage so VmfThread never
+    // blocks on VPageManager::m_mutex during ShowPage rendering.
+    const BatteryWarningAction act = EvaluateBatteryLowWarning(
+        &m_batteryWarn, pwr->GetPowerState(), pwr->GetPlatformType(), pwr->GetIgnitionStatus(),
+        warn1, warn2, safecode_locked,
+        disp->GetPopPageState(0x6b) == VDisplayProxy::kPopShown,
+        disp->GetPopPageState(0x64) == VDisplayProxy::kPopShown);
+    if (act.show_64) disp->ShowPopPage(0x64);
+    if (act.close_64) disp->ClosePage(0x64);
+    if (act.close_6b) disp->ClosePage(0x6b);
+    if (act.show_6b) disp->ShowPopPage(0x6b);
+}
+
+void VBAPProxy::RefreshBatteryLowWarning() {
+    SetSystemBatteryLowWarningOnOff(m_batteryWarn.warn1, m_batteryWarn.warn2);
 }

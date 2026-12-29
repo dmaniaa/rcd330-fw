@@ -361,9 +361,13 @@ uint8_t ScreenForPage(int page_id) {
     return kScreenByPage[page_id];
 }
 
-const uint8_t kPhase2PageScreens[] = {0x00, 0x08, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x58, 0xa5, 0xb1, 0xb2, 0xb3, 0xf9, 0x04, 0x03, 0xfa, 0xfb, 0xfc, 0xfd, 0xf8, 0xdd, 0x52, 0x4f, 0x53, 0x50, 0x51, 0x77, 0x7f, 0xb5, 0xc8, 0xc9, 0xca, 0xcb, 0xcc,
+const uint8_t kPhase2PageScreens[] = {0x00, 0x08, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x58, 0x74, 0x9f, 0xa0, 0xa2, 0xa4, 0xa5, 0xa6, 0xb1, 0xb2, 0xb3, 0xb4, 0xb6, 0xc4, 0xd5, 0xd6, 0xf9, 0x04, 0x03, 0xfa, 0xfb, 0xfc, 0xfd, 0xf8, 0xdd, 0x52, 0x4f, 0x53, 0x50, 0x51, 0x77, 0x7f, 0xb5, 0xc8, 0xc9, 0xca, 0xcb, 0xcc,
     0x05, 0x06, 0x07, 0x5d, 0x5e, 0x5f, 0x60, 0x61, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a,
-    0x6c, 0x7a, 0x8d, 0x8e, 0x8f, 0x92, 0xac, 0xaf, 0xb0, 0xb9, 0xbd, 0xf5,
+    0x6c, 0x75, 0x76, 0x79, 0x7a, 0x7e, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c,
+    0x8d, 0x8e, 0x8f, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9b, 0x9c, 0x9d, 0x9e,
+    0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf,
+    0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7,
+    0xcf, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd7, 0xd9, 0xda, 0xdb, 0xdc, 0xe8, 0xf5,
     0xee, 0xed, 0xe9, 0xef, 0xeb, 0xf0, 0xf1, 0xf2, 0xf3, 0xe7, 0xec, 0xea, 0x0c, 0xde, 0xe6, 0xf6, 0xf7, 0xfe};
 
 bool ScreenHasPhase2Page(uint8_t scr_id) {
@@ -1197,6 +1201,10 @@ bool DecodeCarStatus(const uint8_t* data, uint16_t len, CarStatus* state) {
         state->seatEasyCfg[0] = data[1] != 0;
         state->seatEasyCfg[1] = data[2] != 0;
         return true;
+    case 0x44:
+        if (len < 2) return false;
+        state->tpmsCalcResult = data[1];
+        return true;
     case 0x45:
         if (len < 10) return false;
         for (int i = 0; i < 9; ++i) state->mfaFlags[i] = data[1 + i];
@@ -1304,6 +1312,16 @@ bool DecodeCarStatus(const uint8_t* data, uint16_t len, CarStatus* state) {
         state->climSwHeaterAuto = data[2] != 0 ? 1 : 0;
         state->climSwHeaterLevel = data[3];
         state->climSwHeaterSync = data[4] != 0 ? 1 : 0;
+        return true;
+    case 0x60:
+        if (len < 8) return false;
+        state->fpaProfiles[0] = data[1] != 0;  // +0x524 comfort
+        state->fpaProfiles[1] = data[2] != 0;  // +0x525 normal
+        state->fpaProfiles[2] = data[3] != 0;  // +0x526 sport
+        state->fpaProfiles[5] = data[4] != 0;  // +0x529 offroad
+        state->fpaProfiles[3] = data[5] != 0;  // +0x527 eco
+        state->fpaProfiles[4] = data[6] != 0;  // +0x528 race
+        state->fpaProfiles[6] = data[7] != 0;  // +0x52a individual
         return true;
     case 0x61:
         if (len < 5) return false;
@@ -1534,6 +1552,16 @@ bool IsOpsAvailable(uint8_t platform, const CarStatus& car, const CarAdaptation&
     return false;
 }
 
+// 0x000afcc0 IsFpaAvailable
+bool IsFpaAvailable(const CarStatus& car, const CarAdaptation& adapt, bool ignition) {
+    const uint8_t a11 = adapt.flags[0x11];
+    if ((a11 & 1) == 0) return false;
+    if (!ignition && ((a11 >> 1) & 1) == 0) return false;
+    if (car.vehicleSpeed != 0 && ((a11 >> 3) & 1) == 1) return false;
+    if (car.speedDrivingLock && ((a11 >> 2) & 1) == 0) return false;
+    return car.fsg[1].status == 2;
+}
+
 // 0x000b1ec0 GetOpsSensorLayout
 int GetOpsSensorLayout(const CarStatus& car) {
     const uint8_t nf = car.opsSensorCount[0];
@@ -1542,4 +1570,202 @@ int GetOpsSensorLayout(const CarStatus& car) {
     if (static_cast<uint8_t>(nr - 1) < 4u || static_cast<uint8_t>(nl - 1) < 4u) return 2;
     if (static_cast<uint8_t>(nf - 1) < 4u) return 1;
     return 0;
+}
+
+static bool RefreshBatteryPop(uint8_t next_val, uint8_t prev_val, uint8_t platform_type,
+                              uint8_t ignition, uint8_t last_ign, bool* show_out, bool* close_out) {
+    if (next_val == prev_val) {
+        if (platform_type != 1 || last_ign == ignition) {
+            return false;
+        }
+    }
+    if (next_val == 1) {
+        if (platform_type == 2 || ignition == 0) {
+            *show_out = true;
+            return true;
+        }
+    } else if (next_val == 0) {
+        *close_out = true;
+        return false;
+    }
+    if (platform_type != 1 || ignition == 0) {
+        return false;
+    }
+    *close_out = true;
+    return false;
+}
+
+// 0x000b7130 EvaluateBatteryLowWarning
+// Also covers 0x000b71f4 (VBAPProxy::SetSystemBatteryLowWarningOnOff).
+BatteryWarningAction EvaluateBatteryLowWarning(
+    BatteryWarningState* state, uint8_t power_state, uint8_t platform_type,
+    uint8_t ignition, uint8_t warn1, uint8_t warn2,
+    bool safecode_locked_region2, bool scr_be_shown, bool scr_93_shown) {
+    BatteryWarningAction a = {false, false, false, false};
+    if (!state) return a;
+    if (power_state != 2 && power_state != 3 && power_state != 6 &&
+        power_state != 7 && power_state != 0x0b) {
+        state->warn1 = 0;
+        state->warn2 = 0;
+        if (scr_be_shown) a.close_6b = true;
+        if (scr_93_shown) a.close_64 = true;
+        return a;
+    }
+    const bool showed_64 = RefreshBatteryPop(
+        warn2, state->warn2, platform_type, ignition, state->last_ign, &a.show_64, &a.close_64);
+    if (showed_64) {
+        a.close_6b = true;
+    } else {
+        if (safecode_locked_region2) {
+            return a;
+        }
+        RefreshBatteryPop(
+            warn1, state->warn1, platform_type, ignition, state->last_ign, &a.show_6b, &a.close_6b);
+        if (warn2 == 0 && warn1 == 1 && state->warn2 != 0 &&
+            (platform_type == 2 || ignition == 0)) {
+            a.show_6b = true;
+        }
+    }
+    state->warn1 = warn1;
+    state->warn2 = warn2;
+    state->last_ign = ignition;
+    return a;
+}
+
+// 0x0005bab4 EvaluateVipTemperature
+VipTempAction EvaluateVipTemperature(
+    uint8_t* prev_temp_state, uint8_t* temp_protect,
+    int16_t disp_temp, uint8_t temp_state,
+    bool pop_69_shown, bool pop_6a_shown) {
+    VipTempAction a = {false, false, false, false, false, false, false, false, false};
+    if (!prev_temp_state || !temp_protect) return a;
+    switch (temp_state) {
+    case 0:
+    case 1:
+        if (*prev_temp_state > 1 && *temp_protect == 0 && !pop_6a_shown) {
+            a.show_6a = true;
+            a.reset_media_temp_ui = true;
+        }
+        break;
+    case 2:
+        if (*temp_protect == 0) {
+            if (pop_69_shown) a.close_69 = true;
+            if (pop_6a_shown) a.close_6a = true;
+            if (disp_temp >= 0x52) {
+                a.show_6d = true;
+                *temp_protect = 1;
+                a.reset_media_temp_ui = true;
+            } else if (disp_temp <= -0x25) {
+                a.turn_off_backlight = true;
+                *temp_protect = 1;
+                a.reset_media_temp_ui = true;
+            }
+        } else if (disp_temp >= -31 && disp_temp <= 66) {
+            *temp_protect = 0;
+            a.close_6d = true;
+            a.restore_backlight_check = true;
+        }
+        break;
+    case 3:
+    case 4:
+        if (static_cast<uint8_t>(*prev_temp_state - 3) > 1 && *temp_protect == 0 && !pop_69_shown) {
+            a.show_69 = true;
+            a.reset_media_temp_ui = true;
+        }
+        break;
+    default:
+        break;
+    }
+    *prev_temp_state = temp_state;
+    return a;
+}
+
+// 0x000b80f4 ShouldShowClimateErrorPopup
+bool ShouldShowClimateErrorPopup(uint8_t platform_type, uint8_t fsg_id,
+                                 uint8_t fsg35_status, uint8_t fsg35_detail,
+                                 uint8_t climate_err_once_flag) {
+    return platform_type == 2 && fsg_id == 0x35 && fsg35_status == 1 &&
+           (fsg35_detail == 1 || fsg35_detail == 5) && climate_err_once_flag != 0;
+}
+
+// 0x000b8180 ShouldShowOpsErrorPopup
+bool ShouldShowOpsErrorPopup(uint8_t fsg_id, uint8_t status, uint8_t detail,
+                             uint8_t ops_err_once_flag) {
+    return fsg_id >= 0x25 && fsg_id <= 0x28 && status == 1 &&
+           (detail == 1 || detail == 5) && ops_err_once_flag != 0;
+}
+
+// 0x001c5a90 DecodeSafeCodePasswordPss
+bool DecodeSafeCodePasswordPss(const uint8_t* data, uint16_t len, char out[5]) {
+    if (!data || !out || len < 12 || data[0] != 0x58 || data[1] != 0) return false;
+    for (int i = 0; i < 4; ++i) {
+        if (data[8 + i] > 9) return false;
+        out[i] = static_cast<char>('0' + data[8 + i]);
+    }
+    out[4] = '\0';
+    return true;
+}
+
+// 0x00051b8c BuildSafeCodeRemainingAttemptWrite
+void BuildSafeCodeRemainingAttemptWrite(uint8_t attempts, uint8_t out[12]) {
+    const uint8_t msg[12] = {0x8c, 1, 0, 8, 0x72, 0x59, 0, 0, 0, 0, 1, attempts};
+    memcpy(out, msg, sizeof(msg));
+}
+
+// 0x001c4ed0 BuildSafeCodeAssemblyUnlockWrite
+void BuildSafeCodeAssemblyUnlockWrite(uint8_t enable, uint8_t count, uint8_t out[13]) {
+    const uint8_t msg[13] = {0x8c, 1, 0, 9, 0x72, 0x5c, 0, 0, 0, 0, 2, enable, count};
+    memcpy(out, msg, sizeof(msg));
+}
+
+// 0x0005656c BuildSafeCodeShutdownRadioMsg
+void BuildSafeCodeShutdownRadioMsg(uint8_t out[6]) {
+    const uint8_t msg[6] = {0x8f, 0x2e, 0, 2, 4, 0};
+    memcpy(out, msg, sizeof(msg));
+}
+
+// 0x00056614 BuildSafeCodeDisableHourModeMsg
+void BuildSafeCodeDisableHourModeMsg(bool disable, uint8_t out[6]) {
+    const uint8_t msg[6] = {0x8f, 0x2e, 0, 2, 4, static_cast<uint8_t>(disable ? 1 : 2)};
+    memcpy(out, msg, sizeof(msg));
+}
+
+// 0x0037d034 EvaluateSafeCodePinSubmit
+SafeCodePinResult EvaluateSafeCodePinSubmit(const char* entered, const char* expected,
+                                            uint8_t* remaining_attempts) {
+    if (entered && expected && strcmp(entered, expected) == 0) {
+        return kSafeCodePinMatch;
+    }
+    if (remaining_attempts) {
+        const uint8_t prev = *remaining_attempts;
+        const uint8_t next = static_cast<uint8_t>(prev - 1u);
+        if (next < 2u) {
+            *remaining_attempts = next;
+            if (prev == 1u) return kSafeCodePinWrongLock;
+        }
+    }
+    return kSafeCodePinWrong;
+}
+
+// 0x0005bab4 EvaluateSafeCodeAssemblyUnlock
+SafeCodeAssemblyAction EvaluateSafeCodeAssemblyUnlock(uint8_t key_code, uint8_t* key_flag,
+                                                      uint8_t* enable, uint8_t* count) {
+    SafeCodeAssemblyAction act = {false, false};
+    if (!key_flag || !enable || !count) return act;
+    if (key_code != 0x54 && key_code != 0x94 && key_code != 0xd4) return act;
+    if (*key_flag == 0) return act;
+    *key_flag = 0;
+    if (*enable == 1 && *count != 0) {
+        if (*count > 0x32) return act;
+        *count = static_cast<uint8_t>(*count - 1u);
+        if (*count == 0) *enable = 0;
+        act.sync_pss = true;
+        act.unlock = true;
+        return act;
+    }
+    if (*enable == 2) {
+        act.unlock = true;
+        return act;
+    }
+    return act;
 }

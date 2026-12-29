@@ -79,6 +79,11 @@ public:
     bool IsActive() const { return m_active; }
     void SetActive(bool active) { m_active = active; }
 
+    // Raw-touch exclusion flags for the five status-line popup areas
+    // (0x00a0f54d..0x00a0f551, written by climate popup 0x002b8f88 / 0x002bb8e0).
+    static void SetRawTouchBlock(int index, bool blocked);
+    static void ClearRawTouchBlocks();
+
 private:
     bool m_active;                      // +0x5c
     VMainPageStatusLine* m_statusline;  // +0x60

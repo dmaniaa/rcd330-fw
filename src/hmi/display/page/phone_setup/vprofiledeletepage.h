@@ -29,6 +29,8 @@ public:
 
     static unsigned IgdtKeyHandler(const IgdtKeyEvent* ev);
 
+    int GetDeleteProfileIndex() const;  // 0x0012b6ac
+
 private slots:
     void OnBackButton(Item* item, int32_t x, int32_t y, int32_t press_type);
     void OnDelButton(Item* item, int32_t x, int32_t y, int32_t press_type);
@@ -41,6 +43,7 @@ private:
     void UpdateListData();
     void DeleteProfile(int idx);
 
+    int m_del_index;
     STDPlusLogicalControlLibrary::IgdtButton* m_rows[4];
     STDPlusLogicalControlLibrary::StaticList* m_list;
     std::vector<BtUserProfile> m_profiles;

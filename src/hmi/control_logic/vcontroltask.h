@@ -127,6 +127,9 @@ public:
     virtual void ForceClosePopPage(uint8_t pop_id);
     virtual void ResetPopTimer(uint8_t pop_id);
     virtual void RemoveMainPage(int audio_src);
+    virtual bool GetPopupConsumedKey() const;
+    virtual void SetPopupConsumedKey(bool consumed);
+    virtual void RemoveHighestPage();
     virtual void StartHMISourceTimer(int ms);
     virtual void ClearStationPs();
     virtual void SetAudioRequest(bool);
@@ -213,6 +216,9 @@ public:
     // 0x000343e0: start/stop the 200 ms VIP audio-mode retry timer (+0x78).
     void StartAudioRequestTimer(int ms);
     void StopAudioRequestTimer();
+    // SafeCode lockout (60 s tick, 0x00035154) and assembly-line (0x00035218) timers.
+    void StartSafeCodeLockTimer(bool enable);
+    void StartSafeCodeAssemblyTimer();
 
 signals:
     void SigAMFMsubsystemNotify(FILTER_MSG msg);
@@ -245,6 +251,8 @@ signals:
     void SigUnmountingTimerCtl(int ms);
     void SigBapAckTimerCtl(int ms, bool startup);
     void SigAudioRequestTimerCtl(int ms);
+    void SigSafeCodeLockTimerCtl(bool enable);
+    void SigSafeCodeAssemblyTimerCtl();
 
 public slots:
     // Media source buttons of the pages (moc slot 0x2f): source 1 USB, 2 SD,
@@ -277,6 +285,10 @@ private slots:
     void UnmountingTimerCtlSlot(int ms);
     void AudioRequestTimerCtlSlot(int ms);
     void AudioRequesetTimeOutSlot();
+    void SafeCodeLockTimerCtlSlot(bool enable);
+    void OnSafeCodeLockTimeout();
+    void SafeCodeAssemblyTimerCtlSlot();
+    void OnSafeCodeAssemblyTimeout();
     void OnIgdtRefreshNotify(unsigned char scr_id);
 
 private:
@@ -289,6 +301,8 @@ private:
     bool m_bapStartup;               // +0x80
     QTimer* m_audio_req_timer;        // +0x78
     QTimer* m_unmount_timer;          // +0x70
+    QTimer* m_safecode_lock_timer;    // +0x8c (60 s lockout minute tick)
+    QTimer* m_safecode_assembly_timer;// +0x90 (assembly-line unlock timeout)
     // +0x74: unmount wait device code, 0x11 none. Read and swapped with
     // __sync builtins (display, VMF and task threads).
     volatile int m_unmount_code;

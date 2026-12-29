@@ -256,5 +256,11 @@ void VPhoneContactPage::OnItemClicked(Item*, int32_t index, int32_t) {
         VDisplayProxy::Instance()->RemovePage(kScreen);
         return;
     }
-    if (!num.empty()) VBTProxy::Instance()->SendCommand(BtDialCommand(num));
+    if (!num.empty()) {
+        VBTProxy::Instance()->SendCommand(BtDialCommand(num));
+    } else {
+        VPhoneData::Instance()->SetUnknownNumFlag(true);
+        VBTProxy::Instance()->SetDialFailedStatus(3);
+        VDisplayProxy::Instance()->ShowPopPage(0x27);
+    }
 }

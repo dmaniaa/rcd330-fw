@@ -196,6 +196,8 @@ struct CarStatus {
     bool speedDrivingLock;    // +0x536 (0xa2:0x00 vs diag speed limit)
     bool fpaPopupShown;       // +0x60c (selector 0x4d sub 2)
     uint32_t fpaPopupId;      // +0x520 (selector 0x4d sub 1)
+    bool fpaProfiles[7];      // +0x524..+0x52a (selector 0x60: comfort, normal, sport, eco, race, offroad, individual)
+    uint8_t tpmsCalcResult;   // +0x538 (selector 0x44)
     // OPS / PDC (Task 8: stock VBAPProxy +0x62..+0x6a, +0x247..+0x24a, +0x254, +0x297..+0x2ba, +0x59a..+0x608, +0x96c)
     bool opsMute;             // +0x62 (selector 0x00)
     bool opsManeuver;         // +0x63 (selector 0xa7)

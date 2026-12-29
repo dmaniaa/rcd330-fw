@@ -298,8 +298,12 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyMedia(const FILTER_MSG& msg) {
     m_actions->SetMountPopupDevice(0);
     if (m_actions->IsBrowsePlayModeTimerActive()) return msg;
     const bool any_release = IsKeyRelease(state);
-    // TODO(phase3g): the popup-consume branch (0x00050b88, VMediaProxy
-    // +0xe3c, 0x002018e4).
+    // Stock 0x00050b88 / 0x002018e4: if a popup page consumed the MEDIA hard key,
+    // clear the flag and drop the release here.
+    if (any_release && m_actions->GetPopupConsumedKey()) {
+        m_actions->SetPopupConsumedKey(false);
+        return msg;
+    }
     const bool media_mode = mode >= kMediaChannelCd && mode <= kMediaChannelBt;  // 0x000d7120
     if (!m_actions->IsHMIOn() && !m_actions->IsTempProtect() && any_release) {
         if (media_mode && m_actions->GetCurrentScreen() == 0x52) {
@@ -321,8 +325,9 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeyMedia(const FILTER_MSG& msg) {
         if (screen != 0x52 && screen != 0xff) {
             const bool media_below = m_actions->GetBaseScreen() == 0x52;
             if (!media_below || m_actions->IsScreenCovered(0x52)) {
-                // TODO(phase3g): when 0x52 is covered stock also closes the
-                // screens above it (0x003ae7f0) before InsertPage.
+                if (media_below) {
+                    m_actions->RemoveHighestPage();
+                }
                 m_actions->InsertPage(2);
                 // TODO(phase3j): camera close (0x0004bdb4 / 0x0004c8b0).
                 return msg;

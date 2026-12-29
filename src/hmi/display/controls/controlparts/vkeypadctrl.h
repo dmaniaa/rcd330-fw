@@ -33,6 +33,7 @@ public:
     virtual ~VKeyPadCtrl();
 
     void SetKeyDefs(const KeypadKeyDef* defs, size_t count);
+    void SetKeyEnabled(uint8_t digit, bool enabled);
     void SetUppercase(bool upper);
     bool IsUppercase() const { return m_uppercase; }
     void SetNumberMode(bool numbers);

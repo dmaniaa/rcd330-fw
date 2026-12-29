@@ -50,7 +50,7 @@ unsigned VProfileDelPage::IgdtKeyHandler(const IgdtKeyEvent* ev) {
 }
 
 // 0x0012c0c8 VProfileDelPage::VProfileDelPage
-VProfileDelPage::VProfileDelPage() : m_list(0) {
+VProfileDelPage::VProfileDelPage() : m_del_index(-1), m_list(0) {
     for (int i = 0; i < 4; ++i) m_rows[i] = 0;
     const uint32_t tint = PhoneThemeTint();
     for (size_t i = 0; i < sizeof(kTintTags) / sizeof(kTintTags[0]); ++i) hmi_wrapper_igdt_set_color(kTintTags[i], tint);
@@ -152,9 +152,15 @@ void VProfileDelPage::UpdateListData() {
     }
 }
 
+// 0x0012b6ac VProfileDelPage::GetDeleteProfileIndex
+int VProfileDelPage::GetDeleteProfileIndex() const {
+    return (m_del_index >= 0 && m_del_index < 0x1e) ? m_del_index : 0xff;
+}
+
 void VProfileDelPage::DeleteProfile(int idx) {
     if (idx < 0 || static_cast<size_t>(idx) >= m_profiles.size()) return;
-    VBTProxy::Instance()->SendCommand(BtDeleteProfileCommand(m_profiles[static_cast<size_t>(idx)].id));
+    m_del_index = idx;
+    VDisplayProxy::Instance()->ShowPopPage(0x2d);
 }
 
 // 0x0012b8c0 VProfileDelPage::OnBackButton
@@ -164,7 +170,7 @@ void VProfileDelPage::OnBackButton(Item*, int32_t, int32_t, int32_t) {
 
 // 0x0012b8d4 VProfileDelPage::OnDelButton
 void VProfileDelPage::OnDelButton(Item*, int32_t, int32_t, int32_t) {
-    VBTProxy::Instance()->SendCommand(BtMakeCommand(0x3a));
+    VDisplayProxy::Instance()->ShowPopPage(0x2e);
 }
 
 void VProfileDelPage::OnItem0Button(Item*, int32_t, int32_t, int32_t) { DeleteProfile(0); }

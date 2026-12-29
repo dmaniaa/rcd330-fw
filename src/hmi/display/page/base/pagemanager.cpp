@@ -3,6 +3,7 @@
 
 #include <QtCore/QMutexLocker>
 
+#include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/media/vmediaproxy.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
@@ -87,19 +88,85 @@
 #include "display/page/phone_setup/vphonesetuppage.h"
 #include "display/page/phone_setup/vphonesetupprofilepage.h"
 #include "display/page/phone_setup/vprofiledeletepage.h"
+#include "display/page/popup/valerta2dpnotenabledpop.h"
+#include "display/page/popup/valertbondinggeneralerrorpop.h"
+#include "display/page/popup/valertbondingserviceerrorpop.h"
+#include "display/page/popup/valertbtbondingcardrivepop.h"
+#include "display/page/popup/valertbtconnectuserabortpop.h"
+#include "display/page/popup/valertconngeneralerrpop.h"
+#include "display/page/popup/valertdenyrolechangepop.h"
+#include "display/page/popup/valertpairdelallfailedpop.h"
+#include "display/page/popup/valertpairgeneralerrorpop.h"
+#include "display/page/popup/valertpairingdeletingfailedpop.h"
+#include "display/page/popup/valertpairpkerrpop.h"
+#include "display/page/popup/valertpairtimeoutpop.h"
+#include "display/page/popup/valertprofiledisconnpop.h"
+#include "display/page/popup/valertingphonenolinepop.h"
+#include "display/page/popup/vbtbondingssppop.h"
+#include "display/page/popup/vbtbondingsuccesspop.h"
+#include "display/page/popup/vbtbondinguserabort.h"
+#include "display/page/popup/vbtconnuserabortpop.h"
+#include "display/page/popup/vbtdisablea2dppop.h"
+#include "display/page/popup/vbtdisableenginepop.h"
 #include "display/page/popup/vbtenablea2dppop.h"
+#include "display/page/popup/vbtenginenotdisabledpop.h"
+#include "display/page/popup/vbtenginenotenabledpop.h"
+#include "display/page/popup/vbtextreqpop.h"
+#include "display/page/popup/vbthelppop.h"
+#include "display/page/popup/vbtintreqoverwritepop.h"
+#include "display/page/popup/vbtprofilenotavailablepop.h"
+#include "display/page/popup/vbtscontacterrorpop.h"
 #include "display/page/popup/vbtswdlerrorpop.h"
 #include "display/page/popup/vconfirmbtswdlinprogress.h"
 #include "display/page/popup/vconfirmbtunableconnecta2dp.h"
+#include "display/page/popup/vconfirmcontactfailurepop.h"
+#include "display/page/popup/vconfirmprofiledisconnpop.h"
 #include "display/page/popup/vconfirmprofileunableconnectpop.h"
+#include "display/page/popup/vdelallpairingdevicespop.h"
+#include "display/page/popup/vdelpairingdevicepop.h"
+#include "display/page/popup/vprogressbtbondingpkverifypop.h"
+#include "display/page/popup/vprogressbtestbondpop.h"
+#include "display/page/popup/vprogressbtestconnpop.h"
+#include "display/page/popup/vprogressbtservreqpop.h"
+#include "display/page/popup/vprogresspkreqpop.h"
+#include "display/page/popup/vprogresssspenterpop.h"
+#include "display/page/popup/vprogresswaitingpop.h"
 #include "display/page/popup/vconfirmpersonalcommonpop.h"
+#include "display/page/popup/vcar_fpa.h"
+#include "display/page/popup/vcarconfirmpersonalsafetypop.h"
+#include "display/page/popup/vcarfpasettingsreset.h"
 #include "display/page/popup/vcarsetuppersonalkeyassign.h"
+#include "display/page/popup/vcarsetuppersonaloperationpop.h"
+#include "display/page/popup/vcartirecalcresult.h"
+#include "display/page/popup/vcartiretpmsconfirm.h"
+#include "display/page/popup/vclimatefunctionfailure.h"
+#include "display/page/popup/vclimatesetupnotavailable.h"
 #include "display/page/popup/vconfirmcarsetuppersonaloff.h"
 #include "display/page/popup/vincomingcallpop.h"
+#include "display/page/popup/vinfobatterywarningpop.h"
+#include "display/page/popup/vinfocontactavailablepop.h"
+#include "display/page/popup/vinfocontactincompletepop.h"
+#include "display/page/popup/vinfofpaavailable.h"
+#include "display/page/popup/vinfophoneuserconnectpop.h"
 #include "display/page/popup/vinfoscontacterrgeneralpop.h"
+#include "display/page/popup/vinfoservconnlostpop.h"
 #include "display/page/popup/vphoneactivecallhandoverpop.h"
 #include "display/page/popup/vphonecallextpop.h"
+#include "display/page/popup/vphonedialfailedpop.h"
+#include "display/page/popup/vphonefavoritedelallpop.h"
+#include "display/page/popup/vphonefavoritedelpop.h"
 #include "display/page/popup/vphonenotinstalledpop.h"
+#include "display/page/popup/vphoneprofiledelallpop.h"
+#include "display/page/popup/vphoneprofiledelpop.h"
+#include "display/page/popup/vprogresspersonalkeyassignwaitpop.h"
+#include "display/page/popup/vprogresspersonalwaitpop.h"
+#include "display/page/popup/vsafecodeincorrectpopuppage.h"
+#include "display/page/popup/vsafecodelockedpopuppage.h"
+#include "display/page/popup/vsafecodeunlockassemblylinepopuppage.h"
+#include "display/page/popup/vtempdonotforgetphonepop.h"
+#include "display/page/popup/vvoicedialerror.h"
+#include "display/page/popup/vvoicedialnotsupported.h"
+#include "display/page/system_setup/vsystemsafecodeinputpage.h"
 #include "display/page/media/vmedia_btactivecall_pop.h"
 #include "display/page/media/vpopup_com.h"
 #include "display/page/popup/vconfirmmediarcperrornofiles.h"
@@ -107,6 +174,15 @@
 #include "display/page/system_setup/vsystemmedia_error_popuppage.h"
 #include "display/page/system_setup/vsystemmedialoadingpopuppage.h"
 #include "display/page/system_setup/vsystemmedianoaudiofilespopuppage.h"
+#include "display/page/system_setup/vsystempopup_alert_system_battery_low_shutdownpage.h"
+#include "display/page/system_setup/vsystempopup_confirm_system_battery_low_shutdown.h"
+#include "display/page/system_setup/vsystempopup_alert_system_temperature_warning.h"
+#include "display/page/system_setup/vsystempopup_alert_system_temperature_warning_display.h"
+#include "display/page/system_setup/vsystempopup_confirm_system_temperature_warning_cd.h"
+#include "display/page/system_setup/vsystempopup_alert_system_climate_error.h"
+#include "display/page/system_setup/vsystempopup_alert_system_ops_errorpage.h"
+#include "display/page/system_setup/vsystempopup_alert_system_speller_disclaimer_1.h"
+#include "display/page/system_setup/vsystempopup_alert_system_speller_disclaimer_2.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
 #include "service/osal/osal_api.h"
@@ -275,12 +351,85 @@ VPageManager::VPageManager()
     hmi_wrapper_igdt_set_screen_key_handler(kScrNoAudioFiles, VSystemMediaNoAudioFilesPopupPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrSdDeviceError, VSystemMediaSDDeviceErrorPopupPage::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(kScrUsbDeviceError, VSystemMediaUSBDeviceErrorPopupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x7e, VSystemPopupAlertSystemTemperatureWarningDisplayPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x93, VSystemPopupAlertSystemBatteryLowShutdownPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x94, VSystemPopupAlertSystemClimateErrorPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x95, VSystemPopupAlertsystemOpsErrorPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x96, VSystemPopupAlertSystemSpellerDisclaimer1Page::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x97, VSystemPopupAlertSystemSpellerDisclaimer2Page::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x98, VSystemPopupAlertSystemTemperatureWarningPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xbe, VSystemPopupConfirmSystemBatteryLowShutdownPopupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xbf, VSystemPopupConfirmSystemTemperatureWarningCDPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd9, VSafecodeIncorrectPopupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xda, VSafecodeLockedPopupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xdb, VSafecodeUnlockAssemblyLinePopupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe8, VSystemSafecodeInputPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x74, vCarSetupPersnalOperationPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x9f, VCarFpaPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa0, VCarTireCalcResultPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa2, VCarTireTpmsConfirmPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa4, vClimateFunctionfailure::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa6, vClimateSetUpNotAvailable::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xb4, VConfirmFpaSettingsResetPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xb6, VConfirmPersonalSafetyPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc4, vInfoFpaAvailable::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd5, VProgressPersonalWaitPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd6, VProgressPersonalKeyAssignWaitPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x75, VBTBondingSSPPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x76, VBTExtReqPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x79, VBTBondingSuccessPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa7, VDelPairingDevicePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa8, VDelAllPairingDevicePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xa9, VConContactFailurePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xaa, VBTDisableA2dpPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xab, VBTDisableEnginePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xad, VBTHelpPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xae, VBTIntReqOverwritePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xbc, VConfirmProfileDisconnPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xcf, VProgressPKReqPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd0, VBTBondingPkVerifyPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd1, VProgressSSPEnterPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd2, VProgressBTEstBondPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd3, VProgressBTEstConnPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x80, VAlertBTA2DPNotEnabledPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x81, VAlertBTBondingCarDrivePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x82, VAlertGeneralErrorPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x83, VAlertPairGeneralErrorPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x84, VAlertPairPKErrPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x85, VAlertPairTimeoutPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x86, VAlertBondingServiceErrorPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x87, VAlertConnGeneralErrPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x88, VAlertBTConnectUserAbortPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x89, VAlertDenyRoleChangePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x8a, VAlertProfileDelAllFailedPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x8b, VAlertPairingDeletingFailedPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x8c, VAlertProfileDisconnPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x99, VBTBondingUserAbortPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x9a, VBTConnUserAbortPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x9b, VBTEngineNotDisabledPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x9c, VBTEngineNotEnabledPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x9d, VBTProfileNotAvailablePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x9e, VBTScontactErrorPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x90, VPhoneDialFailedPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x91, VAlertPhoneNoLinePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xb7, VPhoneFavoriteDelPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xb8, VPhoneFavoriteDelAllPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xba, VPhoneProfileDelPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xbb, VPhoneProfileDelAllPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc0, VInfoBatteryWarnPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc1, VInfoContactAvailablePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc2, VInfoContactIncompletePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc3, VInfoServConnLostPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc5, VInfoPhoneUserConnectPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc6, VVoicedialerror::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xc7, vvoicedialnotsupported::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xdc, VTempDoNotForgetPhonePop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd4, VProgressBTServReqPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xd7, VProgressWaitingPop::IgdtKeyHandler);
     // TODO(phase3x): stock has a key handler for almost every screen; each
     // page's plan registers its own. Already-ported screens without theirs:
     // 0x03 AppConnectInfo (0x00345a58) and 0x04 AppNoConn (0x0033a58c);
     // also 0xfe (0x001b6ad8) with the knob-count page of VKnobDriver.
-    // TODO(phase3): VControlTask SigRemoveHighestPage -> RemoveHighestPriorityPage
-    // and the phone / climate page-stack fields (+0xf4..+0x131).
 }
 
 VPageManager::~VPageManager() {}
@@ -646,6 +795,242 @@ void VPageManager::ShowPage(uint8_t scr_id) {
     case kScrUsbDeviceError:
         page = new VSystemMediaUSBDeviceErrorPopupPage();
         break;
+    case 0x7e:
+        page = new VSystemPopupAlertSystemTemperatureWarningDisplayPage();
+        break;
+    case 0x93:
+        page = new VSystemPopupAlertSystemBatteryLowShutdownPage();
+        break;
+    case 0x94:
+        page = new VSystemPopupAlertSystemClimateErrorPage();
+        break;
+    case 0x95:
+        for (int i = 0; i < kLayerCount; ++i) {
+            if (m_layers[i].scr_id == 0x95) reuse = true;
+        }
+        if (!reuse) page = new VSystemPopupAlertsystemOpsErrorPage();
+        break;
+    case 0x96:
+        page = new VSystemPopupAlertSystemSpellerDisclaimer1Page();
+        break;
+    case 0x97:
+        for (int i = 0; i < kLayerCount; ++i) {
+            if (m_layers[i].scr_id == 0x97) reuse = true;
+        }
+        if (!reuse) page = new VSystemPopupAlertSystemSpellerDisclaimer2Page();
+        break;
+    case 0x98:
+        page = new VSystemPopupAlertSystemTemperatureWarningPage();
+        break;
+    case 0xbe:
+        page = new VSystemPopupConfirmSystemBatteryLowShutdownPopupPage();
+        break;
+    case 0xbf:
+        page = new VSystemPopupConfirmSystemTemperatureWarningCDPage();
+        break;
+    case 0xd9:
+        page = new VSafecodeIncorrectPopupPage();
+        break;
+    case 0xda:
+        page = new VSafecodeLockedPopupPage();
+        break;
+    case 0xdb:
+        page = new VSafecodeUnlockAssemblyLinePopupPage();
+        break;
+    case 0xe8:
+        if (FindPage(scr_id)) return;
+        page = new VSystemSafecodeInputPage();
+        break;
+    case 0x74:
+        page = new vCarSetupPersnalOperationPop();
+        break;
+    case 0x9f:
+        for (int i = 0; i < kLayerCount; ++i) {
+            if (m_layers[i].scr_id == 0x9f) reuse = true;
+        }
+        if (!reuse) page = new VCarFpaPage();
+        break;
+    case 0xa0:
+        page = new VCarTireCalcResultPage();
+        break;
+    case 0xa2:
+        page = new VCarTireTpmsConfirmPage();
+        break;
+    case 0xa4:
+        page = new vClimateFunctionfailure();
+        break;
+    case 0xa6:
+        page = new vClimateSetUpNotAvailable();
+        break;
+    case 0xb4:
+        page = new VConfirmFpaSettingsResetPop();
+        break;
+    case 0xb6:
+        page = new VConfirmPersonalSafetyPop();
+        break;
+    case 0xc4:
+        page = new vInfoFpaAvailable();
+        break;
+    case 0x90:
+        page = new VPhoneDialFailedPop();
+        break;
+    case 0x91:
+        page = new VAlertPhoneNoLinePop();
+        break;
+    case 0xb7:
+        page = new VPhoneFavoriteDelPop();
+        break;
+    case 0xb8:
+        page = new VPhoneFavoriteDelAllPop();
+        break;
+    case 0xba:
+        page = new VPhoneProfileDelPop();
+        break;
+    case 0xbb:
+        page = new VPhoneProfileDelAllPop();
+        break;
+    case 0xc0:
+        page = new VInfoBatteryWarnPop();
+        break;
+    case 0xc1:
+        page = new VInfoContactAvailablePop();
+        break;
+    case 0xc2:
+        page = new VInfoContactIncompletePop();
+        break;
+    case 0xc3:
+        page = new VInfoServConnLostPop();
+        break;
+    case 0xc5:
+        page = new VInfoPhoneUserConnectPop();
+        break;
+    case 0xc6:
+        page = new VVoicedialerror();
+        break;
+    case 0xc7:
+        page = new vvoicedialnotsupported();
+        break;
+    case 0xdc:
+        page = new VTempDoNotForgetPhonePop();
+        break;
+    case 0xd5:
+        page = new VProgressPersonalWaitPop();
+        break;
+    case 0xd6:
+        page = new VProgressPersonalKeyAssignWaitPop();
+        break;
+    case 0x75:
+        page = new VBTBondingSSPPop();
+        break;
+    case 0x76:
+        page = new VBTExtReqPop();
+        break;
+    case 0x79:
+        page = new VBTBondingSuccessPop();
+        break;
+    case 0xa7:
+        page = new VDelPairingDevicePop();
+        break;
+    case 0xa8:
+        page = new VDelAllPairingDevicePop();
+        break;
+    case 0xa9:
+        page = new VConContactFailurePop();
+        break;
+    case 0xaa:
+        page = new VBTDisableA2dpPop();
+        break;
+    case 0xab:
+        page = new VBTDisableEnginePop();
+        break;
+    case 0xad:
+        page = new VBTHelpPop();
+        break;
+    case 0xae:
+        page = new VBTIntReqOverwritePop();
+        break;
+    case 0xbc:
+        page = new VConfirmProfileDisconnPop();
+        break;
+    case 0xcf:
+        page = new VProgressPKReqPop();
+        break;
+    case 0xd0:
+        page = new VBTBondingPkVerifyPop();
+        break;
+    case 0xd1:
+        page = new VProgressSSPEnterPop();
+        break;
+    case 0xd2:
+        page = new VProgressBTEstBondPop();
+        break;
+    case 0xd3:
+        page = new VProgressBTEstConnPop();
+        break;
+    case 0xd4:
+        page = new VProgressBTServReqPop();
+        break;
+    case 0xd7:
+        page = new VProgressWaitingPop();
+        break;
+    case 0x80:
+        page = new VAlertBTA2DPNotEnabledPop();
+        break;
+    case 0x81:
+        page = new VAlertBTBondingCarDrivePop();
+        break;
+    case 0x82:
+        page = new VAlertGeneralErrorPop();
+        break;
+    case 0x83:
+        page = new VAlertPairGeneralErrorPop();
+        break;
+    case 0x84:
+        page = new VAlertPairPKErrPop();
+        break;
+    case 0x85:
+        page = new VAlertPairTimeoutPop();
+        break;
+    case 0x86:
+        page = new VAlertBondingServiceErrorPop();
+        break;
+    case 0x87:
+        page = new VAlertConnGeneralErrPop();
+        break;
+    case 0x88:
+        page = new VAlertBTConnectUserAbortPop();
+        break;
+    case 0x89:
+        page = new VAlertDenyRoleChangePop();
+        break;
+    case 0x8a:
+        page = new VAlertProfileDelAllFailedPop();
+        break;
+    case 0x8b:
+        page = new VAlertPairingDeletingFailedPop();
+        break;
+    case 0x8c:
+        page = new VAlertProfileDisconnPop();
+        break;
+    case 0x99:
+        page = new VBTBondingUserAbortPop();
+        break;
+    case 0x9a:
+        if (HasScreenEntry(0x9a)) return;
+        page = new VBTConnUserAbortPop();
+        break;
+    case 0x9b:
+        page = new VBTEngineNotDisabledPop();
+        break;
+    case 0x9c:
+        page = new VBTEngineNotEnabledPop();
+        break;
+    case 0x9d:
+        page = new VBTProfileNotAvailablePop();
+        break;
+    case 0x9e:
+        page = new VBTScontactErrorPop();
+        break;
     case 0x05:
         if (FindPage(scr_id)) return;
         page = new VBtProfileSelectionPage();
@@ -796,12 +1181,28 @@ void VPageManager::ForceShowPage(uint8_t scr_id) {
     m_force_show = false;
 }
 
-// 0x0002bcec VPageManager::RemovePagesAboveScreen
+// Helper for RemoveHighestPriorityPage (stock 0x0002bcec takes scr_id).
 void VPageManager::RemovePagesAboveScreen(uint8_t scr_id) {
     QMutexLocker lock(&m_mutex);
     m_force_show = true;
     RemovePagesAbove(IgdtScreenLayer(g_igdtTablesVw, scr_id));
     m_force_show = false;
+}
+
+// 0x0002bcec VPageManager::RemoveHighestPriorityPage
+void VPageManager::RemoveHighestPriorityPage() {
+    QMutexLocker lock(&m_mutex);
+    if (m_layers[0].active && m_layers[0].scr_id != kNoScreen) {
+        RemovePagesAboveScreen(m_layers[0].scr_id);
+        return;
+    }
+    if (m_top > 0 && m_top < kLayerCount && m_layers[m_top].active && m_layers[m_top].page) {
+        const uint8_t top_scr = m_layers[m_top].scr_id;
+        m_layers[m_top].page->Stop();
+        if (m_layers[m_top].active && m_layers[m_top].scr_id == top_scr) {
+            RemovePage(top_scr);
+        }
+    }
 }
 
 // 0x0002b7cc VPageManager::RemovePagesAbove
@@ -817,8 +1218,11 @@ void VPageManager::RemovePagesAbove(uint8_t layer) {
             new_top = (uint8_t)i;
             continue;
         }
-        // TODO(phase3): with an App-Connect session (0x00051b74 == 1) in
-        // region 2, screens 0xe8 / 0xda / 0xd9 / 0xdb stay as well.
+        if (display->GetSafeCodeLockState() == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2 &&
+            (e.scr_id == 0xe8 || e.scr_id == 0xda || e.scr_id == 0xd9 || e.scr_id == 0xdb)) {
+            new_top = (uint8_t)i;
+            continue;
+        }
         if (e.active && e.page) e.page->Stop();
     }
     m_top = new_top;

@@ -97,6 +97,8 @@ public:
     void OnSetBAPClimateParkheaterTimerSelect(uint8_t sel);
     void OnSetBAPResetClimateSetting();
     void OnSetBAPFpaPopUp(uint8_t op, uint8_t id);
+    void OnsetBapSelectProfile(uint8_t profile);
+    bool IsFpaAvailable() const;
     void CloseFpaPopup();
     void OnSendNetworkSafecodeLockState(uint8_t state);
     // OPS / PDC TX senders & state (Task 8)
@@ -190,6 +192,9 @@ public:
     }
     // Vehicle country from 0xa2:0x06; 0 while not valid.
     uint8_t GetVehicleCountry() const;
+    // Stock 0x000afd64: vehicle speed (speed * 100); 0 when stationary/unknown.
+    // TODO(phase3h): decode vehicle speed from BAP CAN speed message (stock +0x284).
+    uint16_t GetVehicleSpeed() const { return 0; }
     bool KeysEnabled() const { return m_keys_enabled; }
     bool GetFsgChanged() const {
         QMutexLocker lock(&m_statusLock);
@@ -203,6 +208,9 @@ public:
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void UpdateClimateDisplayMode();
     void UpdateSeatheaterDisplayMode();
+    // 0x000b71f4: BEM battery low (0x6b) & shutdown (0x64) popup evaluation.
+    void SetSystemBatteryLowWarningOnOff(uint8_t warn1, uint8_t warn2);
+    void RefreshBatteryLowWarning();
 
 private:
     VBAPProxy();
@@ -225,7 +233,9 @@ private:
     bool m_keys_enabled;  // +0x66
     bool m_logged;
     bool m_bapStopped;  // +0x5e7, owned by the VMF thread
+    int m_bapAckRetries;
     bool m_fsgChanged;  // +0x518, set when 0x0a FSG status changes
+    BatteryWarningState m_batteryWarn;  // +0x5a2..+0x5a4
     mutable QMutex m_unitLock;
     uint8_t m_units[6];
 };

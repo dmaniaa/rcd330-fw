@@ -18,8 +18,10 @@
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bap/vbapproxy.h"
+#include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/proxy_decoders.h"
+#include "display/page/base/pagemanager.h"
 #include "service/osal/osal_api.h"
 
 #define POWER_LOG(func, line, ...)                                                                   \
@@ -92,6 +94,7 @@ VPowerProxy::VPowerProxy()
       m_aux_mode(0),
       m_key_wake(0),
       m_disc_status(0),
+      m_hmi_ready(0),
       m_sd_slot_status(0),
       m_running_init(0),
       m_audio_mode(0),
@@ -115,7 +118,15 @@ VPowerProxy::VPowerProxy()
       m_recover_page(kNoRecoverPage),
       m_ecall_mute(0),
       m_first_wake_reason(0xff),
+      m_safecode_hour_mode_disable(0xff),
+      m_err_flag_ac(1),
+      m_err_flag_ad(1),
+      m_err_flag_ae(1),
       m_wake_reason(0),
+      m_temp_mode(0),
+      m_temp_disp(0),
+      m_temp_mech(0),
+      m_prev_temp_state(2),
       m_handover_time(0),
       m_saved_handover_ticks(0) {
     m_time_flags[0] = m_time_flags[1] = m_time_flags[2] = 0;
@@ -210,6 +221,19 @@ void VPowerProxy::TurnOnBacklightDirect() {
     SetBacklightOnOFF(1);
 }
 
+// 0x00056a00 VPowerProxy::TurnOffBacklightForPopup
+// Name is ours.
+void VPowerProxy::TurnOffBacklightForPopup() {
+    SetBacklightOnOFF(0);
+    VDisplayProxy* display = VDisplayProxy::Instance();
+    display->ScheduleBacklight(0);
+    if (m_power_state != kPwrStateRun && m_power_state != kPwrStateTempOn && m_power_state != kPwrStateIgnOn) {
+        if (VPageManager::Instance()->GetCurrentScreen() != 0x26) {
+            display->InsertPage(0x13);
+        }
+    }
+}
+
 // 0x0005b520 VPowerProxy::RecoverSetupMainPage
 void VPowerProxy::RecoverSetupMainPage() {
     VDisplayProxy* display = VDisplayProxy::Instance();
@@ -253,6 +277,32 @@ uint8_t VPowerProxy::GetIgnitionStatus() const {
 void VPowerProxy::SendActiveCallHandoverAck() {
     const uint8_t msg[5] = {0x8f, 0x2e, 0x01, 0x00, 0x01};
     SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005656c VPowerProxy::RequestShutdownRadio
+void VPowerProxy::RequestShutdownRadio() {
+    uint8_t msg[6];
+    BuildSafeCodeShutdownRadioMsg(msg);
+    POWER_LOG("RequestShutdownRadio", 0xb52,
+              " ==== HMI ==== INFO: VPowerProxy::RequestShutdownRadio pData[4]=%d,pData[5]=%d", msg[4], msg[5]);
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00056614 VPowerProxy::RequestDisableHourMode
+void VPowerProxy::RequestDisableHourMode(bool disable) {
+    uint8_t msg[6];
+    BuildSafeCodeDisableHourModeMsg(disable, msg);
+    POWER_LOG("RequestDisableHourMode", 0xb69,
+              " ==== HMI ==== INFO: VPowerProxy::RequestDisableHourMode pData[4]=%d,pData[5]=%d", msg[4], msg[5]);
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// Stock 0x000566c8 (inlined in 0x00051b08): VPowerProxy::SetSafeCodeHourModeDisable
+void VPowerProxy::SetSafeCodeHourModeDisable(bool disable) {
+    m_safecode_hour_mode_disable = disable ? 1 : 0;
+    if (m_power_state == kPwrStateTempOn) {
+        RequestDisableHourMode(disable);
+    }
 }
 
 // 0x0005b4bc VPowerProxy::SetSavedHandoverTicks
@@ -454,6 +504,21 @@ uint8_t VPowerProxy::GetTempProtect() const {
     return m_temp_protect;
 }
 
+// 0x0005b950 VPowerProxy::GetErrorPopupOnceFlag
+// Name is ours.
+uint8_t VPowerProxy::GetErrorPopupOnceFlag(int type) const {
+    if (type == 1) return m_err_flag_ad;
+    if (type == 2) return m_err_flag_ae;
+    if (type == 0) return m_err_flag_ac;
+    return 1;
+}
+
+void VPowerProxy::ClearErrorPopupOnceFlag(int type) {
+    if (type == 1) m_err_flag_ad = 0;
+    else if (type == 2) m_err_flag_ae = 0;
+    else if (type == 0) m_err_flag_ac = 0;
+}
+
 // TODO(phase3h): VPSSProxy::RecieveVmfMsg (0x001c5a90) calls this with byte
 // +0x15 of its PSS coding block; that block is not decoded yet, so the flag
 // stays 0.
@@ -497,6 +562,10 @@ bool VPowerProxy::HandleRunMode(uint8_t mode) {
         // asks pwr_agent for the power state again (GetPwrCurStateToPowerAgent),
         // whose RUN reply comes back here.
         return false;
+    }
+    VDisplayProxy* display = VDisplayProxy::Instance();
+    if (display->GetSafeCodeLockState() == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2) {
+        display->ShowSafeCodeIfLocked();
     }
     // TODO(phase3): App-Connect region 2 page refresh (0x00054038), BT /
     // CarPlay call recovery and the rear-view camera checks
@@ -544,12 +613,37 @@ bool VPowerProxy::HandleModeChange(const uint8_t* data, uint16_t len) {
     // TODO(phase3): BAP status-line refresh (0x000b7710), CarPlay / CarLife /
     // Android Auto standby messages (0x0005ba34) and the climate popup close.
     if (mode == 7) VBAPProxy::Instance()->OnSetBAPHMIStartUp();
+    if (VDisplayTask* task = VDisplayTask::Instance()) task->PostVersionMsg(kGrpPowerAgentOut, kPaOutModeChg, data, len);
     if (IsRunMode(mode)) {
+        if (mode == kPwrStateTempOn && m_run_state != kPwrStateTempOn) {
+            VDisplayProxy* display = VDisplayProxy::Instance();
+            if (display->GetSafeCodeLockState() == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2 &&
+                display->GetSafeCodeLockingFlag() != 0 && m_safecode_hour_mode_disable != 0xff) {
+                RequestDisableHourMode(m_safecode_hour_mode_disable != 0);
+            }
+        }
         return HandleRunMode(mode);
     }
     // TODO(phase3): STANDBY (2), USER_OFF (7), OFF (8/9), DEMO (10) and
     // ONE_MINUTE (11) close pages, mute and dim the display.
+    if (mode == 2 && m_acc_status == 0) {
+        VBTProxy* bt = VBTProxy::Instance();
+        VDisplayProxy* display = VDisplayProxy::Instance();
+        if (bt->IsReminderEnabled() && bt->GetHfpConnectState() != 0 &&
+            display->GetPopPageState(0x2a) != VDisplayProxy::kPopShown) {
+            display->ShowPopPage(0x2a);
+        }
+    }
     return true;
+}
+
+// 0x0005a650 VPowerProxy::ClearShutdownTimerAndOff
+void VPowerProxy::ClearShutdownTimerAndOff() {
+    if (m_startup_state == 1) {
+        const uint8_t msg[6] = {0x0b, 0x04, 0x00, 0x02, 0x06, 0x00};
+        SendVmfMsg(msg, sizeof(msg));
+    }
+    TurnOffBacklightForPopup();
 }
 
 // 0x000576b0 VPowerProxy::VIPKeyControl
@@ -557,6 +651,19 @@ void VPowerProxy::VIPKeyControl(uint8_t key) {
     VControlTask* control = VControlTask::Instance();
     if (control && (key == 0x57 || key == 0x58)) control->PostVolumeKey(key == 0x57 ? 2 : 3, 1);
     if (key == 0x6b || key == 0xeb) VAudioProxy::Instance()->RecoverAudioMode();
+    if (key == 0x60 || key == 0xe0) {
+        VBTProxy* bt = VBTProxy::Instance();
+        if (bt->GetHfpConnectState() != 0 && bt->IsVoiceAvailable()) {
+            if (bt->GetCallNum() != 0 && !bt->IsVoiceDialActive()) return;
+            if (!bt->IsVoiceDialActive()) {
+                bt->OnBTReqVoiceDialCmd();
+            } else {
+                bt->OnBTDeactiveVoiceDialCmd();
+            }
+        } else {
+            VDisplayProxy::Instance()->ShowPopPage(0x8a);
+        }
+    }
 }
 
 // 0x0005bab4 VPowerProxy::RecieveVmfMsg
@@ -583,6 +690,7 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             PowerDevStatus dev;
             if (DecodePowerDevStatus(data, len, &dev)) {
                 const uint8_t prev_ign = m_ignition_status;
+                const uint8_t prev_acc = m_acc_status;
                 if (dev.ignition_status == 0 && prev_ign == 1) {
                     VDisplayProxy* display = VDisplayProxy::Instance();
                     VBAPProxy* bap = VBAPProxy::Instance();
@@ -593,9 +701,21 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                     display->ClosePage(0x0e);
                     display->ClosePage(0x0b);
                     bap->SetOpsPopupMode(0);
+                    m_err_flag_ac = 1;
+                    m_err_flag_ad = 1;
+                    m_err_flag_ae = 1;
+                }
+                if (m_power_state == 2 && dev.acc_status == 0 && prev_acc != 0) {
+                    VBTProxy* bt = VBTProxy::Instance();
+                    VDisplayProxy* display = VDisplayProxy::Instance();
+                    if (bt->IsReminderEnabled() && bt->GetHfpConnectState() != 0 &&
+                        display->GetPopPageState(0x2a) != VDisplayProxy::kPopShown) {
+                        display->ShowPopPage(0x2a);
+                    }
                 }
                 m_ignition_status = dev.ignition_status;
                 m_acc_status = dev.acc_status;
+                VBAPProxy::Instance()->RefreshBatteryLowWarning();
                 POWER_LOG("RecieveVmfMsg", 0x73d,
                           " ==== HMI ==== INFO: ======VPowerProxy::PA_OUT_DEV_STS m_ucIgnitionStatus=%d "
                           "m_ucACCStatus=%d ",
@@ -656,8 +776,42 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             m_bt_coding_raw = data[0];
             m_bt_coding_received = true;
             RecomputeBtCoding();
+        } else if (sub == 7 && len >= 9) {
+            const int16_t tmode = static_cast<int16_t>((static_cast<uint16_t>(data[0]) << 8) | data[1]);
+            const int16_t disp = static_cast<int16_t>((static_cast<uint16_t>(data[4]) << 8) | data[5]);
+            const int16_t mech = static_cast<int16_t>((static_cast<uint16_t>(data[6]) << 8) | data[7]);
+            const uint8_t temp_state = data[8];
+            VDisplayProxy* display = VDisplayProxy::Instance();
+            const VipTempAction act = EvaluateVipTemperature(
+                &m_prev_temp_state, &m_temp_protect, disp, temp_state,
+                display->GetPopPageState(0x69) == VDisplayProxy::kPopShown,
+                display->GetPopPageState(0x6a) == VDisplayProxy::kPopShown);
+            if (act.close_69) display->ClosePage(0x69);
+            if (act.close_6a) display->ClosePage(0x6a);
+            if (act.close_6d) display->ClosePage(0x6d);
+            if (act.show_69) display->ShowPopPage(0x69);
+            if (act.show_6a) display->ShowPopPage(0x6a);
+            if (act.show_6d) display->ShowPopPage(0x6d);
+            if (act.turn_off_backlight) TurnOffBacklightForPopup();
+            if (act.restore_backlight_check && CheckBacklightAfterCamera() == 0) {
+                RestoreBacklight();
+            }
+            if (act.reset_media_temp_ui) {
+                // TODO(phase3): stock 0x0005bab4 resets the media/CD thermal UI state
+                // when entering temperature warning/protection; VMediaProxy does not
+                // yet expose that thermal-UI reset hook.
+            }
+            if (temp_state > 4) {
+                POWER_LOG("RecieveVmfMsg", 0x7b7,
+                          " ==== HMI ==== INFO: ======VPowerProxy::PA_OUT_VIP_TEMPERATURE --ERROR-- "
+                          "eTempState = %d (tmode = %d, disp = %d, mech = %d)",
+                          temp_state, tmode, disp, mech);
+            }
+            m_temp_mode = tmode;
+            m_temp_disp = disp;
+            m_temp_mech = mech;
         }
-        // TODO(phase3): temperature (7), voltage (8), ...
+        // TODO(phase3): voltage (8), ...
     } else if (grp == kGrpPower0d) {
         if (sub == 0 && len >= 2) {
             m_grp0d_1 = data[0];
@@ -746,8 +900,31 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                 m_audio_mode = audio_mode;
                 POWER_LOG("RecieveVmfMsg", 0x8c4, " ==== HMI ==== INFO: MSG_VIPHMI_APHMI_AUDIO_MODE =%d", audio_mode);
             } else if (data[0] == 0x83) {
+                VDisplayProxy* display = VDisplayProxy::Instance();
+                if (display->GetSafeCodeLockState() == 1 && VAppConnectProxy::Instance()->GetRegionMode() == 2) {
+                    uint8_t key_flag = display->GetSafeCodeAssemblyKeyFlag();
+                    uint8_t asm_en = display->GetSafeCodeAssemblyUnlockEnable();
+                    uint8_t asm_cnt = display->GetSafeCodeAssemblyUnlockCount();
+                    const SafeCodeAssemblyAction act =
+                        EvaluateSafeCodeAssemblyUnlock(data[1], &key_flag, &asm_en, &asm_cnt);
+                    display->SetSafeCodeAssemblyKeyFlag(key_flag);
+                    if (act.sync_pss) {
+                        display->SetSafeCodeAssemblyUnlockCount(asm_cnt);
+                        display->SetSafeCodeAssemblyUnlockEnable(asm_en);
+                        display->SyncSafeCodeAssemblyUnlockToPSS();
+                    }
+                    if (act.unlock) {
+                        display->SetSafeCodeUnlockSrc(2);
+                        display->UnlockSafeCode();
+                    }
+                    return;
+                }
                 VIPKeyControl(data[1]);
             } else if (data[0] == 0x8c && len >= 3 && (data[1] == 0x15 || data[1] == 0x16)) {
+                if (VDisplayProxy::Instance()->GetSafeCodeLockState() == 1 &&
+                    VAppConnectProxy::Instance()->GetRegionMode() == 2) {
+                    return;
+                }
                 VControlTask* control = VControlTask::Instance();
                 if (control) control->PostVolumeKey(data[1] == 0x15 ? 2 : 3, data[2]);
             } else if (data[0] == 0x82) {

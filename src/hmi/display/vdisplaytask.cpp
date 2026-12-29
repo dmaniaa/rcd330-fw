@@ -5,6 +5,7 @@
 #include "control_logic/subsystem/power/vpowerproxy.h"
 
 #include "control_logic/vcontroltask.h"
+#include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
@@ -61,6 +62,8 @@ void VDisplayTask::Init() {
             Qt::QueuedConnection);
     connect(this, SIGNAL(SigClosePage(unsigned char)), this, SLOT(OnClosePage(unsigned char)), Qt::QueuedConnection);
     connect(this, SIGNAL(SigRemoveAllPage()), this, SLOT(OnRemoveAllPage()), Qt::QueuedConnection);
+    connect(VControlTask::Instance(), SIGNAL(SigRemoveHighestPage()), this, SLOT(OnRemoveHighestPage()),
+            Qt::QueuedConnection);
     // DEVIATION: stock connects it in 0x000633b4; ours with the others.
     connect(this, SIGNAL(SigMediaPlayPauseNotify()), this, SLOT(SlotMediaPlayPauseNotify()), Qt::QueuedConnection);
     connect(m_multitouch, SIGNAL(SigTouchEvent(VMULTITOUCH_DATA)), this, SLOT(OnTouchEvent(VMULTITOUCH_DATA)),
@@ -161,6 +164,12 @@ void VDisplayTask::PostLanguageMsg(uint8_t lang) {
     if (PackDisplayMsgType(0x0e, 1, lang, &lang, 0, &msg)) emit SigSubsystemNotifyMsg(msg);
 }
 
+// 0x000500b8 VDisplayTask::PostDisplayMsg
+void VDisplayTask::PostDisplayMsg(uint8_t sub_code) {
+    DISPLAY_MSG msg;
+    if (PackDisplayMsgType(kDisplayMsgDisplay, sub_code, 0, &sub_code, 0, &msg)) emit SigSubsystemNotifyMsg(msg);
+}
+
 // 0x003af898 VDisplayTask::PostAudioSubsystemMsg
 void VDisplayTask::PostAudioSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     DISPLAY_MSG msg;
@@ -184,9 +193,23 @@ void VDisplayTask::PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* d
 void VDisplayTask::SubsystemNotifyMsgSlot(DISPLAY_MSG msg) {
     if (msg.type == kDisplayMsgBt && (msg.grp == 0x1f || msg.grp == 0x20) && msg.len > 2) {
         VDisplayProxy* display = VDisplayProxy::Instance();
-        if (msg.sub == 0x44 && msg.data[0]) display->PushPage(0x6c);
-        if ((msg.sub == 0x44 || msg.sub == 8 || msg.sub == 0x15) &&
-            !VBTProxy::Instance()->GetState().voice_dial) display->RemovePage(0x6c);
+        VPageManager* pm = VPageManager::Instance();
+        if (msg.sub == 0x44) {
+            if (msg.data[0] != 0) {
+                if (!pm->FindPage(0x6c)) display->PushPage(0x6c);
+            } else {
+                const int region = VAppConnectProxy::Instance()->GetRegionMode();
+                const bool vr_avail = VBTProxy::Instance()->IsVoiceAvailable();
+                if ((region == 1 || region == 2) && vr_avail && !pm->FindPage(0x6c)) {
+                    display->ShowPopPage(0xa7);
+                } else if (pm->FindPage(0x6c)) {
+                    display->RemovePage(0x6c);
+                }
+            }
+        } else if ((msg.sub == 8 || msg.sub == 0x15) &&
+                   !VBTProxy::Instance()->GetState().voice_dial && pm->FindPage(0x6c)) {
+            display->RemovePage(0x6c);
+        }
     }
     VPageManager::Instance()->DispatchMsg(msg);
 }
@@ -209,6 +232,10 @@ void VDisplayTask::OnClosePage(unsigned char scr_id) {
 // 0x000649c4 VDisplayTask::OnRemoveAllPage
 void VDisplayTask::OnRemoveAllPage() {
     VPageManager::Instance()->RemoveAllPage();
+}
+
+void VDisplayTask::OnRemoveHighestPage() {
+    VPageManager::Instance()->RemoveHighestPriorityPage();
 }
 
 // 0x00051710 VDisplayProxy::ScheduleBacklight

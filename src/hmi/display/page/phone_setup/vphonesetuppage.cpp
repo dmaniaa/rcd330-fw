@@ -251,6 +251,7 @@ void VPhoneSetupPage::UpdateList() {
         m_btn_profile->SetState((hfp && !m_in_call) ? 0 : 2);
     }
     if (m_btn_reminder) {
+        m_reminder_enabled = VBTProxy::Instance()->IsReminderEnabled();
         m_btn_reminder->SetSelectIndex(m_reminder_enabled ? 1 : 0);
     }
 }
@@ -310,5 +311,6 @@ void VPhoneSetupPage::OnBtnUserProfileSettingsClicked(Item*, int32_t, int32_t, i
 // 0x0009ed5c VPhoneSetupPage::OnBtnPhoneReminderEnableClicked
 void VPhoneSetupPage::OnBtnPhoneReminderEnableClicked(Item*, int32_t, int32_t, int32_t) {
     m_reminder_enabled = !m_reminder_enabled;
+    VBTProxy::Instance()->SetReminderEnabled(m_reminder_enabled);
     if (m_btn_reminder) m_btn_reminder->SetSelectIndex(m_reminder_enabled ? 1 : 0);
 }

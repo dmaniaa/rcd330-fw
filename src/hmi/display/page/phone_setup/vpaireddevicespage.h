@@ -30,6 +30,8 @@ public:
     virtual void KeyEvent(uint8_t key, uint8_t state);
 
     static unsigned IgdtKeyHandler(const IgdtKeyEvent* ev);
+    int GetDeleteDeviceIndex() const { return m_delete_index; }
+    uint8_t GetSelectedDeviceId() const { return m_selected_device_id; }
 
 private slots:
     void OnDelButton(Item* item, int32_t x, int32_t y, int32_t press_type);
@@ -58,6 +60,8 @@ private:
     STDPlusLogicalControlLibrary::StaticList* m_list;
     STDPlusLogicalControlLibrary::VPairedDeviceButtonCtrl* m_rows[5];
     std::vector<BtDevice> m_devices;
+    int m_delete_index;
+    uint8_t m_selected_device_id;
 };
 
 #endif

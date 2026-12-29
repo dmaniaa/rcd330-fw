@@ -95,6 +95,8 @@ VControlTask::VControlTask()
       m_bapAckTimer(0), m_bapStartup(false),
       m_audio_req_timer(0),
       m_unmount_timer(0),
+      m_safecode_lock_timer(0),
+      m_safecode_assembly_timer(0),
       m_unmount_code(kUnmountNone),
       m_browse_play_mode_timer_active(0),
       m_key_tick_ms(0),
@@ -162,6 +164,8 @@ VControlTask::~VControlTask() {
     delete m_bapAckTimer;
     delete m_audio_req_timer;
     delete m_unmount_timer;
+    delete m_safecode_lock_timer;
+    delete m_safecode_assembly_timer;
 }
 
 // 0x00030054 VControlTask::Instance
@@ -255,6 +259,14 @@ void VControlTask::InitializeSlot() {
     m_unmount_timer = new QTimer(0);
     connect(m_unmount_timer, SIGNAL(timeout()), this, SLOT(UnmountingTimeOutSlot()));
     connect(this, SIGNAL(SigUnmountingTimerCtl(int)), this, SLOT(UnmountingTimerCtlSlot(int)));
+    m_safecode_lock_timer = new QTimer(0);
+    connect(m_safecode_lock_timer, SIGNAL(timeout()), this, SLOT(OnSafeCodeLockTimeout()));
+    connect(this, SIGNAL(SigSafeCodeLockTimerCtl(bool)), this, SLOT(SafeCodeLockTimerCtlSlot(bool)),
+            Qt::QueuedConnection);
+    m_safecode_assembly_timer = new QTimer(0);
+    connect(m_safecode_assembly_timer, SIGNAL(timeout()), this, SLOT(OnSafeCodeAssemblyTimeout()));
+    connect(this, SIGNAL(SigSafeCodeAssemblyTimerCtl()), this, SLOT(SafeCodeAssemblyTimerCtlSlot()),
+            Qt::QueuedConnection);
 }
 
 void VControlTask::SetPageQuery(IPageQuery* query) {
@@ -1052,6 +1064,18 @@ void VControlTask::RemoveMainPage(int audio_src) {
     VDisplayProxy::Instance()->RemoveMainPage(audio_src);
 }
 
+bool VControlTask::GetPopupConsumedKey() const {
+    return VDisplayProxy::Instance()->GetPopupConsumedKey();
+}
+
+void VControlTask::SetPopupConsumedKey(bool consumed) {
+    VDisplayProxy::Instance()->SetPopupConsumedKey(consumed);
+}
+
+void VControlTask::RemoveHighestPage() {
+    emit SigRemoveHighestPage();
+}
+
 void VControlTask::RemoveAudioMode(int mode) {
     VAudioProxy::Instance()->RemoveAudioMode(static_cast<uint8_t>(mode));
 }
@@ -1375,4 +1399,57 @@ void VControlTask::SetRvcOffNotify() {
 
 void VControlTask::CheckBacklightAfterCamera() {
     VPowerProxy::Instance()->CheckBacklightAfterCamera();
+}
+
+// 0x00035154 VControlTask::StartSafeCodeLockTimer
+void VControlTask::StartSafeCodeLockTimer(bool enable) {
+    emit SigSafeCodeLockTimerCtl(enable);
+}
+
+void VControlTask::SafeCodeLockTimerCtlSlot(bool enable) {
+    if (!m_safecode_lock_timer) return;
+    if (m_safecode_lock_timer->isActive()) m_safecode_lock_timer->stop();
+    if (!enable) return;
+    m_safecode_lock_timer->setSingleShot(false);
+    m_safecode_lock_timer->start(60000);
+}
+
+// 0x000351a8 VControlTask::OnSafeCodeLockTimeout
+void VControlTask::OnSafeCodeLockTimeout() {
+    VDisplayProxy* display = VDisplayProxy::Instance();
+    const uint8_t mins = display->GetSafeCodeLockMinute();
+    if (mins < 2) {
+        display->SetSafeCodeLockingFlag(false);
+        display->SetSafeCodeRemainingAttempt(2);
+        display->SetSafeCodeLockMinute(0x3c);
+        display->ClosePage(0x70);
+    } else {
+        display->SetSafeCodeLockMinute(static_cast<uint8_t>(mins - 1u));
+    }
+    if (VDisplayTask* task = VDisplayTask::Instance()) {
+        task->PostDisplayMsg(3);
+    }
+}
+
+// 0x00035218 VControlTask::StartSafeCodeAssemblyTimer
+void VControlTask::StartSafeCodeAssemblyTimer() {
+    emit SigSafeCodeAssemblyTimerCtl();
+}
+
+void VControlTask::SafeCodeAssemblyTimerCtlSlot() {
+    if (!m_safecode_assembly_timer) return;
+    if (m_safecode_assembly_timer->isActive()) m_safecode_assembly_timer->stop();
+    m_safecode_assembly_timer->setSingleShot(false);
+    m_safecode_assembly_timer->start(1800000);
+}
+
+// 0x00035260 VControlTask::OnSafeCodeAssemblyTimeout
+void VControlTask::OnSafeCodeAssemblyTimeout() {
+    if (m_safecode_assembly_timer && m_safecode_assembly_timer->isActive()) {
+        m_safecode_assembly_timer->stop();
+    }
+    VDisplayProxy* display = VDisplayProxy::Instance();
+    display->SetSafeCodeUnlockSrc(0xff);
+    display->SetSafeCodeLockState(1);
+    display->ShowPopPage(0x6f);
 }

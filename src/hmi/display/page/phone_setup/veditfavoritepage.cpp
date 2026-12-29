@@ -58,7 +58,7 @@ unsigned VEditFavoritePage::IgdtKeyHandler(const IgdtKeyEvent*) {
 }
 
 // 0x001312a0 VEditFavoritePage::VEditFavoritePage
-VEditFavoritePage::VEditFavoritePage() : m_btn_del_all(0) {
+VEditFavoritePage::VEditFavoritePage() : m_del_slot(0), m_btn_del_all(0) {
     for (int i = 0; i < 4; ++i) m_tiles[i] = 0;
     const uint32_t tint = PhoneThemeTint();
     for (int i = 0; i < 3; ++i) hmi_wrapper_igdt_set_color(kTintTags[i], tint);
@@ -181,9 +181,32 @@ void VEditFavoritePage::UpdatePreset() {
     if (m_btn_del_all) m_btn_del_all->SetState(any_occupied ? 0 : 2);
 }
 
+// 0x00130800 VEditFavoritePage::GetDeleteFavSlot
+uint8_t VEditFavoritePage::GetDeleteFavSlot() const {
+    return (m_del_slot >= 1 && m_del_slot <= 4) ? m_del_slot : 0xff;
+}
+
+// 0x00130438 VEditFavoritePage::GetDeleteFavName
+QString VEditFavoritePage::GetDeleteFavName() const {
+    if (m_del_slot < 1 || m_del_slot > 4) return QString();
+    const BtState state = VBTProxy::Instance()->GetState();
+    for (size_t j = 0; j < state.favorites.size(); ++j) {
+        if (state.favorites[j].index == static_cast<uint16_t>(m_del_slot)) {
+            if (!state.favorites[j].name.empty()) {
+                return QString::fromUtf8(state.favorites[j].name.c_str());
+            }
+            if (!state.favorites[j].numbers.empty()) {
+                return QString::fromUtf8(state.favorites[j].numbers[0].c_str());
+            }
+            break;
+        }
+    }
+    return QString();
+}
+
 // 0x0013092c VEditFavoritePage::OnDelButton
 void VEditFavoritePage::OnDelButton(Item*, int32_t, int32_t, int32_t) {
-    VBTProxy::Instance()->SendCommand(BtMakeCommand(0x39));
+    VDisplayProxy::Instance()->ShowPopPage(0x2c);
 }
 
 // 0x00130940 VEditFavoritePage::OnBackButton
@@ -205,8 +228,8 @@ void VEditFavoritePage::OnClickEditBtn(Item* item, int32_t, int32_t, int32_t) {
     for (size_t j = 0; j < state.favorites.size(); ++j) {
         if (state.favorites[j].index == static_cast<uint16_t>(slot) &&
             (!state.favorites[j].name.empty() || !state.favorites[j].numbers.empty())) {
-            const uint8_t s = static_cast<uint8_t>(slot);
-            VBTProxy::Instance()->SendCommand(BtMakeCommand(0x38, &s, 1));
+            m_del_slot = static_cast<uint8_t>(slot);
+            VDisplayProxy::Instance()->ShowPopPage(0x2b);
             return;
         }
     }

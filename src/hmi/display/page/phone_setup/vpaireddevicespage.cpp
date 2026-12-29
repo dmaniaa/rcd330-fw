@@ -77,7 +77,13 @@ unsigned VPairedDevicesPage::IgdtKeyHandler(const IgdtKeyEvent* ev) {
 }
 
 // 0x0012e76c VPairedDevicesPage::VPairedDevicesPage
-VPairedDevicesPage::VPairedDevicesPage() : m_btn_del_all(0), m_btn_search(0), m_state_dyn(0), m_list(0) {
+VPairedDevicesPage::VPairedDevicesPage()
+    : m_btn_del_all(0),
+      m_btn_search(0),
+      m_state_dyn(0),
+      m_list(0),
+      m_delete_index(-1),
+      m_selected_device_id(0) {
     for (int i = 0; i < 5; ++i) m_rows[i] = 0;
     const uint32_t tint = PhoneThemeTint();
     for (size_t i = 0; i < sizeof(kTintTags) / sizeof(kTintTags[0]); ++i) hmi_wrapper_igdt_set_color(kTintTags[i], tint);
@@ -236,13 +242,14 @@ void VPairedDevicesPage::OnDeleteRow(int idx) {
         return;
     }
     if (idx < 0 || static_cast<size_t>(idx) >= m_devices.size()) return;
-    const uint8_t id = m_devices[static_cast<size_t>(idx)].id;
-    VBTProxy::Instance()->SendCommand(BtMakeCommand(0x28, &id, 1));
+    m_delete_index = idx;
+    VDisplayProxy::Instance()->ShowPopPage(0x4a);
 }
 
 void VPairedDevicesPage::OnProfileRow(int idx) {
     if (idx < 0 || static_cast<size_t>(idx) >= m_devices.size()) return;
-    VPhoneData::Instance()->SetSelectedDeviceId(m_devices[static_cast<size_t>(idx)].id);
+    m_selected_device_id = m_devices[static_cast<size_t>(idx)].id;
+    VPhoneData::Instance()->SetSelectedDeviceId(m_selected_device_id);
     VDisplayProxy::Instance()->PushPage(0x05);
 }
 
@@ -252,7 +259,7 @@ void VPairedDevicesPage::OnDelButton(Item*, int32_t, int32_t, int32_t) {
         VDisplayProxy::Instance()->ShowPopPage(0xa4);
         return;
     }
-    VBTProxy::Instance()->SendCommand(BtMakeCommand(0x29));
+    VDisplayProxy::Instance()->ShowPopPage(0x4b);
 }
 
 // 0x0012e724 VPairedDevicesPage::OnSearchButton

@@ -51,7 +51,12 @@ void VConfirmPersonalAssignKeyPop::OnCancelClicked() {
 // 0x003a8648 VConfirmPersonalAssignKeyPop::OnConfirmClicked
 void VConfirmPersonalAssignKeyPop::OnConfirmClicked() {
     VBAPProxy* bap = VBAPProxy::Instance();
-    const uint8_t active = bap->GetCarStatus().persActiveUser;
-    VDisplayProxy::Instance()->ClosePage(0xad);
-    bap->OnSetBAPUserProfileAction(0, 5, active);
+    VDisplayProxy* disp = VDisplayProxy::Instance();
+    const CarStatus car = bap->GetCarStatus();
+    if (!car.persKeyAssign) {
+        bap->SetPersAction(car.persStatus == 0 ? 7 : 6);
+        disp->ShowPopPage(0xae);
+    }
+    disp->ForceClosePage(0xad);
+    bap->OnSetBAPUserProfileAction(0, 5, car.persActiveUser);
 }

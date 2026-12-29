@@ -64,6 +64,7 @@ struct BtState {
     bool pairing;
     bool streaming;
     bool voice_dial;
+    bool voice_available;
     bool private_audio;
     bool in_band_ring;
     bool discoverable;
@@ -130,5 +131,11 @@ BtCommand BtPlayerModeCommand(uint8_t kind, uint8_t mode);
 BtCommand BtCyclePlayerMode(uint8_t kind, uint8_t current, uint8_t supported);
 
 BtCommand BtSteeringCallCommand(uint8_t key, uint8_t call_state, bool private_audio);
+
+// Stock 0x000cb140: map a BT VMF error/abort notification (group 0x1f/0x20) to its
+// stock popup slot ID (0 when no alert popup should be shown) and optional device name.
+uint8_t BtAlertPopupForVmf(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t len,
+                           bool wait_59_shown, bool conn_57_shown, bool conn_user_abort,
+                           std::string* device_name = 0);
 
 #endif

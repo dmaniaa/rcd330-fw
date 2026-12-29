@@ -28,6 +28,7 @@ VDiagProxy::VDiagProxy()
       m_eolTouchBlock(0),
       m_speedLimit(0xff),
       m_speedHyst(0),
+      m_btPairingSpeedLimit(0xff),
       m_logged(false) {}
 
 // 0x001ffc10 VDiagProxy::Instance
@@ -118,6 +119,11 @@ uint8_t VDiagProxy::GetSpeedHyst() const {
     return m_speedHyst;
 }
 
+// 0x001fdcc4 VDiagProxy::GetBtPairingSpeedLimit
+uint8_t VDiagProxy::GetBtPairingSpeedLimit() const {
+    return m_btPairingSpeedLimit;
+}
+
 // TODO(phase3): remaining diagnostic selectors.
 // 0x001fe10c VDiagProxy::RecieveVmfMsg
 void VDiagProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
@@ -132,6 +138,7 @@ void VDiagProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, ui
     if (grp == 0xa1 && sub == 0x11 && data && len >= 2) {
         m_speedLimit = data[0];
         m_speedHyst = data[1];
+        if (len >= 5) m_btPairingSpeedLimit = data[4];
         return;
     }
     // MQB Diag_Provide_Coding (diag 0x13660) sends a0 1e <brand>.

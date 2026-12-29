@@ -30,9 +30,10 @@ public:
     // Stock 0x001fce34 (+0x7, 0xa1:0x10) and 0x001fce44 (+0xd, 0xa1:0x09).
     uint8_t GetDiagMode() const;
     uint8_t GetEolTouchBlock() const;
-    // Stock 0x001fdca4 (+0x80) and 0x001fdcac (+0x81) from 0xa1:0x11.
+    // Stock 0x001fdca4 (+0x80), 0x001fdcac (+0x81), and 0x001fdcc4 (+0x84) from 0xa1:0x11.
     uint8_t GetSpeedLimit() const;
     uint8_t GetSpeedHyst() const;
+    uint8_t GetBtPairingSpeedLimit() const;
     // Sends a diag response; NULL or more than 0x32 bytes is dropped.
     void OnResponesToDIAG(const uint8_t* buf, uint32_t len);
     // Name is ours: the 0xa0:0x07 message Init sends.
@@ -50,8 +51,9 @@ private:
     uint8_t m_speakers;
     volatile uint8_t m_diagMode;      // +0x07 (0xa1:0x10)
     volatile uint8_t m_eolTouchBlock; // +0x0d (0xa1:0x09)
-    volatile uint8_t m_speedLimit;    // +0x80 (0xa1:0x11)
-    volatile uint8_t m_speedHyst;     // +0x81 (0xa1:0x11)
+    volatile uint8_t m_speedLimit;          // +0x80 (0xa1:0x11)
+    volatile uint8_t m_speedHyst;           // +0x81 (0xa1:0x11)
+    volatile uint8_t m_btPairingSpeedLimit; // +0x84 (0xa1:0x11)
     bool m_logged;
 };
 

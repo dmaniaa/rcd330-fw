@@ -188,8 +188,9 @@ unsigned VTunerStationUpdatePage::IgdtKeyHandler(const IgdtKeyEvent* ev) {
         VTunerStationUpdatePage* page =
             dynamic_cast<VTunerStationUpdatePage*>(VPageManager::Instance()->FindPage(kScreen));
         if (page && (state == 4 || state == 6 || state == 8 || state == 10)) {
-            // TODO(phase3g): honor the popup-consumed MEDIA flag (0x002018e4).
-            page->SetCancelOnStop(1);
+            if (!VDisplayProxy::Instance()->GetPopupConsumedKey()) {
+                page->SetCancelOnStop(1);
+            }
         }
     } else if (key == kKeySetup) {
         VTunerStationUpdatePage* page =

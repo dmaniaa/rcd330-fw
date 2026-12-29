@@ -31,6 +31,9 @@ public:
     virtual void ForceClosePopPage(uint8_t pop_id) = 0;      // 0x000537fc ForceClosePage
     virtual void ResetPopTimer(uint8_t pop_id) = 0;          // 0x00050c64
     virtual void RemoveMainPage(int audio_src) = 0;          // 0x000506d0
+    virtual bool GetPopupConsumedKey() const { return false; }  // 0x00050b88
+    virtual void SetPopupConsumedKey(bool) {}                   // 0x00050b80
+    virtual void RemoveHighestPage() {}                         // 0x003ae7f0 SigRemoveHighestPage
 
     // VPageManager (Task 9): IGDT screen ids.
     virtual int GetCurrentScreen() const = 0;                // 0x0002bb60

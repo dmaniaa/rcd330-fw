@@ -143,7 +143,7 @@ bool BtCall::operator==(const BtCall& other) const {
 
 BtState::BtState()
     : powered(false), ready(false), searching(false), pairing(false), streaming(false),
-      voice_dial(false), private_audio(false), in_band_ring(false), discoverable(false),
+      voice_dial(false), voice_available(false), private_audio(false), in_band_ring(false), discoverable(false),
       ringtone(0), sort_method(0), passkey(UINT32_MAX), pairing_result(UINT32_MAX), avrcp(0),
       player_flags(0), player_flags_valid(false), browse_connection(0), player_ready(false), repeat(0), shuffle(0),
       repeat_supported(0), shuffle_supported(0),
@@ -251,6 +251,7 @@ bool BtState::UpdateConnection(bool up, const uint8_t* data) {
         changed |= Update(signal, static_cast<uint8_t>(0xff));
         changed |= Update(battery, static_cast<uint8_t>(0xff));
         changed |= Update(voice_dial, false);
+        changed |= Update(voice_available, false);
     }
     if (lost_audio && !Connected(kBtProfileA2dp)) changed |= ClearAudio();
     return changed;
@@ -315,8 +316,12 @@ bool BtState::Apply(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t le
         return Update(searching, false);
     case 5: {
         if (len < 0x90 || ReadLe32(data) > 999999) return false;
+        BtDevice remote = remote_device;
+        memcpy(remote.address, data + 4, sizeof(remote.address));
+        remote.name = Text(data + 0x0d, std::min<unsigned>(data[0x0c], 128));
         bool changed = Update(pairing, true);
         changed |= Update(passkey, ReadLe32(data));
+        changed |= Update(remote_device, remote);
         return changed;
     }
     case 6: {
@@ -404,6 +409,8 @@ bool BtState::Apply(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t le
         return Update(signal, data[0]);
     case 0x27:
         return Update(battery, data[0]);
+    case 0x2a:
+        return Update(voice_available, data[0] != 0);
     case 0x28:
         return len >= 4 && Update(duration_ms, ReadLe32(data));
     case 0x38:
@@ -608,4 +615,80 @@ BtCommand BtSteeringCallCommand(uint8_t key, uint8_t call_state, bool private_au
         }
     }
     return BtCommand();
+}
+
+uint8_t BtAlertPopupForVmf(uint8_t group, uint8_t sub, const uint8_t* data, uint16_t len,
+                           bool wait_59_shown, bool conn_57_shown, bool conn_user_abort,
+                           std::string* device_name) {
+    if (device_name) device_name->clear();
+    if ((group != 0x1f && group != 0x20) || !data) return 0;
+    switch (sub) {
+    case 0x08: {
+        if (len < 0x8c) return 0;
+        const uint32_t res = ReadLe32(data);
+        const uint16_t prof = ReadLe16(data + 6);
+        if (res != 0 && (prof & (kBtProfileHfp | kBtProfileA2dp)) != 0) {
+            if (device_name) {
+                const unsigned nlen = std::min<unsigned>(data[0x0b], 0x80u);
+                *device_name = Text(data + 0x0c, nlen);
+            }
+            return 0x40;
+        }
+        return 0;
+    }
+    case 0x13:
+        if (len >= 1 && wait_59_shown && (data[0] == 1 || data[0] == 3)) return 0x3d;
+        return 0;
+    case 0x14:
+        if (len >= 1 && wait_59_shown && (data[0] == 1 || data[0] == 3)) return 0x5c;
+        return 0;
+    case 0x2b:
+        if (len < 2) return 0;
+        if (device_name && data[1] > 0) {
+            const unsigned avail = len > 2 ? static_cast<unsigned>(len - 2) : 0u;
+            const unsigned nlen = std::min<unsigned>(std::min<unsigned>(data[1], 0x80u), avail);
+            *device_name = Text(data + 2, nlen);
+        }
+        return 0x32;
+    case 0x2d:
+        if (len >= 1 && data[0] != 1 && conn_57_shown && conn_user_abort) return 0x3b;
+        return 0;
+    case 0x3c: {
+        if (len < 0x90) return 0;
+        const uint32_t st = ReadLe32(data);
+        if (st == 4 || st == 0x0e) {
+            if (device_name) {
+                const unsigned nlen = std::min<unsigned>(data[0x0d], 0x80u);
+                *device_name = Text(data + 0x0e, nlen);
+            }
+            return st == 0x0e ? 0x35 : 0x33;
+        }
+        return 0;
+    }
+    case 0x3d: {
+        if (len < 0x94) return 0;
+        const uint32_t st = ReadLe32(data);
+        const uint8_t mode = data[4];
+        if (mode == 0 && st != 0 && st != 0x0b) {
+            if (device_name) {
+                const unsigned nlen = std::min<unsigned>(data[0x10], 0x80u);
+                *device_name = Text(data + 0x11, nlen);
+            }
+            return 0x36;
+        }
+        return 0;
+    }
+    case 0x3e:
+        if (len >= 2 && wait_59_shown && data[0] == 1 && data[1] == 0) return 0x8c;
+        return 0;
+    case 0x4b: {
+        if (len < 6) return 0;
+        const uint32_t st = ReadLe32(data);
+        const uint16_t service = ReadLe16(data + 4);
+        if (st == 4 || (st == 0 && (service & 6) == 0)) return 0x36;
+        return 0;
+    }
+    default:
+        return 0;
+    }
 }

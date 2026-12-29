@@ -89,6 +89,9 @@ public:
     // IGDT layer.
     virtual bool IsScreenCovered(uint8_t scr_id) const;
 
+    // Called from VDisplayTask::OnRemoveHighestPage (stock 0x0002b2a4).
+    void RemoveHighestPriorityPage();
+
 private:
     struct Entry {
         VBasePage* page;  // +0

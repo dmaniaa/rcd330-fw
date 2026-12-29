@@ -9,6 +9,13 @@ namespace STDPlusLogicalControlLibrary {
 
 namespace {
 
+const KeypadKeyDef kNumberKeys[10] = {
+    {'1', '1'}, {'2', '2'}, {'3', '3'},
+    {'4', '4'}, {'5', '5'}, {'6', '6'},
+    {'7', '7'}, {'8', '8'}, {'9', '9'},
+    {'0', '0'},
+};
+
 const KeypadKeyDef kDialerKeys[12] = {
     {'1', '1'}, {'2', '2'}, {'3', '3'},
     {'4', '4'}, {'5', '5'}, {'6', '6'},
@@ -58,7 +65,9 @@ VKeyPadCtrl::VKeyPadCtrl(const ItemContainer& key_btns, KeypadType type, VSelect
         connect(m_switch_btn, SIGNAL(SigClicked(Item*, int32_t, int32_t, int32_t)), this,
                 SLOT(OnSwitchBtnClicked(Item*, int32_t, int32_t, int32_t)));
     }
-    if (m_type == kTypeDialer) {
+    if (m_type == kTypeNumber) {
+        SetKeyDefs(kNumberKeys, 10);
+    } else if (m_type == kTypeDialer) {
         SetKeyDefs(kDialerKeys, 12);
     } else if (m_type == kTypeFreeSpeller || m_type == kTypeMatchSpeller) {
         SetKeyDefs(kQwertyUpper, 28);
@@ -71,6 +80,16 @@ VKeyPadCtrl::~VKeyPadCtrl() {}
 
 void VKeyPadCtrl::SetKeyDefs(const KeypadKeyDef* defs, size_t count) {
     m_key_defs.assign(defs, defs + count);
+}
+
+// 0x0030c0f8 VKeyPadCtrl::SetKeyEnabled
+void VKeyPadCtrl::SetKeyEnabled(uint8_t digit, bool enabled) {
+    if (m_type != kTypeNumber || digit > 9) return;
+    const size_t idx = (digit == 0) ? 9u : static_cast<size_t>(digit - 1u);
+    if (idx >= m_key_btns.size() || !m_key_btns[idx]) return;
+    if (IgdtButton* btn = dynamic_cast<IgdtButton*>(m_key_btns[idx])) {
+        btn->SetState(enabled ? 0 : 2);
+    }
 }
 
 void VKeyPadCtrl::SetUppercase(bool upper) {

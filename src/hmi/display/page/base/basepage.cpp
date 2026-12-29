@@ -43,8 +43,7 @@ const uint8_t kHeadlineReload = 0x14;
 // Stock globals shared by every page.
 uint8_t g_headlineTicks = 0;        // 0x00a0f58b
 // Stock 0x00a0f54d..0x00a0f551: raw-touch exclusion flags for the five status-line
-// popup areas. TODO(phase3g): their writers (0x002b9184, 0x002bb8dc) are not
-// ported, so they stay false.
+// popup areas (0x002b8f88 / 0x002bb8e0).
 bool g_rawTouchBlock[5] = {false, false, false, false, false};
 bool g_headlineFirstTime = true;    // 0x0096c89e
 // Every third UpdateHeadlineDisplay re-reads the mute and Bluetooth status.
@@ -332,4 +331,16 @@ void VBasePage::RREDnHandler() {
 void VBasePage::RREPushHandler(int state) {
     if (!PageCanTakeRre(this)) return;
     STDPlusLogicalControlLibrary::VCursorLogic::Instance()->RREPushHandler(state);
+}
+
+void VBasePage::SetRawTouchBlock(int index, bool blocked) {
+    if (index >= 0 && index < 5) {
+        g_rawTouchBlock[index] = blocked;
+    }
+}
+
+void VBasePage::ClearRawTouchBlocks() {
+    for (int i = 0; i < 5; ++i) {
+        g_rawTouchBlock[i] = false;
+    }
 }

@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 #include <vector>
+#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
 
@@ -52,17 +53,24 @@ public:
     void ForceShowScreen(uint8_t scr_id);
     // Shows popup slot pop_id (0x00053d94).
     void ShowPopPage(uint8_t pop_id);
+    // Checks whether popup pop_id may be shown in the current power/ready state (0x00050ffc).
+    bool CheckPopupToShow(uint8_t pop_id, uint32_t* allow_out);
     // Top active popup slot, or kPopPageCount (0xb4) when none (0x00050ce0).
     uint8_t GetTopPopPage() const;
     // Closes popup slot pop_id unless its minimum hold time still runs (then
-    // it closes when the hold ends).
+    // it closes when the hold ends) (0x00053b98).
     void ClosePage(uint8_t pop_id);
     // Restarts the auto-close time of popup slot pop_id (0x00050c64).
     void ResetPopTimer(uint8_t pop_id);
     // Removes the main page of an audio source (0x000506d0).
     void RemoveMainPage(int audio_src);
-    // Closes popup slot pop_id now.
+    // Closes popup slot pop_id immediately, ignoring minimum hold (0x000537fc).
+    void ClosePopImmediate(uint8_t pop_id);
+    // Alias for ClosePopImmediate (0x000537fc).
     void ForceClosePage(uint8_t pop_id);
+    // +0x4e: set when a popup page consumed a hard key (0x00050b88 / 0x00050b80).
+    bool GetPopupConsumedKey() const;
+    void SetPopupConsumedKey(bool consumed);
     // Removes an IGDT screen.
     void RemovePage(uint8_t scr_id);
     int GetLanguage() const;
@@ -89,11 +97,28 @@ public:
     bool ScreenOffEnabled() const;
     void SetScreenOff(bool enabled);
     void ClearBacklightTimer();
-    // SafeCode lock state (+0xe0: 0xff=unknown, 0=unlocked, 1=locked).
+    // SafeCode anti-theft state & transitions (0x00051b08..0x00051c48, 0x000539dc, 0x00053a54, 0x00054038, 0x000540b0).
+    QString GetSystemSafecode() const;
+    void SetSystemSafecode(const QString& code);
     uint8_t GetSafeCodeLockState() const;
     void SetSafeCodeLockState(uint8_t state);
+    uint8_t GetSafeCodeRemainingAttempt() const;
+    void SetSafeCodeRemainingAttempt(uint8_t attempts);
+    uint8_t GetSafeCodeLockMinute() const;
+    void SetSafeCodeLockMinute(uint8_t minutes);
     void SetSafeCodeRawState(uint8_t raw);
     void SetSafeCodeUnlockSrc(uint8_t src);
+    uint8_t GetSafeCodeAssemblyUnlockEnable() const;
+    void SetSafeCodeAssemblyUnlockEnable(uint8_t enable);
+    uint8_t GetSafeCodeAssemblyUnlockCount() const;
+    void SetSafeCodeAssemblyUnlockCount(uint8_t count);
+    void SyncSafeCodeAssemblyUnlockToPSS();
+    uint8_t GetSafeCodeAssemblyKeyFlag() const;
+    void SetSafeCodeAssemblyKeyFlag(uint8_t flag);
+    uint8_t GetSafeCodeLockingFlag() const;
+    void SetSafeCodeLockingFlag(bool locking);
+    void ShowSafeCodeIfLocked();
+    void CloseSafeCodePopups();
     void UnlockSafeCode();
     void LockSafeCode();
     // Raw +0x2c / +0x30 stores (VControlTask 0x74:0x81 path); unlike
@@ -140,6 +165,7 @@ private:
 
     VDisplayProxy();
     void ClosePopSlot(uint8_t pop_id);
+    bool CanDimDisplay() const;
     void EmitForceShow(uint8_t scr_id);
 
 private slots:
@@ -155,13 +181,22 @@ private:
     uint8_t m_screen_off;    // +0x35
     int m_region;             // +0x44
     int m_language;           // +0x48
+    bool m_popup_consumed_key; // +0x4e
     int m_backlight_timer;    // +0x50
+    PopStack m_pop_stack;     // +0x54..+0xcc: 10-entry priority stack & hidden history
     int m_pending_popup;      // +0xd4
     int m_media_play_context; // +0xd8
     int m_car_fsg_reason;     // +0xbc
+    QString m_safecode;            // +0xdc (default "0000")
     uint8_t m_safecode_lock_state; // +0xe0 (0xff unknown, 0 unlocked, 1 locked)
-    uint8_t m_safecode_raw_state;  // +0xe2
-    uint8_t m_safecode_unlock_src; // +0xe3
+    uint8_t m_safecode_remaining_attempt; // +0xe1 (0xff unknown, 0..2)
+    uint8_t m_safecode_lock_minute; // +0xe2 (default 60)
+    uint8_t m_safecode_unlock_src; // +0xe3 (0xff locked, 0 PIN, 1 BAP, 2 assembly)
+    uint8_t m_safecode_raw_state;  // +0xe4 (raw BAP 0xa2:0x09 state)
+    uint8_t m_safecode_assembly_unlock_enable; // +0xe6 (0xff unknown, 0/1/2)
+    uint8_t m_safecode_assembly_unlock_count;  // +0xe7 (0xff unknown, 0..50)
+    uint8_t m_safecode_assembly_key_flag;      // +0xe8
+    uint8_t m_safecode_locking_flag;           // +0xe9
     volatile uint8_t m_car_view_type; // +0xef
     volatile uint8_t m_igdt_shown;  // +0xc8 (written on the igdtTask thread)
     mutable int m_touch_tone;  // +0x40, VMF read reply and display thread
@@ -171,6 +206,10 @@ private:
     PopTimerSlot m_pop_timer[kPopPageCount];  // +0x18 / +0x1c / +0x20 arrays
     QTimer m_popup_tick;  // ours, see PopupTimeOutTick
     std::vector<PopupRect> m_popup_rects;  // +0xf0
+    // Guards popup stack/state/timers, SafeCode state, popup rects, and display
+    // bookkeeping across VMF/control/display/main threads. Never held across
+    // calls into VPageManager, m_sink, or other proxies (lock-order rule).
+    mutable QMutex m_lock;
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_DISPLAY_VDISPLAYPROXY_H
