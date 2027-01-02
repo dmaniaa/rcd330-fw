@@ -41,8 +41,9 @@ command -v zig >/dev/null 2>&1 && HAVE_ZIG=1
 
 # 1. EGL / GLES2 software framebuffer shim (gl_fb_shim.c)
 GL_SRC="$ROOT_DIR/tools/arm_gl/gl_fb_shim.c"
+GL_VER="$ROOT_DIR/tools/arm_gl/gl_fb_shim.ver"
 GL_OUT="$BUILD_DIR/arm_gl/libEGL.so.1"
-if [[ $FORCE -eq 1 ]] || [[ ! -f "$GL_OUT" ]] || [[ "$GL_SRC" -nt "$GL_OUT" ]]; then
+if [[ $FORCE -eq 1 ]] || [[ ! -f "$GL_OUT" ]] || [[ "$GL_SRC" -nt "$GL_OUT" ]] || [[ "$GL_VER" -nt "$GL_OUT" ]]; then
     if [[ $HAVE_ZIG -eq 1 ]]; then
         ZIG_LIB="$(zig env | sed -n 's/.*lib_dir[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
         if [[ -n "$ZIG_LIB" && "$ZIG_LIB" != /* ]]; then
@@ -67,14 +68,15 @@ if [[ $FORCE -eq 1 ]] || [[ ! -f "$GL_OUT" ]] || [[ "$GL_SRC" -nt "$GL_OUT" ]]; 
                 -isystem "$ZIG_LIB/libc/include/arm-linux-any" \
                 -isystem "$ZIG_LIB/libc/include/any-linux-any" \
                 -c "$GL_SRC" -o "$GL_OBJ"
-            zig cc -target arm-linux-gnueabi.2.13 -shared -Wl,--gc-sections -Wl,-s -Wl,-soname,libEGL.so.1 \
+            zig cc -target arm-linux-gnueabi.2.13 -shared -Wl,--gc-sections -Wl,-s \
+                -Wl,--version-script="$GL_VER" -Wl,-soname,libEGL.so.1 \
                 -o "$GL_OUT" "$GL_OBJ"
             rm -f "$GL_OBJ"
         else
             echo "Building gl_fb_shim with zig cc..."
             zig cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon -mfpu=neon -mfloat-abi=softfp \
                 -O3 -g0 -ffile-prefix-map="$ROOT_DIR=." -ftree-vectorize -ffast-math \
-                -shared -fPIC -Wl,-s -Wl,-soname,libEGL.so.1 \
+                -shared -fPIC -Wl,-s -Wl,--version-script="$GL_VER" -Wl,-soname,libEGL.so.1 \
                 -o "$GL_OUT" "$GL_SRC"
         fi
         cp -f "$GL_OUT" "$BUILD_DIR/arm_gl/libGLESv2.so.2"
@@ -84,7 +86,7 @@ if [[ $FORCE -eq 1 ]] || [[ ! -f "$GL_OUT" ]] || [[ "$GL_SRC" -nt "$GL_OUT" ]]; 
             -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=softfp \
             -ftree-vectorize -ffast-math \
             -U_TIME_BITS -U_FILE_OFFSET_BITS \
-            -shared -fPIC -Wl,-s -Wl,-soname,libEGL.so.1 \
+            -shared -fPIC -Wl,-s -Wl,--version-script="$GL_VER" -Wl,-soname,libEGL.so.1 \
             -o "$GL_OUT" "$GL_SRC"
         cp -f "$GL_OUT" "$BUILD_DIR/arm_gl/libGLESv2.so.2"
     elif [[ -f "$PREBUILT_DIR/libEGL.so.1" ]]; then
@@ -99,21 +101,26 @@ fi
 
 # 2. HAL / VIP MMIO / virtual /dev/event0 LD_PRELOAD shim (hal_gpio_shim.c)
 # Stock PSS requests a 4 KiB worker stack. Leave space for its callers and libc.
+# The version script is critical: without it, older zig releases export static
+# compiler_rt symbols (__aeabi_unwind_cpp_pr0/1/2) that shadow libgcc_s.so.1
+# under LD_PRELOAD and break C++ exception unwinding across all guest binaries.
 HAL_SRC="$ROOT_DIR/tools/arm_hal_shim/hal_gpio_shim.c"
+HAL_VER="$ROOT_DIR/tools/arm_hal_shim/hal_gpio_shim.ver"
 HAL_OUT="$BUILD_DIR/arm_hal_shim/libhal_gpio_shim.so"
-if [[ $FORCE -eq 1 ]] || [[ ! -f "$HAL_OUT" ]] || [[ "$HAL_SRC" -nt "$HAL_OUT" ]]; then
+if [[ $FORCE -eq 1 ]] || [[ ! -f "$HAL_OUT" ]] || [[ "$HAL_SRC" -nt "$HAL_OUT" ]] || [[ "$HAL_VER" -nt "$HAL_OUT" ]]; then
     if [[ $HAVE_ZIG -eq 1 ]]; then
         echo "Building hal_gpio_shim with zig cc..."
         zig cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -O2 -g0 \
             -ffile-prefix-map="$ROOT_DIR=." \
             -Wframe-larger-than=1024 -Werror=frame-larger-than \
-            -shared -fPIC -Wl,-s -o "$HAL_OUT" "$HAL_SRC" -ldl -lpthread
+            -shared -fPIC -Wl,-s -Wl,--version-script="$HAL_VER" \
+            -o "$HAL_OUT" "$HAL_SRC" -ldl -lpthread
     elif [[ $HAVE_ARM_GCC -eq 1 ]] && [[ -f "$FW_LIB/libc.so.6" ]]; then
         echo "Building hal_gpio_shim with arm-linux-gnueabi-gcc (linked against target glibc 2.13)..."
         arm-linux-gnueabi-gcc -O2 -g0 -ffile-prefix-map="$ROOT_DIR=." \
             -march=armv7-a -mfpu=vfpv3 -mfloat-abi=softfp \
             -U_TIME_BITS -U_FILE_OFFSET_BITS \
-            -shared -fPIC -nostdlib -Wl,-s \
+            -shared -fPIC -nostdlib -Wl,-s -Wl,--version-script="$HAL_VER" \
             -Werror=frame-larger-than=1024 -o "$HAL_OUT" "$HAL_SRC" \
             "$FW_LIB/libdl.so.2" "$FW_LIB/libpthread.so.0" "$FW_LIB/libc.so.6" -lgcc
     elif [[ -f "$PREBUILT_DIR/libhal_gpio_shim.so" ]]; then

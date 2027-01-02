@@ -305,8 +305,13 @@ void CodingTab::saveWithMode(bool rawHexOnly) {
     }
     renderPayload(updated);
     if (m_vip && m_vip->isConnected()) {
-        m_vip->sendCommands(updated.vipCmds, [this](const QStringList &replies) {
-            m_msgLabel->setText("Saved & sent to VIP (" + replies.join(", ") + ")");
+        m_vip->sendCommands(updated.vipCmds, [this, plat](const QStringList &replies) {
+            if (replies.contains("ERR PLATFORM_RESTART_REQUIRED")) {
+                m_msgLabel->setText(
+                    QString("Saved %1 coding — restart run_rcd330.sh to switch RH850 VIP image").arg(plat));
+            } else {
+                m_msgLabel->setText("Saved & sent to VIP (" + replies.join(", ") + ")");
+            }
         });
     } else {
         m_msgLabel->setText("Saved locally (VIP offline — will sync on connect)");
@@ -322,8 +327,14 @@ void CodingTab::onResetDefaults() {
     }
     renderPayload(p);
     if (m_vip && m_vip->isConnected()) {
-        m_vip->sendCommands(p.vipCmds, [this](const QStringList &replies) {
-            m_msgLabel->setText("Reset to defaults & sent to VIP (" + replies.join(", ") + ")");
+        const QString plat = p.platform;
+        m_vip->sendCommands(p.vipCmds, [this, plat](const QStringList &replies) {
+            if (replies.contains("ERR PLATFORM_RESTART_REQUIRED")) {
+                m_msgLabel->setText(
+                    QString("Reset to %1 defaults — restart run_rcd330.sh to switch RH850 VIP image").arg(plat));
+            } else {
+                m_msgLabel->setText("Reset to defaults & sent to VIP (" + replies.join(", ") + ")");
+            }
         });
     } else {
         m_msgLabel->setText("Reset locally (VIP offline — will sync on connect)");

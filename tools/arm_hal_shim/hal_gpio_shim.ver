@@ -1,0 +1,19 @@
+{
+  global:
+    access;
+    close;
+    fcntl;
+    fopen;
+    fopen64;
+    ioctl;
+    log_simple;
+    msgget;
+    msgsnd;
+    open;
+    open64;
+    os_timer_start_one_shot_milliseconds;
+    shmget;
+    write;
+  local:
+    *;
+};

@@ -153,8 +153,12 @@ class Rcd330Qemu:
             coding_file = os.environ.get("RCD330_TEST_CODING")
         vip_image = os.environ.get("RCD330_VIP_IMAGE")
         # The PQ RH850 firmware reports PQ even with an MQB coding file.
+        # Prefer extracted-fw/5532_280b/vipImage.bin if present; otherwise let
+        # run_rcd330.sh auto-resolve an MQB VIP from build/cache or original-fw/.
         if not vip_image and profile == "mqb":
-            vip_image = str(ROOT / "extracted-fw" / "5532_280b" / "vipImage.bin")
+            cand = ROOT / "extracted-fw" / "5532_280b" / "vipImage.bin"
+            if cand.is_file():
+                vip_image = str(cand)
         if vip_image:
             cmd += ["--vip-image", vip_image]
         if coding_file is not None:

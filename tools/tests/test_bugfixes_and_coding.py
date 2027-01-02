@@ -59,9 +59,12 @@ class TestBugfixesAndCoding(unittest.TestCase):
         # /bin/bash must NOT be a symlink to busybox (no bash applet in busybox-armv5l!)
         self.assertNotIn('ln -sf busybox "$FACTORY_BASE_STAGE/bin/bash"', build_sh)
         self.assertIn("exec /bin/ash", build_sh)
-        # /sbin/init must mount usbfs, create /var/run, and put /opt and . in PATH for start_carplay.sh
+        # /sbin/init must mount usbfs, create /var/run, raise AF_UNIX rmem+wmem before rcS,
+        # and put /opt and . in PATH for start_carplay.sh
         self.assertIn("/proc/bus/usb", init_c)
         self.assertIn("/var/run", init_c)
+        self.assertIn("/proc/sys/net/core/wmem_default", init_c)
+        self.assertIn("/proc/sys/net/core/wmem_max", init_c)
         self.assertIn('setenv("PATH"', init_c)
         self.assertIn("/opt", init_c)
         # hal_gpio_shim must virtualize /dev/ttymxc4 for opt/bt and announce BT_VER from stdplus.ini
@@ -287,6 +290,196 @@ class TestBugfixesAndCoding(unittest.TestCase):
         self.assertIn("s->rpm = 0;", reset_fn)
         self.assertIn("s->doors_mask = 0;", reset_fn)
         self.assertIn("s->lights_mask = 0;", reset_fn)
+
+    def test_resolve_vip_image_pairs_platform_and_isolates_unknowns(self):
+        import tarfile
+        import rcd330_coding as rc
+
+        pq_blob = b"\x00" * 64 + b"20140410_BAP_v1.7.1" + b"6RD035187B " + b"\x00" * 64
+        mqb_blob = b"\x00" * 64 + b"20140410_BAP_v1.7.1" + b"EV_MUGlb4CGen25TPWR" + b"\x00" * 64
+        synth_blob = b"SYNTH_VIP"
+
+        self.assertEqual(rc.detect_vip_platform_bytes(pq_blob), "PQ")
+        self.assertEqual(rc.detect_vip_platform_bytes(mqb_blob), "MQB")
+        self.assertEqual(rc.detect_vip_platform_bytes(synth_blob), "UNKNOWN")
+
+        def make_tar(path: pathlib.Path, vip_data: bytes):
+            with tarfile.open(path, "w") as tf:
+                info = tarfile.TarInfo("vipImage.bin")
+                info.size = len(vip_data)
+                tf.addfile(info, io.BytesIO(vip_data))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            orig = root / "original-fw"
+            orig.mkdir()
+            pq_tar = orig / "std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
+            mqb_tar = orig / "std_plus_pss-6.5inch_280B_5532.tar"
+            make_tar(pq_tar, pq_blob)
+            make_tar(mqb_tar, mqb_blob)
+
+            default_vip = root / "build" / "cache" / "pq" / "vipImage.bin"
+            default_vip.parent.mkdir(parents=True)
+            default_vip.write_bytes(pq_blob)
+
+            # Matching platform -> no override
+            same = rc.resolve_vip_image("PQ", default_vip, pq_tar, root)
+            self.assertFalse(same["overridden"])
+            self.assertEqual(same["vip_image"], str(default_vip))
+
+            # Mismatched platform (PQ tar + MQB coding) -> dry-run resolves without extracting
+            dry = rc.resolve_vip_image("MQB", default_vip, pq_tar, root, dry_run=True)
+            self.assertTrue(dry["overridden"])
+            self.assertEqual(dry["platform"], "MQB")
+            self.assertEqual(dry["default_platform"], "PQ")
+            self.assertFalse(pathlib.Path(dry["vip_image"]).exists())
+
+            # Real run extracts MQB vipImage.bin into build/cache/vip_mqb.bin
+            real = rc.resolve_vip_image("MQB", default_vip, pq_tar, root, dry_run=False)
+            self.assertTrue(real["overridden"])
+            cached_mqb = pathlib.Path(real["vip_image"])
+            self.assertTrue(cached_mqb.is_file())
+            self.assertEqual(cached_mqb.read_bytes(), mqb_blob)
+
+            # Synthetic/unknown VIP is never overridden
+            synth_vip = root / "build" / "cache" / "synth" / "vipImage.bin"
+            synth_vip.parent.mkdir(parents=True)
+            synth_vip.write_bytes(synth_blob)
+            synth_res = rc.resolve_vip_image("MQB", synth_vip, pq_tar, root)
+            self.assertFalse(synth_res["overridden"])
+            self.assertEqual(synth_res["vip_image"], str(synth_vip))
+
+            # Missing matching VIP returns a clean actionable error
+            mqb_tar.unlink()
+            cached_mqb.unlink()
+            missing = rc.resolve_vip_image("MQB", default_vip, pq_tar, root)
+            self.assertIn("error", missing)
+            self.assertIn("--vip-image", missing["error"])
+
+    def test_shims_do_not_export_unwinder_or_compiler_rt_symbols(self):
+        """LD_PRELOADed libhal_gpio_shim.so and libEGL.so.1 must use version scripts
+        so Zig's compiler_rt (__aeabi_unwind_cpp_pr0/1/2) never shadows libgcc_s.so.1
+        and breaks C++ exception unwinding in opt/exlap and stock opt/hmi."""
+        import subprocess
+        shims_sh = (ROOT / "tools/build_shims.sh").read_text()
+        self.assertIn("--version-script=", shims_sh)
+        self.assertTrue((ROOT / "tools/arm_hal_shim/hal_gpio_shim.ver").is_file())
+        self.assertTrue((ROOT / "tools/arm_gl/gl_fb_shim.ver").is_file())
+
+        for rel in (
+            "tools/prebuilt/libhal_gpio_shim.so",
+            "tools/prebuilt/libEGL.so.1",
+            "build/arm_hal_shim/libhal_gpio_shim.so",
+            "build/arm_gl/libEGL.so.1",
+        ):
+            p = ROOT / rel
+            if not p.is_file():
+                continue
+            out = subprocess.check_output(["nm", "-D", "--defined-only", str(p)], text=True)
+            leaked = [
+                ln for ln in out.splitlines()
+                if any(tok in ln for tok in ("__aeabi_", "_Unwind_", "__gnu_unwind"))
+            ]
+            self.assertEqual(leaked, [], f"{rel} leaks unwinder/compiler_rt symbols: {leaked[:10]}")
+            if rel == "build/arm_hal_shim/libhal_gpio_shim.so":
+                exported = {ln.split()[-1] for ln in out.splitlines() if ln.strip()}
+                self.assertTrue(
+                    {"open", "open64", "fopen", "fopen64", "ioctl", "os_timer_start_one_shot_milliseconds", "log_simple"}.issubset(exported),
+                    f"{rel} missing expected shim interposers: {exported}",
+                )
+
+    def test_bootlogo_mtd5_seeding_and_init_checksum_helper(self):
+        """rcd330_coding.py seeds /pss2/mtd5.bin with a valid 800x480 BGRA+XOR
+        slot matching platform / MQB Byte 18 (or script/logo.bin), and init.c
+        renders it onto /dev/fb0 before rcS."""
+        import struct
+        import subprocess
+        import zlib
+        import rcd330_coding as rc
+
+        def make_solid_png(w, h, r, g, b):
+            def chunk(ctype, data):
+                crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
+                return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", crc)
+            ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+            row = b"\x00" + bytes([r, g, b]) * w
+            idat = zlib.compress(row * h, 1)
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+        with tempfile.TemporaryDirectory() as td:
+            stage = pathlib.Path(td)
+            (stage / "opt/gresfiles/Startscreens_ASIA").mkdir(parents=True)
+            (stage / "opt/gresfiles/Startscreens_EU").mkdir(parents=True)
+            # ASIA normal = red (255,0,0) -> BGRA = 00 00 ff ff
+            (stage / "opt/gresfiles/Startscreens_ASIA/Startscreen_Normal.png").write_bytes(
+                make_solid_png(800, 480, 0xCC, 0x44, 0x11)
+            )
+            # EU GTI (0x1B = 2*12 + 3) = blue (0x11, 0x22, 0xEE) -> BGRA = ee 22 11 ff
+            (stage / "opt/gresfiles/Startscreens_EU/Startscreen_GTI.png").write_bytes(
+                make_solid_png(800, 480, 0x11, 0x22, 0xEE)
+            )
+
+            # PQ selects Startscreens_ASIA/Startscreen_Normal.png
+            cfg_pq = rc.default_coding_config("5624_vw")
+            rc.seed_rootfs_coding(stage, cfg_pq)
+            mtd5 = (stage / "pss2/mtd5.bin").read_bytes()
+            self.assertEqual(len(mtd5), rc.BOOTLOGO_BLOB_SIZE)
+            self.assertTrue(rc.is_valid_bootlogo_blob(mtd5))
+            self.assertEqual(mtd5[:4], bytes([0x11, 0x44, 0xCC, 0xFF]))
+
+            # MQB Byte 18 = 0x1B selects Startscreens_EU/Startscreen_GTI.png
+            cfg_mqb = rc.apply_coding_update(
+                rc.default_coding_config("5532"),
+                {"platform": "MQB", "bootlogo_id": 0x1B},
+            )
+            rc.seed_rootfs_coding(stage, cfg_mqb)
+            mtd5_gti = (stage / "pss2/mtd5.bin").read_bytes()
+            self.assertTrue(rc.is_valid_bootlogo_blob(mtd5_gti))
+            self.assertEqual(mtd5_gti[:4], bytes([0xEE, 0x22, 0x11, 0xFF]))
+
+            # script/logo.bin takes precedence on default logo selection, not explicit GTI
+            custom_px = bytes([0x55, 0xAA, 0x33, 0xFF]) * (800 * 480)
+            custom_blob = custom_px + struct.pack("<I", rc.bootlogo_xor_checksum(custom_px))
+            (stage / "script").mkdir(parents=True)
+            (stage / "script/logo.bin").write_bytes(custom_blob)
+            rc.seed_rootfs_coding(stage, cfg_pq)
+            self.assertEqual((stage / "pss2/mtd5.bin").read_bytes()[:4], bytes([0x55, 0xAA, 0x33, 0xFF]))
+            rc.seed_rootfs_coding(stage, cfg_mqb)
+            self.assertEqual((stage / "pss2/mtd5.bin").read_bytes()[:4], bytes([0xEE, 0x22, 0x11, 0xFF]))
+
+            # Verify init.c compiles with -DINIT_HOST_TEST and mtd5_logo_checksum_valid works
+            harness = pathlib.Path(td) / "test_init_logo.c"
+            harness.write_text(
+                '#define INIT_HOST_TEST\n'
+                f'#include "{ROOT / "tools/arm_init/init.c"}"\n'
+                '#include <assert.h>\n'
+                'int main(void) {\n'
+                '    uint8_t *buf = (uint8_t *)malloc(BOOTLOGO_BLOB_SIZE);\n'
+                '    assert(buf != NULL);\n'
+                '    memset(buf, 0xff, BOOTLOGO_BLOB_SIZE);\n'
+                '    /* Erased 0xFF flash fails checksum (even word count -> XOR=0 != 0xFFFFFFFF) */\n'
+                '    assert(!mtd5_logo_checksum_valid(buf, BOOTLOGO_BLOB_SIZE));\n'
+                '    /* Non-uniform pixel pattern with matching XOR passes */\n'
+                '    buf[0] = 0x12; buf[1] = 0x34; buf[2] = 0x56; buf[3] = 0xff;\n'
+                '    uint32_t x = 0;\n'
+                '    for (size_t i = 0; i < BOOTLOGO_PIXEL_BYTES; i += 4) {\n'
+                '        x ^= (uint32_t)buf[i] | ((uint32_t)buf[i+1] << 8) | ((uint32_t)buf[i+2] << 16) | ((uint32_t)buf[i+3] << 24);\n'
+                '    }\n'
+                '    buf[BOOTLOGO_PIXEL_BYTES] = x & 0xff;\n'
+                '    buf[BOOTLOGO_PIXEL_BYTES+1] = (x >> 8) & 0xff;\n'
+                '    buf[BOOTLOGO_PIXEL_BYTES+2] = (x >> 16) & 0xff;\n'
+                '    buf[BOOTLOGO_PIXEL_BYTES+3] = (x >> 24) & 0xff;\n'
+                '    assert(mtd5_logo_checksum_valid(buf, BOOTLOGO_BLOB_SIZE));\n'
+                '    buf[100] ^= 1;\n'
+                '    assert(!mtd5_logo_checksum_valid(buf, BOOTLOGO_BLOB_SIZE));\n'
+                '    free(buf);\n'
+                '    return 0;\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            bin_path = pathlib.Path(td) / "test_init_logo"
+            subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", str(harness), "-o", str(bin_path)], check=True)
+            subprocess.run([str(bin_path)], check=True)
 
 
 if __name__ == "__main__":

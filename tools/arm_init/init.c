@@ -1,6 +1,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,8 +10,11 @@
 #include <unistd.h>
 
 #ifndef INIT_HOST_TEST
+#include <linux/fb.h>
 #include <poll.h>
 #include <signal.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/sysmacros.h>
 #include <termios.h>
@@ -297,6 +301,31 @@ static int find_pss_scsi_block_dev(const char *sysfs_root,
     return found;
 }
 
+#define BOOTLOGO_WIDTH        800u
+#define BOOTLOGO_HEIGHT       480u
+#define BOOTLOGO_PIXEL_BYTES  (BOOTLOGO_WIDTH * BOOTLOGO_HEIGHT * 4u)
+#define BOOTLOGO_BLOB_SIZE    (BOOTLOGO_PIXEL_BYTES + 4u)
+#define BOOTLOGO_BACKUP_OFF   0x300000u
+
+static int mtd5_logo_checksum_valid(const uint8_t *buf, size_t len) {
+    if (!buf || len != BOOTLOGO_BLOB_SIZE) {
+        return 0;
+    }
+    uint32_t acc = 0;
+    for (size_t off = 0; off < BOOTLOGO_PIXEL_BYTES; off += 4) {
+        uint32_t word = (uint32_t)buf[off] |
+                        ((uint32_t)buf[off + 1] << 8) |
+                        ((uint32_t)buf[off + 2] << 16) |
+                        ((uint32_t)buf[off + 3] << 24);
+        acc ^= word;
+    }
+    uint32_t stored = (uint32_t)buf[BOOTLOGO_PIXEL_BYTES] |
+                      ((uint32_t)buf[BOOTLOGO_PIXEL_BYTES + 1] << 8) |
+                      ((uint32_t)buf[BOOTLOGO_PIXEL_BYTES + 2] << 16) |
+                      ((uint32_t)buf[BOOTLOGO_PIXEL_BYTES + 3] << 24);
+    return acc == stored;
+}
+
 #ifndef INIT_HOST_TEST
 static int run_cp_rf(const char *src, const char *dst) {
     pid_t pid = fork();
@@ -381,6 +410,9 @@ static void setup_persistent_pss(void) {
         if (run_cp_rf("/pss2/.", "/mnt/rwfs/pss2/") != 0) {
             printf("init: warning: seeding /mnt/rwfs/pss2 failed\n");
         }
+    } else if (access("/mnt/rwfs/pss2/mtd5.bin", F_OK) != 0 &&
+               access("/pss2/mtd5.bin", F_OK) == 0) {
+        (void)run_cp_rf("/pss2/mtd5.bin", "/mnt/rwfs/pss2/mtd5.bin");
     }
     mkdir("/mnt/rwfs/pss2/app_data", 0755);
     sync();
@@ -575,6 +607,133 @@ static void start_uart2_cmd_daemon(void) {
     }
 }
 
+static int read_mtd5_logo_slot(int fd, off_t offset, uint8_t *buf) {
+    if (lseek(fd, offset, SEEK_SET) != offset) {
+        return 0;
+    }
+    size_t got = 0;
+    while (got < BOOTLOGO_BLOB_SIZE) {
+        ssize_t n = read(fd, buf + got, BOOTLOGO_BLOB_SIZE - got);
+        if (n < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return 0;
+        }
+        if (n == 0) {
+            return 0;
+        }
+        got += (size_t)n;
+    }
+    return mtd5_logo_checksum_valid(buf, BOOTLOGO_BLOB_SIZE);
+}
+
+/*
+ * Replicate U-Boot's mtd5 splash logo handoff to /dev/fb0: read the raw
+ * 800x480 BGRA+XOR image from /pss2/mtd5.bin (slot 0 @ 0x0, fallback slot 1
+ * @ 0x300000) and blit it onto /dev/fb0 before rcS / opt/hmi start.
+ * opt/hmi's logo_black_avoid_handle() keeps /dev/fb0 intact until its first
+ * eglSwapBuffers().
+ */
+static void display_boot_logo(void) {
+    int mtd_fd = open("/pss2/mtd5.bin", O_RDONLY);
+    if (mtd_fd < 0) {
+        return;
+    }
+    uint8_t *blob = (uint8_t *)malloc(BOOTLOGO_BLOB_SIZE);
+    if (!blob) {
+        close(mtd_fd);
+        return;
+    }
+    int slot = -1;
+    if (read_mtd5_logo_slot(mtd_fd, 0, blob)) {
+        slot = 0;
+    } else if (read_mtd5_logo_slot(mtd_fd, (off_t)BOOTLOGO_BACKUP_OFF, blob)) {
+        slot = 1;
+    }
+    close(mtd_fd);
+    if (slot < 0) {
+        free(blob);
+        return;
+    }
+
+    int fb_fd = open("/dev/fb0", O_RDWR);
+    if (fb_fd < 0) {
+        free(blob);
+        return;
+    }
+    struct fb_var_screeninfo vinfo;
+    struct fb_fix_screeninfo finfo;
+    if (ioctl(fb_fd, FBIOGET_VSCREENINFO, &vinfo) != 0 ||
+        ioctl(fb_fd, FBIOGET_FSCREENINFO, &finfo) != 0 ||
+        finfo.smem_len == 0 || finfo.line_length == 0) {
+        close(fb_fd);
+        free(blob);
+        return;
+    }
+    (void)ioctl(fb_fd, FBIOBLANK, FB_BLANK_UNBLANK);
+
+    uint8_t *fb_mmap = (uint8_t *)mmap(NULL, finfo.smem_len, PROT_READ | PROT_WRITE,
+                                       MAP_SHARED, fb_fd, 0);
+    if (fb_mmap == MAP_FAILED) {
+        close(fb_fd);
+        free(blob);
+        return;
+    }
+
+    uint32_t copy_w = vinfo.xres < BOOTLOGO_WIDTH ? vinfo.xres : BOOTLOGO_WIDTH;
+    uint32_t copy_h = vinfo.yres < BOOTLOGO_HEIGHT ? vinfo.yres : BOOTLOGO_HEIGHT;
+    int bgra_fb = (vinfo.red.offset > vinfo.blue.offset) ? 1 : 0;
+
+    if (vinfo.bits_per_pixel == 32) {
+        for (uint32_t y = 0; y < copy_h; y++) {
+            size_t row_off = (size_t)y * finfo.line_length;
+            if (row_off + (size_t)copy_w * 4u > finfo.smem_len) {
+                break;
+            }
+            const uint8_t *src = blob + (size_t)y * BOOTLOGO_WIDTH * 4u;
+            uint8_t *dst = fb_mmap + row_off;
+            if (bgra_fb) {
+                for (uint32_t x = 0; x < copy_w; x++) {
+                    dst[x * 4u + 0] = src[x * 4u + 0];
+                    dst[x * 4u + 1] = src[x * 4u + 1];
+                    dst[x * 4u + 2] = src[x * 4u + 2];
+                    dst[x * 4u + 3] = 0xffu;
+                }
+            } else {
+                for (uint32_t x = 0; x < copy_w; x++) {
+                    dst[x * 4u + 0] = src[x * 4u + 2];
+                    dst[x * 4u + 1] = src[x * 4u + 1];
+                    dst[x * 4u + 2] = src[x * 4u + 0];
+                    dst[x * 4u + 3] = 0xffu;
+                }
+            }
+        }
+    } else if (vinfo.bits_per_pixel == 16) {
+        for (uint32_t y = 0; y < copy_h; y++) {
+            size_t row_off = (size_t)y * finfo.line_length;
+            if (row_off + (size_t)copy_w * 2u > finfo.smem_len) {
+                break;
+            }
+            const uint8_t *src = blob + (size_t)y * BOOTLOGO_WIDTH * 4u;
+            uint16_t *dst = (uint16_t *)(fb_mmap + row_off);
+            for (uint32_t x = 0; x < copy_w; x++) {
+                uint16_t b = src[x * 4u + 0] >> 3;
+                uint16_t g = src[x * 4u + 1] >> 2;
+                uint16_t r = src[x * 4u + 2] >> 3;
+                dst[x] = (uint16_t)((r << 11) | (g << 5) | b);
+            }
+        }
+    }
+
+    munmap(fb_mmap, finfo.smem_len);
+    close(fb_fd);
+    free(blob);
+    printf("init: displayed boot logo from /pss2/mtd5.bin (slot %d, %ux%u %ubpp)\n",
+           slot, (unsigned)vinfo.xres, (unsigned)vinfo.yres, (unsigned)vinfo.bits_per_pixel);
+    fflush(stdout);
+}
+
 static void write_sysctl(const char *path, const char *val) {
     int fd = open(path, O_WRONLY);
     if (fd >= 0) {
@@ -592,12 +751,17 @@ int main(void) {
     mount("usbfs", "/proc/bus/usb", "usbfs", 0, NULL);
 
     /* Linux 3.0 defaults AF_UNIX max_dgram_qlen to 10 (and VMF overwrites it to
-     * 200 unless guarded by hal_gpio_shim); under slower TCG hosts, concurrent
-     * MQB BAP boot bursts overflow client sockets and trip opt/vmf's 50-error
-     * disconnect circuit breaker. */
+     * 200 unless guarded by hal_gpio_shim) and wmem_default to ~106 KiB (until
+     * net_windows.sh runs late in boot, after vmf/vgw/hmi already opened their
+     * sockets). Because Linux AF_UNIX SOCK_DGRAM accounts queued datagrams
+     * against the sender's sk_sndbuf, raise both rmem and wmem before starting
+     * rcS so MQB BAP boot bursts and /dev/mtd5 bootlogo writes never overflow
+     * VMF sockets with EAGAIN. */
     write_sysctl("/proc/sys/net/unix/max_dgram_qlen", "4096\n");
     write_sysctl("/proc/sys/net/core/rmem_default", "4194304\n");
     write_sysctl("/proc/sys/net/core/rmem_max", "8388608\n");
+    write_sysctl("/proc/sys/net/core/wmem_default", "4194304\n");
+    write_sysctl("/proc/sys/net/core/wmem_max", "8388608\n");
 
     mkdir("/dev/pts", 0755);
     mkdir("/dev/input", 0755);
@@ -639,6 +803,7 @@ int main(void) {
     }
 
     setup_persistent_pss();
+    display_boot_logo();
 
     /* Include /opt and . in PATH so unmodified start_carplay.sh ("source sourceme.sh") resolves */
     setenv("PATH", "/opt:/usr/sbin:/usr/bin:/sbin:/bin:.", 1);

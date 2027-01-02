@@ -108,9 +108,8 @@ static int is_mtd5_fd(int fd) {
 }
 
 static int mtd5_fill_ff(int fd, uint64_t offset, uint64_t length) {
-    /* Inlining must not charge every open() a 4 KiB stack frame.
-     * The stock PSS VMF thread requests only 0x1000 bytes (0x9854). */
-    static const uint8_t ff_buf[4096] = { [0 ... 4095] = 0xff };
+    /* Keep the erase fill buffer in .rodata (never on the 4 KiB PSS worker stack). */
+    static const uint8_t ff_buf[65536] = { [0 ... 65535] = 0xff };
     uint64_t done = 0;
     while (done < length) {
         uint64_t rem = length - done;

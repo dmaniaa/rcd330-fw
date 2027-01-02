@@ -16,6 +16,8 @@ if ! [[ "$VNC_PORT" =~ ^[0-9]+$ ]] || (( VNC_PORT < 5900 )); then
 fi
 VNC_DISPLAY=$((VNC_PORT - 5900))
 FW_SRC=""
+FW_EXPLICIT=0
+CFW_DEFAULT=0
 DRY_RUN=0
 REBUILD=0
 SD_IMG=""
@@ -30,7 +32,9 @@ SNAP_IMG=""
 HMI_SRC=""
 PROFILE_ENV=()
 VIP_IMAGE=""
+VIP_IMAGE_EXPLICIT=0
 VIP_DFLASH=""
+VIP_DFLASH_EXPLICIT=0
 VIP_GDB=""
 BASE_ROOTFS=""
 BASE_ROOTFS_SET=0
@@ -43,10 +47,12 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             FW_SRC="$2"
+            FW_EXPLICIT=1
             shift 2
             ;;
         --fw=*)
             FW_SRC="${1#*=}"
+            FW_EXPLICIT=1
             shift
             ;;
         --base-rootfs)
@@ -213,10 +219,12 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             VIP_IMAGE="$2"
+            VIP_IMAGE_EXPLICIT=1
             shift 2
             ;;
         --vip-image=*)
             VIP_IMAGE="${1#*=}"
+            VIP_IMAGE_EXPLICIT=1
             shift
             ;;
         --vip-dflash)
@@ -225,10 +233,12 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             VIP_DFLASH="$2"
+            VIP_DFLASH_EXPLICIT=1
             shift 2
             ;;
         --vip-dflash=*)
             VIP_DFLASH="${1#*=}"
+            VIP_DFLASH_EXPLICIT=1
             shift
             ;;
         --vip-gdb)
@@ -251,6 +261,7 @@ while [[ $# -gt 0 ]]; do
         *)
             if [[ -z "$FW_SRC" ]]; then
                 FW_SRC="$1"
+                FW_EXPLICIT=1
                 shift
             else
                 echo "Unexpected argument: $1" >&2
@@ -277,22 +288,45 @@ if [[ -n "$BASE_ROOTFS" ]]; then
     BASE_ROOTFS_ABS="$(cd "$BASE_ROOTFS" && pwd -P)"
 fi
 
-if [[ -z "$FW_SRC" ]]; then
-    FW_SRC="$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
+if [[ "$FW_EXPLICIT" -eq 0 ]]; then
+    if [[ -n "$HMI_SRC" ]]; then
+        # Running just the HMI in the emulator layers QEMU shims + --hmi on top
+        # of the shim-free CFW rootfs.
+        FW_SRC="$ROOT_DIR/build/cfw/rcd330-cfw-5624_VW_PQ_ROW.tar"
+        CFW_DEFAULT=1
+        if [[ "$DRY_RUN" -eq 0 ]] && \
+           [[ "$REBUILD" -eq 1 || ! -f "$FW_SRC" || "$ROOT_DIR/tools/build_cfw_rootfs.py" -nt "$FW_SRC" ]]; then
+            echo "Building shim-free CFW rootfs ($FW_SRC)..."
+            python3 "$ROOT_DIR/tools/build_cfw_rootfs.py"
+        fi
+    else
+        FW_SRC="$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
+    fi
 fi
 
-if [[ ! -f "$FW_SRC" || "$FW_SRC" != *.tar ]]; then
+FW_PROBE_TAR="$FW_SRC"
+if [[ "$CFW_DEFAULT" -eq 1 && "$DRY_RUN" -eq 1 && ! -f "$FW_SRC" ]]; then
+    # Keep --dry-run side-effect-free when build/cfw/*.tar has not been built yet:
+    # probe VIP metadata against its 5624 base archive (identical vipImage.bin).
+    FW_PROBE_TAR="$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
+fi
+
+if [[ ! -f "$FW_PROBE_TAR" || "$FW_SRC" != *.tar ]]; then
     echo "Error: firmware source must be an existing .tar archive (got: $FW_SRC)" >&2
     exit 1
 fi
 
-FW_DIR_ABS="$(cd "$(dirname "$FW_SRC")" && pwd -P)"
 FW_BASE="$(basename "$FW_SRC" .tar)"
-if [[ "$FW_DIR_ABS" == "$ROOT_DIR/original-fw" ]]; then
+if [[ "$CFW_DEFAULT" -eq 1 ]]; then
     FW_ID="$FW_BASE"
 else
-    PATH_HASH="$(printf '%s' "$FW_DIR_ABS/$FW_BASE.tar" | cksum | awk '{print $1}')"
-    FW_ID="${FW_BASE}_${PATH_HASH}"
+    FW_DIR_ABS="$(cd "$(dirname "$FW_SRC")" && pwd -P)"
+    if [[ "$FW_DIR_ABS" == "$ROOT_DIR/original-fw" || "$FW_DIR_ABS" == "$ROOT_DIR/build/cfw" ]]; then
+        FW_ID="$FW_BASE"
+    else
+        PATH_HASH="$(printf '%s' "$FW_DIR_ABS/$FW_BASE.tar" | cksum | awk '{print $1}')"
+        FW_ID="${FW_BASE}_${PATH_HASH}"
+    fi
 fi
 if [[ -n "$BASE_ROOTFS" ]]; then
     FW_ID="${FW_ID}_base"
@@ -318,8 +352,48 @@ if [[ -z "$CODING_FILE" ]]; then
     CODING_FILE="$ROOT_DIR/build/coding/${FW_ID}.json"
 fi
 
+VIP_CODING_JSON="$(python3 "$ROOT_DIR/tools/rcd330_coding.py" load --coding-file "$CODING_FILE" --fw-id "$FW_ID")"
+CODING_PLATFORM="$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["config"]["platform"])' "$VIP_CODING_JSON")"
+
 tar_has_vip() {
     tar -tf "$1" 2>/dev/null | grep -Eq '^(\./)?vipImage\.bin$'
+}
+
+resolve_platform_vip() {
+    # When --vip-image was not given explicitly, ensure the RH850 vipImage.bin
+    # matches CODING_PLATFORM (PQ vs MQB are distinct RH850 firmware builds;
+    # a PQ VIP always reports platform=1 via IPCL 0x0E:0x02).
+    if [[ "$VIP_IMAGE_EXPLICIT" -eq 1 ]]; then
+        return 0
+    fi
+    local dry_arg=()
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        dry_arg=(--dry-run)
+    fi
+    local res
+    if ! res="$(python3 "$ROOT_DIR/tools/rcd330_coding.py" resolve-vip \
+        --platform "$CODING_PLATFORM" \
+        --default-vip "$VIP_IMAGE" \
+        --fw-tar "$FW_PROBE_TAR" \
+        --repo-root "$ROOT_DIR" \
+        ${dry_arg[@]+"${dry_arg[@]}"})"; then
+        exit 1
+    fi
+    local resolved overridden def_plat
+    resolved="$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["vip_image"])' "$res")"
+    overridden="$(python3 -c 'import json, sys; print(1 if json.loads(sys.argv[1]).get("overridden") else 0)' "$res")"
+    def_plat="$(python3 -c 'import json, sys; print(json.loads(sys.argv[1]).get("default_platform", ""))' "$res")"
+    if [[ "$overridden" -eq 1 ]]; then
+        VIP_IMAGE="$resolved"
+        if [[ "$VIP_DFLASH_EXPLICIT" -eq 0 ]]; then
+            local plat_lower
+            plat_lower="$(printf '%s' "$CODING_PLATFORM" | tr '[:upper:]' '[:lower:]')"
+            VIP_DFLASH="$CACHE_DIR/vip_dflash_${plat_lower}.bin"
+        fi
+        if [[ "$DRY_RUN" -eq 0 ]]; then
+            echo "Coding selects ${CODING_PLATFORM}, but ${FW_ID} bundles a ${def_plat} RH850 vipImage.bin; using ${CODING_PLATFORM} VIP: ${VIP_IMAGE}"
+        fi
+    fi
 }
 
 if [[ -n "$PSS_IMG" && -d "$PSS_IMG" ]]; then
@@ -361,7 +435,9 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
             "$FACTORY_BASE_CPIO" \
             "$ROOT_DIR/tools/build_shims.sh" \
             "$ROOT_DIR/tools/arm_gl/gl_fb_shim.c" \
+            "$ROOT_DIR/tools/arm_gl/gl_fb_shim.ver" \
             "$ROOT_DIR/tools/arm_hal_shim/hal_gpio_shim.c" \
+            "$ROOT_DIR/tools/arm_hal_shim/hal_gpio_shim.ver" \
             "$ROOT_DIR/tools/arm_init/init.c" \
             "$ROOT_DIR/tools/prebuilt/libEGL.so.1" \
             "$ROOT_DIR/tools/prebuilt/libhal_gpio_shim.so" \
@@ -396,6 +472,7 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
         echo "Error: RH850 vipImage.bin is required (not found in $FW_SRC and --vip-image not provided)" >&2
         exit 1
     fi
+    resolve_platform_vip
     if [[ -z "$VIP_DFLASH" ]]; then
         VIP_DFLASH="$CACHE_DIR/vip_dflash.bin"
     fi
@@ -446,7 +523,7 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     fi
 else
     if [[ -z "$VIP_IMAGE" ]]; then
-        if [[ -f "$CACHE_VIP_IMAGE" ]] || tar_has_vip "$FW_SRC"; then
+        if [[ -f "$CACHE_VIP_IMAGE" ]] || tar_has_vip "$FW_PROBE_TAR"; then
             VIP_IMAGE="$CACHE_VIP_IMAGE"
         fi
     fi
@@ -454,6 +531,7 @@ else
         echo "Error: RH850 vipImage.bin is required (not found in $FW_SRC and --vip-image not provided)" >&2
         exit 1
     fi
+    resolve_platform_vip
     if [[ -z "$VIP_DFLASH" ]]; then
         VIP_DFLASH="$CACHE_DIR/vip_dflash.bin"
     fi
@@ -516,7 +594,6 @@ QEMU_CMD+=(
     -chardev "socket,id=vipctl,host=127.0.0.1,port=${VIP_PORT},server=on,wait=off"
     -global rcd330-vip.chardev=vipctl
 )
-VIP_CODING_JSON="$(python3 "$ROOT_DIR/tools/rcd330_coding.py" load --coding-file "$CODING_FILE" --fw-id "$FW_ID")"
 VIP_CODING_GLOBALS="$(python3 -c '
 import json, sys
 cfg = json.loads(sys.argv[1])["config"]

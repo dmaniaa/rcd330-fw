@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT_DIR/tools/guest_media.sh"
 FW_SRC=""
+FW_EXPLICIT=0
 FORCE=0
 USER_OUT_CPIO=""
 USER_OUT_ZIMAGE=""
@@ -46,10 +47,12 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             FW_SRC="$2"
+            FW_EXPLICIT=1
             shift 2
             ;;
         --fw=*)
             FW_SRC="${1#*=}"
+            FW_EXPLICIT=1
             shift
             ;;
         --base-rootfs)
@@ -118,6 +121,7 @@ while [[ $# -gt 0 ]]; do
         *)
             if [[ -z "$FW_SRC" ]]; then
                 FW_SRC="$1"
+                FW_EXPLICIT=1
                 shift
             else
                 echo "Unexpected argument: $1" >&2
@@ -139,8 +143,18 @@ if [[ -n "$BASE_ROOTFS" ]]; then
     BASE_ROOTFS_ABS="$(cd "$BASE_ROOTFS" && pwd -P)"
 fi
 
-if [[ -z "$FW_SRC" ]]; then
-    FW_SRC="$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
+if [[ "$FW_EXPLICIT" -eq 0 ]]; then
+    if [[ -n "$HMI_SRC" ]]; then
+        # Running just the HMI in the emulator layers QEMU shims + --hmi on top
+        # of the shim-free CFW rootfs.
+        FW_SRC="$ROOT_DIR/build/cfw/rcd330-cfw-5624_VW_PQ_ROW.tar"
+        if [[ ! -f "$FW_SRC" || "$ROOT_DIR/tools/build_cfw_rootfs.py" -nt "$FW_SRC" ]]; then
+            echo "Building shim-free CFW rootfs ($FW_SRC)..."
+            python3 "$ROOT_DIR/tools/build_cfw_rootfs.py"
+        fi
+    else
+        FW_SRC="$ROOT_DIR/original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar"
+    fi
 fi
 
 if [[ ! -f "$FW_SRC" || "$FW_SRC" != *.tar ]]; then
@@ -150,7 +164,7 @@ fi
 
 FW_DIR_ABS="$(cd "$(dirname "$FW_SRC")" && pwd -P)"
 FW_BASE="$(basename "$FW_SRC" .tar)"
-if [[ "$FW_DIR_ABS" == "$ROOT_DIR/original-fw" ]]; then
+if [[ "$FW_DIR_ABS" == "$ROOT_DIR/original-fw" || "$FW_DIR_ABS" == "$ROOT_DIR/build/cfw" ]]; then
     FW_ID="$FW_BASE"
 else
     PATH_HASH="$(printf '%s' "$FW_DIR_ABS/$FW_BASE.tar" | cksum | awk '{print $1}')"
@@ -260,9 +274,10 @@ elif [[ -e "$CACHE_DIR/.base_rootfs" ]]; then
     BASE_STAMP_OK=0
 fi
 
-# Reuse the staged stock rootfs for variants when the factory media files are current.
+# Reuse the staged rootfs for variants when the base archive and factory media files are current.
 if [[ "$WANT_VARIANT" -eq 1 ]] && [[ "$FORCE" -eq 0 ]] && [[ "$BASE_STAMP_OK" -eq 1 ]] && \
    [[ -f "$CACHE_CPIO" ]] && [[ -f "$CACHE_ZIMAGE" ]] && [[ -f "$STAGE_DIR/etc/profile" ]] && \
+   [[ ! "$FW_SRC" -nt "$CACHE_CPIO" ]] && \
    [[ ! "$FACTORY_BASE_CPIO" -nt "$CACHE_CPIO" ]] && ! guest_media_changed; then
     build_variant_cpio
     exit 0
@@ -435,7 +450,8 @@ if [[ -f "$STAGE_DIR/vipImage.bin" ]]; then
 fi
 
 # Strip installer-only files not needed inside runtime initramfs
-rm -rf "$STAGE_DIR/u-boot.bin" "$STAGE_DIR/vipImage.bin" "$STAGE_DIR/config.txt" "$STAGE_DIR/script"
+# (script/ is removed right after rcd330_coding.py seed so optional script/logo.bin can seed /pss2/mtd5.bin).
+rm -rf "$STAGE_DIR/u-boot.bin" "$STAGE_DIR/vipImage.bin" "$STAGE_DIR/config.txt"
 
 # Overlay the Factory Base Layer without replacing media files supplied by the firmware.
 FACTORY_TAR_ARGS=(-cf -)
@@ -545,6 +561,8 @@ python3 "$ROOT_DIR/tools/rcd330_coding.py" seed \
     --stage-dir "$STAGE_DIR" \
     --coding-file "$CODING_FILE" \
     --fw-id "$FW_ID"
+
+rm -rf "$STAGE_DIR/script"
 
 for so in "$STAGE_DIR"/opt/lib/*.so*; do
     [ -e "$so" ] && ln -sf "/opt/lib/$(basename "$so")" "$STAGE_DIR/usr/lib/$(basename "$so")"

@@ -38,33 +38,53 @@ Evidence covers the [5624 vs 5606 diff](diff-5624-vs-5606.md),
 [RCD 360 Pro 2 diff](diff-5624-vs-rcd360-pro2.md) and
 [SW5515 engineering records](r340-analysis/README.md).
 
-## Build and run
+## Layering, build and run
 
-The [builder](../tools/build_cfw_rootfs.py) checks the source archive and each donor SHA-256.
-It keeps the metadata for each base archive member and writes the new archive atomically.
-The emulator’s rootfs builder uses the new archive as input.
+The firmware layers stay strictly separated:
 
-Put the extracted official 8.5.9.9 files in `extracted-fw/8599_cr222/`.
-Keep the original 5624 archive in `original-fw/`.
+1. **CFW rootfs (`build/cfw/rcd330-cfw-5624_VW_PQ_ROW.tar`)**: assembled by
+   [tools/build_cfw_rootfs.py](../tools/build_cfw_rootfs.py) from the 5624 base
+   archive plus the five SHA-256-verified 8.5.9.9 CR222 binaries. It contains
+   **no QEMU shims** and does not touch `build/cache/`.
+2. **Running just the HMI in the emulator (`--hmi` without `--fw` / `<package.tar>`)**:
+   [tools/run_rcd330.sh](../tools/run_rcd330.sh) and
+   [tools/build_rootfs.sh](../tools/build_rootfs.sh) automatically select (and
+   build if missing or stale) the shim-free CFW rootfs, overlay the QEMU shims
+   ([Factory Base Layer](firmware-packaging-and-update.md)) on top of it, and
+   overlay `--hmi` into `build/cache/rcd330-cfw-5624_VW_PQ_ROW/rootfs_hmi.cpio.gz`.
+3. **Running a full package (`<package.tar>`, `--fw <package.tar>`, or default
+   `./tools/run_rcd330.sh` without `--hmi`)**: overlays the QEMU shims directly
+   on top of that package (plus `--hmi` if both `--fw` and `--hmi` are given).
+
+The [builder](../tools/build_cfw_rootfs.py) checks the 5624 base archive and
+each donor SHA-256, keeps every member's metadata from the base archive, and
+writes the output atomically. It reads the five 8.5.9.9 donor binaries from
+`extracted-fw/8599_cr222/` if present, or directly from a local `*8.5.9.9*.tar`
+archive under `original-fw/`. Keep the original 5624 archive in `original-fw/`.
 
 ```sh
+# 1. Build the shim-free CFW rootfs archive (also run automatically by --hmi):
 python3 tools/build_cfw_rootfs.py
+
+# 2. Stage the stock 5624 sysroot and cross-build the recreated HMI:
 ./tools/build_rootfs.sh
 ./tools/build_hmi.sh
 
-firmware=build/cfw/rcd330-cfw-5624_VW_PQ_ROW.tar
-coding=build/coding/std_plus_pss-6.5inch_5624_VW_PQ_ROW.json
-./tools/run_rcd330.sh --fw "$firmware" --coding-file "$coding"
-./tools/run_rcd330.sh --fw "$firmware" --coding-file "$coding" --hmi build/hmi/hmi
+# 3. Run just the recreated HMI in the emulator (CFW rootfs + QEMU shims + --hmi):
+./tools/run_rcd330.sh --hmi build/hmi/hmi
+
+# 4. Run a full package in the emulator (package + QEMU shims):
+./tools/run_rcd330.sh original-fw/std_plus_pss-6.5inch_5624_VW_PQ_ROW.tar
+./tools/run_rcd330.sh --fw build/cfw/rcd330-cfw-5624_VW_PQ_ROW.tar
 ```
 
 The standard 5624 staging step supplies the recreated HMI's link sysroot.
-The installer-facing firmware files stay in local inputs. The build tool
-stages separate `zImage`, `vipImage.bin` and `rootfs.cpio.gz` files under
-`build/cache/rcd330-cfw-5624_VW_PQ_ROW_*/`. The recreated HMI boot uses
-`rootfs_hmi.cpio.gz` in the same cache. Fixture runs give each boot fresh
-VIP DataFlash. A persistent interactive session uses the candidate cache's
-own DataFlash.
+The installer-facing firmware files stay in local inputs. When QEMU shims are
+staged on top of the CFW rootfs, `zImage`, `vipImage.bin`, and `rootfs.cpio.gz`
+are cached under `build/cache/rcd330-cfw-5624_VW_PQ_ROW/`, and the recreated
+HMI overlay is written to `rootfs_hmi.cpio.gz` in the same cache. Fixture runs
+give each boot fresh VIP DataFlash. A persistent interactive session uses the
+candidate cache's own DataFlash.
 
 The generated input contains **3,749 archive entries**. Exactly the five
 listed file payloads differ. Modes, ownership, timestamps and link targets

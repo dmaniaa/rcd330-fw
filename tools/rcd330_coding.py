@@ -17,6 +17,8 @@ import pathlib
 import re
 import struct
 import sys
+import tarfile
+import zlib
 from typing import Any
 
 PLATFORM_PQ = 1
@@ -113,6 +115,24 @@ _LOGO_VARIANTS = [
     "Dynaudio",
 ]
 _LOGO_REGIONS = ["ASIA", "NAR", "EU"]
+_LOGO_FILENAMES = [
+    "Startscreen_Normal.png",
+    "Startscreen_Twin_Drive.png",
+    "Startscreen_GTD.png",
+    "Startscreen_GTI.png",
+    "Startscreen_Blue_Motion.png",
+    "Startscreen_E_Golf.png",
+    "Startscreen_R_Line.png",
+    "Startscreen_R.png",
+    "Startscreen_Alltrack.png",
+    "Startscreen_GTE.png",
+    "Startscreen_Beats_Audio.png",
+    "Startscreen_Dynaudio.png",
+]
+BOOTLOGO_WIDTH = 800
+BOOTLOGO_HEIGHT = 480
+BOOTLOGO_PIXEL_BYTES = BOOTLOGO_WIDTH * BOOTLOGO_HEIGHT * 4
+BOOTLOGO_BLOB_SIZE = BOOTLOGO_PIXEL_BYTES + 4
 MQB_BOOTLOGOS: dict[int, str] = {
     r * 12 + v: f"{region} — {name}"
     for r, region in enumerate(_LOGO_REGIONS)
@@ -543,6 +563,167 @@ def _update_stdplus_ini(ini_path: pathlib.Path, cfg: dict[str, Any]) -> None:
     ini_path.write_text("\n".join(out_lines) + "\n", encoding="latin-1")
 
 
+def _decode_png_to_bgra(png_bytes: bytes) -> tuple[int, int, bytes]:
+    """Decode an 8-bit non-interlaced RGB/RGBA PNG into top-down 32bpp BGRA bytes."""
+    if len(png_bytes) < 33 or png_bytes[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("Invalid PNG header")
+    pos = 8
+    idat = bytearray()
+    width = height = bit_depth = color_type = interlace = 0
+    while pos + 12 <= len(png_bytes):
+        length, ctype = struct.unpack(">I4s", png_bytes[pos:pos + 8])
+        data_end = pos + 8 + length
+        if data_end + 4 > len(png_bytes):
+            raise ValueError("Truncated PNG chunk")
+        chunk = png_bytes[pos + 8:data_end]
+        pos = data_end + 4
+        if ctype == b"IHDR":
+            width, height, bit_depth, color_type, _comp, _flt, interlace = struct.unpack(
+                ">IIBBBBB", chunk[:13]
+            )
+        elif ctype == b"IDAT":
+            idat.extend(chunk)
+        elif ctype == b"IEND":
+            break
+    if bit_depth != 8 or color_type not in (2, 6) or interlace != 0:
+        raise ValueError(
+            f"Unsupported PNG format: {width}x{height} bd={bit_depth} ct={color_type} interlace={interlace}"
+        )
+    bpp = 3 if color_type == 2 else 4
+    stride = width * bpp
+    raw = zlib.decompress(bytes(idat))
+    if len(raw) < height * (stride + 1):
+        raise ValueError("Truncated PNG image data")
+
+    out = bytearray(width * height * 4)
+    prev = bytearray(stride)
+    alpha_row = b"\xff" * width
+    for y in range(height):
+        off = y * (stride + 1)
+        ftype = raw[off]
+        row = bytearray(raw[off + 1:off + 1 + stride])
+        if ftype == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(bpp):
+                row[i] = (row[i] + (prev[i] >> 1)) & 0xFF
+            for i in range(bpp, stride):
+                row[i] = (row[i] + ((row[i - bpp] + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa = abs(p - a)
+                pb = abs(p - b)
+                pc = abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 0xFF
+        elif ftype != 0:
+            raise ValueError(f"Unknown PNG filter type: {ftype}")
+
+        dst = y * width * 4
+        dst_end = dst + width * 4
+        if bpp == 3:
+            out[dst:dst_end:4] = row[2::3]
+            out[dst + 1:dst_end:4] = row[1::3]
+            out[dst + 2:dst_end:4] = row[0::3]
+            out[dst + 3:dst_end:4] = alpha_row
+        else:
+            out[dst:dst_end:4] = row[2::4]
+            out[dst + 1:dst_end:4] = row[1::4]
+            out[dst + 2:dst_end:4] = row[0::4]
+            out[dst + 3:dst_end:4] = row[3::4]
+        prev = row
+    return width, height, bytes(out)
+
+
+def bootlogo_xor_checksum(pixel_bytes: bytes) -> int:
+    """Compute stock opt/hmi 0x1fb9b8 / U-Boot XOR checksum over 32-bit BGRA pixels."""
+    xor_val = 0
+    for (word,) in struct.iter_unpack("<I", pixel_bytes):
+        xor_val ^= word
+    return xor_val & 0xFFFFFFFF
+
+
+def is_valid_bootlogo_blob(blob: bytes) -> bool:
+    if len(blob) != BOOTLOGO_BLOB_SIZE:
+        return False
+    stored, = struct.unpack("<I", blob[BOOTLOGO_PIXEL_BYTES:])
+    return bootlogo_xor_checksum(blob[:BOOTLOGO_PIXEL_BYTES]) == stored
+
+
+def build_mtd5_logo_blob_from_png(png_path: str | pathlib.Path) -> bytes:
+    """Convert an 800x480 Startscreen PNG into the stock 1,536,004-byte mtd5 slot blob."""
+    width, height, bgra = _decode_png_to_bgra(pathlib.Path(png_path).read_bytes())
+    if width != BOOTLOGO_WIDTH or height != BOOTLOGO_HEIGHT:
+        raise ValueError(f"Expected {BOOTLOGO_WIDTH}x{BOOTLOGO_HEIGHT} startscreen, got {width}x{height}")
+    checksum = bootlogo_xor_checksum(bgra)
+    return bgra + struct.pack("<I", checksum)
+
+
+def _select_bootlogo_source(stage: pathlib.Path, cfg: dict[str, Any]) -> pathlib.Path | None:
+    """Select the stock Startscreen PNG or script/logo.bin matching coding config."""
+    fields = decode_coding_fields(cfg)
+    platform = cfg["platform"]
+    logo_id = int(fields.get("bootlogo_id", 0))
+    script_logo = stage / "script" / "logo.bin"
+
+    # Packages like 5532/5614 ship a custom script/logo.bin; use it for default
+    # logo selections while still honoring explicit MQB Byte 18 overrides.
+    use_script_logo = script_logo.is_file() and (
+        platform == "PQ" or logo_id in (0x00, 0x18)
+    )
+    if use_script_logo:
+        try:
+            if is_valid_bootlogo_blob(script_logo.read_bytes()):
+                return script_logo
+        except OSError:
+            pass
+
+    gres = stage / "opt" / "gresfiles"
+    if not gres.is_dir():
+        return None
+
+    candidates: list[pathlib.Path] = []
+    if platform == "MQB" and 0 <= logo_id < len(_LOGO_REGIONS) * len(_LOGO_FILENAMES):
+        region = _LOGO_REGIONS[logo_id // len(_LOGO_FILENAMES)]
+        filename = _LOGO_FILENAMES[logo_id % len(_LOGO_FILENAMES)]
+        candidates.append(gres / f"Startscreens_{region}" / filename)
+        candidates.append(gres / "Startscreens_ASIA" / filename)
+        candidates.append(gres / filename)
+
+    # Stock PQ (0x1fb9b8 iVar7 != 2) and fallback for packages without EU/NAR dirs (e.g. 5606 Skoda)
+    candidates.append(gres / "Startscreens_ASIA" / "Startscreen_Normal.png")
+    candidates.append(gres / "Startscreen_Normal.png")
+
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+def seed_bootlogo_mtd5(stage_dir: str | pathlib.Path, cfg: dict[str, Any]) -> pathlib.Path | None:
+    """Pre-seed /pss2/mtd5.bin with the coded 800x480 BGRA+XOR boot logo slot."""
+    stage = pathlib.Path(stage_dir)
+    src = _select_bootlogo_source(stage, normalize_coding_config(cfg))
+    if src is None:
+        return None
+    if src.suffix.lower() == ".bin":
+        blob = src.read_bytes()
+    else:
+        blob = build_mtd5_logo_blob_from_png(src)
+    dst = stage / "pss2" / "mtd5.bin"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(blob)
+    return dst
+
+
 def seed_rootfs_coding(stage_dir: str | pathlib.Path, cfg: dict[str, Any]) -> None:
     """Pre-seed /pss1, /pss2, stdplus.ini, and bt_coding.config in a staged rootfs."""
     norm = normalize_coding_config(cfg)
@@ -614,6 +795,10 @@ def seed_rootfs_coding(stage_dir: str | pathlib.Path, cfg: dict[str, Any]) -> No
         pss1_setup.unlink(missing_ok=True)
         pss2_setup.unlink(missing_ok=True)
 
+    # Pre-seed /pss2/mtd5.bin with the coded 800x480 boot splash logo so /sbin/init
+    # can render it onto /dev/fb0 during boot (matching U-Boot's mtd5 splash handoff).
+    seed_bootlogo_mtd5(stage, norm)
+
 
 def build_coding_payload(
     cfg: dict[str, Any],
@@ -629,6 +814,165 @@ def build_coding_payload(
         "pq_vehicles": {str(k): v for k, v in PQ_VEHICLES.items()},
         "mqb_vehicles": {str(k): v for k, v in MQB_VEHICLES.items()},
         "mqb_bootlogos": {str(k): v for k, v in MQB_BOOTLOGOS.items()},
+    }
+
+
+def detect_vip_platform_bytes(data: bytes) -> str:
+    """Identify whether an RH850 vipImage.bin payload is PQ or MQB."""
+    if b"EV_MUGlb4CGen25TPWR" in data or b"V2.25.321." in data:
+        return "MQB"
+    if b"6RD035187" in data or b"V2.25.337." in data:
+        return "PQ"
+    return "UNKNOWN"
+
+
+def detect_vip_platform(path: str | pathlib.Path) -> str:
+    p = pathlib.Path(path)
+    if not p.is_file():
+        return ""
+    try:
+        return detect_vip_platform_bytes(p.read_bytes())
+    except OSError:
+        return ""
+
+
+def _read_tar_vip_bytes(tar_path: pathlib.Path) -> bytes | None:
+    if not tar_path.is_file():
+        return None
+    try:
+        with tarfile.open(tar_path, "r") as tf:
+            for member in tf.getmembers():
+                if not member.isfile():
+                    continue
+                norm_name = member.name.lstrip("./")
+                if norm_name == "vipImage.bin":
+                    f = tf.extractfile(member)
+                    return f.read() if f is not None else None
+    except (OSError, tarfile.TarError):
+        return None
+    return None
+
+
+def detect_tar_vip_platform(tar_path: str | pathlib.Path) -> str:
+    data = _read_tar_vip_bytes(pathlib.Path(tar_path))
+    if data is None:
+        return ""
+    return detect_vip_platform_bytes(data)
+
+
+def resolve_vip_image(
+    target_platform: str,
+    default_vip_path: str | pathlib.Path,
+    fw_tar_path: str | pathlib.Path,
+    repo_root: str | pathlib.Path,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Ensure the RH850 vipImage.bin matches target_platform ('PQ' or 'MQB').
+
+    PQ and MQB RH850 firmwares are separate builds (PQ VIP always reports
+    platform=1 via IPCL 0x0E:0x02 regardless of Linux coding). When the
+    firmware tar bundles the other platform's VIP, auto-locate (and if needed
+    extract from original-fw/*.tar) a matching-platform vipImage.bin.
+    """
+    want = str(target_platform).upper()
+    if want not in ("PQ", "MQB"):
+        want = "PQ"
+
+    default_vip = pathlib.Path(default_vip_path)
+    fw_tar = pathlib.Path(fw_tar_path)
+    root = pathlib.Path(repo_root)
+
+    default_plat = detect_vip_platform(default_vip)
+    if not default_plat:
+        default_plat = detect_tar_vip_platform(fw_tar)
+
+    if default_plat in ("", "UNKNOWN") or default_plat == want:
+        return {
+            "vip_image": str(default_vip),
+            "platform": default_plat or want,
+            "default_platform": default_plat or want,
+            "overridden": False,
+        }
+
+    # 1. Check already-extracted / cached vipImage.bin files.
+    cache_vip = root / "build" / "cache" / f"vip_{want.lower()}.bin"
+    candidates: list[pathlib.Path] = []
+    if want == "MQB":
+        candidates.append(root / "extracted-fw" / "5532_280b" / "vipImage.bin")
+        candidates.append(cache_vip)
+    else:
+        candidates.append(root / "extracted-fw" / "5624_vw" / "vipImage.bin")
+        candidates.append(cache_vip)
+
+    extracted_dir = root / "extracted-fw"
+    if extracted_dir.is_dir():
+        candidates.extend(sorted(extracted_dir.glob("*/vipImage.bin")))
+    cache_dir = root / "build" / "cache"
+    if cache_dir.is_dir():
+        candidates.extend(sorted(cache_dir.glob("*/vipImage.bin")))
+
+    seen: set[pathlib.Path] = set()
+    for cand in candidates:
+        try:
+            rcand = cand.resolve()
+        except OSError:
+            rcand = cand
+        if rcand in seen or not cand.is_file():
+            continue
+        seen.add(rcand)
+        if detect_vip_platform(cand) == want:
+            return {
+                "vip_image": str(cand),
+                "platform": want,
+                "default_platform": default_plat,
+                "overridden": True,
+            }
+
+    # 2. Scan original-fw/*.tar for a tarball bundling the requested platform's VIP.
+    orig_dir = root / "original-fw"
+    tars = sorted(orig_dir.glob("*.tar")) if orig_dir.is_dir() else []
+
+    def _tar_priority(p: pathlib.Path) -> tuple[int, str]:
+        u = p.name.upper()
+        if want == "MQB":
+            if "5532" in u:
+                return (0, u)
+            if "MQB" in u or "280B" in u or "280C" in u:
+                return (1, u)
+        else:
+            if "5624" in u:
+                return (0, u)
+            if "PQ" in u or "5606" in u:
+                return (1, u)
+        return (2, u)
+
+    for tar_path in sorted(tars, key=_tar_priority):
+        data = _read_tar_vip_bytes(tar_path)
+        if data is None or detect_vip_platform_bytes(data) != want:
+            continue
+        if not dry_run:
+            cache_vip.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache_vip.with_suffix(f".bin.tmp.{os.getpid()}")
+            tmp.write_bytes(data)
+            os.replace(tmp, cache_vip)
+        return {
+            "vip_image": str(cache_vip),
+            "platform": want,
+            "default_platform": default_plat,
+            "overridden": True,
+            "source_tar": str(tar_path),
+        }
+
+    return {
+        "vip_image": "",
+        "platform": want,
+        "default_platform": default_plat,
+        "overridden": True,
+        "error": (
+            f"Coding selects {want}, but {fw_tar.name} bundles a {default_plat} RH850 vipImage.bin "
+            f"and no {want} vipImage.bin was found in extracted-fw/, build/cache/, or original-fw/*.tar. "
+            f"Pass --vip-image <path/to/{want.lower()}_vipImage.bin> or place a {want} firmware .tar in original-fw/."
+        ),
     }
 
 
@@ -655,7 +999,23 @@ def main() -> int:
     p_reset.add_argument("--fw-id", default="")
     p_reset.add_argument("--live", action="store_true")
 
+    p_rvip = sub.add_parser("resolve-vip", help="Resolve an RH850 vipImage.bin matching the requested platform")
+    p_rvip.add_argument("--platform", required=True)
+    p_rvip.add_argument("--default-vip", required=True)
+    p_rvip.add_argument("--fw-tar", required=True)
+    p_rvip.add_argument("--repo-root", required=True)
+    p_rvip.add_argument("--dry-run", action="store_true")
+
     args = ap.parse_args()
+    if args.cmd == "resolve-vip":
+        res = resolve_vip_image(
+            args.platform, args.default_vip, args.fw_tar, args.repo_root, dry_run=args.dry_run
+        )
+        if res.get("error"):
+            print(f"Error: {res['error']}", file=sys.stderr)
+            return 1
+        print(json.dumps(res))
+        return 0
     if args.cmd == "seed":
         cfg = load_coding_config(args.coding_file or None, args.fw_id)
         seed_rootfs_coding(args.stage_dir, cfg)
