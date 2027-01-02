@@ -179,6 +179,54 @@ hmi_wrap_cpp(HMI_MOC_SOURCES
     display/page/system_time_calendar/vsystem_dateadjust.h
     display/page/system_setup/vsystemsetup_internalversioninforpage.h
     display/page/system_setup/vsystemsetup_copyrightspage.h
+    display/page/service/vservice_fmam_monitors_main.h
+    display/page/service/vservice_mode_fmam_selectrelease_main.h
+    display/page/service/vservice_swdl_allshow.h
+    display/page/service/vservice_swdl_download_progress.h
+    display/page/service/vservice_swdl_main.h
+    display/page/service/vservice_swdl_reboot.h
+    display/page/diag/vdiag_displaytest.h
+    display/page/diag/vdiag_mqb_display_test.h
+    display/page/eol_test/veol_test.h
+    display/page/eol_test/veol_touch_panel_test.h
+    display/page/etm/vetmmain.h
+    display/page/etm/vetmversionmain.h
+    display/page/etm/vetmversionhmi.h
+    display/page/etm/vetmsoftware.h
+    display/page/etm/vetmaudiofw.h
+    display/page/etm/vetmaudiomanage.h
+    display/page/etm/vetmaudiovolume.h
+    display/page/etm/vetmsoundsetting.h
+    display/page/etm/vetmradiomonitor.h
+    display/page/etm/vetmtunermonitor.h
+    display/page/etm/vetmtunerspeller.h
+    display/page/etm/vetmtunersetupmain.h
+    display/page/etm/vetmtunerspecialsetup.h
+    display/page/etm/vetmadjustvalue.h
+    display/page/etm/vetmtunertimerinfo.h
+    display/page/etm/vetmhardwaremain.h
+    display/page/etm/vetmhwmicrophone.h
+    display/page/etm/vetmhwpartspage.h
+    display/page/etm/vetmhmilookfeelpage.h
+    display/page/etm/vetmhmipicviewerpage.h
+    display/page/etm/vetmtouchscreentest.h
+    display/page/etm/vetmdrivelevelspeller.h
+    display/page/etm/vetmpowermanage.h
+    display/page/etm/vetmpowerspeller.h
+    display/page/etm/vetmbtdeviceinfo.h
+    display/page/etm/vetmbtdevicespage.h
+    display/page/etm/vetmbterrorlogpage.h
+    display/page/etm/vetmcardiagmainpage.h
+    display/page/etm/vetmcarmucodepage.h
+    display/page/etm/vetmmediafileinfo.h
+    display/page/etm/vetmmediamonitor.h
+    display/page/etm/vetmswbtmainpage.h
+    display/page/etm/vetmswcarmainpage.h
+    display/page/etm/vetmswtelmainpage.h
+    display/page/etm/vetmandroidautomain.h
+    display/page/etm/vetmcarplay.h
+    display/page/etm/vetmdevicespreferencestatus.h
+    display/page/etm/vetmirrorlinkmain.h
     display/page/car/vcar_climate.h
     display/page/car/vcar_driveassistant.h
     display/page/car/vcar_fsg_operate.h
@@ -524,6 +572,7 @@ add_executable(hmi
     control_logic/subsystem/pss/vpssproxy.cpp
     control_logic/subsystem/pss/vpssretrytimer.cpp
     control_logic/subsystem/diag/vdiagproxy.cpp
+    control_logic/subsystem/service/vserviceproxy.cpp
     control_logic/mode/vbasefilter.cpp
     control_logic/mode/amfm_filter_msg.cpp
     control_logic/mode/vprehandlefilter.cpp
@@ -616,6 +665,55 @@ add_executable(hmi
     display/page/tuner/vtunerdata.cpp
     display/page/tuner/tuner_band_flag.cpp
     display/page/etm/vetmdata.cpp
+    display/page/etm/vetmmain.cpp
+    display/page/etm/vetmversionmain.cpp
+    display/page/etm/vetmversionhmi.cpp
+    display/page/etm/vetmsoftware.cpp
+    display/page/etm/vetmaudiofw.cpp
+    display/page/etm/vetmaudiomanage.cpp
+    display/page/etm/vetmaudiovolume.cpp
+    display/page/etm/vetmsoundsetting.cpp
+    display/page/etm/vetmradiomonitor.cpp
+    display/page/etm/vetmtunermonitor.cpp
+    display/page/etm/vetmtunerspeller.cpp
+    display/page/etm/vetmtunersetupmain.cpp
+    display/page/etm/vetmtunerspecialsetup.cpp
+    display/page/etm/vetmadjustvalue.cpp
+    display/page/etm/vetmtunertimerinfo.cpp
+    display/page/etm/vetmhardwaremain.cpp
+    display/page/etm/vetmhwmicrophone.cpp
+    display/page/etm/vetmhwpartspage.cpp
+    display/page/etm/vetmhmilookfeelpage.cpp
+    display/page/etm/vetmhmipicviewerpage.cpp
+    display/page/etm/vetmtouchscreentest.cpp
+    display/page/etm/vetmdrivelevelspeller.cpp
+    display/page/etm/vetmpowermanage.cpp
+    display/page/etm/vetmpowerspeller.cpp
+    display/page/etm/vetmbtdeviceinfo.cpp
+    display/page/etm/vetmbtdevicespage.cpp
+    display/page/etm/vetmbterrorlogpage.cpp
+    display/page/etm/vetmcardiagmainpage.cpp
+    display/page/etm/vetmcarmucodepage.cpp
+    display/page/etm/vetmmediafileinfo.cpp
+    display/page/etm/vetmmediamonitor.cpp
+    display/page/etm/vetmswbtmainpage.cpp
+    display/page/etm/vetmswcarmainpage.cpp
+    display/page/etm/vetmswtelmainpage.cpp
+    display/page/etm/vetmandroidautomain.cpp
+    display/page/etm/vetmcarplay.cpp
+    display/page/etm/vetmdevicespreferencestatus.cpp
+    display/page/etm/vetmirrorlinkmain.cpp
+    display/page/service/vservice_data.cpp
+    display/page/service/vservice_fmam_monitors_main.cpp
+    display/page/service/vservice_mode_fmam_selectrelease_main.cpp
+    display/page/service/vservice_swdl_allshow.cpp
+    display/page/service/vservice_swdl_download_progress.cpp
+    display/page/service/vservice_swdl_main.cpp
+    display/page/service/vservice_swdl_reboot.cpp
+    display/page/diag/vdiag_displaytest.cpp
+    display/page/diag/vdiag_mqb_displaytest.cpp
+    display/page/eol_test/veol_test.cpp
+    display/page/eol_test/veol_touch_panel_test.cpp
     display/page/tuner/tuner_format.cpp
     display/display_msg.cpp
     display/vdisplaytask.cpp

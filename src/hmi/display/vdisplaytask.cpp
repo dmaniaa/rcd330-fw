@@ -8,15 +8,19 @@
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
+#include "control_logic/subsystem/diag/vdiagproxy.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
+#include "control_logic/subsystem/proxy_decoders.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/multitouch/vmultitouch.h"
 #include "display/page/base/pagemanager.h"
 #include "display/page/media/vmediabrwpage.h"
+#include "display/page/service/vservice_data.h"
 
 namespace {
 
 const int kDisplayTickMs = 20;      // 0x00063488 QTimer::start(20)
+const int kTouchScanTimeoutMs = 180000; // 0x00064d6c QTimer::start(180000)
 const int kHeadlineTicks = 0x14;    // 0x000649d4 UpdateHeadline(0x14)
 const int kTouchMoveIntervalMs = 0x14;  // 0x00065238 SetMoveInterval(0x14)
 
@@ -25,7 +29,14 @@ VDisplayTask* g_displayTask = 0;    // 0x00973fcc
 } // namespace
 
 // 0x00063344 VDisplayTask::VDisplayTask
-VDisplayTask::VDisplayTask() : m_multitouch(0), m_wake_touch(false), m_backlight_ticks(0), m_display_timer(0) {
+VDisplayTask::VDisplayTask()
+    : m_multitouch(0),
+      m_wake_touch(false),
+      m_backlight_ticks(0),
+      m_display_timer(0),
+      m_touch_scan_timer(0),
+      m_diag_touch_state(1),
+      m_eol_touch_check_pending(1) {
     g_displayTask = this;
 }
 
@@ -66,6 +77,16 @@ void VDisplayTask::Init() {
             Qt::QueuedConnection);
     // DEVIATION: stock connects it in 0x000633b4; ours with the others.
     connect(this, SIGNAL(SigMediaPlayPauseNotify()), this, SLOT(SlotMediaPlayPauseNotify()), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigVserviceGetInputSWDLProgress(unsigned char)), this,
+            SLOT(VserviceGetInputSWDLProgressSlot(unsigned char)), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigVserviceSetSWDLProgressFlag()), this,
+            SLOT(VserviceSetSWDLProgressFlagSlot()), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigVserviceClearSWDLProgressFlag()), this,
+            SLOT(VserviceClearSWDLProgressFlagSlot()), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigDiagTouchCheck()), this, SLOT(OnDiagTouchCheck()), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigDiagAdaptationRefresh()), this, SLOT(OnDiagAdaptationRefresh()), Qt::QueuedConnection);
+    connect(this, SIGNAL(SigDiagScreenTransition(unsigned char, bool)), this,
+            SLOT(OnDiagScreenTransition(unsigned char, bool)), Qt::QueuedConnection);
     connect(m_multitouch, SIGNAL(SigTouchEvent(VMULTITOUCH_DATA)), this, SLOT(OnTouchEvent(VMULTITOUCH_DATA)),
             Qt::QueuedConnection);
     connect(this, SIGNAL(SigIgdtTouchEvent(uint, GFX_MGR02_TOUCH_QDATA)), this,
@@ -90,7 +111,9 @@ void VDisplayTask::Run() {
 // 0x000633b4 VDisplayTask::InitializeSlot
 void VDisplayTask::InitializeSlot() {
     m_display_timer = new QTimer(0);
+    m_touch_scan_timer = new QTimer(0);
     connect(m_display_timer, SIGNAL(timeout()), this, SLOT(OnDisplayTimeOut()), Qt::QueuedConnection);
+    connect(m_touch_scan_timer, SIGNAL(timeout()), this, SLOT(OnTouchScanTimeOut()), Qt::QueuedConnection);
     // TODO(phase3): the touch-scan, page-status and unsupported-popup timers
     // and the media / MFL / App-Connect / climate / phone-stack connections.
     // TODO(phase3i): the MFL (steering-wheel) key slot 0x000658a4 (moc slot
@@ -151,6 +174,12 @@ void VDisplayTask::PostVersionMsg(uint8_t grp, uint8_t sub, const uint8_t* data,
         emit SigSubsystemNotifyMsg(msg);
 }
 
+void VDisplayTask::PostPowerMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (PackDisplayMsgType(kDisplayMsgPower, grp, sub, data, len, &msg))
+        emit SigSubsystemNotifyMsg(msg);
+}
+
 // 0x00063b04 VDisplayTask::PostCalendarMsg
 void VDisplayTask::PostCalendarMsg(const uint8_t* data, uint16_t len) {
     DISPLAY_MSG msg;
@@ -184,13 +213,96 @@ void VDisplayTask::PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* d
     emit SigSubsystemNotifyMsg(msg);
 }
 
-// TODO(phase3h): stock first handles type 3 with data {0x0c, 0x06} on a
-// non-zero platform type: when VDiagProxy::RecieveVmfMsg (0x001fe10c) has
-// armed the EOL touch-test flag 0x00969970, it clears it and runs 0x00064cf0,
-// which answers the diagnostic tester through VDiagProxy::OnResponesToDIAG
-// (0x001fc340). Nothing posts type 3 yet.
+// 0x0006395c VDisplayTask::PostServiceMsg
+void VDisplayTask::PostServiceMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
+    DISPLAY_MSG msg;
+    if (!PackDisplayMsgType(kDisplayMsgService, grp, sub, data, len, &msg)) return;
+    emit SigSubsystemNotifyMsg(msg);
+}
+
+// 0x003afc30 VDisplayTask::NotifySwdlProgress
+void VDisplayTask::NotifySwdlProgress(uint8_t progress) {
+    emit SigVserviceGetInputSWDLProgress(progress);
+}
+
+// 0x003afc68 VDisplayTask::NotifySwdlSetProgressFlag
+void VDisplayTask::NotifySwdlSetProgressFlag() {
+    emit SigVserviceSetSWDLProgressFlag();
+}
+
+// 0x003afc7c VDisplayTask::NotifySwdlClearProgressFlag
+void VDisplayTask::NotifySwdlClearProgressFlag() {
+    emit SigVserviceClearSWDLProgressFlag();
+}
+
+void VDisplayTask::PostDiagTouchCheck() {
+    emit SigDiagTouchCheck();
+}
+
+void VDisplayTask::PostDiagAdaptationRefresh() {
+    emit SigDiagAdaptationRefresh();
+}
+
+void VDisplayTask::PostDiagScreenTransition(uint8_t scr_id, bool show) {
+    emit SigDiagScreenTransition(scr_id, show);
+}
+
+void VDisplayTask::VserviceGetInputSWDLProgressSlot(unsigned char progress) {
+    VServiceData::Instance()->GetInputSWDLProgress(progress);
+}
+
+void VDisplayTask::VserviceSetSWDLProgressFlagSlot() {
+    VServiceData::Instance()->SetSWDLProgressFlag();
+}
+
+void VDisplayTask::VserviceClearSWDLProgressFlagSlot() {
+    VServiceData::Instance()->ClearSWDLProgressFlag();
+}
+
+// 0x00064cf0 VDisplayTask::OnDiagTouchCheck
+void VDisplayTask::OnDiagTouchCheck() {
+    if (!m_touch_scan_timer) return;
+    const uint8_t platform = VPowerProxy::Instance()->GetPlatformType();
+    DiagTouchTimerAction action = kDiagTouchTimerNone;
+    uint8_t msg[8] = {};
+    const bool send = StepDiagTouchCheck(
+        platform, m_diag_touch_state, m_touch_scan_timer->isActive(), &action, msg);
+    if (action == kDiagTouchTimerStart) {
+        m_touch_scan_timer->start(kTouchScanTimeoutMs);
+    } else if (action == kDiagTouchTimerStop) {
+        m_touch_scan_timer->stop();
+    }
+    if (send && VPowerProxy::Instance()->GetPlatformType() == 2) {
+        VDiagProxy::Instance()->OnResponesToDIAG(msg, sizeof(msg));
+    }
+}
+
+void VDisplayTask::OnTouchScanTimeOut() {
+    OnDiagTouchCheck();
+}
+
+void VDisplayTask::OnDiagAdaptationRefresh() {
+    VPageManager* pm = VPageManager::Instance();
+    if (!pm) return;
+    if (pm->IsScreenShown(0x17)) VDisplayProxy::Instance()->ForceShowScreen(0x17);
+    if (pm->IsScreenShown(0xee)) VDisplayProxy::Instance()->ForceShowScreen(0xee);
+}
+
+void VDisplayTask::OnDiagScreenTransition(unsigned char scr_id, bool show) {
+    VPageManager* pm = VPageManager::Instance();
+    if (!pm) return;
+    if (show) pm->ForceShowPage(scr_id);
+    else pm->ClosePage(scr_id);
+}
+
 // 0x00064d74 VDisplayTask::SubsystemNotifyMsgSlot
 void VDisplayTask::SubsystemNotifyMsgSlot(DISPLAY_MSG msg) {
+    if (msg.type == kDisplayMsgPower && msg.grp == 0x0c && msg.sub == 0x06) {
+        if (VPowerProxy::Instance()->GetPlatformType() != 0 &&
+            __sync_bool_compare_and_swap(&m_eol_touch_check_pending, 1, 0)) {
+            OnDiagTouchCheck();
+        }
+    }
     if (msg.type == kDisplayMsgBt && (msg.grp == 0x1f || msg.grp == 0x20) && msg.len > 2) {
         VDisplayProxy* display = VDisplayProxy::Instance();
         VPageManager* pm = VPageManager::Instance();
@@ -280,7 +392,9 @@ void VDisplayTask::OnTouchEvent(VMULTITOUCH_DATA data) {
     } else if (data.state[0] == 3) {
         hmi_wrapper_igdt_touch_event(data.x[0], data.y[0], 4);
     }
-    // TODO(phase3): the two / three finger gesture flag (+0x34, 0x00064cf0).
+    if (UpdateDiagTouchState(data.gesture, data.count, data.state, &m_diag_touch_state)) {
+        OnDiagTouchCheck();
+    }
 }
 
 // 0x00065524 VDisplayTask::OnIgdtTouchEvent

@@ -71,8 +71,16 @@ public:
     // +0x4e: set when a popup page consumed a hard key (0x00050b88 / 0x00050b80).
     bool GetPopupConsumedKey() const;
     void SetPopupConsumedKey(bool consumed);
+    // +0x4d: ETM radio measurement mode (0x00050b64 / 0x00050b50).
+    bool GetMeasurementMode() const;
+    void SetMeasurementMode(bool enabled);
+    // +0x4f: CarPlay DDS control flag (0x00050bb8 / 0x00050b90, default 1 in 0x00051e8c).
+    bool GetCarPlayDds() const;
+    void SetCarPlayDds(bool enabled);
     // Removes an IGDT screen.
     void RemovePage(uint8_t scr_id);
+    // Returns from ETM (0x39) to the active main page and closes 0xee if open (0x00054ab0).
+    void ReturnFromEtm();
     int GetLanguage() const;
     int GetRegion() const;
     // Stores the region and switches the language it implies (or keeps it).
@@ -139,6 +147,9 @@ public:
     // ours.
     int GetMediaPlayContext() const;
     void SetMediaPlayContext(int context);
+    // Stock 0x00051c50 / 0x00051c74: MMI language list bytes (+0xea..+0xee).
+    void SetMmiLanguageEnabled(uint8_t idx, uint8_t enabled);
+    void GetMmiLanguageList(uint8_t out[5]) const;
     // +0xef: last selected Car main view (0 = Driving data, 1 = Vehicle status).
     uint8_t GetCarViewType() const;
     void SetCarViewType(uint8_t view);
@@ -181,7 +192,9 @@ private:
     uint8_t m_screen_off;    // +0x35
     int m_region;             // +0x44
     int m_language;           // +0x48
+    bool m_measurement_mode;  // +0x4d
     bool m_popup_consumed_key; // +0x4e
+    bool m_carplay_dds;       // +0x4f
     int m_backlight_timer;    // +0x50
     PopStack m_pop_stack;     // +0x54..+0xcc: 10-entry priority stack & hidden history
     int m_pending_popup;      // +0xd4
@@ -197,6 +210,7 @@ private:
     uint8_t m_safecode_assembly_unlock_count;  // +0xe7 (0xff unknown, 0..50)
     uint8_t m_safecode_assembly_key_flag;      // +0xe8
     uint8_t m_safecode_locking_flag;           // +0xe9
+    uint8_t m_mmi_lang_list[5];                // +0xea..+0xee
     volatile uint8_t m_car_view_type; // +0xef
     volatile uint8_t m_igdt_shown;  // +0xc8 (written on the igdtTask thread)
     mutable int m_touch_tone;  // +0x40, VMF read reply and display thread

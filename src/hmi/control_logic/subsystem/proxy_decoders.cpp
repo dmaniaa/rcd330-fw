@@ -1,6 +1,7 @@
 // File name is ours; stock name unknown.
 #include "control_logic/subsystem/proxy_decoders.h"
 
+#include <stdio.h>
 #include <string.h>
 
 namespace {
@@ -368,7 +369,14 @@ const uint8_t kPhase2PageScreens[] = {0x00, 0x08, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 
     0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf,
     0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7,
     0xcf, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd7, 0xd9, 0xda, 0xdb, 0xdc, 0xe8, 0xf5,
-    0xee, 0xed, 0xe9, 0xef, 0xeb, 0xf0, 0xf1, 0xf2, 0xf3, 0xe7, 0xec, 0xea, 0x0c, 0xde, 0xe6, 0xf6, 0xf7, 0xfe};
+    0xee, 0xed, 0xe9, 0xef, 0xeb, 0xf0, 0xf1, 0xf2, 0xf3, 0xe7, 0xec, 0xea, 0x0c, 0xde, 0xe6, 0xf6, 0xf7, 0xfe,
+    0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5,
+    0x25, 0x27, 0x28, 0x59,
+    0x39, 0x4e, 0x4d, 0x3e, 0x2a, 0x2b, 0x2c, 0x3f,
+    0x3d, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c,
+    0x34, 0x35, 0x36, 0x37, 0x38, 0x42, 0x43, 0x44, 0x46,
+    0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x3a, 0x3b, 0x40, 0x41, 0x45,
+    0x29, 0x32, 0x33, 0x3c};
 
 bool ScreenHasPhase2Page(uint8_t scr_id) {
     for (unsigned i = 0; i < sizeof(kPhase2PageScreens); ++i) {
@@ -1768,4 +1776,1431 @@ SafeCodeAssemblyAction EvaluateSafeCodeAssemblyUnlock(uint8_t key_code, uint8_t*
         return act;
     }
     return act;
+}
+
+// 0x002016f4 BuildServiceSWDownloadModeMsg
+void BuildServiceSWDownloadModeMsg(uint8_t mode, uint8_t out[5]) {
+    if (!out) return;
+    out[0] = 0xbd;
+    out[1] = 0x05;
+    out[2] = 0x00;
+    out[3] = 0x01;
+    out[4] = mode;
+}
+
+// 0x00201744 BuildServiceSystemUpdateEntryMsg
+void BuildServiceSystemUpdateEntryMsg(uint8_t mode, uint8_t out[5]) {
+    if (!out) return;
+    out[0] = 0xbd;
+    out[1] = 0x06;
+    out[2] = 0x00;
+    out[3] = 0x01;
+    out[4] = mode;
+}
+
+// 0x00201794 BuildServiceReleasePackageMsg
+void BuildServiceReleasePackageMsg(uint8_t idx, uint8_t out[5]) {
+    if (!out) return;
+    out[0] = 0xbd;
+    out[1] = 0x07;
+    out[2] = 0x00;
+    out[3] = 0x01;
+    out[4] = idx;
+}
+
+// 0x002017e4 BuildServiceUpdateStartMsg
+void BuildServiceUpdateStartMsg(uint8_t out[4]) {
+    if (!out) return;
+    out[0] = 0xbd;
+    out[1] = 0x08;
+    out[2] = 0x00;
+    out[3] = 0x00;
+}
+
+// 0x00201828 BuildServiceUpdateExitMsg
+void BuildServiceUpdateExitMsg(uint8_t out[4]) {
+    if (!out) return;
+    out[0] = 0xbd;
+    out[1] = 0x09;
+    out[2] = 0x00;
+    out[3] = 0x00;
+}
+
+// 0x0020186c BuildServiceRadioMonitorTypeMsg
+void BuildServiceRadioMonitorTypeMsg(uint8_t type, uint8_t out[6]) {
+    if (!out) return;
+    out[0] = 0x8f;
+    out[1] = 0x22;
+    out[2] = 0x00;
+    out[3] = 0x02;
+    out[4] = 0x30;
+    out[5] = type;
+}
+
+// 0x002018f4 BuildServiceScreenShotMsg
+bool BuildServiceScreenShotMsg(bool projection_active, const uint8_t* path, uint8_t path_len,
+                               uint8_t out[256], uint16_t* out_len) {
+    if (!out || !out_len || (!path && path_len > 0)) return false;
+    memset(out, 0, 256);
+    const uint8_t n = path_len > 0xfa ? 0xfa : path_len;
+    out[0] = 0xc0;
+    out[1] = projection_active ? 1 : 0;
+    out[2] = 0x00;
+    out[3] = static_cast<uint8_t>(n + 1u);
+    out[4] = n;
+    if (n > 0) memcpy(out + 5, path, n);
+    *out_len = static_cast<uint16_t>(n + 5u);
+    return true;
+}
+
+// 0x00201390 DecodeServiceVmfMsg
+// DEVIATION: validates payload length before every byte read and clamps
+// progress > 100 to 100; stock copies unchecked and stores raw progress byte.
+bool DecodeServiceVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len,
+                         ServiceRxEvent* out) {
+    if (!data || len == 0 || !out) return false;
+    memset(out, 0, sizeof(*out));
+    if (grp == 0x80 && sub == 1) {
+        out->action = kServiceRxBeep;
+        return true;
+    }
+    if (grp != 0xbe) return false;
+    if (sub == 0) {
+        const uint8_t kind = data[0];
+        if (kind > 2) return false;
+        const uint16_t avail = static_cast<uint16_t>(len - 1u);
+        const uint8_t copy_len = avail > 0x3e ? 0x3e : static_cast<uint8_t>(avail);
+        if (copy_len > 0) memcpy(out->text, data + 1, copy_len);
+        out->text[copy_len] = 0;
+        out->text_len = copy_len;
+        if (kind == 0) out->action = kServiceRxSwdlInfo0;
+        else if (kind == 1) out->action = kServiceRxSwdlInfo1;
+        else out->action = kServiceRxSwdlInfo2PushE4;
+        return true;
+    }
+    if (sub == 1) {
+        const uint8_t kind = data[0];
+        if (kind == 0) {
+            out->action = kServiceRxSwdlExitPushE2;
+            return true;
+        }
+        if (len < 2) return false;
+        if (kind == 3) {
+            out->set_update_btn_flag = true;
+            if (data[1] == 0) {
+                out->action = kServiceRxSwdlAbortPushE2;
+                return true;
+            }
+            if (data[1] == 1) {
+                const uint16_t avail = static_cast<uint16_t>(len - 2u);
+                const uint8_t copy_len = avail > 99 ? 99 : static_cast<uint8_t>(avail);
+                if (copy_len > 0) memcpy(out->text, data + 2, copy_len);
+                out->text[copy_len] = 0;
+                out->text_len = copy_len;
+                out->action = kServiceRxSwdlDetail;
+                return true;
+            }
+            return false;
+        }
+        if (kind == 1) {
+            const uint16_t avail = static_cast<uint16_t>(len - 2u);
+            const uint8_t copy_len = avail > 100 ? 100 : static_cast<uint8_t>(avail);
+            if (copy_len > 0) memcpy(out->text, data + 2, copy_len);
+            out->text[copy_len] = 0;
+            out->text_len = copy_len;
+            out->pkg_slot = 0;
+            out->action = kServiceRxSwdlReleasePkg1;
+            return true;
+        }
+        if (kind == 2) {
+            if (data[1] != 1 && data[1] != 2) return false;
+            const uint16_t avail = static_cast<uint16_t>(len - 2u);
+            const uint8_t copy_len = avail > 100 ? 100 : static_cast<uint8_t>(avail);
+            if (copy_len > 0) memcpy(out->text, data + 2, copy_len);
+            out->text[copy_len] = 0;
+            out->text_len = copy_len;
+            out->pkg_slot = static_cast<uint8_t>(data[1] - 1u);
+            out->action = kServiceRxSwdlReleasePkg2;
+            return true;
+        }
+        return false;
+    }
+    if (sub == 3) {
+        if (data[0] > 1) return false;
+        out->action = kServiceRxSwdlClearProgress;
+        return true;
+    }
+    if (sub == 4) {
+        out->action = kServiceRxSwdlProgress;
+        out->progress = data[0] > 100 ? 100 : data[0];
+        return true;
+    }
+    return false;
+}
+
+// 0x001fe10c DecodeDiagThresholds (0xa1:0x11)
+bool DecodeDiagThresholds(const uint8_t* data, uint16_t len, DiagThresholdState* out) {
+    if (!data || len < 6 || !out) return false;
+    out->speed_limit = data[0];
+    out->speed_hyst = data[1];
+    out->carmenu_limit = data[2];
+    out->carmenu_hyst = data[3];
+    out->bt_limit = data[4];
+    out->bt_hyst = data[5];
+    out->invalid = (data[0] < data[1]) || (data[2] < data[3]) || (data[4] < data[5]);
+    return true;
+}
+
+// 0x001fe10c DecodeDiagEngineeringMode (0xa1:0x0a)
+bool DecodeDiagEngineeringMode(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len,
+                               uint8_t* out) {
+    if (grp != 0xa1 || sub != 0x0a || !data || len < 1 || !out) return false;
+    *out = data[0];
+    return true;
+}
+
+// 0x0042c0d0 DiagMapRegionFromBrand (0xa1:0x12)
+uint8_t DiagMapRegionFromBrand(uint8_t raw) {
+    static const uint8_t kBrandRegion[5] = {0, 1, 3, 2, 4};
+    return raw < 5 ? kBrandRegion[raw] : 5;
+}
+
+// 0x001fe10c DiagMapMlCountryCode (0xa1:0x15)
+uint8_t DiagMapMlCountryCode(int region_mode, uint8_t raw) {
+    if (raw == 0) return 0;
+    if (region_mode == 0 || region_mode == 1) return 1;
+    if (region_mode == 2) {
+        if (raw == 2) return 3;
+        if (raw == 3) return 2;
+        if (raw == 4) return 4;
+        return 0;
+    }
+    return 0xff;
+}
+
+// 0x001fe10c DecodeDiagMmiLangMask (0xa1:0x1a)
+void DecodeDiagMmiLangMask(uint8_t mask, uint8_t out[5]) {
+    if (!out) return;
+    out[0] = (mask & 0x01) != 0 ? 1 : 0;
+    out[1] = (mask & 0x02) != 0 ? 1 : 0;
+    out[3] = (mask & 0x04) != 0 ? 1 : 0;
+    out[2] = (mask & 0x08) != 0 ? 1 : 0;
+    out[4] = (mask & 0x10) != 0 ? 1 : 0;
+}
+
+// 0x001fdf74 DecodeDiagDisplayTestCmd (0x73:0x1a)
+bool DecodeDiagDisplayTestCmd(const uint8_t* data, uint16_t len, bool disp_ready,
+                              DiagDisplayTestState* out) {
+    if (!data || len < 4 || !out) return false;
+    out->show_screen_59 = false;
+    out->close_screen_59 = false;
+    const uint8_t cmd = data[2];
+    if (cmd == 0) {
+        out->status = 0;
+        out->color = 0;
+        out->sub_pattern = 0;
+        out->pattern = 0;
+        out->close_screen_59 = true;
+        return true;
+    }
+    if (cmd != 3) return true;
+    if (!disp_ready) return false;
+    if (len < 5) return false;
+    const uint8_t color = data[3];
+    const uint8_t pattern = data[4];
+    if (pattern == 0) {
+        out->status = 0xc0;
+        if (color != 0xff) out->sub_pattern = color;
+        out->close_screen_59 = true;
+        return true;
+    }
+    if (pattern >= 1 && pattern <= 9) {
+        if (color != 0xff) out->color = color;
+        out->pattern = pattern;
+        out->status = 0xc0;
+        out->show_screen_59 = true;
+        return true;
+    }
+    out->status = 0;
+    return false;
+}
+
+// 0x001fc5d0 StepDiagEolStatus (0x73:0x02/0x03/0x0f)
+uint8_t StepDiagEolStatus(int step_mode, DiagEolState* state) {
+    if (!state) return 0;
+    if (step_mode == 2) {
+        state->status = 9;
+    } else if (step_mode == 4) {
+        state->status = 0x0b;
+    }
+    const uint8_t reply = state->status;
+    if (state->status == 0x0b) {
+        state->status = 0x0d;
+    }
+    return reply;
+}
+
+// Leaf stub at 0x00205358 (outside Ghidra export): vdiag_displaytest::TimeOut (style transition)
+uint8_t DiagDisplayTestNextStyle(uint8_t style) {
+    if (style == 0) return 1;
+    if (style == 1) return 2;
+    if (style == 2) return 3;
+    return 0;
+}
+
+// Leaf stub at 0x00205358 (outside Ghidra export): vdiag_displaytest::TimeOut
+bool DiagDisplayTestTick(uint8_t* style, uint8_t* ticks, uint8_t* out_state) {
+    if (!style || !ticks) return false;
+    *ticks = static_cast<uint8_t>(*ticks - 1u);
+    if (*ticks != 0) return false;
+    *ticks = 200;
+    *style = DiagDisplayTestNextStyle(*style);
+    if (out_state) *out_state = *style;
+    return true;
+}
+
+// 0x002a3990 hmi_mqb_display_test_presentation_handler
+int DiagMqbDisplayTestStateIndex(uint8_t pattern) {
+    if (pattern < 1 || pattern > 9) return -1;
+    return static_cast<int>(pattern - 1);
+}
+
+// 0x001fc5d0 BuildDiagEolResponse
+void BuildDiagEolResponse(uint8_t hdr0, uint8_t hdr1, uint8_t status, uint8_t out[5]) {
+    if (!out) return;
+    out[0] = hdr0;
+    out[1] = hdr1;
+    out[2] = 0x00;
+    out[3] = 0x01;
+    out[4] = status;
+}
+
+// 0x001fc9e4 BuildDiagStatusResponse0x14
+void BuildDiagStatusResponse0x14(uint8_t key_status, uint8_t disp_status, uint8_t bt_status,
+                                 uint8_t hdr0, uint8_t hdr1, uint8_t out[6]) {
+    if (!out) return;
+    uint16_t status = 0;
+    if (key_status == 0xc0) status = 0x00c0;
+    if (disp_status == 0xc0) status = static_cast<uint16_t>(0x01c0 | status);
+    if (bt_status == 0xc0) status = static_cast<uint16_t>(0x02c0 | status);
+    out[0] = hdr0;
+    out[1] = hdr1;
+    out[2] = 0x00;
+    out[3] = 0x02;
+    out[4] = static_cast<uint8_t>(status & 0xff);
+    out[5] = static_cast<uint8_t>((status >> 8) & 0xff);
+}
+
+// 0x00064cf0 BuildDiagTouchCheckResponse
+void BuildDiagTouchCheckResponse(bool touched, uint8_t out[8]) {
+    if (!out) return;
+    out[0] = 0xa0;
+    out[1] = 0x01;
+    out[2] = 0x00;
+    out[3] = 0x04;
+    out[4] = 0x00;
+    out[5] = 0x00;
+    out[6] = 0x7c;
+    out[7] = touched ? 0x00 : 0x01;
+}
+
+// 0x00064cf0 VDisplayTask::OnDiagTouchCheck (state machine helper)
+bool StepDiagTouchCheck(uint8_t platform_type, int32_t touch_state, bool timer_active,
+                        DiagTouchTimerAction* timer_action, uint8_t out_msg[8]) {
+    if (timer_action) *timer_action = kDiagTouchTimerNone;
+    if (platform_type != 2) return false;
+    if (touch_state == 0) {
+        if (!timer_active) {
+            if (timer_action) *timer_action = kDiagTouchTimerStart;
+            return false;
+        }
+        if (timer_action) *timer_action = kDiagTouchTimerStop;
+    } else if (timer_active) {
+        if (timer_action) *timer_action = kDiagTouchTimerStop;
+    }
+    if (out_msg) BuildDiagTouchCheckResponse(touch_state != 0, out_msg);
+    return true;
+}
+
+// 0x00065308 VDisplayTask::OnTouchEvent (touch-state +0x34 transition helper)
+bool UpdateDiagTouchState(int32_t gesture, uint32_t count, const int32_t state[3],
+                          int32_t* touch_state) {
+    if (gesture != 0 || !state || !touch_state) return false;
+    bool pressed = false;
+    bool released = false;
+    if (count == 1) {
+        pressed = (state[0] == 1);
+        released = (state[0] == 2);
+    } else if (count == 2) {
+        pressed = (state[0] == 1 || state[1] == 1);
+        released = (state[0] == 2 && state[1] == 2);
+    } else if (count == 3) {
+        pressed = (state[0] == 1 || state[1] == 1 || state[2] == 1);
+        released = (state[0] == 2 && state[1] == 2 && state[2] == 2);
+    } else {
+        return false;
+    }
+    if (pressed) {
+        if (*touch_state == 0) return false;
+        *touch_state = 0;
+        return true;
+    }
+    if (released) {
+        *touch_state = 1;
+        return true;
+    }
+    return false;
+}
+
+// 0x000b21d4 VBAPProxy::OnSetBAPEolResponse
+void BuildBapEolResponse(uint8_t type, uint8_t ok, uint8_t out[6]) {
+    if (!out) return;
+    out[0] = 0xa4;
+    out[1] = 0x14;
+    out[2] = 0x00;
+    out[3] = 0x02;
+    out[4] = type;
+    out[5] = ok;
+}
+
+// 0x000b9970 DecodeBapEolCmd (group 0x7b sub 0x06 / 0x08)
+bool DecodeBapEolCmd(uint8_t sub, const uint8_t* data, uint16_t len, BapEolAction* out) {
+    if (!data || !out) return false;
+    memset(out, 0, sizeof(*out));
+    if (sub == 0x06) {
+        if (len < 3) return false;
+        if (data[2] == 0x0c) {
+            out->push_screen_28 = true;
+            return true;
+        }
+        return false;
+    }
+    if (sub != 0x08 || len < 4) return false;
+    const uint8_t type = data[2];
+    const uint8_t val = data[3];
+    out->update_eol_type = true;
+    out->eol_type = type;
+    out->send_resp = true;
+    out->resp_type = type;
+    switch (type) {
+    case 6:
+        out->update_lcd_style = true;
+        out->lcd_style = val;
+        if (val < 3) {
+            out->resp_ok = 1;
+            out->push_screen_27 = true;
+        } else if (val == 0xff) {
+            out->resp_ok = 1;
+            out->close_screen_27 = true;
+        }
+        return true;
+    case 7:
+        out->update_pattern = true;
+        out->pattern = val;
+        if (val >= 1 && val <= 14) {
+            out->resp_ok = 1;
+            out->push_screen_27 = true;
+        } else if (val == 0xff) {
+            out->resp_ok = 1;
+            out->close_screen_27 = true;
+        }
+        return true;
+    case 8:
+        out->update_gesture = true;
+        out->gesture = val;
+        if (val == 1 || val == 2) {
+            out->resp_ok = 1;
+            out->push_screen_27 = true;
+        }
+        return true;
+    case 10:
+        out->update_gesture = true;
+        out->gesture = val;
+        out->resp_ok = 1;
+        out->push_screen_27 = true;
+        return true;
+    case 11:
+        out->update_gesture = true;
+        out->gesture = val;
+        out->resp_ok = 1;
+        out->close_screen_27 = true;
+        return true;
+    default:
+        out->resp_type = 0;
+        if ((type - 6u) <= 7u) {
+            out->resp_ok = 1;
+            out->push_screen_27 = true;
+        }
+        return true;
+    }
+}
+
+// Outside Ghidra export (0x001fa9fc): VEol_TestPage::displayLCDScreenStyle
+int EolTestStyleStateIndex(uint8_t style) {
+    return style < 3 ? static_cast<int>(style) : -1;
+}
+
+// Outside Ghidra export (0x001faa4c): VEol_TestPage::displayEOLPatternName
+int EolTestPatternStateIndex(uint8_t pattern) {
+    return (pattern >= 1 && pattern <= 14) ? static_cast<int>(pattern - 1) : -1;
+}
+
+// 0x001faba8 VEol_TestPage::TimeOut (auto-cycle pattern index)
+uint8_t EolTestAutoCyclePattern(uint32_t ticks) {
+    return static_cast<uint8_t>(((ticks / 100u) % 14u) + 1u);
+}
+
+// 0x003a534c VEolTouchPanelTestPage::IgdtTouchScreenHandler
+uint8_t EolTouchPanelTagBit(uint32_t tag) {
+    switch (tag) {
+    case 0x100003u: return 0x01;
+    case 0x100382u: return 0x02;
+    case 0x100383u: return 0x04;
+    case 0x100384u: return 0x08;
+    case 0x100385u: return 0x10;
+    default: return 0;
+    }
+}
+
+// Stock guards in 0x000612d4 / 0x000322bc / 0x000576b0: EolTouchBlocked
+bool EolTouchBlocked(uint8_t diag_mode, uint8_t eol_touch_block) {
+    return diag_mode == 1 || eol_touch_block == 1;
+}
+
+// Stock guards in 0x000322bc / 0x000576b0: ShouldSwallowHardKeyForDiag
+bool ShouldSwallowHardKeyForDiag(uint8_t diag_mode, uint8_t eol_touch_block) {
+    return diag_mode == 1 || eol_touch_block == 1;
+}
+
+// 0x001e3ed8 ServiceDataInit
+void ServiceDataInit(ServiceDataState* state) {
+    if (!state) return;
+    memset(state, 0, sizeof(*state));
+    state->fm_am_input_rre = 1;
+    state->release_number = 2;
+    state->eng_frequency = 0x28c8;
+    state->signal_quality = 0x32;
+    state->field_strength = 0x23;
+}
+
+// Leaf stub at 0x001e4124 (outside Ghidra export): ServiceDataSetProgress
+// DEVIATION: clamp > 100 to 100 to protect progress bars.
+void ServiceDataSetProgress(ServiceDataState* state, uint8_t progress) {
+    if (!state) return;
+    state->swdl_progress = progress > 100 ? 100 : progress;
+}
+
+void ServiceDataSetInfo(ServiceDataState* state, uint8_t slot, const uint8_t* src, uint16_t len) {
+    if (!state || slot >= 3) return;
+    const uint8_t n = (!src || len == 0) ? 0 : (len > 62 ? 62 : static_cast<uint8_t>(len));
+    memset(state->info[slot], 0, sizeof(state->info[slot]));
+    if (n > 0) memcpy(state->info[slot], src, n);
+    state->info_len[slot] = n;
+}
+
+void ServiceDataSetDetail(ServiceDataState* state, const uint8_t* src, uint16_t len) {
+    if (!state) return;
+    const uint8_t n = (!src || len == 0) ? 0 : (len > 99 ? 99 : static_cast<uint8_t>(len));
+    memset(state->swdl_detail, 0, sizeof(state->swdl_detail));
+    if (n > 0) memcpy(state->swdl_detail, src, n);
+    state->swdl_detail_len = n;
+}
+
+void ServiceDataSetReleasePkg(ServiceDataState* state, uint8_t slot, const uint8_t* src, uint16_t len) {
+    if (!state || slot >= 2) return;
+    const uint8_t n = (!src || len == 0) ? 0 : (len > 100 ? 100 : static_cast<uint8_t>(len));
+    memset(state->release_pkg[slot], 0, sizeof(state->release_pkg[slot]));
+    if (n > 0) memcpy(state->release_pkg[slot], src, n);
+    state->release_pkg_len[slot] = n;
+}
+
+// Stock 0x001e65ec / 0x001e8a50 DecodeServiceRadioMonitor
+// DEVIATION: validates payload length before reading item or monitor bytes;
+// stock assumes full 0x16-byte record length.
+bool DecodeServiceRadioMonitor(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len,
+                               ServiceDataState* state, bool update_field_strength,
+                               bool* is_full_status) {
+    if (!data || len < 1 || !state || grp != 0x6f || sub != 0x00) return false;
+    if (is_full_status) *is_full_status = false;
+    const uint8_t item = data[0];
+    if (item != 0x3b && item != 0x3d) return false;
+    uint8_t buf[0x16];
+    memset(buf, 0, sizeof(buf));
+    const uint16_t avail = static_cast<uint16_t>(len - 1u);
+    const uint16_t n = avail > sizeof(buf) ? static_cast<uint16_t>(sizeof(buf)) : avail;
+    if (n > 0) memcpy(buf, data + 1, n);
+    state->eng_frequency = static_cast<uint16_t>(buf[0] | (static_cast<uint16_t>(buf[1]) << 8));
+    if (item == 0x3b) {
+        state->signal_quality = static_cast<uint16_t>(buf[10] | (static_cast<uint16_t>(buf[11]) << 8));
+        state->multipath = buf[12];
+        state->nk = buf[13];
+        state->antenna = buf[15];
+        state->field_strength = update_field_strength ? buf[16] : 0;
+        for (int i = 0; i < 8; ++i) {
+            state->eng_ps[i] = static_cast<uint32_t>(buf[2 + i]);
+        }
+        if (is_full_status) *is_full_status = true;
+    }
+    return true;
+}
+
+// 0x001ec7a4 ServiceSwdlProgressWidth
+// Maps clamped 0..100% progress onto the 576 px SWDL progress bar.
+uint16_t ServiceSwdlProgressWidth(uint8_t progress) {
+    const uint32_t p = progress > 100 ? 100u : static_cast<uint32_t>(progress);
+    return static_cast<uint16_t>((p * 0x240u) / 100u);
+}
+
+// Stock 0x001e65ec / 0x001e6754 ServiceFmAmFieldWidth
+// Maps field strength (clamped 0..120 dBuV, floor 20) onto the 464 px bar.
+uint16_t ServiceFmAmFieldWidth(uint8_t field_strength) {
+    uint32_t fs = field_strength > 120u ? 120u : static_cast<uint32_t>(field_strength);
+    if (fs < 21u) return 0;
+    return static_cast<uint16_t>((fs * 0x1d0u - 0x2440u) / 100u);
+}
+
+// 0x00207bfc EtmDataInit
+void EtmDataInit(EtmDataState* state) {
+    if (!state) return;
+    memset(state, 0, sizeof(*state));
+    state->radio_monitor_type = 2;
+    state->adjust_value_type = 6;
+}
+
+// 0x00207fac EtmDataSetSetting
+void EtmDataSetSetting(EtmDataState* state, const EtmSettingData* data) {
+    if (!state || !data) return;
+    memcpy(state->setting_data.bytes, data->bytes, sizeof(state->setting_data.bytes));
+}
+
+// 0x00207fc0 EtmDataGetSetting
+void EtmDataGetSetting(const EtmDataState* state, EtmSettingData* out) {
+    if (!state || !out) return;
+    memcpy(out->bytes, state->setting_data.bytes, sizeof(out->bytes));
+}
+
+// 0x0020818c EtmDataSetBtInquiry
+bool EtmDataSetBtInquiry(EtmDataState* state, const EtmBtInquiryEntry* entry) {
+    if (!state || !entry) return false;
+    const uint8_t idx = entry->bytes[2];
+    if (idx >= 30) return false;
+    memcpy(state->bt_inquiry[idx].bytes, entry->bytes, sizeof(entry->bytes));
+    state->bt_inquiry_count = static_cast<int32_t>(idx) + 1;
+    return true;
+}
+
+// 0x002081d4 EtmDataGetBtInquiry
+int EtmDataGetBtInquiry(const EtmDataState* state, EtmBtInquiryEntry out[30]) {
+    if (!state || !out) return 0;
+    memcpy(out, state->bt_inquiry, sizeof(state->bt_inquiry));
+    return state->bt_inquiry_count;
+}
+
+// Helpers for VETMMainPage navigation targets (0x001b1508..0x001b1560).
+uint8_t EtmMainTargetScreen(int row) {
+    switch (row) {
+    case 0: return 0x4e;  // Versions
+    case 1: return 0x34;  // Hardware
+    case 2: return 0x3d;  // Radio Monitor
+    case 3: return 0x3b;  // Media Monitor
+    case 4: return 0x3e;  // Software System
+    default: return 0;
+    }
+}
+
+// 0x0020a930..0x0020a9e8 EtmSoftwareTargetScreen
+uint8_t EtmSoftwareTargetScreen(int row) {
+    switch (row) {
+    case 0: return 0x43;  // Power Management
+    case 1: return 0x2b;  // Audio Management
+    case 2: return 0x37;  // HMI Look and Feel
+    case 3: return 0x41;  // Car
+    case 4: return 0x45;  // Phone
+    case 5: return 0x40;  // Bluetooth
+    case 6: return 0x3c;  // Mirrorlink
+    case 7: return 0x32;  // Carplay
+    case 8: return 0x29;  // Androidauto
+    default: return 0;
+    }
+}
+
+// Helper for VETMMainPage Radio Monitor disable logic (0x001b1a4c / 0x001b1c44).
+bool EtmRadioMonitorDisabled(uint8_t audio_mode, uint8_t bt_call_num, int carplay_state) {
+    if (bt_call_num != 0) return true;
+    if (audio_mode == 9) return true;
+    if (audio_mode == 12 && (carplay_state == 3 || carplay_state == 5)) return true;
+    return false;
+}
+
+// 0x0020a9fc EtmSoftwareRowVisible
+bool EtmSoftwareRowVisible(int row, int region_mode, bool ml, bool cp, bool aa) {
+    if (row < 0 || row > 8) return false;
+    if (row <= 5) return true;
+    if (region_mode == 0) return false;
+    if (row == 6) return ml;
+    if (row == 7) return cp;
+    return aa;
+}
+
+// 0x0020eb94 EtmFormatSignedToneOffset
+void EtmFormatSignedToneOffset(int raw_value, char out[16]) {
+    if (!out) return;
+    const int delta = raw_value - 9;
+    if (delta > 0) snprintf(out, 16, "+%d", delta);
+    else snprintf(out, 16, "%d", delta);
+}
+
+// 0x00211744 EtmFormatGalaSpeedKmh
+void EtmFormatGalaSpeedKmh(uint16_t raw_speed, char out[24]) {
+    if (!out) return;
+    snprintf(out, 24, "%u km/h", static_cast<unsigned>(raw_speed / 100u));
+}
+
+// 0x00211744 EtmFormatMicLevelMv
+void EtmFormatMicLevelMv(int32_t mv, char out[24]) {
+    if (!out) return;
+    snprintf(out, 24, "%dmV", static_cast<int>(mv));
+}
+
+// 0x00211744 EtmYesNo
+const char* EtmYesNo(uint8_t flag) {
+    return flag == 1 ? "Yes" : "No";
+}
+
+// 0x002281d8 VETMTunerSpellerPage::inputString (validation predicate)
+bool EtmSpellerInputAllowed(const char* current, const char* ch) {
+    if (!current || !ch || ch[0] == '\0') return false;
+    const size_t len = strlen(current);
+    if (len >= 5) return false;
+    if (len == 0 && (strcmp(ch, ".") == 0 || strcmp(ch, "0") == 0)) return false;
+    const char* dot = strchr(current, '.');
+    if (dot) {
+        if (strcmp(ch, ".") == 0) return false;
+        if (static_cast<int>(len - static_cast<size_t>(dot - current)) > 1) return false;
+    }
+    return true;
+}
+
+static uint16_t ReadLe16(const uint8_t* p) {
+    return static_cast<uint16_t>(p[0]) | static_cast<uint16_t>(static_cast<uint16_t>(p[1]) << 8);
+}
+
+static void WriteLe16(uint8_t* p, uint16_t v) {
+    p[0] = static_cast<uint8_t>(v & 0xffu);
+    p[1] = static_cast<uint8_t>((v >> 8) & 0xffu);
+}
+
+// 0x00226b2c VETMTunerSpellerPage::updateSpeller (range check)
+bool EtmValidateSpellerFreq(const char* text, bool is_am, int region_mode,
+                            const uint8_t band_limits[kAmfmBandLimitsLen], uint16_t* parsed_out) {
+    if (!text || text[0] == '\0') return false;
+    if (is_am) {
+        uint32_t val = 0;
+        for (const char* p = text; *p != '\0'; ++p) {
+            if (*p < '0' || *p > '9') return false;
+            val = val * 10u + static_cast<uint32_t>(*p - '0');
+            if (val > 0xffffu) return false;
+        }
+        const uint16_t freq = static_cast<uint16_t>(val);
+        if (parsed_out) *parsed_out = freq;
+        if (region_mode == 2 && band_limits) {
+            const uint16_t lo = ReadLe16(band_limits + 4);
+            const uint16_t hi = ReadLe16(band_limits + 6);
+            const uint8_t step = band_limits[9];
+            if (lo == 0 || hi == 0 || lo > hi || step == 0) return false;
+            return freq >= lo && freq <= hi && (freq % step) == 0;
+        }
+        return freq >= 531u && freq <= 1602u && (freq % 9u) == 0;
+    }
+    // FM: parse decimal MHz with integer arithmetic to avoid IEEE-754 rounding
+    // bugs (e.g. 101.1 * 100.0 == 10109.999999999998).
+    uint32_t whole = 0;
+    uint32_t frac = 0;
+    uint32_t frac_digits = 0;
+    bool seen_dot = false;
+    bool seen_digit = false;
+    for (const char* p = text; *p != '\0'; ++p) {
+        if (*p == '.') {
+            if (seen_dot) return false;
+            seen_dot = true;
+        } else if (*p >= '0' && *p <= '9') {
+            seen_digit = true;
+            const uint32_t d = static_cast<uint32_t>(*p - '0');
+            if (!seen_dot) {
+                whole = whole * 10u + d;
+                if (whole > 655u) return false;
+            } else if (frac_digits == 0) {
+                frac = d * 10u;
+                ++frac_digits;
+            } else if (frac_digits == 1) {
+                frac += d;
+                ++frac_digits;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+    if (!seen_digit) return false;
+    const uint32_t scaled = whole * 100u + frac;
+    if (scaled > 0xffffu) return false;
+    const uint16_t freq = static_cast<uint16_t>(scaled);
+    if (parsed_out) *parsed_out = freq;
+    if (region_mode == 2 && band_limits) {
+        const uint16_t lo = ReadLe16(band_limits + 0);
+        const uint16_t hi = ReadLe16(band_limits + 2);
+        if (lo == 0 || hi == 0 || lo > hi) return false;
+        return freq >= lo && freq <= hi;
+    }
+    return freq >= 8700u && freq <= 10800u;
+}
+
+// 0x0021ae10 EtmSpecialSetupStep: OnLeftButton (OnRightButton at 0x0021aff8)
+bool EtmSpecialSetupStep(uint8_t setting[0x1a], int param_id, bool inc, uint8_t* off_station_idx) {
+    if (!setting) return false;
+    switch (param_id) {
+    case 1: // IF Bandwidth selection: 1..15 step 1
+        if (inc) {
+            if (setting[1] >= 15) return false;
+            setting[1] = static_cast<uint8_t>(setting[1] + 1);
+            return true;
+        }
+        if (setting[1] <= 1) return false;
+        setting[1] = static_cast<uint8_t>(setting[1] - 1);
+        return true;
+    case 2: // High-Cut static: 0..12 step 1
+        if (inc) {
+            if (setting[2] == 0) return false;
+            setting[2] = static_cast<uint8_t>(setting[2] - 1);
+            return true;
+        }
+        if (setting[2] >= 12) return false;
+        setting[2] = static_cast<uint8_t>(setting[2] + 1);
+        return true;
+    case 3: { // High-Cut dynamic: table 0..10
+        if (!off_station_idx) return false;
+        if (inc) {
+            if (*off_station_idx >= 10) return false;
+            *off_station_idx = static_cast<uint8_t>(*off_station_idx + 1);
+            setting[3] = *off_station_idx;
+            return true;
+        }
+        if (*off_station_idx == 0) return false;
+        *off_station_idx = static_cast<uint8_t>(*off_station_idx - 1);
+        setting[3] = *off_station_idx;
+        return true;
+    }
+    case 4: // Soft mute: 0..20 step 2
+        if (inc) {
+            if (setting[4] >= 20) return false;
+            setting[4] = static_cast<uint8_t>(setting[4] + 2);
+            return true;
+        }
+        if (setting[4] == 0) return false;
+        setting[4] = static_cast<uint8_t>(setting[4] - 2);
+        return true;
+    case 5: { // Off station noise: int8 -40..-10 step 2
+        int8_t v = static_cast<int8_t>(setting[5]);
+        if (inc) {
+            if (v >= -10) return false;
+            v = static_cast<int8_t>(v + 2);
+            setting[5] = static_cast<uint8_t>(v);
+            return true;
+        }
+        if (v <= -40) return false;
+        v = static_cast<int8_t>(v - 2);
+        setting[5] = static_cast<uint8_t>(v);
+        return true;
+    }
+    case 6: // -3dB Limiter starting point: 6..20 step 1
+        if (inc) {
+            if (setting[6] >= 20) return false;
+            setting[6] = static_cast<uint8_t>(setting[6] + 1);
+            return true;
+        }
+        if (setting[6] <= 6) return false;
+        setting[6] = static_cast<uint8_t>(setting[6] - 1);
+        return true;
+    case 7: // AGC starting point: 80..110 step 2
+        if (inc) {
+            if (setting[7] >= 110) return false;
+            setting[7] = static_cast<uint8_t>(setting[7] + 2);
+            return true;
+        }
+        if (setting[7] <= 80) return false;
+        setting[7] = static_cast<uint8_t>(setting[7] - 2);
+        return true;
+    case 8: // Mono/Stereo transition: 20..40 step 2
+        if (inc) {
+            if (setting[8] >= 40) return false;
+            setting[8] = static_cast<uint8_t>(setting[8] + 2);
+            return true;
+        }
+        if (setting[8] <= 20) return false;
+        setting[8] = static_cast<uint8_t>(setting[8] - 2);
+        return true;
+    case 9: { // Mono/Stereo Blending timing: u16 LE [10..11], 5..30 step 1
+        uint16_t v = ReadLe16(setting + 10);
+        if (inc) {
+            if (v >= 30) return false;
+            WriteLe16(setting + 10, static_cast<uint16_t>(v + 1));
+            return true;
+        }
+        if (v <= 5) return false;
+        WriteLe16(setting + 10, static_cast<uint16_t>(v - 1));
+        return true;
+    }
+    case 10: // Q-Level List in: 50..80 step 5
+        if (inc) {
+            if (setting[12] >= 80) return false;
+            setting[12] = static_cast<uint8_t>(setting[12] + 5);
+            return true;
+        }
+        if (setting[12] <= 50) return false;
+        setting[12] = static_cast<uint8_t>(setting[12] - 5);
+        return true;
+    case 11: // Q-Level List out: 20..60 step 5
+        if (inc) {
+            if (setting[13] >= 60) return false;
+            setting[13] = static_cast<uint8_t>(setting[13] + 5);
+            return true;
+        }
+        if (setting[13] <= 20) return false;
+        setting[13] = static_cast<uint8_t>(setting[13] - 5);
+        return true;
+    case 12: // AM acceptance level: 6..32 step 2 (clamp 7->6, 31->32)
+        if (inc) {
+            if (setting[14] >= 32) return false;
+            setting[14] = setting[14] == 31 ? 32 : static_cast<uint8_t>(setting[14] + 2);
+            return true;
+        }
+        if (setting[14] <= 6) return false;
+        setting[14] = setting[14] == 7 ? 6 : static_cast<uint8_t>(setting[14] - 2);
+        return true;
+    case 13: // Noise blanker: 0..100 step 5
+        if (inc) {
+            if (setting[15] >= 100) return false;
+            setting[15] = static_cast<uint8_t>(setting[15] + 5);
+            return true;
+        }
+        if (setting[15] == 0) return false;
+        setting[15] = static_cast<uint8_t>(setting[15] - 5);
+        return true;
+    case 14: // De-emphasis: 50 ('2') <-> 75 ('K')
+        if (inc) {
+            if (setting[17] != 50) return false;
+            setting[17] = 75;
+            return true;
+        }
+        if (setting[17] != 75) return false;
+        setting[17] = 50;
+        return true;
+    default:
+        return false;
+    }
+}
+
+// 0x00224b5c VETMAdjustValuerPage::init_screen (spec table)
+bool EtmAdjustLoadSpec(int type, const uint8_t setting[0x1a], EtmAdjustSpec* out) {
+    if (!out || (!setting && type != 5)) return false;
+    switch (type) {
+    case 0:
+        out->value = ReadLe16(setting + 18);
+        out->min_val = 0;
+        out->max_val = 255;
+        out->step = 5;
+        return true;
+    case 1:
+        out->value = ReadLe16(setting + 20);
+        out->min_val = 250;
+        out->max_val = 750;
+        out->step = 50;
+        return true;
+    case 2:
+        out->value = setting[22];
+        out->min_val = 3;
+        out->max_val = 10;
+        out->step = 1;
+        return true;
+    case 3:
+        out->value = setting[23];
+        out->min_val = 5;
+        out->max_val = 15;
+        out->step = 1;
+        return true;
+    case 4:
+        out->value = setting[24];
+        out->min_val = 5;
+        out->max_val = 15;
+        out->step = 1;
+        return true;
+    case 5:
+        out->value = 0;
+        out->min_val = 1;
+        out->max_val = 100;
+        out->step = 1;
+        return true;
+    default:
+        return false;
+    }
+}
+
+// 0x00224a10 VETMAdjustValuerPage::setValue
+bool EtmAdjustApplyStep(int type, EtmAdjustSpec* spec, bool inc, uint8_t setting[0x1a]) {
+    if (!spec || (!setting && type != 5)) return false;
+    const int32_t prev = spec->value;
+    if (inc) {
+        if (spec->value >= spec->max_val) return false;
+        spec->value += spec->step;
+        if (spec->value > spec->max_val) spec->value = spec->max_val;
+    } else {
+        if (spec->value <= spec->min_val) return false;
+        spec->value -= spec->step;
+        if (spec->value < spec->min_val) spec->value = spec->min_val;
+    }
+    if (spec->value == prev) return false;
+    switch (type) {
+    case 0:
+        WriteLe16(setting + 18, static_cast<uint16_t>(spec->value));
+        return true;
+    case 1:
+        WriteLe16(setting + 20, static_cast<uint16_t>(spec->value));
+        return true;
+    case 2:
+        setting[22] = static_cast<uint8_t>(spec->value);
+        return true;
+    case 3:
+        setting[23] = static_cast<uint8_t>(spec->value);
+        return true;
+    case 4:
+        setting[24] = static_cast<uint8_t>(spec->value);
+        return true;
+    case 5:
+        return spec->value >= 1 && spec->value <= 100;
+    default:
+        spec->value = prev;
+        return false;
+    }
+}
+
+// 0x00214bb0 VETMTunerMonitorPage::refreshScreen (CO/ANT/IB helpers)
+int EtmRadioMonitorCo(uint8_t b21, uint8_t b22) {
+    return static_cast<int>((static_cast<double>(b21) * 0.5 + static_cast<double>(b22) * 0.5) / 24.0);
+}
+
+// 0x00214bb0 VETMTunerMonitorPage::refreshScreen (ANT status)
+const char* EtmRadioMonitorAnt(uint8_t ant) {
+    if (ant == 1 || ant == 2) return "S";
+    if (ant == 4) return "A";
+    return "O";
+}
+
+// 0x00214bb0 VETMTunerMonitorPage::refreshScreen (IF bandwidth table, bounds-guarded)
+const char* EtmRadioMonitorIb(bool is_am, uint8_t ib) {
+    static const char* const kAmIb[16] = {
+        "--", "1.8", "2.2", "3.0", "3.8", "4.6", "5.4", "6.2",
+        "7.0", "7.8", "8.6", "9.4", "10.2", "11.0", "12", "13.6",
+    };
+    static const char* const kFmIb[16] = {
+        "55", "72", "89", "106", "123", "140", "157", "174",
+        "191", "208", "225", "242", "259", "276", "297", "314",
+    };
+    if (ib >= 16) ib = 0;
+    return is_am ? kAmIb[ib] : kFmIb[ib];
+}
+
+// 0x000af200 VAMFMProxy::OnSendItem32Opera (0x1a-byte ETM setting payload)
+int EtmBuildItem32Frame(const uint8_t setting[0x1a], uint8_t out[5 + 0x1a]) {
+    if (!setting || !out) return 0;
+    out[0] = 0x8f;
+    out[1] = 0x22;
+    out[2] = 0x00;
+    out[3] = 0x1b;
+    out[4] = 0x32;
+    memcpy(out + 5, setting, 0x1a);
+    return 5 + 0x1a;
+}
+
+// 0x00244998 VETMPowerSpellerPage::updateSpeller
+bool EtmValidatePowerSpellerValue(uint8_t type, const char* text, uint16_t* out) {
+    if (!text || !out) return false;
+    const size_t max_len = (type == 1) ? 4u : 3u;
+    size_t len = 0;
+    uint32_t val = 0;
+    for (const char* p = text; *p; ++p) {
+        if (*p < '0' || *p > '9') return false;
+        ++len;
+        if (len > max_len) return false;
+        val = val * 10u + static_cast<uint32_t>(*p - '0');
+    }
+    if (len == 0) return false;
+    uint32_t max_val = 0;
+    switch (type) {
+    case 1: max_val = 3600u; break;
+    case 2: max_val = 30u; break;
+    case 3:
+    case 4: max_val = 120u; break;
+    default: return false;
+    }
+    if (val < 1u || val > max_val) return false;
+    *out = static_cast<uint16_t>(val);
+    return true;
+}
+
+// 0x002448d8 VETMPowerSpellerPage::OnBtnEnterClicked (0x8f:0x27 timer set)
+int EtmBuildPowerTimerSetFrame(uint8_t type, uint16_t value, uint8_t out[7]) {
+    if (!out) return 0;
+    switch (type) {
+    case 1:
+        if (value < 1 || value > 3600) return 0;
+        out[0] = 0x8f; out[1] = 0x27; out[2] = 0x00; out[3] = 0x03;
+        out[4] = 0x0b;
+        out[5] = static_cast<uint8_t>(value >> 8);
+        out[6] = static_cast<uint8_t>(value & 0xff);
+        return 7;
+    case 2:
+        if (value < 1 || value > 30) return 0;
+        out[0] = 0x8f; out[1] = 0x27; out[2] = 0x00; out[3] = 0x02;
+        out[4] = 0x15; out[5] = static_cast<uint8_t>(value);
+        return 6;
+    case 3:
+        if (value < 1 || value > 120) return 0;
+        out[0] = 0x8f; out[1] = 0x27; out[2] = 0x00; out[3] = 0x02;
+        out[4] = 0x17; out[5] = static_cast<uint8_t>(value);
+        return 6;
+    case 4:
+        if (value < 1 || value > 120) return 0;
+        out[0] = 0x8f; out[1] = 0x27; out[2] = 0x00; out[3] = 0x02;
+        out[4] = 0x0c; out[5] = static_cast<uint8_t>(value);
+        return 6;
+    default:
+        return 0;
+    }
+}
+
+// 0x002448d8 VETMPowerSpellerPage::OnBtnEnterClicked (0x8f:0x27 timer get)
+int EtmBuildPowerTimerGetFrame(uint8_t type, uint8_t out[5]) {
+    if (!out) return 0;
+    uint8_t op = 0;
+    switch (type) {
+    case 1: op = 0x0e; break;
+    case 2: op = 0x16; break;
+    case 3: op = 0x18; break;
+    case 4: op = 0x0f; break;
+    default: return 0;
+    }
+    out[0] = 0x8f; out[1] = 0x27; out[2] = 0x00; out[3] = 0x01; out[4] = op;
+    return 5;
+}
+
+// 0x003a2714 VETMDriveLevelSpellerPage::OnBtnEnterClicked
+bool EtmValidateDriveLevel(const char* text, uint8_t* out) {
+    if (!text || !out) return false;
+    static const char* const kAllowed[6] = {"0", "1", "2", "4", "8", "16"};
+    static const uint8_t kValues[6] = {0, 1, 2, 4, 8, 16};
+    for (int i = 0; i < 6; ++i) {
+        if (strcmp(text, kAllowed[i]) == 0) {
+            *out = kValues[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+// 0x001c54c0 VPSSProxy::OnSendPSSWriteETMAAOption
+int EtmBuildAaOptionFrame(uint8_t opt1, uint8_t opt2, uint8_t drive_level, uint8_t out[14]) {
+    if (!out) return 0;
+    out[0] = 0x8c; out[1] = 0x01; out[2] = 0x00; out[3] = 0x0a;
+    out[4] = 0x72; out[5] = 0x61; out[6] = 0x00; out[7] = 0x00;
+    out[8] = 0x00; out[9] = 0x00; out[10] = 0x03;
+    out[11] = opt1;
+    out[12] = opt2;
+    out[13] = drive_level;
+    return 14;
+}
+
+// 0x00245c40 VETMHardwareMainPage::updateDisplayInfo (Gateway Time/Date)
+void EtmFormatHardwareTime(uint8_t f0, uint8_t f1, int year, int mon, int mday,
+                           int hour, int min, int sec, char out[32]) {
+    if (!out) return;
+    if (f0 == 0 && f1 == 1) {
+        snprintf(out, 32, "%02d:%02d:%02d", hour, min, sec);
+    } else if (f0 == 0 && f1 == 0) {
+        out[0] = '\0';
+    } else if (f0 == 1 && f1 == 0) {
+        snprintf(out, 32, "%d/%02d/%02d", year, mon, mday);
+    } else {
+        snprintf(out, 32, "%02d:%02d /%02d.%02d.%d", hour, min, mday, mon, year);
+    }
+}
+
+// 0x00228b34 VETMHmiLookFeelPage::isPictureFile
+bool EtmIsPictureFilename(const char* name) {
+    if (!name || !name[0]) return false;
+    const size_t n = strlen(name);
+    static const char* const kExts[8] = {
+        ".bmp", ".BMP", ".png", ".PNG", ".jpg", ".JPG", ".jpeg", ".JPEG",
+    };
+    for (int i = 0; i < 8; ++i) {
+        const size_t el = strlen(kExts[i]);
+        if (n >= el && strcmp(name + (n - el), kExts[i]) == 0) return true;
+    }
+    return false;
+}
+
+// 0x0022b9cc VETMTouchScreenTestPage::IgdtTouchScreenHandler
+void EtmFormatTouchCoord(char axis, int32_t coord, char out[24]) {
+    if (!out) return;
+    snprintf(out, 24, "%c: %d", axis, static_cast<int>(coord));
+}
+
+// 0x00232b3c VETMBtDevicesPage::BindDataToItem (also 0x002355d4)
+void EtmFormatBtMac(const uint8_t entry[0x90], char out[20]) {
+    if (!out) return;
+    out[0] = '\0';
+    if (!entry) return;
+    const uint16_t w4 = static_cast<uint16_t>(entry[4] | (static_cast<uint16_t>(entry[5]) << 8));
+    const uint8_t b6 = entry[6];
+    const uint32_t w8 = static_cast<uint32_t>(entry[8]) |
+                        (static_cast<uint32_t>(entry[9]) << 8) |
+                        (static_cast<uint32_t>(entry[10]) << 16) |
+                        (static_cast<uint32_t>(entry[11]) << 24);
+    char hex[16] = {};
+    snprintf(hex, 13, "%04X%02X%06X", static_cast<unsigned>(w4), static_cast<unsigned>(b6),
+             static_cast<unsigned>(w8 & 0xffffffu));
+    size_t dst = 0;
+    for (size_t i = 0; i < 12 && hex[i] != '\0' && dst + 1 < 20; ++i) {
+        if (i == 2 || i == 4 || i == 6 || i == 8 || i == 10) {
+            out[dst++] = ':';
+        }
+        out[dst++] = hex[i];
+    }
+    out[dst] = '\0';
+}
+
+// 0x00232b3c VETMBtDevicesPage::BindDataToItem
+void EtmFormatBtDeviceLabel(const uint8_t entry[0x90], char out[128]) {
+    if (!out) return;
+    out[0] = '\0';
+    if (!entry) return;
+    if (entry[0x10] != '\0') {
+        size_t i = 0;
+        while (i < 127 && (0x10 + i) < 0x90 && entry[0x10 + i] != '\0') {
+            out[i] = static_cast<char>(entry[0x10 + i]);
+            ++i;
+        }
+        out[i] = '\0';
+        return;
+    }
+    EtmFormatBtMac(entry, out);
+}
+
+// 0x00230e0c VETMBtErrorLogPage::BindDataToItem
+const char* EtmBtErrorLabel(uint8_t is_cfm, uint8_t code) {
+    if (is_cfm == 1) return "CFM ERROR";
+    switch (code) {
+    case 0: return "INIT ERROR";
+    case 1: return "SET HFP FAILED";
+    case 2: return "SET AVP FAILED";
+    case 3: return "SET SPP FAILED";
+    case 4: return "SET DUN FAILED";
+    case 5: return "SET MODE FAILED";
+    default: return "";
+    }
+}
+
+// 0x00230e0c VETMBtErrorLogPage::BindDataToItem
+void EtmFormatBtErrorTimestamp(const uint8_t today_ymd[3], const char* raw_ts, char out[24]) {
+    if (!out) return;
+    out[0] = '\0';
+    if (!raw_ts || !raw_ts[0]) return;
+    char today[16] = {};
+    if (today_ymd) {
+        snprintf(today, sizeof(today), "%04u%02u%02u",
+                 static_cast<unsigned>(today_ymd[0]) + 2000u,
+                 static_cast<unsigned>(today_ymd[1]),
+                 static_cast<unsigned>(today_ymd[2]));
+    }
+    const size_t n = strlen(raw_ts);
+    if (today_ymd && n >= 8 && strncmp(raw_ts, today, 8) == 0) {
+        const char* tail = (n >= 6) ? (raw_ts + n - 6) : raw_ts;
+        const size_t tn = strlen(tail);
+        size_t dst = 0;
+        for (size_t i = 0; i < tn && dst + 1 < 24; ++i) {
+            if (i == 2 || i == 4) {
+                out[dst++] = ':';
+            }
+            if (dst + 1 < 24) out[dst++] = tail[i];
+        }
+        out[dst] = '\0';
+    } else {
+        const size_t dn = n < 8 ? n : 8;
+        size_t dst = 0;
+        for (size_t i = 0; i < dn && dst + 1 < 24; ++i) {
+            if (i == 4 || i == 6) {
+                out[dst++] = '/';
+            }
+            if (dst + 1 < 24) out[dst++] = raw_ts[i];
+        }
+        out[dst] = '\0';
+    }
+}
+
+// 0x0022ce84 VETMSwTelMainPage::updateDisplayInfo
+// STOCK-QUIRK: preserves stock typo "Not Connnected" (3 n's).
+const char* EtmBtTelStatus(bool powered, bool has_paired, bool hfp_connected) {
+    if (!powered) return "Not Activated";
+    if (!has_paired) return "Activated";
+    if (!hfp_connected) return "Not Connnected";
+    return "Connected";
+}
+
+// 0x0022ce84 VETMSwTelMainPage::updateDisplayInfo
+void EtmFormatBtCall1(const uint8_t raw_call[0xf8], char out[128]) {
+    if (!out) return;
+    out[0] = '\0';
+    if (!raw_call) return;
+    const char* dir = "Unknown ";
+    if (raw_call[0] == 1) dir = "Outgoing ";
+    else if (raw_call[0] == 2) dir = "Incoming ";
+    const char* st = "";
+    switch (raw_call[1]) {
+    case 0: st = "Idle"; break;
+    case 1: st = "Active"; break;
+    case 2: st = "Hold"; break;
+    case 3: st = "Dialing"; break;
+    case 4: st = "Alerting"; break;
+    case 5: st = "Incoming"; break;
+    case 6: st = "Waiting"; break;
+    case 7: st = "Hold"; break;
+    case 8: st = "Unknown"; break;
+    default: break;
+    }
+    char number[64] = {};
+    size_t i = 0;
+    while (i < sizeof(number) - 1 && (5 + i) < 0xf8 && raw_call[5 + i] != '\0') {
+        number[i] = static_cast<char>(raw_call[5 + i]);
+        ++i;
+    }
+    number[i] = '\0';
+    snprintf(out, 128, "Call 1:%s%s%s", dir, st, number);
+}
+
+// 0x000c5e1c VBTProxy::GetOperatorString
+const char* EtmBtOperatorString(bool roaming, uint8_t service, const char* op_name) {
+    if (roaming) return "Roaming";
+    if (service == 1) return op_name ? op_name : "";
+    return "Searching";
+}
+
+// 0x0023cc20 VETMSwCarMainPage::updateDisplayInfo
+void EtmFormatCarSpeed(uint16_t raw_speed, char out[24]) {
+    if (!out) return;
+    snprintf(out, 24, "%u km/h", static_cast<unsigned>(raw_speed / 100u));
+}
+
+// 0x0023cc20 VETMSwCarMainPage::updateDisplayInfo
+void EtmFormatCarBattery(uint16_t tenths_v, char out[24]) {
+    if (!out) return;
+    snprintf(out, 24, "%u.%u V", static_cast<unsigned>(tenths_v / 10u),
+             static_cast<unsigned>(tenths_v % 10u));
+}
+
+// 0x0023edb8 VETMMediaMonitorPage::updateDisplayInfo
+// STOCK-QUIRK: preserves stock typo "Unreadble" for code 6.
+const char* EtmMediaTypeName(uint8_t code) {
+    switch (code) {
+    case 1: return "CDDA";
+    case 2: return "CD ROM";
+    case 3: return "File System";
+    case 4: return "RCP";
+    case 5: return "Empty";
+    case 6: return "Unreadble";
+    case 7: return "Loading";
+    case 8: return "Reloading";
+    case 9: return "Unsupport";
+    default: return "Unknown";
+    }
+}
+
+// 0x0023edb8 VETMMediaMonitorPage::updateDisplayInfo
+const char* EtmMediaCategoryName(uint8_t code) {
+    return code == 1 ? "Audio" : "Unknown";
+}
+
+// 0x0023edb8 VETMMediaMonitorPage::updateDisplayInfo
+const char* EtmMediaErrorName(uint8_t code) {
+    switch (code) {
+    case 1: return "No playable files";
+    case 2: return "Busy";
+    case 3: return "Error";
+    case 4: return "Playing";
+    case 5: return "Empty";
+    case 6: return "Unreadable";
+    case 7: return "Copy protected";
+    default: return "Unknown";
+    }
+}
+
+// 0x00240c90 VETMMediaFileInfoPage::updateDisplayInfo
+const char* EtmMediaCodecName(uint8_t code) {
+    switch (code) {
+    case 0: return "CDDA";
+    case 1: return "MP3";
+    case 2: return "WMA";
+    case 3: return "AAC";
+    case 4: return "WAVE";
+    case 5: return "OGG";
+    default: return "Unknown";
+    }
+}
+
+// 0x00240c90 VETMMediaFileInfoPage::updateDisplayInfo
+const char* EtmMediaChannelName(uint8_t code) {
+    if (code == 0) return "MONO";
+    if (code == 1) return "STEREO";
+    return "Unknown";
+}
+
+// 0x000d9360 VMediaProxy::RecieveVmfMsg (item 0x21 big-endian fields)
+void EtmDecodeMediaRecord(const uint8_t raw[7], uint8_t* dev, uint8_t* codec,
+                          uint16_t* samplerate, uint16_t* bitrate, uint8_t* channel) {
+    if (!raw) return;
+    if (dev) *dev = raw[0];
+    if (codec) *codec = raw[1];
+    if (samplerate) *samplerate = static_cast<uint16_t>((static_cast<uint16_t>(raw[2]) << 8) | raw[3]);
+    if (bitrate) *bitrate = static_cast<uint16_t>((static_cast<uint16_t>(raw[4]) << 8) | raw[5]);
+    if (channel) *channel = raw[6];
+}
+
+// 0x0039fec0 VETMAndroidAutoMain::GetDriveLevelText
+void EtmFormatAaDriveLevelBits(uint8_t mask, char out[6]) {
+    if (!out) return;
+    out[0] = (mask & 0x10) ? '1' : '0';
+    out[1] = (mask & 0x08) ? '1' : '0';
+    out[2] = (mask & 0x04) ? '1' : '0';
+    out[3] = (mask & 0x02) ? '1' : '0';
+    out[4] = (mask & 0x01) ? '1' : '0';
+    out[5] = '\0';
+}
+
+// VETMMirrorLink_Main::Start (stock 0x0036ea34, outside Ghidra export)
+const char* EtmMirrorLinkCertName(uint32_t cert) {
+    if (cert == 0) return "CCC_DAP";
+    if (cert == 1) return "CTS_DAB";
+    return "";
+}
+
+// 0x0036ed20 VETMMirrorLink_Main::VETMMirrorLink_Main
+bool EtmMirrorLinkShowOptions(int region_mode) {
+    return region_mode == 1 || region_mode == 2;
+}
+
+// Theme tint selection shared by 0x003a09e8, 0x00388c30, 0x003a3bb4, 0x0036ed20
+uint32_t EtmProjectionThemeColor(int region_mode, int platform_type) {
+    if (region_mode == 2) {
+        return platform_type == 1 ? 0xffd88000u : 0xff1e5affu;
+    }
+    return 0xffe6be00u;
 }

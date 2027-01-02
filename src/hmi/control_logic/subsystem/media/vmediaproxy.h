@@ -108,6 +108,8 @@ public:
     bool GetMediaPlayTime(MediaPlayTime* out) const;
     bool GetBrowsePathInfo(uint8_t out[0xa8]) const;
     bool GetBrowseEntryData(uint8_t out[0xd20]) const;
+    void GetMediaStatus(uint8_t out[5]) const;            // 0x000d8708
+    void GetMediaRecord(uint8_t out[7]) const;            // 0x000d8724
     uint8_t GetPlayMode() const { return m_state.play_mode; }
     uint8_t GetAutoMode() const { return m_state.auto_mode; }
     // +0x11 (0x000d7444): the HMI play mode (1 playing, 0 paused).

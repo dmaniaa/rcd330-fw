@@ -67,18 +67,6 @@ private:
     bool m_logged;
 };
 
-// Stock: control_logic/subsystem/service/vserviceproxy.cpp (groups 0xbe,
-// 0x6f, 0x80).
-class VServiceProxy : public VBaseProxy {
-public:
-    static VServiceProxy* Instance();
-    void Init();
-    virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
-private:
-    VServiceProxy() : m_logged(false) {}
-    bool m_logged;
-};
-
 // Class name is ours; stock name unknown. The second service-area proxy
 // (Instance 0x00200ec8, groups 0x1f, 0x70) that docs/hmi-internals.md lists
 // under VServiceProxy; VPowerProxy calls it on ignition (0x0020128c).

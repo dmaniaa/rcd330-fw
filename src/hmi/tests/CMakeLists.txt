@@ -79,6 +79,7 @@ hmi_add_test(test_audio_queue "${HMI_SRC}/control_logic/subsystem/audio/audio_qu
 
 hmi_add_test(test_time)
 hmi_add_test(test_proxies "${HMI_SRC}/control_logic/subsystem/proxy_decoders.cpp"
+    "${HMI_SRC}/control_logic/subsystem/amfm/amfm_cmd.cpp"
     "${HMI_SRC}/control_logic/subsystem/media/media_proxy_state.cpp"
     "${HMI_SRC}/control_logic/subsystem/display/pop_page_table.cpp"
     "${HMI_SRC}/display/page/media/media_popup_text.cpp")

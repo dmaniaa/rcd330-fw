@@ -193,8 +193,23 @@ public:
     // Vehicle country from 0xa2:0x06; 0 while not valid.
     uint8_t GetVehicleCountry() const;
     // Stock 0x000afd64: vehicle speed (speed * 100); 0 when stationary/unknown.
-    // TODO(phase3h): decode vehicle speed from BAP CAN speed message (stock +0x284).
-    uint16_t GetVehicleSpeed() const { return 0; }
+    uint16_t GetVehicleSpeed() const {
+        QMutexLocker lock(&m_statusLock);
+        return m_car.vehicleSpeed;
+    }
+    // Stock 0x000b1f04: APS active byte from 0xa2:0x02 (+0x230).
+    uint8_t GetApsActive() const {
+        QMutexLocker lock(&m_statusLock);
+        return m_apsActive;
+    }
+    // Phase 3h Task 7: clamp, light sensor & date getters for ETM Car/BT pages.
+    uint8_t GetClS() const;                   // 0x000b1f0c
+    uint8_t GetCl15() const;                  // 0x000b1f14
+    uint8_t GetCl58() const;                  // 0x000b1f1c
+    uint8_t GetCl58d() const;                 // 0x000b1f24
+    uint8_t GetCl58s() const;                 // 0x000b1f2c
+    uint8_t GetLightSensor() const;           // 0x000b1f34
+    void GetDate(uint8_t out[7]) const;       // 0x000b1fb8
     bool KeysEnabled() const { return m_keys_enabled; }
     bool GetFsgChanged() const {
         QMutexLocker lock(&m_statusLock);
@@ -211,6 +226,12 @@ public:
     // 0x000b71f4: BEM battery low (0x6b) & shutdown (0x64) popup evaluation.
     void SetSystemBatteryLowWarningOnOff(uint8_t warn1, uint8_t warn2);
     void RefreshBatteryLowWarning();
+    // Phase 3h Task 3: BAP EOL test getters (+0x53c..+0x53f) & 0xa4:0x14 response.
+    uint8_t GetEolTestType() const;
+    uint8_t GetEolLcdStyle() const;
+    uint8_t GetEolPattern() const;
+    uint8_t GetEolGestureMode() const;
+    void OnSetBAPEolResponse(uint8_t type, uint8_t ok);
 
 private:
     VBAPProxy();
@@ -228,6 +249,12 @@ private:
     BapExtTemp m_env;      // +0x23c raw temp, +0x23d unit, +0x955 night
     uint8_t m_env_p0;      // +0x236
     uint8_t m_env_p6;      // +0x954
+    uint8_t m_cl_s;        // +0x231 (0xa2:0x03)
+    uint8_t m_cl_15;       // +0x232 (0xa2:0x03)
+    uint8_t m_cl_58;       // +0x233 (0xa2:0x03)
+    uint8_t m_cl_58d;      // +0x234 (0xa2:0x05, MQB)
+    uint8_t m_cl_58s;      // +0x235 (0xa2:0x05, MQB)
+    uint8_t m_date[7];     // +0x23e (zeroed in 0x000af434)
     uint8_t m_country_valid;  // +0x245
     uint8_t m_country;        // +0x246
     bool m_keys_enabled;  // +0x66
@@ -236,6 +263,11 @@ private:
     int m_bapAckRetries;
     bool m_fsgChanged;  // +0x518, set when 0x0a FSG status changes
     BatteryWarningState m_batteryWarn;  // +0x5a2..+0x5a4
+    uint8_t m_eolTestType;              // +0x53c
+    uint8_t m_eolLcdStyle;              // +0x53d
+    uint8_t m_eolPattern;               // +0x53e
+    uint8_t m_eolGestureMode;           // +0x53f
+    uint8_t m_apsActive;                // +0x230 (0xa2:0x02)
     mutable QMutex m_unitLock;
     uint8_t m_units[6];
 };

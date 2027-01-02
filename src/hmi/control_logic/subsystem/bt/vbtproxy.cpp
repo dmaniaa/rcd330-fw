@@ -58,9 +58,14 @@ VBTProxy::VBTProxy()
       m_connect_dev_id(0),
       m_connect_idx(0),
       m_connect_from(0),
-      m_overwrite_pending(false) {
+      m_overwrite_pending(false),
+      m_etm_auth_block(1),
+      m_hf_service(0),
+      m_roaming(false) {
     memset(m_serv_req_addr, 0, sizeof(m_serv_req_addr));
     memset(m_connecting_addr, 0, sizeof(m_connecting_addr));
+    memset(m_operator_name, 0, sizeof(m_operator_name));
+    memset(m_raw_call1, 0, sizeof(m_raw_call1));
     m_overwrite_req.index = 0;
     m_overwrite_req.from_page = 0;
     m_overwrite_req.keep_profile = 0;
@@ -225,6 +230,14 @@ bool VBTProxy::StartSearch() {
     QMutexLocker lock(&m_mutex);
     m_state.searching = false;
     return false;
+}
+
+// 0x000c0ea0 VBTProxy::OnBTSetSearchCancelCmd
+bool VBTProxy::StopSearch() {
+    if (!SendCommand(BtMakeCommand(4))) return false;
+    QMutexLocker lock(&m_mutex);
+    m_state.searching = false;
+    return true;
 }
 
 // 0x000c8858 VBTProxy::setBtAudioPlaying
@@ -723,6 +736,31 @@ void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint
                 ? QString::fromUtf8(reinterpret_cast<const char*>(data + 0x0e), static_cast<int>(nlen))
                 : QString();
             handled_popup_sub = true;
+        } else if (sub == 0x23 && len >= 1) {
+            QMutexLocker lock(&m_mutex);
+            m_hf_service = data[0];
+            handled_popup_sub = true;
+        } else if (sub == 0x24 && len >= 1) {
+            QMutexLocker lock(&m_mutex);
+            memset(m_operator_name, 0, sizeof(m_operator_name));
+            unsigned nlen = data[0];
+            if (nlen > 0x81) nlen = 0x81;
+            const unsigned avail = len > 1 ? static_cast<unsigned>(len - 1) : 0u;
+            if (nlen > avail) nlen = avail;
+            if (nlen > 0) memcpy(m_operator_name, data + 1, nlen);
+            handled_popup_sub = true;
+        } else if (sub == 0x26 && len >= 1) {
+            QMutexLocker lock(&m_mutex);
+            m_roaming = data[0] != 0;
+            handled_popup_sub = true;
+        } else if (sub == 0x09 && len >= 1) {
+            QMutexLocker lock(&m_mutex);
+            memset(m_raw_call1, 0, sizeof(m_raw_call1));
+            const unsigned n = len > 0xf8 ? 0xf8u : static_cast<unsigned>(len);
+            memcpy(m_raw_call1, data, n);
+            handled_popup_sub = true;
+        } else if (sub == 0x02 || sub == 0x03 || sub == 0x15 || sub == 0x16 || sub == 0x4f) {
+            handled_popup_sub = true;
         } else if (sub == 0x37 || sub == 0x13 || sub == 0x14 || sub == 0x27 || sub == 0x44 || sub == 0x4b ||
                    sub == 0x56) {
             handled_popup_sub = true;
@@ -908,4 +946,121 @@ void VBTProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint
     if ((grp == 0x1f || grp == 0x20) && (sub == 0x16 || sub == 0x3c)) RequestPairedDevices();
     VDisplayTask* display = VDisplayTask::Instance();
     if (display) display->PostBtSubsystemMsg(grp, sub, data, len);
+}
+
+// 0x000c60dc VBTProxy::onSetEtmAuthBlockCmd
+void VBTProxy::onSetEtmAuthBlockCmd(uint8_t enable) {
+    const uint8_t val = static_cast<uint8_t>(enable ? 1 : 0);
+    {
+        QMutexLocker lock(&m_mutex);
+        m_etm_auth_block = val;
+    }
+    const uint8_t msg[5] = {0x1e, 0x4a, 0x00, 0x01, val};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x000c6050 VBTProxy::onGetEtmErrorLogCmd
+void VBTProxy::onGetEtmErrorLogCmd() {
+    const uint8_t msg[4] = {0x1e, 0x49, 0x00, 0x00};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x000c61c0 VBTProxy::GetEtmAuthBlock
+uint8_t VBTProxy::GetEtmAuthBlock() const {
+    QMutexLocker lock(&m_mutex);
+    return m_etm_auth_block;
+}
+
+// 0x000c2b08 VBTProxy::GetBTPairedDeviceNum
+uint8_t VBTProxy::GetBTPairedDeviceNum() const {
+    QMutexLocker lock(&m_mutex);
+    return static_cast<uint8_t>(m_state.paired.size());
+}
+
+// 0x000c23e4 VBTProxy::GetBTPhoneConnectDevname
+uint8_t VBTProxy::GetBTPhoneConnectDevname(char out[100]) const {
+    if (!out) return 0;
+    QMutexLocker lock(&m_mutex);
+    out[0] = '\0';
+    const BtDevice* dev = m_state.Connected(kBtProfileHfp);
+    if (!dev) return 0;
+    const size_t n = dev->name.size() < 99 ? dev->name.size() : 99;
+    memcpy(out, dev->name.data(), n);
+    out[n] = '\0';
+    return static_cast<uint8_t>(n);
+}
+
+// 0x000c5d48 VBTProxy::GetConnectedProfileCount
+uint8_t VBTProxy::GetConnectedProfileCount() const {
+    QMutexLocker lock(&m_mutex);
+    const BtDevice* hfp = m_state.Connected(kBtProfileHfp);
+    if (!hfp) return 0;
+    for (size_t i = 0; i < m_state.paired.size() && i < 5; ++i) {
+        if (m_state.paired[i].id == hfp->id) {
+            const uint16_t svc = m_state.paired[i].services;
+            uint8_t count = 0;
+            if (svc & 0x02) ++count;
+            if (svc & 0x04) ++count;
+            if (svc & 0x08) ++count;
+            if (svc & 0x100) ++count;
+            if (svc & 0x10) ++count;
+            if (svc & 0x01) ++count;
+            return count;
+        }
+    }
+    return 0;
+}
+
+// 0x000c5e1c VBTProxy::GetOperatorString
+QString VBTProxy::GetOperatorString() const {
+    QMutexLocker lock(&m_mutex);
+    return QString::fromAscii(EtmBtOperatorString(m_roaming, m_hf_service, m_operator_name));
+}
+
+// 0x000c2fd8 VBTProxy::GetBtBattery
+uint8_t VBTProxy::GetBtBattery() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.battery;
+}
+
+// 0x000c5cd0 VBTProxy::GetRawCall1
+void VBTProxy::GetRawCall1(uint8_t out[0xf8]) const {
+    if (!out) return;
+    QMutexLocker lock(&m_mutex);
+    memcpy(out, m_raw_call1, sizeof(m_raw_call1));
+}
+
+// 0x000c2adc VBTProxy::GetConnectedServices
+uint32_t VBTProxy::GetConnectedServices() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.connected[0].services;
+}
+
+// 0x000c3494 VBTProxy::GetPairedList
+int VBTProxy::GetPairedList(BtDevice out[5]) const {
+    if (!out) return 0;
+    QMutexLocker lock(&m_mutex);
+    int n = static_cast<int>(m_state.paired.size());
+    if (n > 5) n = 5;
+    for (int i = 0; i < n; ++i) {
+        out[i] = m_state.paired[i];
+    }
+    return n;
+}
+
+// 0x000c4760 VBTProxy::IsPairedDeviceConnected
+bool VBTProxy::IsPairedDeviceConnected(int index) const {
+    QMutexLocker lock(&m_mutex);
+    if (index < 0 || index >= 5 || static_cast<size_t>(index) >= m_state.paired.size()) return false;
+    const uint8_t id = m_state.paired[index].id;
+    if (id == 0) return false;
+    if (m_state.connected[0].id == id && (m_state.connected[0].services & kBtProfileHfp)) return true;
+    if (m_state.connected[1].id == id && (m_state.connected[1].services & kBtProfileHfp)) return true;
+    return false;
+}
+
+// 0x000c61d0 VBTProxy::IsAvrcpConnected
+bool VBTProxy::IsAvrcpConnected() const {
+    QMutexLocker lock(&m_mutex);
+    return m_state.avrcp != 0;
 }

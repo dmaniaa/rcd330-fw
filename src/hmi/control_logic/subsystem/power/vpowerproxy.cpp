@@ -100,6 +100,8 @@ VPowerProxy::VPowerProxy()
       m_audio_mode(0),
       m_acc_status(0),
       m_ignition_status(0),
+      m_brightness_day(0),
+      m_brightness_night(0),
       m_versions(),
       m_platform_type(0),
       m_platform_sub(0),
@@ -126,6 +128,16 @@ VPowerProxy::VPowerProxy()
       m_temp_mode(0),
       m_temp_disp(0),
       m_temp_mech(0),
+      m_standby_timer(0),
+      m_power_save_timer(0),
+      m_power_down_delay_timer(0),
+      m_auto_reset_count(0),
+      m_manual_reset_count(0),
+      m_hw_info(0),
+      m_hour_mode_timer(0),
+      m_phone_timer(0),
+      m_mem_total_mb(0),
+      m_mem_used_mb(0),
       m_prev_temp_state(2),
       m_handover_time(0),
       m_saved_handover_ticks(0) {
@@ -466,7 +478,15 @@ void VPowerProxy::GetTimeDisplayFlags(uint8_t* f0, uint8_t* f1, uint8_t* f2) con
 // 0x0005b510 VPowerProxy::GetRecoverPage
 // Name is ours.
 int VPowerProxy::GetRecoverPage() const {
+    QMutexLocker lock(&m_version_lock);
     return m_recover_page;
+}
+
+// 0x0005b518 VPowerProxy::SetRecoverPage
+// Name is ours.
+void VPowerProxy::SetRecoverPage(int page) {
+    QMutexLocker lock(&m_version_lock);
+    m_recover_page = page;
 }
 
 // 0x0005a88c VPowerProxy::GetPhoneWakeFlag
@@ -519,7 +539,7 @@ void VPowerProxy::ClearErrorPopupOnceFlag(int type) {
     else if (type == 0) m_err_flag_ac = 0;
 }
 
-// TODO(phase3h): VPSSProxy::RecieveVmfMsg (0x001c5a90) calls this with byte
+// TODO(phase4): VPSSProxy::RecieveVmfMsg (0x001c5a90) calls this with byte
 // +0x15 of its PSS coding block; that block is not decoded yet, so the flag
 // stays 0.
 // 0x000574cc VPowerProxy::SetCodingFlag88
@@ -810,8 +830,16 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
             m_temp_mode = tmode;
             m_temp_disp = disp;
             m_temp_mech = mech;
+        } else if (sub == 8 && len >= 4) {
+            {
+                QMutexLocker lock(&m_version_lock);
+                m_mem_total_mb = static_cast<uint16_t>((static_cast<uint16_t>(data[0]) << 8) | data[1]);
+                m_mem_used_mb = static_cast<uint16_t>((static_cast<uint16_t>(data[2]) << 8) | data[3]);
+            }
+            if (VDisplayTask* task = VDisplayTask::Instance()) {
+                task->PostPowerMsg(grp, sub, data, len);
+            }
         }
-        // TODO(phase3): voltage (8), ...
     } else if (grp == kGrpPower0d) {
         if (sub == 0 && len >= 2) {
             m_grp0d_1 = data[0];
@@ -931,6 +959,72 @@ void VPowerProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
                 const bool row_lowline = VAppConnectProxy::Instance()->GetRegionMode() == 2 && m_platform_type == 2;
                 m_aux_mode = (!row_lowline && data[1] == 1) ? 1 : 0;
                 POWER_LOG("RecieveVmfMsg", 0x8bf, " ==== HMI ==== INFO: MSG_VIPHMI_APHMI_AUX_STATE =%d", data[1]);
+            } else if (data[0] == 0x84 && len >= 3) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_brightness_day = data[1];
+                    m_brightness_night = data[2];
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
+            } else if (data[0] == 0x86 && len >= 3) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_standby_timer = static_cast<uint16_t>((static_cast<uint16_t>(data[1]) << 8) | data[2]);
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
+            } else if (data[0] == 0x87 && len >= 2) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_power_save_timer = data[1];
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
+            } else if (data[0] == 0x88 && len >= 2) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_power_down_delay_timer = data[1];
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
+            } else if (data[0] == 0x89 && len >= 5) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_auto_reset_count = static_cast<uint16_t>((static_cast<uint16_t>(data[1]) << 8) | data[2]);
+                    m_manual_reset_count = static_cast<uint16_t>((static_cast<uint16_t>(data[3]) << 8) | data[4]);
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
+            } else if (data[0] == 0x8b && len >= 4) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_hw_info = static_cast<uint16_t>((static_cast<uint16_t>(data[2]) << 8) | data[3]);
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
+            } else if (data[0] == 0x8e && len >= 2) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_hour_mode_timer = data[1];
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
+            } else if (data[0] == 0x8f && len >= 2) {
+                {
+                    QMutexLocker lock(&m_version_lock);
+                    m_phone_timer = data[1];
+                }
+                if (VDisplayTask* task = VDisplayTask::Instance()) {
+                    task->PostPowerMsg(grp, sub, data, len);
+                }
             } else if (data[0] == 0x90 && m_platform_type == 1 &&
                        VAppConnectProxy::Instance()->GetRegionMode() == 2) {
                 if (__sync_lock_test_and_set(&m_ecall_mute, data[1]) != data[1]) {
@@ -1001,4 +1095,162 @@ void VPowerProxy::onSendGetDeviceStatus() {
 void VPowerProxy::onSendGetHostStartStatus() {
     const uint8_t msg[] = {0x0b, 3, 0, 3, 0x0c, 0x0f, 0x0f};
     SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00056b88 VPowerProxy::onSendBrightnessValueToVIP
+void VPowerProxy::onSendBrightnessValueToVIP(uint8_t val) {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x02, 0x09, val};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00056c34 VPowerProxy::GetBrightnessValues
+// Name is ours.
+void VPowerProxy::GetBrightnessValues(uint8_t* day, uint8_t* night) const {
+    if (!day || !night) return;
+    QMutexLocker lock(&m_version_lock);
+    *day = m_brightness_day;
+    *night = m_brightness_night;
+}
+
+// 0x00056c50 VPowerProxy::onSendResetEtmSettingCmd
+void VPowerProxy::onSendResetEtmSettingCmd() {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x01, 0x0a};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00057050 VPowerProxy::onSendGetStandbyTimerValue
+void VPowerProxy::onSendGetStandbyTimerValue() {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x01, 0x0e};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005723c VPowerProxy::onSendGetPowerSaveTimerValue
+void VPowerProxy::onSendGetPowerSaveTimerValue() {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x01, 0x0f};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x000572e0 VPowerProxy::onSendGetPowerDownDelayTimerValue
+void VPowerProxy::onSendGetPowerDownDelayTimerValue() {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x01, 0x10};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00057384 VPowerProxy::onSendGetHardwareInfo
+void VPowerProxy::onSendGetHardwareInfo() {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x01, 0x11};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00059ee0 VPowerProxy::onSendGetMemoryInfo
+void VPowerProxy::onSendGetMemoryInfo() {
+    const uint8_t msg[] = {0x0b, 0x03, 0x00, 0x03, 0x0c, 0x08, 0x08};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00056cf0 VPowerProxy::onSendSetStandbyTimerValue
+void VPowerProxy::onSendSetStandbyTimerValue(uint16_t val) {
+    uint8_t msg[7];
+    if (EtmBuildPowerTimerSetFrame(1, val, msg) == 7) SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00056da4 VPowerProxy::onSendSetHourModeTimerValue
+void VPowerProxy::onSendSetHourModeTimerValue(uint8_t val) {
+    uint8_t msg[7];
+    if (EtmBuildPowerTimerSetFrame(2, val, msg) == 6) SendVmfMsg(msg, 6);
+}
+
+// 0x00056e50 VPowerProxy::onSendSetPhoneTimerValue
+void VPowerProxy::onSendSetPhoneTimerValue(uint8_t val) {
+    uint8_t msg[7];
+    if (EtmBuildPowerTimerSetFrame(3, val, msg) == 6) SendVmfMsg(msg, 6);
+}
+
+// 0x00056efc VPowerProxy::onSendSetPowerSaveTimerValue
+void VPowerProxy::onSendSetPowerSaveTimerValue(uint8_t val) {
+    uint8_t msg[7];
+    if (EtmBuildPowerTimerSetFrame(4, val, msg) == 6) SendVmfMsg(msg, 6);
+}
+
+// 0x00056fa8 VPowerProxy::onSendSetPowerDownDelayTimerValue
+void VPowerProxy::onSendSetPowerDownDelayTimerValue(uint8_t val) {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x02, 0x0d, val};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x000570f4 VPowerProxy::onSendGetHourModeTimerValue
+void VPowerProxy::onSendGetHourModeTimerValue() {
+    uint8_t msg[5];
+    if (EtmBuildPowerTimerGetFrame(2, msg) == 5) SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00057198 VPowerProxy::onSendGetPhoneTimerValue
+void VPowerProxy::onSendGetPhoneTimerValue() {
+    uint8_t msg[5];
+    if (EtmBuildPowerTimerGetFrame(3, msg) == 5) SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x00057428 VPowerProxy::onSendSetPowerDefaultValue
+void VPowerProxy::onSendSetPowerDefaultValue() {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x01, 0x12};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x0005a04c VPowerProxy::GetMemoryInfo
+void VPowerProxy::GetMemoryInfo(uint16_t* used, uint16_t* total) const {
+    if (!used || !total) return;
+    QMutexLocker lock(&m_version_lock);
+    *used = m_mem_used_mb;
+    *total = m_mem_total_mb;
+}
+
+// 0x00057504 VPowerProxy::GetStandbyTimerValue
+uint16_t VPowerProxy::GetStandbyTimerValue() const {
+    QMutexLocker lock(&m_version_lock);
+    return m_standby_timer;
+}
+
+// 0x0005750c VPowerProxy::GetPowerSaveTimerValue
+uint8_t VPowerProxy::GetPowerSaveTimerValue() const {
+    QMutexLocker lock(&m_version_lock);
+    return m_power_save_timer;
+}
+
+// 0x0005751c VPowerProxy::GetHourModeTimerValue
+uint8_t VPowerProxy::GetHourModeTimerValue() const {
+    QMutexLocker lock(&m_version_lock);
+    return m_hour_mode_timer;
+}
+
+// 0x00057524 VPowerProxy::GetPhoneTimerValue
+uint8_t VPowerProxy::GetPhoneTimerValue() const {
+    QMutexLocker lock(&m_version_lock);
+    return m_phone_timer;
+}
+
+// 0x0005752c VPowerProxy::GetResetCounts
+void VPowerProxy::GetResetCounts(uint16_t* auto_resets, uint16_t* manual_resets) const {
+    if (!auto_resets || !manual_resets) return;
+    QMutexLocker lock(&m_version_lock);
+    *auto_resets = m_auto_reset_count;
+    *manual_resets = m_manual_reset_count;
+}
+
+// 0x00057548 VPowerProxy::onSendGetBatteryState
+void VPowerProxy::onSendGetBatteryState() {
+    const uint8_t msg[] = {0x8f, 0x27, 0x00, 0x01, 0x13};
+    POWER_LOG("onSendGetBatteryState", 0xea3,
+              " ==== HMI ==== INFO: VPowerProxy::onSendGetBatteryState pData[5]=%d", 0x13);
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x000575ec VPowerProxy::GetBatteryVoltage
+uint16_t VPowerProxy::GetBatteryVoltage() const {
+    QMutexLocker lock(&m_version_lock);
+    return m_hw_info;
+}
+
+// Alias kept for Task 6 compatibility (stock 0x000575ec returns battery voltage at +0x72).
+uint16_t VPowerProxy::GetHardwareInfo() const {
+    return GetBatteryVoltage();
 }

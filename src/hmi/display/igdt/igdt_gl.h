@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "display/igdt/igdt_runtime.h"
 #include "display/igdt/igdt_tables.h"
 
 typedef unsigned int GLuint;
@@ -91,6 +92,12 @@ void IgdtDrawTextCoverage(const IgdtTextCoverage& c);
 // state is transparent or clipped out. A rect the size of the screen clears
 // the clip area to color instead (0x00327408), as stock.
 void IgdtDrawRect(uint16_t w, uint16_t h, uint32_t color);
+
+// Runtime RGBA8888 image (node kind 8, e.g. EOL gesture canvas 0x001fa478,
+// ETM picture viewer 0x0022a5e0); types live in igdt_runtime.h.
+void IgdtSetRuntimeImageCallback(IgdtRuntimeImageCallback cb, void* ctx);
+void IgdtClearRuntimeImageCallback(IgdtRuntimeImageCallback cb, void* ctx);
+bool IgdtDispatchRuntimeImage(uint16_t eidx);
 
 // 0x00326b3c: copies the FBO to the window surface and swaps.
 void IgdtSwap();

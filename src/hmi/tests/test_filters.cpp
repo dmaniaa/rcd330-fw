@@ -107,6 +107,11 @@ struct MockActions : public IFilterActions {
     int backlight_camera_checks;
     bool popup_consumed_key;
     int remove_highest_calls;
+    bool eng_mode_enabled;
+    bool safecode_locked;
+    int service_prepares;
+    int service_finishes;
+    std::vector<int> closed_screens;
 
     MockActions()
         : tuner_queries(0), scan_stops(0), beeps(0), hmi_on_notifies(0), backlight_updates(0), cur_display_page(0),
@@ -120,7 +125,9 @@ struct MockActions : public IFilterActions {
           bt_audio_completions_cleared(0), phone_key_actions(0), track_audio_mode(false),
           ops_popup_mode(0), ops_rvc_flag(false), app_session_state(0),
           rvc_on_notifies(0), rvc_off_notifies(0), backlight_camera_checks(0),
-          popup_consumed_key(false), remove_highest_calls(0) {
+          popup_consumed_key(false), remove_highest_calls(0),
+          eng_mode_enabled(true), safecode_locked(false),
+          service_prepares(0), service_finishes(0) {
         memset(pop_state, 0, sizeof(pop_state));
         memset(error_type, 0, sizeof(error_type));
         memset(device_ready, 0, sizeof(device_ready));
@@ -167,6 +174,11 @@ struct MockActions : public IFilterActions {
     bool GetPopupConsumedKey() const { return popup_consumed_key; }
     void SetPopupConsumedKey(bool consumed) { popup_consumed_key = consumed; }
     void RemoveHighestPage() { ++remove_highest_calls; }
+    bool IsEngineeringModeEnabled() const { return eng_mode_enabled; }
+    bool IsSafeCodeLocked() const { return safecode_locked; }
+    void PrepareServiceModeEntry() { ++service_prepares; }
+    void FinishServiceModeEntry() { ++service_finishes; }
+    void CloseScreen(uint8_t scr_id) { closed_screens.push_back(scr_id); }
     void RemoveAudioMode(int mode) { removed_audio_modes.push_back(mode); }
     int GetCarPageFlag() const { return car_page_flag; }
     int GetCarPageState() const { return car_page_state; }
@@ -1383,6 +1395,65 @@ static void test_popup_key_blocking_and_consume() {
     CHECK_EQ(res_0e.para[1], 1);
 }
 
+static void test_service_etm_entry_gates() {
+    MockActions act;
+    VIPCLNotifyFilter filter(&act);
+    act.active_key = 4;
+    act.audio_mode = 1;
+
+    // 1. Releasing early (at 2 s after long press) opens Setup main (0x0b), not Service/ETM.
+    filter.HandleMsg(MakeMsg(kFilterNotify, 3, 4, 1, 4, 1));
+    filter.KeyTimeout(1000);
+    filter.KeyTimeout(1000);
+    filter.HandleMsg(MakeMsg(kFilterNotify, 3, 4, 1, 4, 2));
+    // Re-post the emitted key state 6 (long release) like VDisplayTask does.
+    filter.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 4, 6));
+    CHECK_EQ(act.inserted_pages.size(), 1u);
+    CHECK_EQ(act.inserted_pages[0], 0x0b);
+    CHECK_EQ(act.service_prepares, 0);
+
+    // 2. Extend long press (state 7) enters Service Mode (page 0x11 -> screen 0xe1),
+    // clears/prepares service state, and closes 0xfe and 0x39.
+    act.inserted_pages.clear();
+    act.closed_screens.clear();
+    act.shown_screens.push_back(0xfe);
+    act.shown_screens.push_back(0x39);
+    act.eng_mode_enabled = true;
+    act.safecode_locked = false;
+    filter.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 4, 7));
+    CHECK_EQ(act.service_prepares, 1);
+    CHECK_EQ(act.service_finishes, 1);
+    CHECK_EQ(act.inserted_pages.size(), 1u);
+    CHECK_EQ(act.inserted_pages[0], 0x11);
+    CHECK_EQ(act.closed_screens.size(), 2u);
+    CHECK_EQ(act.closed_screens[0], 0xfe);
+    CHECK_EQ(act.closed_screens[1], 0x39);
+
+    // 3. Ultralong press (state 9) enters ETM (page 0x0d -> screen 0x39) ONLY when Ch 50 enabled.
+    act.inserted_pages.clear();
+    act.eng_mode_enabled = true;
+    filter.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 4, 9));
+    CHECK_EQ(act.inserted_pages.size(), 1u);
+    CHECK_EQ(act.inserted_pages[0], 0x0d);
+    CHECK_EQ(ScreenForPage(0x0d), 0x39);
+
+    // Ch 50 disabled blocks ETM entry.
+    act.inserted_pages.clear();
+    act.eng_mode_enabled = false;
+    filter.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 4, 9));
+    CHECK(act.inserted_pages.empty());
+
+    // 4. SafeCode-locked state blocks both Service Mode and ETM entry.
+    act.eng_mode_enabled = true;
+    act.safecode_locked = true;
+    act.service_prepares = 0;
+    act.inserted_pages.clear();
+    filter.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 4, 7));
+    filter.HandleMsg(MakeMsg(kFilterNotify, 4, 4, 1, 4, 9));
+    CHECK(act.inserted_pages.empty());
+    CHECK_EQ(act.service_prepares, 0);
+}
+
 int main() {
     RUN_TEST(test_camera_ops_priority);
     RUN_TEST(test_media_filters_with_car_page_state);
@@ -1410,5 +1481,6 @@ int main() {
     RUN_TEST(test_amfm_filter_msg_mapping);
     RUN_TEST(test_amfm_notify_and_display_autostore_popup);
     RUN_TEST(test_popup_key_blocking_and_consume);
+    RUN_TEST(test_service_etm_entry_gates);
     return test_summary();
 }

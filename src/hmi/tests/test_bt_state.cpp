@@ -551,6 +551,76 @@ void test_phone_info_voice_popups() {
     expect(BtMakeCommand(0x4d), vr_deact);
 }
 
+void test_etm_bt_car_media_data() {
+    // 1. Inquiry entry MAC formatting (0x00232b3c / 0x002355d4).
+    uint8_t entry[0x90];
+    memset(entry, 0, sizeof(entry));
+    entry[4] = 0x22;
+    entry[5] = 0x11;
+    entry[6] = 0x33;
+    entry[8] = 0x66;
+    entry[9] = 0x55;
+    entry[10] = 0x44;
+    char mac[20] = {};
+    EtmFormatBtMac(entry, mac);
+    CHECK(strcmp(mac, "11:22:33:44:55:66") == 0);
+
+    // 2. Device label falls back to formatted MAC when name is empty.
+    char label[128] = {};
+    EtmFormatBtDeviceLabel(entry, label);
+    CHECK(strcmp(label, "11:22:33:44:55:66") == 0);
+    strcpy(reinterpret_cast<char*>(entry + 0x10), "TestPhone");
+    EtmFormatBtDeviceLabel(entry, label);
+    CHECK(strcmp(label, "TestPhone") == 0);
+
+    // 3. BT error log label & timestamp formatting (0x00230e0c).
+    CHECK(strcmp(EtmBtErrorLabel(1, 3), "CFM ERROR") == 0);
+    CHECK(strcmp(EtmBtErrorLabel(0, 0), "INIT ERROR") == 0);
+    CHECK(strcmp(EtmBtErrorLabel(0, 1), "SET HFP FAILED") == 0);
+    CHECK(strcmp(EtmBtErrorLabel(0, 2), "SET AVP FAILED") == 0);
+    CHECK(strcmp(EtmBtErrorLabel(0, 3), "SET SPP FAILED") == 0);
+    CHECK(strcmp(EtmBtErrorLabel(0, 4), "SET DUN FAILED") == 0);
+    CHECK(strcmp(EtmBtErrorLabel(0, 5), "SET MODE FAILED") == 0);
+    CHECK(strcmp(EtmBtErrorLabel(0, 9), "") == 0);
+
+    const uint8_t today[3] = {26, 12, 29};
+    char ts[24] = {};
+    EtmFormatBtErrorTimestamp(today, "20261229143509", ts);
+    CHECK(strcmp(ts, "14:35:09") == 0);
+    EtmFormatBtErrorTimestamp(today, "20250107143509", ts);
+    CHECK(strcmp(ts, "2025/01/07") == 0);
+    const uint8_t unset_date[3] = {0, 0, 0};
+    EtmFormatBtErrorTimestamp(unset_date, "20261229143509", ts);
+    CHECK(strcmp(ts, "2026/12/29") == 0);
+
+    // 4. Telephone status (stock typo "Not Connnected" preserved), operator & Call 1 (0x0022ce84).
+    CHECK(strcmp(EtmBtTelStatus(false, false, false), "Not Activated") == 0);
+    CHECK(strcmp(EtmBtTelStatus(true, false, false), "Activated") == 0);
+    CHECK(strcmp(EtmBtTelStatus(true, true, false), "Not Connnected") == 0);
+    CHECK(strcmp(EtmBtTelStatus(true, true, true), "Connected") == 0);
+
+    CHECK(strcmp(EtmBtOperatorString(true, 1, "VW-Net"), "Roaming") == 0);
+    CHECK(strcmp(EtmBtOperatorString(false, 1, "VW-Net"), "VW-Net") == 0);
+    CHECK(strcmp(EtmBtOperatorString(false, 0, "VW-Net"), "Searching") == 0);
+
+    uint8_t call1[0xf8];
+    memset(call1, 0, sizeof(call1));
+    call1[0] = 1;
+    call1[1] = 1;
+    strcpy(reinterpret_cast<char*>(call1 + 5), "123456");
+    char call_str[128] = {};
+    EtmFormatBtCall1(call1, call_str);
+    CHECK(strcmp(call_str, "Call 1:Outgoing Active123456") == 0);
+    call1[0] = 2;
+    call1[1] = 5;
+    EtmFormatBtCall1(call1, call_str);
+    CHECK(strcmp(call_str, "Call 1:Incoming Incoming123456") == 0);
+    call1[0] = 9;
+    call1[1] = 7;
+    EtmFormatBtCall1(call1, call_str);
+    CHECK(strcmp(call_str, "Call 1:Unknown Hold123456") == 0);
+}
+
 } // namespace
 
 int main() {
@@ -567,5 +637,6 @@ int main() {
     test_bt_popup_manager();
     test_bt_alert_popups();
     test_phone_info_voice_popups();
+    test_etm_bt_car_media_data();
     return test_summary();
 }

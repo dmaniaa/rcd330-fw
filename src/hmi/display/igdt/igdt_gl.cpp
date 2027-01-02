@@ -753,6 +753,65 @@ void IgdtDrawRect(uint16_t w, uint16_t h, uint32_t color) {
     g_gl.drawn = 3;
 }
 
+namespace {
+
+IgdtRuntimeImageTable g_runtime_img_table = {};
+
+void DrawRuntimeImageImpl(const IgdtRuntimeImage& img, void* draw_ctx) {
+    (void)draw_ctx;
+    const IgdtDrawState& s = g_state;
+    SetScissorFromState(s);
+    SetMvpFromState(s);
+    if (s.flags != 0 || !img.rgba || img.w == 0 || img.h == 0) return;
+    GLuint tex = 0;
+    glActiveTexture(GL_TEXTURE0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glGenTextures(1, &tex);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, img.w, img.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, img.rgba);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    g_quad[0] = 0.0f;
+    g_quad[1] = 0.0f;
+    g_quad[5] = static_cast<float>(img.w);
+    g_quad[6] = 0.0f;
+    g_quad[8] = 1.0f;
+    g_quad[10] = 0.0f;
+    g_quad[11] = static_cast<float>(img.h);
+    g_quad[14] = 1.0f;
+    g_quad[15] = g_quad[5];
+    g_quad[16] = g_quad[11];
+    g_quad[18] = 1.0f;
+    g_quad[19] = 1.0f;
+    const float skin[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    DrawTexturedQuad(g_gl.prog_skin, g_quad, static_cast<float>(s.alpha) / 255.0f, skin);
+    glDeleteTextures(1, &tex);
+}
+
+} // namespace
+
+// Recreation helper for the IGDT kind 8 runtime-image path (multi-slot
+// registration matching stock 0x00133734 lookup; 0x00326e4c deletes 100 texture slots).
+void IgdtSetRuntimeImageCallback(IgdtRuntimeImageCallback cb, void* ctx) {
+    if (!cb) return;
+    if (!IgdtRuntimeImageRegister(g_runtime_img_table, cb, ctx)) {
+        log_simple("ERROR", " ==== HMI ==== ERROR: IgdtSetRuntimeImageCallback: slot table full");
+    }
+}
+
+// Compare-and-clear unregister matching (cb, ctx) so pages cannot clobber each other.
+void IgdtClearRuntimeImageCallback(IgdtRuntimeImageCallback cb, void* ctx) {
+    IgdtRuntimeImageUnregister(g_runtime_img_table, cb, ctx);
+}
+
+// Recreation helper dispatching registered callbacks for IGDT kind 8 nodes.
+bool IgdtDispatchRuntimeImage(uint16_t eidx) {
+    return IgdtRuntimeImageDispatch(g_runtime_img_table, eidx, &DrawRuntimeImageImpl, 0);
+}
+
 // Stock DAT_0096f1cc: set until the first eglSwapBuffers. Written on the
 // igdtTask render thread, read by VControlTask; a byte flag as in stock.
 static volatile bool g_first_frame_pending = true;

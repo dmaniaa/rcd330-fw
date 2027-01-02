@@ -14,8 +14,10 @@ public:
 
 private slots:
     void OnBackClicked();
+    void OnUpdateBtnClicked();
 
 private:
     void SystemsetupSysteminforUpdateData();
     STDPlusLogicalControlLibrary::IgdtTextItem* m_text[9];
+    bool m_update_btn_sent;  // +0xac
 };

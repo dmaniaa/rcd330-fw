@@ -38,10 +38,12 @@
 #include "control_logic/subsystem/phase3_stubs.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
 #include "control_logic/subsystem/pss/vpssproxy.h"
+#include "control_logic/subsystem/service/vserviceproxy.h"
 #include "control_logic/subsystem/system_time_calendar/vsystemtimecalendarproxy.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/igdt/igdt_gl.h"
 #include "display/page/base/pagemanager.h"
+#include "display/page/service/vservice_data.h"
 #include "service/osal/osal_api.h"
 
 #define CONTROL_LOG(func, line, ...)                                              \
@@ -582,8 +584,10 @@ void VControlTask::KeyDriverNotifySlot(unsigned short code, int value) {
             return;
         }
     }
-    // TODO(phase3): VDiagProxy 0x001fce34 / 0x001fce44 (diagnostic sessions)
-    // swallow every key.
+    if (ShouldSwallowHardKeyForDiag(VDiagProxy::Instance()->GetDiagMode(),
+                                    VDiagProxy::Instance()->GetEolTouchBlock())) {
+        return;
+    }
 
     if (key == kKeyTuneUp || key == kKeyTuneDown) {
         // The knob never enters the filter chain: pages get (key, 3).
@@ -1353,6 +1357,27 @@ int VControlTask::GetActiveKeyCode() const {
 
 bool VControlTask::IsMultiHardkeyPermit() const {
     return hmi_wrapper_igdt_get_mutihardkey_permit();
+}
+
+bool VControlTask::IsEngineeringModeEnabled() const {
+    return VDiagProxy::Instance()->GetDiagETMStatus() == 1;
+}
+
+bool VControlTask::IsSafeCodeLocked() const {
+    return VDisplayProxy::Instance()->GetSafeCodeLockState() == 1 &&
+           VAppConnectProxy::Instance()->GetRegionMode() == 2;
+}
+
+void VControlTask::PrepareServiceModeEntry() {
+    VServiceData::Instance()->SetDownloadType(0);
+}
+
+void VControlTask::FinishServiceModeEntry() {
+    VServiceData::Instance()->SetShowPageMode(0);
+}
+
+void VControlTask::CloseScreen(uint8_t scr_id) {
+    VDisplayProxy::Instance()->RemovePage(scr_id);
 }
 
 // 0x00032184 VControlTask::CameraSubsystemNotifyMsg

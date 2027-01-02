@@ -213,19 +213,19 @@ void hmi_wrapper_igdt_touch_event(int32_t x, int32_t y, int raw_type) {
                 " ==== HMI ==== FOR_FREEZE: 533269 hmi_wrapper_igdt_touch_event b_hardkey_permit = true");
     } else if (raw_type == 3) {
         ev.type = IGDT_TOUCH_PRESS;
-        if (g_touchPermit) {
-            LogInfo("hmi_wrapper_igdt_touch_event", 0x280, "FOR_FREEZE",
-                    " ==== HMI ==== FOR_FREEZE: 533269 hmi_wrapper_igdt_touch_event  b_touch_permit = "
-                    "true;b_hardkey_permit = false");
-            g_hardkeyPermit = false;
-        }
     } else {
         return;
     }
     // VDisplayTask::OnTouchEvent handles the screen-off gate before queueing.
-    if (VDiagProxy::Instance()->GetDiagMode() == 1 || VDiagProxy::Instance()->GetEolTouchBlock() == 1) {
+    if (EolTouchBlocked(VDiagProxy::Instance()->GetDiagMode(), VDiagProxy::Instance()->GetEolTouchBlock())) {
         VDisplayProxy::Instance()->UpdateBacklight();
         return;
+    }
+    if (raw_type == 3 && g_touchPermit) {
+        LogInfo("hmi_wrapper_igdt_touch_event", 0x280, "FOR_FREEZE",
+                " ==== HMI ==== FOR_FREEZE: 533269 hmi_wrapper_igdt_touch_event  b_touch_permit = "
+                "true;b_hardkey_permit = false");
+        g_hardkeyPermit = false;
     }
     if (!g_touchPermit) return;
     LogInfo("hmi_wrapper_igdt_touch_event", 0x2a4, "FOR_FREEZE",
@@ -563,6 +563,21 @@ bool hmi_wrapper_igdt_set_lang(int lang) {
 // 0x000612cc hmi_wrapper_igdt_get_lang
 int hmi_wrapper_igdt_get_lang() {
     return g_igdtLang;
+}
+
+void hmi_wrapper_igdt_mark_dirty() {
+    IgdtLock lock;
+    IgdtGetRuntime().dirty = true;
+}
+
+void hmi_wrapper_igdt_set_runtime_image_callback(IgdtRuntimeImageCallback cb, void* ctx) {
+    IgdtLock lock;
+    IgdtSetRuntimeImageCallback(cb, ctx);
+}
+
+void hmi_wrapper_igdt_clear_runtime_image_callback(IgdtRuntimeImageCallback cb, void* ctx) {
+    IgdtLock lock;
+    IgdtClearRuntimeImageCallback(cb, ctx);
 }
 
 // 0x0006167c hmi_wrapper_igdt_set_branch

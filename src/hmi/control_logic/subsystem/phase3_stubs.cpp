@@ -37,10 +37,6 @@ VCarLifeProxy* g_carLifeProxy = 0;
 const uint8_t kAndroidAutoProxyGroups[7] = {0xdc, 0xc8, 0xc9, 0x20, 0x1f, 0x27, 0x26};
 VAndroidAutoProxy* g_androidAutoProxy = 0;
 
-// 0x0096c798 kServiceProxyGroups
-const uint8_t kServiceProxyGroups[3] = {0xbe, 0x6f, 0x80};
-VServiceProxy* g_serviceProxy = 0;
-
 // 0x0096c794 kServiceAuxProxyGroups
 const uint8_t kServiceAuxProxyGroups[2] = {0x1f, 0x70};
 VServiceAuxProxy* g_serviceAuxProxy = 0;
@@ -182,25 +178,6 @@ void VAndroidAutoProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* d
         return;
     }
     ProxyLogUnhandledOnce(&m_logged, "VAndroidAutoProxy", grp, sub);
-}
-
-// 0x00201694 VServiceProxy::Instance
-VServiceProxy* VServiceProxy::Instance() {
-    if (g_serviceProxy == 0) {
-        g_serviceProxy = new VServiceProxy();
-    }
-    return g_serviceProxy;
-}
-
-// 0x002016e0 VServiceProxy::Init
-void VServiceProxy::Init() {
-    RegisterVmfGroup(kServiceProxyGroups, sizeof(kServiceProxyGroups));
-}
-
-// TODO(phase3): port the stock handler.
-// 0x00201390 VServiceProxy::RecieveVmfMsg
-void VServiceProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t*, uint16_t) {
-    ProxyLogUnhandledOnce(&m_logged, "VServiceProxy", grp, sub);
 }
 
 // 0x00200ec8 VServiceAuxProxy::Instance

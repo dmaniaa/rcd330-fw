@@ -75,7 +75,9 @@ VDisplayProxy::VDisplayProxy()
       m_screen_off(0),
       m_region(0),
       m_language(0),
+      m_measurement_mode(true),
       m_popup_consumed_key(false),
+      m_carplay_dds(true),
       m_backlight_timer(0),
       m_pending_popup(0),
       m_media_play_context(0),
@@ -97,6 +99,7 @@ VDisplayProxy::VDisplayProxy()
       m_logged_page_fallback(false),
       m_lock(QMutex::Recursive) {
     PopStackInit(&m_pop_stack);
+    memset(m_mmi_lang_list, 0, sizeof(m_mmi_lang_list));
     for (int i = 0; i < kPopPageCount; ++i) {
         m_pop_state[i] = 0;
         m_pop_timer[i].auto_ms = 0;
@@ -155,9 +158,27 @@ void VDisplayProxy::SetMainPage(int audio_src, int force) {
     DISPLAY_LOG("SetMainPage", 0x375, " ==== HMI ==== INFO: VDisplayProxy::SetMainPage %d %d", audio_src, force);
     const int page = MainPageForAudioSource(audio_src);
     if (force != 1) {
-        // TODO(phase3): without force stock keeps phone, MirrorLink, CarPlay,
-        // Android Auto, setup and popup pages up (0x00055060..0x00055230);
-        // with none of those in phase 2 it takes the force path.
+        int cur_page = 0;
+        {
+            QMutexLocker lock(&m_lock);
+            cur_page = m_cur_display_page;
+        }
+        // Stock 0x00054fcc: keep Setup (0x0b), ETM (0x0d), and Service/SWDL (0x11)
+        // up when the audio source changes unless switching to Phone (4).
+        if ((cur_page == 0x0b || cur_page == 0x0d || cur_page == 0x11) && page != 4) {
+            SetMainPageId(page);
+            return;
+        }
+        // DEVIATION: also check IsScreenShown(0xe0..0xe5) in case a service
+        // screen was pushed without updating m_cur_display_page; still allow
+        // Phone (page == 4) to interrupt per stock 0x00054fcc.
+        VPageManager* pm = VPageManager::Instance();
+        if (page != 4 && pm &&
+            (pm->IsScreenShown(0xe0) || pm->IsScreenShown(0xe1) || pm->IsScreenShown(0xe2) ||
+             pm->IsScreenShown(0xe3) || pm->IsScreenShown(0xe4) || pm->IsScreenShown(0xe5))) {
+            SetMainPageId(page);
+            return;
+        }
     }
     SetMainPageId(page);
     if (VPowerProxy::Instance()->GetRecoverPage() == kNoRecoverPage) {
@@ -676,6 +697,40 @@ void VDisplayProxy::SetPopupConsumedKey(bool consumed) {
     m_popup_consumed_key = consumed;
 }
 
+// 0x00050b64 VDisplayProxy::GetMeasurementMode
+// Name is ours.
+bool VDisplayProxy::GetMeasurementMode() const {
+    QMutexLocker lock(&m_lock);
+    return m_measurement_mode;
+}
+
+// 0x00050b50 VDisplayProxy::SetMeasurementMode
+// Name is ours.
+void VDisplayProxy::SetMeasurementMode(bool enabled) {
+    {
+        QMutexLocker lock(&m_lock);
+        m_measurement_mode = enabled;
+    }
+    VPSSProxy::Instance()->OnSendPSSWriteSystemSetupStatusRequest();
+}
+
+// 0x00050bb8 VDisplayProxy::GetCarPlayDds
+bool VDisplayProxy::GetCarPlayDds() const {
+    QMutexLocker lock(&m_lock);
+    return m_carplay_dds;
+}
+
+// 0x00050b90 VDisplayProxy::SetCarPlayDds
+void VDisplayProxy::SetCarPlayDds(bool enabled) {
+    {
+        QMutexLocker lock(&m_lock);
+        m_carplay_dds = enabled;
+    }
+    // Stock 0x00050bc0 inverts +0x4f when writing kSetupAppFlag in block 0x4b.
+    // TODO(phase3i): also update VPSSProxy block 0x4b decoding (0x00050ba4) once wired.
+    VPSSProxy::Instance()->SetSetupField(kSetupAppFlag, enabled ? 0 : 1);
+}
+
 // 0x000506d0 VDisplayProxy::RemoveMainPage
 // With 0x000505fc inlined: the main page of the removed source falls back to
 // the previous main page (CarPlay / Android Auto pages fall back to the
@@ -721,6 +776,26 @@ void VDisplayProxy::RemovePage(uint8_t scr_id) {
         return;
     }
     sink->SigClosePage(scr_id);
+}
+
+// 0x00054ab0 VDisplayProxy::ReturnFromEtm
+void VDisplayProxy::ReturnFromEtm() {
+    // TODO(phase3i): MirrorLink & active-call branches (0x001af95c / 0x001afa10 / 0x000c32e0).
+    const int recover = VPowerProxy::Instance()->GetRecoverPage();
+    if (recover != 0xff) {
+        // TODO(phase3i): MirrorLink/AppConnect checks (0x0036bab4 / 0x00348700) for recover 6/9.
+        InsertPage(recover);
+        VPowerProxy::Instance()->SetRecoverPage(0xff);
+    } else {
+        int main_page = 0;
+        {
+            QMutexLocker lock(&m_lock);
+            main_page = m_main_page;
+        }
+        if (main_page != 0) InsertPage(main_page);
+        else RemovePage(0x39);
+    }
+    if (VPageManager::Instance()->HasScreenEntry(0xee)) RemovePage(0xee);
 }
 
 // 0x00050d74 VDisplayProxy::GetMediaPlayContext
@@ -1219,6 +1294,20 @@ void VDisplayProxy::RestoreTouchTone(bool enabled) {
 void VDisplayProxy::SetTouchTone(bool enabled) {
     RestoreTouchTone(enabled);
     VPSSProxy::Instance()->OnSendPSSWriteSystemSetupStatusRequest();
+}
+
+// 0x00051c50 VDisplayProxy::SetMmiLanguageEnabled
+void VDisplayProxy::SetMmiLanguageEnabled(uint8_t idx, uint8_t enabled) {
+    if (idx >= sizeof(m_mmi_lang_list)) return;
+    QMutexLocker lock(&m_lock);
+    m_mmi_lang_list[idx] = enabled;
+}
+
+// 0x00051c74 VDisplayProxy::GetMmiLanguageList
+void VDisplayProxy::GetMmiLanguageList(uint8_t out[5]) const {
+    if (!out) return;
+    QMutexLocker lock(&m_lock);
+    memcpy(out, m_mmi_lang_list, sizeof(m_mmi_lang_list));
 }
 
 // 0x00051c7c VDisplayProxy::GetCarViewType

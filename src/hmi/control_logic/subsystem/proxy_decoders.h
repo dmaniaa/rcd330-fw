@@ -365,4 +365,247 @@ struct SafeCodeAssemblyAction {
 SafeCodeAssemblyAction EvaluateSafeCodeAssemblyUnlock(uint8_t key_code, uint8_t* key_flag,
                                                       uint8_t* enable, uint8_t* count);
 
+// Phase 3h Task 1: Service Mode / SWDL (0xBD/0xBE), Diag/EOL (0xA0/0xA1/0x73), and ETM portable helpers.
+void BuildServiceSWDownloadModeMsg(uint8_t mode, uint8_t out[5]);
+// Stock opt/hmi 0x00201744 & opt/sysupdate 0x00018358 use VMF 0xBD:0x06.
+void BuildServiceSystemUpdateEntryMsg(uint8_t mode, uint8_t out[5]);
+void BuildServiceReleasePackageMsg(uint8_t idx, uint8_t out[5]);
+void BuildServiceUpdateStartMsg(uint8_t out[4]);
+void BuildServiceUpdateExitMsg(uint8_t out[4]);
+void BuildServiceRadioMonitorTypeMsg(uint8_t type, uint8_t out[6]);
+bool BuildServiceScreenShotMsg(bool projection_active, const uint8_t* path, uint8_t path_len,
+                               uint8_t out[256], uint16_t* out_len);
+
+enum ServiceRxAction {
+    kServiceRxIgnore = 0,
+    kServiceRxBeep,
+    kServiceRxSwdlInfo0,
+    kServiceRxSwdlInfo1,
+    kServiceRxSwdlInfo2PushE4,
+    kServiceRxSwdlExitPushE2,
+    kServiceRxSwdlAbortPushE2,
+    kServiceRxSwdlDetail,
+    kServiceRxSwdlReleasePkg1,
+    kServiceRxSwdlReleasePkg2,
+    kServiceRxSwdlClearProgress,
+    kServiceRxSwdlProgress,
+};
+
+struct ServiceRxEvent {
+    ServiceRxAction action;
+    uint8_t progress;         // clamped 0..100 for kServiceRxSwdlProgress
+    uint8_t text_len;         // capped to target buffer limit
+    uint8_t text[101];        // NUL-terminated copy
+    uint8_t pkg_slot;         // 0 or 1 for release package records
+    bool set_update_btn_flag; // stock sets +0x10111 = 1 on 0xbe:0x01 data[0]==3
+};
+bool DecodeServiceVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len,
+                         ServiceRxEvent* out);
+
+struct DiagThresholdState {
+    uint8_t speed_limit;     // +0x80
+    uint8_t speed_hyst;      // +0x81
+    uint8_t carmenu_limit;   // +0x82
+    uint8_t carmenu_hyst;    // +0x83
+    uint8_t bt_limit;        // +0x84
+    uint8_t bt_hyst;         // +0x85
+    bool invalid;            // any limit < hysteresis (0x001fdcd4)
+};
+bool DecodeDiagThresholds(const uint8_t* data, uint16_t len, DiagThresholdState* out);
+bool DecodeDiagEngineeringMode(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len,
+                               uint8_t* out);
+uint8_t DiagMapRegionFromBrand(uint8_t raw);
+uint8_t DiagMapMlCountryCode(int region_mode, uint8_t raw);
+void DecodeDiagMmiLangMask(uint8_t mask, uint8_t out[5]);
+
+struct DiagDisplayTestState {
+    uint8_t status;           // +0x0b (0 = idle, 0xc0 = active)
+    uint8_t color;            // +0x11
+    uint8_t sub_pattern;      // +0x12
+    uint8_t pattern;          // +0x13 (1..9)
+    bool show_screen_59;      // queued InsertPage(0x14) -> screen 0x59
+    bool close_screen_59;     // queued RemovePage(0x59)
+};
+bool DecodeDiagDisplayTestCmd(const uint8_t* data, uint16_t len, bool disp_ready,
+                              DiagDisplayTestState* out);
+
+struct DiagEolState {
+    uint8_t status;           // +0x06 (default 0x0d)
+};
+uint8_t StepDiagEolStatus(int step_mode, DiagEolState* state);
+
+// Phase 3h Task 3: Diag Display Test (0x25/0x59) & EOL Test (0x27/0x28) helpers.
+uint8_t DiagDisplayTestNextStyle(uint8_t style);
+bool DiagDisplayTestTick(uint8_t* style, uint8_t* ticks, uint8_t* out_state);
+int DiagMqbDisplayTestStateIndex(uint8_t pattern);
+void BuildDiagEolResponse(uint8_t hdr0, uint8_t hdr1, uint8_t status, uint8_t out[5]);
+void BuildDiagStatusResponse0x14(uint8_t key_status, uint8_t disp_status, uint8_t bt_status,
+                                 uint8_t hdr0, uint8_t hdr1, uint8_t out[6]);
+void BuildDiagTouchCheckResponse(bool touched, uint8_t out[8]);
+enum DiagTouchTimerAction {
+    kDiagTouchTimerNone = 0,
+    kDiagTouchTimerStart,
+    kDiagTouchTimerStop
+};
+bool StepDiagTouchCheck(uint8_t platform_type, int32_t touch_state, bool timer_active,
+                        DiagTouchTimerAction* timer_action, uint8_t out_msg[8]);
+bool UpdateDiagTouchState(int32_t gesture, uint32_t count, const int32_t state[3],
+                          int32_t* touch_state);
+void BuildBapEolResponse(uint8_t type, uint8_t ok, uint8_t out[6]);
+
+struct BapEolAction {
+    bool send_resp;
+    uint8_t resp_type;
+    uint8_t resp_ok;
+    bool push_screen_27;
+    bool close_screen_27;
+    bool push_screen_28;
+    bool update_eol_type;
+    uint8_t eol_type;
+    bool update_lcd_style;
+    uint8_t lcd_style;
+    bool update_pattern;
+    uint8_t pattern;
+    bool update_gesture;
+    uint8_t gesture;
+};
+bool DecodeBapEolCmd(uint8_t sub, const uint8_t* data, uint16_t len, BapEolAction* out);
+
+int EolTestStyleStateIndex(uint8_t style);
+int EolTestPatternStateIndex(uint8_t pattern);
+uint8_t EolTestAutoCyclePattern(uint32_t ticks);
+uint8_t EolTouchPanelTagBit(uint32_t tag);
+bool EolTouchBlocked(uint8_t diag_mode, uint8_t eol_touch_block);
+bool ShouldSwallowHardKeyForDiag(uint8_t diag_mode, uint8_t eol_touch_block);
+
+// Portable backing store for VServiceData (0x001e3ed8).
+struct ServiceDataState {
+    uint8_t release_pkg_len[2];       // +0x08, +0x6d
+    uint8_t release_pkg[2][101];      // +0x09..+0x6c, +0x6e..+0xd1 (max 100 chars + NUL)
+    uint8_t swdl_detail_len;          // +0xd2
+    uint8_t swdl_detail[100];         // +0xd3..+0x135 (max 99 chars + NUL)
+    uint8_t info_len[3];              // +0x136, +0x176, +0x1b6
+    uint8_t info[3][63];              // max 62 chars + NUL
+    uint32_t eng_ps[8];               // +0x1f8..+0x217 (8 PS chars widened to UTF-32)
+    uint8_t service_mode_cursor_pos;  // +0x21c
+    uint8_t radio_monitor_cursor_pos; // +0x21d
+    uint8_t select_release_cursor_pos;// +0x21e
+    uint8_t cursor_flag;              // +0x21f
+    uint8_t download_type;            // +0x220
+    uint8_t show_page_mode;           // +0x221
+    uint8_t fm_am_input_rre;          // +0x222 (default 1)
+    uint8_t all_show_input_title_type;// +0x223
+    uint8_t fm_am_show_type;          // +0x224
+    uint8_t audio_channel_backup;     // +0x225
+    uint8_t download_text_type;       // +0x226
+    uint8_t release_number;           // +0x227 (default 2)
+    uint16_t eng_frequency;           // +0x228 (default 0x28c8)
+    uint16_t signal_quality;          // +0x22a (default 50)
+    uint8_t multipath;                // +0x22c
+    uint8_t nk;                       // +0x22d
+    uint8_t antenna;                  // +0x22e
+    uint8_t field_strength;           // +0x22f (default 35)
+    uint8_t swdl_progress;            // +0x230 (0..100)
+    uint8_t swdl_progress_flag;       // +0x231
+    uint8_t fm_am_input_title_type;   // +0x232
+    uint8_t tuner_engineer_info_type; // +0x233
+    int32_t fm_am_input_mode;         // +0x234
+    uint8_t mode_input_title_type;    // +0x238
+};
+void ServiceDataInit(ServiceDataState* state);
+void ServiceDataSetProgress(ServiceDataState* state, uint8_t progress);
+void ServiceDataSetInfo(ServiceDataState* state, uint8_t slot, const uint8_t* src, uint16_t len);
+void ServiceDataSetDetail(ServiceDataState* state, const uint8_t* src, uint16_t len);
+void ServiceDataSetReleasePkg(ServiceDataState* state, uint8_t slot, const uint8_t* src, uint16_t len);
+bool DecodeServiceRadioMonitor(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len,
+                               ServiceDataState* state, bool update_field_strength,
+                               bool* is_full_status);
+uint16_t ServiceSwdlProgressWidth(uint8_t progress);
+uint16_t ServiceFmAmFieldWidth(uint8_t field_strength);
+
+// Portable backing store for VETMData (0x00207bfc).
+struct EtmSettingData {
+    uint8_t bytes[0x1a];
+};
+struct EtmBtInquiryEntry {
+    uint8_t bytes[0x90];
+};
+struct EtmDataState {
+    int32_t radio_monitor_type;            // +0x00 (default 2)
+    int32_t adjust_value_type;             // +0x04 (default 6)
+    EtmSettingData setting_data;           // +0x08 (0x1a bytes)
+    EtmBtInquiryEntry bt_inquiry[30];      // +0x30 (0x10e0 bytes)
+    int32_t bt_inquiry_count;              // +0x1110
+    uint32_t bt_devices_selected_index;    // +0x1114
+    uint8_t power_speller_type;            // +0x1118
+};
+void EtmDataInit(EtmDataState* state);
+void EtmDataSetSetting(EtmDataState* state, const EtmSettingData* data);
+void EtmDataGetSetting(const EtmDataState* state, EtmSettingData* out);
+bool EtmDataSetBtInquiry(EtmDataState* state, const EtmBtInquiryEntry* entry);
+int EtmDataGetBtInquiry(const EtmDataState* state, EtmBtInquiryEntry out[30]);
+
+// Task 4: ETM root, version, software, audio & sound pure helpers.
+uint8_t EtmMainTargetScreen(int row);
+uint8_t EtmSoftwareTargetScreen(int row);
+bool EtmRadioMonitorDisabled(uint8_t audio_mode, uint8_t bt_call_num, int carplay_state);
+bool EtmSoftwareRowVisible(int row, int region_mode, bool ml, bool cp, bool aa);
+void EtmFormatSignedToneOffset(int raw_value, char out[16]);
+void EtmFormatGalaSpeedKmh(uint16_t raw_speed, char out[24]);
+void EtmFormatMicLevelMv(int32_t mv, char out[24]);
+const char* EtmYesNo(uint8_t flag);
+
+// Task 5: ETM radio/tuner monitor, speller, special setup & adjust pure helpers.
+bool EtmSpellerInputAllowed(const char* current, const char* ch);
+bool EtmValidateSpellerFreq(const char* text, bool is_am, int region_mode,
+                            const uint8_t band_limits[kAmfmBandLimitsLen], uint16_t* parsed_out);
+bool EtmSpecialSetupStep(uint8_t setting[0x1a], int param_id, bool inc, uint8_t* off_station_idx);
+struct EtmAdjustSpec {
+    int32_t value;
+    int32_t min_val;
+    int32_t max_val;
+    int32_t step;
+};
+bool EtmAdjustLoadSpec(int type, const uint8_t setting[0x1a], EtmAdjustSpec* out);
+bool EtmAdjustApplyStep(int type, EtmAdjustSpec* spec, bool inc, uint8_t setting[0x1a]);
+int EtmRadioMonitorCo(uint8_t b21, uint8_t b22);
+const char* EtmRadioMonitorAnt(uint8_t ant);
+const char* EtmRadioMonitorIb(bool is_am, uint8_t ib);
+int EtmBuildItem32Frame(const uint8_t setting[0x1a], uint8_t out[5 + 0x1a]);
+
+// Task 6: ETM hardware, HMI look-feel, touch test, power & drive-level pure helpers.
+bool EtmValidatePowerSpellerValue(uint8_t type, const char* text, uint16_t* out);
+int EtmBuildPowerTimerSetFrame(uint8_t type, uint16_t value, uint8_t out[7]);
+int EtmBuildPowerTimerGetFrame(uint8_t type, uint8_t out[5]);
+bool EtmValidateDriveLevel(const char* text, uint8_t* out);
+int EtmBuildAaOptionFrame(uint8_t opt1, uint8_t opt2, uint8_t drive_level, uint8_t out[14]);
+void EtmFormatHardwareTime(uint8_t f0, uint8_t f1, int year, int mon, int mday,
+                           int hour, int min, int sec, char out[32]);
+bool EtmIsPictureFilename(const char* name);
+void EtmFormatTouchCoord(char axis, int32_t coord, char out[24]);
+
+// Task 7: ETM Bluetooth, Car, Telephone & Media pure helpers.
+void EtmFormatBtMac(const uint8_t entry[0x90], char out[20]);
+void EtmFormatBtDeviceLabel(const uint8_t entry[0x90], char out[128]);
+const char* EtmBtErrorLabel(uint8_t is_cfm, uint8_t code);
+void EtmFormatBtErrorTimestamp(const uint8_t today_ymd[3], const char* raw_ts, char out[24]);
+const char* EtmBtTelStatus(bool powered, bool has_paired, bool hfp_connected);
+void EtmFormatBtCall1(const uint8_t raw_call[0xf8], char out[128]);
+const char* EtmBtOperatorString(bool roaming, uint8_t service, const char* op_name);
+void EtmFormatCarSpeed(uint16_t raw_speed, char out[24]);
+void EtmFormatCarBattery(uint16_t tenths_v, char out[24]);
+const char* EtmMediaTypeName(uint8_t code);
+const char* EtmMediaCategoryName(uint8_t code);
+const char* EtmMediaErrorName(uint8_t code);
+const char* EtmMediaCodecName(uint8_t code);
+const char* EtmMediaChannelName(uint8_t code);
+void EtmDecodeMediaRecord(const uint8_t raw[7], uint8_t* dev, uint8_t* codec,
+                          uint16_t* samplerate, uint16_t* bitrate, uint8_t* channel);
+
+// Task 8: ETM App-Connect / Projection diagnostics pure helpers.
+void EtmFormatAaDriveLevelBits(uint8_t mask, char out[6]);
+const char* EtmMirrorLinkCertName(uint32_t cert);
+bool EtmMirrorLinkShowOptions(int region_mode);
+uint32_t EtmProjectionThemeColor(int region_mode, int platform_type);
+
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PROXY_DECODERS_H

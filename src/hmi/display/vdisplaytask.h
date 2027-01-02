@@ -59,6 +59,7 @@ public:
     void ScheduleBacklight(int delayMs);
     void PostCarAdaptation() { emit SigForceShowCarSetuppage(); }
     void PostBapMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    void PostPowerMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostVersionMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostCalendarMsg(const uint8_t* data, uint16_t len);
     void PostLanguageMsg(uint8_t lang);
@@ -67,6 +68,13 @@ public:
     void PostBtSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostPssSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
     void PostMediaSubsystemMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    void PostServiceMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
+    void NotifySwdlProgress(uint8_t progress);
+    void NotifySwdlSetProgressFlag();
+    void NotifySwdlClearProgressFlag();
+    void PostDiagTouchCheck();
+    void PostDiagAdaptationRefresh();
+    void PostDiagScreenTransition(uint8_t scr_id, bool show);
     // Any thread (VMediaProxy::SetHmiPlayMode 0x000d7660): emits
     // SigMediaPlayPauseNotify (stock signal 24, stub 0x003afc90).
     void NotifyMediaPlayPause();
@@ -83,10 +91,24 @@ signals:
     void SigSubsystemNotifyMsg(DISPLAY_MSG msg);
     // Queued to SlotMediaPlayPauseNotify.
     void SigMediaPlayPauseNotify();
+    // Phase 3h SWDL / Diag queued transitions.
+    void SigVserviceGetInputSWDLProgress(unsigned char progress);
+    void SigVserviceSetSWDLProgressFlag();
+    void SigVserviceClearSWDLProgressFlag();
+    void SigDiagTouchCheck();
+    void SigDiagAdaptationRefresh();
+    void SigDiagScreenTransition(unsigned char scr_id, bool show);
 
 private slots:
     virtual void InitializeSlot();
     void SlotMediaPlayPauseNotify();
+    void VserviceGetInputSWDLProgressSlot(unsigned char progress);
+    void VserviceSetSWDLProgressFlagSlot();
+    void VserviceClearSWDLProgressFlagSlot();
+    void OnDiagTouchCheck();
+    void OnTouchScanTimeOut();
+    void OnDiagAdaptationRefresh();
+    void OnDiagScreenTransition(unsigned char scr_id, bool show);
     void OnShowPage(unsigned char scr_id);
     void OnForceShowCarSetupPage();
     void OnForceShowPage(unsigned char scr_id);
@@ -106,6 +128,9 @@ private:
     bool m_wake_touch;
     int m_backlight_ticks;     // +0x2c
     QTimer* m_display_timer;    // +0x1c (20 ms)
+    QTimer* m_touch_scan_timer; // +0x30 (180000 ms)
+    int32_t m_diag_touch_state; // +0x34 (0 pressed, 1 released/untouched)
+    int m_eol_touch_check_pending; // 0x00969970 (initial 1)
 };
 
 #endif

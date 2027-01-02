@@ -629,3 +629,51 @@ int IgdtFirstVisibleLayer(const IgdtSkinTables& t, const IgdtRuntime& rt) {
     }
     return 0;
 }
+
+void IgdtRuntimeImageTableInit(IgdtRuntimeImageTable& table) {
+    for (int i = 0; i < IGDT_MAX_RUNTIME_IMAGE_CALLBACKS; ++i) {
+        table.entries[i].cb = 0;
+        table.entries[i].ctx = 0;
+    }
+}
+
+bool IgdtRuntimeImageRegister(IgdtRuntimeImageTable& table, IgdtRuntimeImageCallback cb, void* ctx) {
+    if (!cb) return false;
+    int free_idx = -1;
+    for (int i = 0; i < IGDT_MAX_RUNTIME_IMAGE_CALLBACKS; ++i) {
+        if (table.entries[i].cb == cb && table.entries[i].ctx == ctx) {
+            return true;
+        }
+        if (free_idx < 0 && !table.entries[i].cb) {
+            free_idx = i;
+        }
+    }
+    if (free_idx < 0) return false;
+    table.entries[free_idx].cb = cb;
+    table.entries[free_idx].ctx = ctx;
+    return true;
+}
+
+bool IgdtRuntimeImageUnregister(IgdtRuntimeImageTable& table, IgdtRuntimeImageCallback cb, void* ctx) {
+    if (!cb) return false;
+    for (int i = 0; i < IGDT_MAX_RUNTIME_IMAGE_CALLBACKS; ++i) {
+        if (table.entries[i].cb == cb && table.entries[i].ctx == ctx) {
+            table.entries[i].cb = 0;
+            table.entries[i].ctx = 0;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool IgdtRuntimeImageDispatch(const IgdtRuntimeImageTable& table, uint16_t eidx,
+                              IgdtRuntimeImageDrawFn draw, void* draw_ctx) {
+    for (int i = 0; i < IGDT_MAX_RUNTIME_IMAGE_CALLBACKS; ++i) {
+        const IgdtRuntimeImageCallback cb = table.entries[i].cb;
+        if (!cb) continue;
+        if (cb(eidx, draw, draw_ctx, table.entries[i].ctx)) {
+            return true;
+        }
+    }
+    return false;
+}

@@ -73,6 +73,30 @@ public:
     void SetAudioFlag49(uint8_t value) { m_audio_flag49 = value; }
     int GetSetting(uint8_t selector) const;
     void SetSetting(uint8_t selector, int value, uint8_t operation = 4);
+    // 0x000475a0 VAudioProxy::GetBass
+    int GetBass() const { return GetSetting(0x0e); }
+    // 0x00047598 VAudioProxy::GetMiddle
+    int GetMiddle() const { return GetSetting(0x0f); }
+    // 0x00047590 VAudioProxy::GetTreble
+    int GetTreble() const { return GetSetting(0x10); }
+    // 0x000475a8 VAudioProxy::GetFader
+    int GetFader() const { return GetSetting(0x0c); }
+    // 0x000475b0 VAudioProxy::GetBalance
+    int GetBalance() const { return GetSetting(0x0b); }
+    // 0x000475b8 VAudioProxy::GetLoudness
+    uint8_t GetLoudness() const { return static_cast<uint8_t>(GetSetting(0x11)); }
+    // 0x000475c0 VAudioProxy::GetMediaVolume
+    uint8_t GetMediaVolume() const { return m_volume.primary_p2; }
+    // 0x000475c8 VAudioProxy::GetPhoneVolume
+    uint8_t GetPhoneVolume() const { return m_volume.primary_p3; }
+    // 0x000475d0 VAudioProxy::GetGalaLevel
+    uint8_t GetGalaLevel() const { return static_cast<uint8_t>(GetSetting(0x12)); }
+    // 0x000475d8 VAudioProxy::GetMicInputLevel
+    int GetMicInputLevel() const { return GetSetting(0x15); }
+    // 0x00049520 VAudioProxy::onSetLoudnessCmd
+    void onSetLoudnessCmd(uint8_t on) { SetSetting(0x11, on ? 1 : 0); }
+    // 0x00049694 VAudioProxy::onGetMicLevelCmd
+    void onGetMicLevelCmd(uint8_t enable);
     void OnRemoveConnectionReq(uint8_t channel);
     void onSetBeepCmd();   // stock spelling
     void onSetMuteCmd();

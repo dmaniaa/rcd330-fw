@@ -402,8 +402,10 @@ void WalkNodes(const Scene& sc, int32_t first, uint16_t count) {
         case IGDT_KIND_RECT:
             if (!IsDynamic(n.tag)) DrawRectNode(sc, n);   // dynamic kind 7 draws nothing
             break;
+        case IGDT_KIND_IMG8:
+            IgdtDispatchRuntimeImage(n.eidx);
+            break;
         default:
-            // TODO(phase3): kind 8 (runtime image, 0x00133734 / 0x00326e4c).
             break;
         }
     }

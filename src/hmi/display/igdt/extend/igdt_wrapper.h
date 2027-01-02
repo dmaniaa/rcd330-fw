@@ -15,6 +15,7 @@
 
 #include <stdint.h>
 
+#include "display/igdt/igdt_gl.h"
 #include "display/igdt/igdt_keyfocus.h"
 #include "display/igdt/igdt_tables.h"
 #include "display/igdt/igdt_text.h"
@@ -139,6 +140,9 @@ int hmi_wrapper_igdt_get_xy(uint32_t tag, int16_t* x, int16_t* y);      // 0x000
 int hmi_wrapper_igdt_set_scale(uint32_t tag, float sx, float sy);       // 0x00061b3c
 int hmi_wrapper_igdt_set_matrix(uint32_t tag, const float m[9]);        // 0x00061b10
 int hmi_wrapper_igdt_reset_node(uint32_t tag);                          // 0x00061a10
+void hmi_wrapper_igdt_mark_dirty();
+void hmi_wrapper_igdt_set_runtime_image_callback(IgdtRuntimeImageCallback cb, void* ctx);
+void hmi_wrapper_igdt_clear_runtime_image_callback(IgdtRuntimeImageCallback cb, void* ctx);
 
 // Permit flags in stock .data, all initially true:
 // - b_hardkey_permit (0x00969968): false while a touch is down.

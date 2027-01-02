@@ -1,11 +1,15 @@
 #include "display/page/system_setup/vsystemsetup_systeminforpage.h"
 #include "control_logic/subsystem/display/vdisplayproxy.h"
 #include "control_logic/subsystem/power/vpowerproxy.h"
+#include "control_logic/subsystem/proxy_decoders.h"
+#include "control_logic/subsystem/service/vserviceproxy.h"
 #include "display/base/controlcreator.h"
 #include "display/controls/controlparts/igdtbutton.h"
 #include "display/controls/controlparts/igdttextitem.h"
 #include "display/igdt/extend/igdt_wrapper.h"
 #include "display/igdt/igdt_strings.h"
+#include "display/page/base/pagemanager.h"
+#include "display/page/service/vservice_data.h"
 #include "display/page/sound/vsoundsetupdata.h"
 
 #include "control_logic/subsystem/appconnect/vappconnectproxy.h"
@@ -15,7 +19,7 @@
 using namespace STDPlusLogicalControlLibrary;
 
 // 0x0014cca4 VSystemSetupSystemInforPage::VSystemSetupSystemInforPage
-VSystemSetupSystemInforPage::VSystemSetupSystemInforPage() {
+VSystemSetupSystemInforPage::VSystemSetupSystemInforPage() : m_update_btn_sent(false) {
     ControlCreator::CreateComposite(this, 0xf0, 0x4010283d, 0, 61, 800, 12, 1);
     TintSoundItems(0x42105bdb, 3, 0xffd88000);
     IgdtButton* back = ControlCreator::CreateButton(this, 0xf0, 0x40102837, 719, 1, 61, 61, 1);
@@ -26,8 +30,7 @@ VSystemSetupSystemInforPage::VSystemSetupSystemInforPage() {
         update->SetText(0, 0x19a46);
         update->SetTextColor(0xff1a1a1a, 0x66666666);
         if (IgdtTextItem* text = update->GetTextItem(0)) text->SetGlowIds(0x421002c0, 0x421002c1, 0x421002c2);
-        // TODO(phase3h): OnUpdateBtnClicked (0x0014f60c) triggers VSysUpdateProxy (0x00201744)
-        // and 0xbe:0x01 update screens 0xe1/0xe2/0xe4 (0x0014f384); owned by Phase 3h.
+        connect(update, SIGNAL(SigClicked(Item*,int32_t,int32_t,int32_t)), this, SLOT(OnUpdateBtnClicked()));
     }
     for (int i = 0; i < 9; ++i) {
         m_text[i] = ControlCreator::CreateTextItem(this, 0xf0, 0x40102840 + i);
@@ -37,8 +40,18 @@ VSystemSetupSystemInforPage::VSystemSetupSystemInforPage() {
 
 // 0x0014f31c VSystemSetupSystemInforPage::Start
 void VSystemSetupSystemInforPage::Start() {
+    m_update_btn_sent = false;
+    VServiceProxy::Instance()->enable_systeminfo_update_btn_send();
     VBasePage::Start();
     SystemsetupSysteminforUpdateData();
+}
+
+// 0x0014f60c VSystemSetupSystemInforPage::OnUpdateBtnClicked
+void VSystemSetupSystemInforPage::OnUpdateBtnClicked() {
+    if (m_update_btn_sent) return;
+    VServiceData::Instance()->SetDownloadType(0);
+    VServiceProxy::Instance()->SendSystemUpdateEntry(0);
+    m_update_btn_sent = true;
 }
 
 // 0x0014d8f8 VSystemSetupSystemInforPage::SystemsetupSysteminforUpdateData
@@ -72,7 +85,54 @@ void VSystemSetupSystemInforPage::SystemsetupSysteminforUpdateData() {
 
 // 0x0014f384 VSystemSetupSystemInforPage::ReceiveMsg
 void VSystemSetupSystemInforPage::OnReceiveMsg(const DISPLAY_MSG& msg) {
-    if (msg.type == 0xe || msg.sub == 0xa) SystemsetupSysteminforUpdateData();
+    if (msg.type == 0xe || msg.sub == 0xa) {
+        SystemsetupSysteminforUpdateData();
+        return;
+    }
+    if (msg.type != kDisplayMsgService || msg.grp != 0xbe || msg.sub != 0x01 || msg.len < 3) {
+        return;
+    }
+    ServiceRxEvent ev;
+    if (!DecodeServiceVmfMsg(msg.grp, msg.sub, msg.data, static_cast<uint16_t>(msg.len - 2u), &ev)) {
+        return;
+    }
+    VServiceData* sd = VServiceData::Instance();
+    VDisplayProxy* disp = VDisplayProxy::Instance();
+    VPageManager* pm = VPageManager::Instance();
+    if (ev.action == kServiceRxSwdlReleasePkg1) {
+        sd->SetShowPageMode(2);
+        sd->SetReleaseNumber(1);
+        sd->SetReleasePkg(0, ev.text, ev.text_len);
+        if (!pm || !pm->HasScreenEntry(0xe1)) {
+            sd->SetFMAMInputRre(0);
+            disp->PushPage(0xe1);
+            m_update_btn_sent = false;
+        }
+    } else if (ev.action == kServiceRxSwdlExitPushE2) {
+        sd->SetDownloadTextType(8);
+        sd->SetFMAMInputRre(0);
+        disp->RemovePage(0xe4);
+        if (sd->GetAllShowInputTitleType() == 0) {
+            sd->SetAllShowInputTitleType(0);
+            disp->PushPage(0xe2);
+        } else {
+            sd->SetAllShowInputTitleType(1);
+        }
+        m_update_btn_sent = false;
+    } else if (ev.action == kServiceRxSwdlReleasePkg2) {
+        if (ev.pkg_slot == 0) {
+            sd->SetReleasePkg(0, ev.text, ev.text_len);
+            return;
+        }
+        sd->SetReleasePkg(1, ev.text, ev.text_len);
+        if (!pm || !pm->HasScreenEntry(0xe1)) {
+            sd->SetShowPageMode(2);
+            sd->SetReleaseNumber(2);
+            sd->SetFMAMInputRre(0);
+            disp->PushPage(0xe1);
+            m_update_btn_sent = false;
+        }
+    }
 }
 
 void VSystemSetupSystemInforPage::OnBackClicked() {

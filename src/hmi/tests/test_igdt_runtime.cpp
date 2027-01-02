@@ -171,7 +171,83 @@ void test_first_visible_layer_culling() {
 }
 #endif
 
+static bool DummyDrawEidx0(uint16_t eidx, IgdtRuntimeImageDrawFn draw, void* draw_ctx, void* ctx) {
+    if (eidx != 0 || !draw) return false;
+    int* calls = static_cast<int*>(ctx);
+    if (calls) ++(*calls);
+    const uint8_t px[4] = {1, 2, 3, 4};
+    IgdtRuntimeImage img = {1, 1, px};
+    draw(img, draw_ctx);
+    return true;
+}
+
+static bool DummyDrawEidx41(uint16_t eidx, IgdtRuntimeImageDrawFn draw, void* draw_ctx, void* ctx) {
+    if (eidx != 0x41 || !draw) return false;
+    int* calls = static_cast<int*>(ctx);
+    if (calls) ++(*calls);
+    const uint8_t px[4] = {5, 6, 7, 8};
+    IgdtRuntimeImage img = {1, 1, px};
+    draw(img, draw_ctx);
+    return true;
+}
+
+static void DummyDrawSink(const IgdtRuntimeImage&, void* draw_ctx) {
+    int* drawn = static_cast<int*>(draw_ctx);
+    if (drawn) ++(*drawn);
+}
+
+static void test_runtime_image_callback_table() {
+    IgdtRuntimeImageTable table;
+    IgdtRuntimeImageTableInit(table);
+
+    int calls0 = 0;
+    int calls41 = 0;
+    int drawn = 0;
+
+    CHECK(!IgdtRuntimeImageRegister(table, 0, 0));
+    CHECK(!IgdtRuntimeImageUnregister(table, 0, 0));
+    CHECK(!IgdtRuntimeImageDispatch(table, 0, &DummyDrawSink, &drawn));
+
+    // Coexistence of 0x27 (eidx 0) and 0x38 (eidx 0x41), plus idempotent re-register.
+    CHECK(IgdtRuntimeImageRegister(table, &DummyDrawEidx0, &calls0));
+    CHECK(IgdtRuntimeImageRegister(table, &DummyDrawEidx0, &calls0));
+    CHECK(IgdtRuntimeImageRegister(table, &DummyDrawEidx41, &calls41));
+    CHECK(IgdtRuntimeImageDispatch(table, 0, &DummyDrawSink, &drawn));
+    CHECK(IgdtRuntimeImageDispatch(table, 0x41, &DummyDrawSink, &drawn));
+    CHECK(!IgdtRuntimeImageDispatch(table, 0x7a, &DummyDrawSink, &drawn));
+    CHECK_EQ(calls0, 1);
+    CHECK_EQ(calls41, 1);
+    CHECK_EQ(drawn, 2);
+
+    // Null register must not wipe existing slots; wrong (cb, ctx) unregister is a no-op.
+    CHECK(!IgdtRuntimeImageRegister(table, 0, 0));
+    CHECK(!IgdtRuntimeImageUnregister(table, &DummyDrawEidx0, &calls41));
+    CHECK(!IgdtRuntimeImageUnregister(table, &DummyDrawEidx41, &calls0));
+    CHECK(IgdtRuntimeImageDispatch(table, 0, &DummyDrawSink, &drawn));
+    CHECK(IgdtRuntimeImageDispatch(table, 0x41, &DummyDrawSink, &drawn));
+    CHECK_EQ(calls0, 2);
+    CHECK_EQ(calls41, 2);
+
+    // Clearing one callback preserves the other.
+    CHECK(IgdtRuntimeImageUnregister(table, &DummyDrawEidx0, &calls0));
+    CHECK(!IgdtRuntimeImageUnregister(table, &DummyDrawEidx0, &calls0));
+    CHECK(!IgdtRuntimeImageDispatch(table, 0, &DummyDrawSink, &drawn));
+    CHECK(IgdtRuntimeImageDispatch(table, 0x41, &DummyDrawSink, &drawn));
+    CHECK_EQ(calls41, 3);
+    CHECK(IgdtRuntimeImageUnregister(table, &DummyDrawEidx41, &calls41));
+
+    // Same cb with distinct ctx entries coexist and unregister independently; full table rejects.
+    int ctxs[IGDT_MAX_RUNTIME_IMAGE_CALLBACKS + 1] = {};
+    for (int i = 0; i < IGDT_MAX_RUNTIME_IMAGE_CALLBACKS; ++i) {
+        CHECK(IgdtRuntimeImageRegister(table, &DummyDrawEidx0, &ctxs[i]));
+    }
+    CHECK(!IgdtRuntimeImageRegister(table, &DummyDrawEidx0, &ctxs[IGDT_MAX_RUNTIME_IMAGE_CALLBACKS]));
+    CHECK(IgdtRuntimeImageUnregister(table, &DummyDrawEidx0, &ctxs[0]));
+    CHECK(IgdtRuntimeImageRegister(table, &DummyDrawEidx0, &ctxs[IGDT_MAX_RUNTIME_IMAGE_CALLBACKS]));
+}
+
 int main() {
+    RUN_TEST(test_runtime_image_callback_table);
 #ifdef HMI_HAVE_IGDT_TABLES
     RUN_TEST(test_init_and_mutations);
     RUN_TEST(test_out_of_range_rejected);

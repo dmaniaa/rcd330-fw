@@ -154,4 +154,32 @@ bool IgdtConsumeDirty(IgdtRuntime& rt);
 // and can be skipped by IgdtSceneDrawLayers. Name is ours.
 int IgdtFirstVisibleLayer(const IgdtSkinTables& t, const IgdtRuntime& rt);
 
+// Runtime RGBA8888 image (node kind 8, e.g. EOL gesture canvas 0x001fa478,
+// ETM picture viewer 0x0022a5e0). Matches stock 0x00133734's multi-slot
+// dispatch so multiple pages can register and clear their own (cb, ctx) slot.
+struct IgdtRuntimeImage {
+    uint16_t w, h;
+    const uint8_t* rgba;
+};
+typedef void (*IgdtRuntimeImageDrawFn)(const IgdtRuntimeImage&, void*);
+typedef bool (*IgdtRuntimeImageCallback)(uint16_t eidx, IgdtRuntimeImageDrawFn draw,
+                                         void* draw_ctx, void* ctx);
+
+enum { IGDT_MAX_RUNTIME_IMAGE_CALLBACKS = 8 };
+
+struct IgdtRuntimeImageSlot {
+    IgdtRuntimeImageCallback cb;
+    void* ctx;
+};
+
+struct IgdtRuntimeImageTable {
+    IgdtRuntimeImageSlot entries[IGDT_MAX_RUNTIME_IMAGE_CALLBACKS];
+};
+
+void IgdtRuntimeImageTableInit(IgdtRuntimeImageTable& table);
+bool IgdtRuntimeImageRegister(IgdtRuntimeImageTable& table, IgdtRuntimeImageCallback cb, void* ctx);
+bool IgdtRuntimeImageUnregister(IgdtRuntimeImageTable& table, IgdtRuntimeImageCallback cb, void* ctx);
+bool IgdtRuntimeImageDispatch(const IgdtRuntimeImageTable& table, uint16_t eidx,
+                              IgdtRuntimeImageDrawFn draw, void* draw_ctx);
+
 #endif

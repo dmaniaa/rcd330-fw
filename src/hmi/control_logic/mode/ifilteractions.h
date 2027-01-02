@@ -129,6 +129,12 @@ public:
     virtual void StopKeyTimer() = 0;                         // 0x00030768
     virtual int GetActiveKeyCode() const = 0;                // VKeyDriver (0x000aa64c) +0x10
     virtual bool IsMultiHardkeyPermit() const = 0;           // 0x00062d50
+    // Phase 3h Task 1: SETUP long-press Service Mode / ETM entry gates.
+    virtual bool IsEngineeringModeEnabled() const { return true; }  // VDiagProxy 0x001fce4c
+    virtual bool IsSafeCodeLocked() const { return false; }
+    virtual void PrepareServiceModeEntry() {}                       // VServiceData::SetDownloadType(0)
+    virtual void FinishServiceModeEntry() {}                        // VServiceData::SetShowPageMode(0)
+    virtual void CloseScreen(uint8_t scr_id) { (void)scr_id; }      // VDisplayProxy::RemovePage
     // VControlTask 0x00032a60 -> SigKeyEventNotify(key, state).
     virtual void NotifyDisplayKey(uint8_t key, uint8_t state) = 0;
     virtual void NotifyBapKey(uint8_t key, uint8_t state) = 0;  // VBAPProxy 0x000b014c

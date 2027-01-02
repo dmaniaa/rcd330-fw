@@ -102,7 +102,7 @@
   "0x0002ad60": {
     "name": "CarHeadlineBranch",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1366,
+    "line": 1374,
     "also": [
       {
         "file": "display/page/base/basepage.cpp",
@@ -128,312 +128,312 @@
   "0x0002b2a4": {
     "name": "VPageManager::VPageManager",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 253
+    "line": 303
   },
   "0x0002b398": {
     "name": "VPageManager::Instance",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 437
+    "line": 535
   },
   "0x0002b428": {
     "name": "VPageManager::ClosePage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1231
+    "line": 1497
   },
   "0x0002b4ac": {
     "name": "VPageManager::RemovePage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1314
+    "line": 1580
   },
   "0x0002b64c": {
     "name": "VPageManager::RemoveAllPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1243
+    "line": 1509
   },
   "0x0002b6b0": {
     "name": "VPageManager::OnIgdtTouchEvent",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1357
+    "line": 1623
   },
   "0x0002b7cc": {
     "name": "VPageManager::RemovePagesAbove",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1208
+    "line": 1474
   },
   "0x0002b8b8": {
     "name": "VPageManager::FindPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 454
+    "line": 552
   },
   "0x0002b910": {
     "name": "VPageManager::DispatchMsg",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1369
+    "line": 1635
   },
   "0x0002ba34": {
     "name": "VPageManager::OnTouchEvent",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1348
+    "line": 1614
   },
   "0x0002bb00": {
     "name": "VPageManager::UpdateHeadline",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1379
+    "line": 1645
   },
   "0x0002bb60": {
     "name": "VPageManager::GetCurrentScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 474
+    "line": 572
   },
   "0x0002bb70": {
     "name": "VPageManager::GetBaseScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 480
+    "line": 578
   },
   "0x0002bb78": {
     "name": "VPageManager::HasScreenEntry",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 497
+    "line": 595
   },
   "0x0002bbf8": {
     "name": "VPageManager::IsScreenInStack",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 517
+    "line": 615
   },
   "0x0002bcec": {
     "name": "VPageManager::RemoveHighestPriorityPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1192
+    "line": 1458
   },
   "0x0002bd1c": {
     "name": "VPageManager::IsPopupAboveTop",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 487
+    "line": 585
   },
   "0x0002bd88": {
     "name": "VPageManager::GetLayerScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 461
+    "line": 559
   },
   "0x0002be30": {
     "name": "VPageManager::IsScreenCovered",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 506
+    "line": 604
   },
   "0x0002c070": {
     "name": "VPageManager::ShowIgdtScreen",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1253
+    "line": 1519
   },
   "0x0002c1b4": {
     "name": "VPageManager::InsertPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1275
+    "line": 1541
   },
   "0x0002c34c": {
     "name": "VPageManager::ShowPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 531
+    "line": 629
   },
   "0x0002fc28": {
     "name": "VPageManager::ForceShowPage",
     "file": "display/page/base/pagemanager.cpp",
-    "line": 1161
+    "line": 1427
   },
   "0x0002fd18": {
     "name": "VControlTask::VControlTask",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 86
+    "line": 88
   },
   "0x00030054": {
     "name": "VControlTask::Instance",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 171
+    "line": 173
   },
   "0x00030064": {
     "name": "VControlTask::Run",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 237
+    "line": 239
   },
   "0x000306e0": {
     "name": "VControlTask::StartKeyTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 416
+    "line": 418
   },
   "0x00030728": {
     "name": "VControlTask::StartHMISourceTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 399
+    "line": 401
   },
   "0x00030768": {
     "name": "VControlTask::StopKeyTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 428
+    "line": 430
   },
   "0x000308d8": {
     "name": "VControlTask::AudiosubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 717
+    "line": 721
   },
   "0x0003098c": {
     "name": "VControlTask::AMFMsubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 736
+    "line": 740
   },
   "0x00031764": {
     "name": "VControlTask::FactroyResetAll",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 261
+    "line": 268
   },
   "0x00031dfc": {
     "name": "VControlTask::UnmountingTimeOutSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 504
+    "line": 506
   },
   "0x00031e58": {
     "name": "VControlTask::StartUnmountingTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 483
+    "line": 485
   },
   "0x00031e9c": {
     "name": "VControlTask::StopUnmountingTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 489
+    "line": 491
   },
   "0x00031ed8": {
     "name": "VControlTask::HMIKeyTimeOutSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 515
+    "line": 517
   },
   "0x00031ef0": {
     "name": "VControlTask::HMISourceTimeSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 404
+    "line": 406
   },
   "0x00032184": {
     "name": "VControlTask::CameraSubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 1358
+    "line": 1383
   },
   "0x000322bc": {
     "name": "VControlTask::KeyDriverNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 531
+    "line": 533
   },
   "0x00032a60": {
     "name": "VControlTask::NotifyDisplayKey",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 924
+    "line": 928
   },
   "0x00032ab8": {
     "name": "VControlTask::BAPsubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 358
+    "line": 360
   },
   "0x00033244": {
     "name": "VControlTask::KeySubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 394
+    "line": 396
   },
   "0x00033298": {
     "name": "VControlTask::PowersubsystemNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 699
+    "line": 703
   },
   "0x00033394": {
     "name": "VControlTask::AudiosubsystemNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 731
+    "line": 735
   },
   "0x000333e8": {
     "name": "VControlTask::AMFMsubsystemNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 623
+    "line": 627
   },
   "0x0003356c": {
     "name": "VControlTask::KeysubsystemNotifySlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 614
+    "line": 618
   },
   "0x000337cc": {
     "name": "VControlTask::SwitchMediaSource",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 1211
+    "line": 1215
   },
   "0x0003399c": {
     "name": "VControlTask::RegisterSignals",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 208
+    "line": 210
   },
   "0x00033c68": {
     "name": "VControlTask::Init",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 176
+    "line": 178
   },
   "0x00033fc0": {
     "name": "VControlTask::MediasubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 633
+    "line": 637
   },
   "0x000343e0": {
     "name": "VControlTask::StartAudioRequestTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 459
+    "line": 461
   },
   "0x00034428": {
     "name": "VControlTask::AudioRequesetTimeOutSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 476
+    "line": 478
   },
   "0x00034488": {
     "name": "VControlTask::StartBapAckTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 438
+    "line": 440
   },
   "0x000344c8": {
     "name": "VControlTask::StopBapAckTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 449
+    "line": 451
   },
   "0x000344d8": {
     "name": "VControlTask::BapAckTimeOutSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 454
+    "line": 456
   },
   "0x00034630": {
     "name": "VControlTask::PowersubsystemNotifyMsg",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 762
+    "line": 766
   },
   "0x00035154": {
     "name": "VControlTask::StartSafeCodeLockTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 1404
+    "line": 1429
   },
   "0x000351a8": {
     "name": "VControlTask::OnSafeCodeLockTimeout",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 1417
+    "line": 1442
   },
   "0x00035218": {
     "name": "VControlTask::StartSafeCodeAssemblyTimer",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 1434
+    "line": 1459
   },
   "0x00035260": {
     "name": "VControlTask::OnSafeCodeAssemblyTimeout",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 1446
+    "line": 1471
   },
   "0x00035624": {
     "name": "VControlTask::InitializeSlot",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 244
+    "line": 246
   },
   "0x00036270": {
     "name": "VControlTask::OnIgdtRefreshNotify",
     "file": "control_logic/vcontroltask.cpp",
-    "line": 917
+    "line": 921
   },
   "0x000368ac": {
     "name": "AudioQueue::AudioQueue",
@@ -673,7 +673,7 @@
   "0x00041374": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeyEject",
     "file": "control_logic/mode/ipcl/vipclnotifyfilter.cpp",
-    "line": 440
+    "line": 461
   },
   "0x00041470": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeyVoice",
@@ -683,22 +683,22 @@
   "0x00041990": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeyTuneDown",
     "file": "control_logic/mode/ipcl/vipclnotifyfilter.cpp",
-    "line": 461
+    "line": 482
   },
   "0x00041ab8": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeyTuneUp",
     "file": "control_logic/mode/ipcl/vipclnotifyfilter.cpp",
-    "line": 454
+    "line": 475
   },
   "0x00041b74": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeyTune",
     "file": "control_logic/mode/ipcl/vipclnotifyfilter.cpp",
-    "line": 446
+    "line": 467
   },
   "0x00041c40": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeyApp",
     "file": "control_logic/mode/ipcl/vipclnotifyfilter.cpp",
-    "line": 585
+    "line": 606
   },
   "0x00042088": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeySet",
@@ -713,7 +713,7 @@
   "0x00042934": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKeyRadio",
     "file": "control_logic/mode/ipcl/vipclnotifyfilter.cpp",
-    "line": 474
+    "line": 495
   },
   "0x00042fdc": {
     "name": "VIPCLNotifyFilter::HandleLPCLHardKey",
@@ -935,6 +935,56 @@
     "file": "control_logic/subsystem/audio/vaudioproxy.h",
     "line": 72
   },
+  "0x00047590": {
+    "name": "VAudioProxy::GetTreble",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 80
+  },
+  "0x00047598": {
+    "name": "VAudioProxy::GetMiddle",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 78
+  },
+  "0x000475a0": {
+    "name": "VAudioProxy::GetBass",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 76
+  },
+  "0x000475a8": {
+    "name": "VAudioProxy::GetFader",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 82
+  },
+  "0x000475b0": {
+    "name": "VAudioProxy::GetBalance",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 84
+  },
+  "0x000475b8": {
+    "name": "VAudioProxy::GetLoudness",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 86
+  },
+  "0x000475c0": {
+    "name": "VAudioProxy::GetMediaVolume",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 88
+  },
+  "0x000475c8": {
+    "name": "VAudioProxy::GetPhoneVolume",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 90
+  },
+  "0x000475d0": {
+    "name": "VAudioProxy::GetGalaLevel",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 92
+  },
+  "0x000475d8": {
+    "name": "VAudioProxy::GetMicInputLevel",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 94
+  },
   "0x000476ac": {
     "name": "VAudioProxy::OnOffConnectionReq",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
@@ -1020,6 +1070,22 @@
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
     "line": 354
   },
+  "0x00049520": {
+    "name": "VAudioProxy::onSetLoudnessCmd",
+    "file": "control_logic/subsystem/audio/vaudioproxy.h",
+    "line": 96
+  },
+  "0x00049694": {
+    "name": "VAudioProxy::onGetMicLevelCmd",
+    "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
+    "line": 360,
+    "also": [
+      {
+        "file": "control_logic/subsystem/audio/vaudioproxy.h",
+        "line": 98
+      }
+    ]
+  },
   "0x00049da8": {
     "name": "VAudioProxy::OnGetAllAudioSetting",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
@@ -1028,7 +1094,7 @@
   "0x00049f24": {
     "name": "VAudioProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/audio/vaudioproxy.cpp",
-    "line": 360
+    "line": 366
   },
   "0x0004ae04": {
     "name": "VAudioProxy::IsCurrentMediaSource",
@@ -1078,152 +1144,172 @@
   "0x00050058": {
     "name": "VDisplayProxy::GetPopPageState",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 819
+    "line": 894
   },
   "0x000500b4": {
     "name": "VDisplayProxy::NotifyHmiOn",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 829
+    "line": 904
   },
   "0x000500b8": {
     "name": "VDisplayTask::PostDisplayMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 167
+    "line": 196
   },
   "0x000502b0": {
     "name": "VDisplayProxy::NotifyMuteIcon",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1198
+    "line": 1273
   },
   "0x00050590": {
     "name": "VDisplayProxy::GetCurDisplayPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 798
+    "line": 873
   },
   "0x00050598": {
     "name": "VDisplayProxy::GetMainPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 792
+    "line": 867
   },
   "0x000505a0": {
     "name": "VDisplayProxy::GetSecondaryPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1204
+    "line": 1279
   },
   "0x000505a8": {
     "name": "VDisplayProxy::SetMainPageValue",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1095
+    "line": 1170
   },
   "0x000505b0": {
     "name": "VDisplayProxy::SetPrevMainPageValue",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1102
+    "line": 1177
   },
   "0x000505b8": {
     "name": "VDisplayProxy::SetMainPageId",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 804
+    "line": 879
   },
   "0x000506d0": {
     "name": "VDisplayProxy::RemoveMainPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 679
+    "line": 734
   },
   "0x00050764": {
     "name": "VDisplayProxy::ScreenOffEnabled",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 518
+    "line": 539
   },
   "0x0005076c": {
     "name": "VDisplayProxy::SetSpellerLanguage",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 149
+    "line": 156
   },
   "0x00050828": {
     "name": "VDisplayProxy::SetTouchTone",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1218
+    "line": 1293
   },
   "0x0005083c": {
     "name": "VDisplayProxy::RestoreTouchTone",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1213
+    "line": 1288
   },
   "0x00050844": {
     "name": "VDisplayProxy::GetTouchTone",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1210
+    "line": 1285
   },
   "0x000508e8": {
     "name": "VDisplayProxy::GetRegion",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 746
+    "line": 821
   },
   "0x000508f0": {
     "name": "VDisplayProxy::SetLanguage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 769
+    "line": 844
   },
   "0x000509b0": {
     "name": "VDisplayProxy::SetRegion",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 753
+    "line": 828
   },
   "0x00050abc": {
     "name": "VDisplayProxy::ApplyRegion",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 784
+    "line": 859
   },
   "0x00050ad0": {
     "name": "VDisplayProxy::GetLanguage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 740
+    "line": 815
+  },
+  "0x00050b50": {
+    "name": "VDisplayProxy::SetMeasurementMode",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 707
+  },
+  "0x00050b64": {
+    "name": "VDisplayProxy::GetMeasurementMode",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 700
   },
   "0x00050b80": {
     "name": "VDisplayProxy::SetPopupConsumedKey",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 672
+    "line": 693
   },
   "0x00050b88": {
     "name": "VDisplayProxy::GetPopupConsumedKey",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 665
+    "line": 686
+  },
+  "0x00050b90": {
+    "name": "VDisplayProxy::SetCarPlayDds",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 723
+  },
+  "0x00050bb8": {
+    "name": "VDisplayProxy::GetCarPlayDds",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 717
   },
   "0x00050bcc": {
     "name": "VDisplayProxy::UpdateBacklight",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 833
+    "line": 908
   },
   "0x00050c50": {
     "name": "VDisplayProxy::SetScreenOff",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 524
+    "line": 545
   },
   "0x00050c58": {
     "name": "VDisplayProxy::ClearBacklightTimer",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 533
+    "line": 554
   },
   "0x00050c64": {
     "name": "VDisplayProxy::ResetPopTimer",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 539
+    "line": 560
   },
   "0x00050ce0": {
     "name": "VDisplayProxy::GetTopPopPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 333
+    "line": 354
   },
   "0x00050d6c": {
     "name": "VDisplayProxy::SetMediaPlayContext",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 733
+    "line": 808
   },
   "0x00050d74": {
     "name": "VDisplayProxy::GetMediaPlayContext",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 726
+    "line": 801
   },
   "0x00050ec8": {
     "name": "VDisplayProxy::GetPopupKeyGroup",
@@ -1237,54 +1323,54 @@
     "also": [
       {
         "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-        "line": 340
+        "line": 361
       }
     ]
   },
   "0x000512d0": {
     "name": "VDisplayProxy::CanDimDisplay",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 546
+    "line": 567
   },
   "0x0005149c": {
     "name": "VDisplayProxy::IsPopupStackClear",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1135
+    "line": 1210
   },
   "0x000514f4": {
     "name": "VDisplayProxy::IsPopupScreen",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1121
+    "line": 1196
   },
   "0x0005158c": {
     "name": "VDisplayProxy::GetCarFsgReason",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1234
+    "line": 1323
   },
   "0x000515f8": {
     "name": "VDisplayProxy::RemovePage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 712
+    "line": 767
   },
   "0x000516f8": {
     "name": "VDisplayProxy::ScheduleBacklight",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 863
+    "line": 938
   },
   "0x00051710": {
     "name": "VDisplayProxy::ScheduleBacklight",
     "file": "display/vdisplaytask.cpp",
-    "line": 241
+    "line": 353
   },
   "0x000517f4": {
     "name": "VDisplayProxy::SetIgdtShown",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1109
+    "line": 1184
   },
   "0x000517fc": {
     "name": "VDisplayProxy::IsIgdtShown",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1115
+    "line": 1190
   },
   "0x00051828": {
     "name": "PopStackClose",
@@ -1298,124 +1384,134 @@
     "also": [
       {
         "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-        "line": 1168
+        "line": 1243
       }
     ]
   },
   "0x00051b08": {
     "name": "VDisplayProxy::SetSafeCodeLockingFlag",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 987
+    "line": 1062
   },
   "0x00051b34": {
     "name": "VDisplayProxy::GetSystemSafecode",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 870
+    "line": 945
   },
   "0x00051b6c": {
     "name": "VDisplayProxy::SetSystemSafecode",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 876
+    "line": 951
   },
   "0x00051b74": {
     "name": "VDisplayProxy::GetSafeCodeLockState",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 882
+    "line": 957
   },
   "0x00051b7c": {
     "name": "VDisplayProxy::SetSafeCodeLockState",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 888
+    "line": 963
   },
   "0x00051b84": {
     "name": "VDisplayProxy::GetSafeCodeRemainingAttempt",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 894
+    "line": 969
   },
   "0x00051b8c": {
     "name": "VDisplayProxy::SetSafeCodeRemainingAttempt",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 900,
+    "line": 975,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1709
+        "line": 1717
       },
       {
         "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-        "line": 191
+        "line": 198
       }
     ]
   },
   "0x00051ba8": {
     "name": "VDisplayProxy::GetSafeCodeLockMinute",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 909
+    "line": 984
   },
   "0x00051bb0": {
     "name": "VDisplayProxy::SetSafeCodeLockMinute",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 915
+    "line": 990
   },
   "0x00051bc0": {
     "name": "VDisplayProxy::SetSafeCodeUnlockSrc",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 927
+    "line": 1002
   },
   "0x00051bd0": {
     "name": "VDisplayProxy::SetSafeCodeRawState",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 921
+    "line": 996
   },
   "0x00051be8": {
     "name": "VDisplayProxy::GetSafeCodeAssemblyUnlockEnable",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 933
+    "line": 1008
   },
   "0x00051bf0": {
     "name": "VDisplayProxy::SetSafeCodeAssemblyUnlockEnable",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 939
+    "line": 1014
   },
   "0x00051bf8": {
     "name": "VDisplayProxy::GetSafeCodeAssemblyUnlockCount",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 945
+    "line": 1020
   },
   "0x00051c00": {
     "name": "VDisplayProxy::SetSafeCodeAssemblyUnlockCount",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 951
+    "line": 1026
   },
   "0x00051c08": {
     "name": "VDisplayProxy::SyncSafeCodeAssemblyUnlockToPSS",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 957
+    "line": 1032
   },
   "0x00051c38": {
     "name": "VDisplayProxy::GetSafeCodeAssemblyKeyFlag",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 969
+    "line": 1044
   },
   "0x00051c40": {
     "name": "VDisplayProxy::SetSafeCodeAssemblyKeyFlag",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 975
+    "line": 1050
   },
   "0x00051c48": {
     "name": "VDisplayProxy::GetSafeCodeLockingFlag",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 981
+    "line": 1056
+  },
+  "0x00051c50": {
+    "name": "VDisplayProxy::SetMmiLanguageEnabled",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 1299
+  },
+  "0x00051c74": {
+    "name": "VDisplayProxy::GetMmiLanguageList",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 1306
   },
   "0x00051c7c": {
     "name": "VDisplayProxy::GetCarViewType",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1224
+    "line": 1313
   },
   "0x00051c84": {
     "name": "VDisplayProxy::SetCarViewType",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1229
+    "line": 1318
   },
   "0x00051e8c": {
     "name": "VDisplayProxy::VDisplayProxy",
@@ -1425,33 +1521,33 @@
   "0x00052174": {
     "name": "VDisplayProxy::Instance",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 108
+    "line": 111
   },
   "0x00052360": {
     "name": "VDisplayProxy::AddPopupRect",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1142
+    "line": 1217
   },
   "0x00053020": {
     "name": "VDisplayProxy::ForceShowScreen",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 306,
+    "line": 327,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1525
+        "line": 1533
       }
     ]
   },
   "0x000530e4": {
     "name": "VDisplayProxy::PushPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 277
+    "line": 298
   },
   "0x000531a8": {
     "name": "VDisplayProxy::Init",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 116
+    "line": 119
   },
   "0x00053454": {
     "name": "PopStackArbitrateShow",
@@ -1461,78 +1557,83 @@
   "0x000537fc": {
     "name": "VDisplayProxy::ClosePopImmediate",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 645
+    "line": 666
   },
   "0x000539dc": {
     "name": "VDisplayProxy::CloseSafeCodePopups",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1017
+    "line": 1092
   },
   "0x00053a54": {
     "name": "VDisplayProxy::UnlockSafeCode",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1034
+    "line": 1109
   },
   "0x00053b98": {
     "name": "VDisplayProxy::ClosePage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 626
+    "line": 647
   },
   "0x00053d94": {
     "name": "VDisplayProxy::ShowPopPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 372,
+    "line": 393,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1531
+        "line": 1539
       }
     ]
   },
   "0x00054038": {
     "name": "VDisplayProxy::ShowSafeCodeIfLocked",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 999
+    "line": 1074
   },
   "0x000540b0": {
     "name": "VDisplayProxy::LockSafeCode",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1075
+    "line": 1150
   },
   "0x00054194": {
     "name": "VDisplayProxy::ShowCarFsgOperatePop",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1240
+    "line": 1329
   },
   "0x00054314": {
     "name": "VDisplayProxy::InsertPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 168
+    "line": 189
   },
   "0x000548dc": {
     "name": "VDisplayProxy::DisplayFactoryReset",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 215
+    "line": 222
+  },
+  "0x00054ab0": {
+    "name": "VDisplayProxy::ReturnFromEtm",
+    "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
+    "line": 781
   },
   "0x00054c50": {
     "name": "VDisplayProxy::PopupTimeOutTick",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 489
+    "line": 510
   },
   "0x00054fcc": {
     "name": "VDisplayProxy::SetMainPage",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 153
+    "line": 156
   },
   "0x00055328": {
     "name": "VDisplayProxy::ClearPopupRects",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1150
+    "line": 1225
   },
   "0x00055434": {
     "name": "VDisplayProxy::IsInPopupRect",
     "file": "control_logic/subsystem/display/vdisplayproxy.cpp",
-    "line": 1157
+    "line": 1232
   },
   "0x00055d48": {
     "name": "VPowerProxy::VPowerProxy",
@@ -1542,294 +1643,419 @@
   "0x00055fd4": {
     "name": "VPowerProxy::Instance",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 135
+    "line": 147
   },
   "0x0005601c": {
     "name": "VPowerProxy::Init",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 143
+    "line": 155
   },
   "0x00056040": {
     "name": "VPowerProxy::SendWakeStateToPowerAgent",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 152
+    "line": 164
   },
   "0x000560f8": {
     "name": "VPowerProxy::SendHeartbeatToPowerAgent",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 535
+    "line": 555
   },
   "0x000561ec": {
     "name": "VPowerProxy::GetPwrCurStateToPowerAgent",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 542
+    "line": 562
   },
   "0x000563bc": {
     "name": "VPowerProxy::GetAuxMode",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 443
+    "line": 455
   },
   "0x00056524": {
     "name": "VPowerProxy::SendActiveCallHandoverAck",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 276
+    "line": 288
   },
   "0x0005656c": {
     "name": "VPowerProxy::RequestShutdownRadio",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 282,
+    "line": 294,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1721
+        "line": 1729
       }
     ]
   },
   "0x00056614": {
     "name": "VPowerProxy::RequestDisableHourMode",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 291,
+    "line": 303,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1727
+        "line": 1735
       }
     ]
   },
   "0x000567a0": {
     "name": "VPowerProxy::SetBacklightOnOFF",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 166
+    "line": 178
   },
   "0x000568cc": {
     "name": "VPowerProxy::SetHMIOff",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 199
+    "line": 211
   },
   "0x00056950": {
     "name": "VPowerProxy::SetHMIOn",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 186
+    "line": 198
   },
   "0x00056a00": {
     "name": "VPowerProxy::TurnOffBacklightForPopup",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 224
+    "line": 236
   },
   "0x00056a7c": {
     "name": "VPowerProxy::RestoreBacklight",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 208
+    "line": 220
   },
   "0x00056ad4": {
     "name": "VPowerProxy::TurnOnBacklightDirect",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 219
+    "line": 231
+  },
+  "0x00056b88": {
+    "name": "VPowerProxy::onSendBrightnessValueToVIP",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1100
+  },
+  "0x00056c34": {
+    "name": "VPowerProxy::GetBrightnessValues",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1106
+  },
+  "0x00056c50": {
+    "name": "VPowerProxy::onSendResetEtmSettingCmd",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1115
+  },
+  "0x00056cf0": {
+    "name": "VPowerProxy::onSendSetStandbyTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1151
+  },
+  "0x00056da4": {
+    "name": "VPowerProxy::onSendSetHourModeTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1157
+  },
+  "0x00056e50": {
+    "name": "VPowerProxy::onSendSetPhoneTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1163
+  },
+  "0x00056efc": {
+    "name": "VPowerProxy::onSendSetPowerSaveTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1169
+  },
+  "0x00056fa8": {
+    "name": "VPowerProxy::onSendSetPowerDownDelayTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1175
+  },
+  "0x00057050": {
+    "name": "VPowerProxy::onSendGetStandbyTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1121
+  },
+  "0x000570f4": {
+    "name": "VPowerProxy::onSendGetHourModeTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1181
+  },
+  "0x00057198": {
+    "name": "VPowerProxy::onSendGetPhoneTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1187
+  },
+  "0x0005723c": {
+    "name": "VPowerProxy::onSendGetPowerSaveTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1127
+  },
+  "0x000572e0": {
+    "name": "VPowerProxy::onSendGetPowerDownDelayTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1133
+  },
+  "0x00057384": {
+    "name": "VPowerProxy::onSendGetHardwareInfo",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1139
+  },
+  "0x00057428": {
+    "name": "VPowerProxy::onSendSetPowerDefaultValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1193
   },
   "0x000574cc": {
     "name": "VPowerProxy::SetCodingFlag88",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 525
+    "line": 545
   },
   "0x000574e4": {
     "name": "VPowerProxy::GetCodingFlag88",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 530
+    "line": 550
+  },
+  "0x00057504": {
+    "name": "VPowerProxy::GetStandbyTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1207
+  },
+  "0x0005750c": {
+    "name": "VPowerProxy::GetPowerSaveTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1213
+  },
+  "0x0005751c": {
+    "name": "VPowerProxy::GetHourModeTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1219
+  },
+  "0x00057524": {
+    "name": "VPowerProxy::GetPhoneTimerValue",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1225
+  },
+  "0x0005752c": {
+    "name": "VPowerProxy::GetResetCounts",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1231
+  },
+  "0x00057548": {
+    "name": "VPowerProxy::onSendGetBatteryState",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1239
+  },
+  "0x000575ec": {
+    "name": "VPowerProxy::GetBatteryVoltage",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1247
   },
   "0x000575fc": {
     "name": "VPowerProxy::GetIgnitionStatus",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 271
+    "line": 283
   },
   "0x00057604": {
     "name": "VPowerProxy::onSendBTTelStatusToVIP",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 478
+    "line": 498
   },
   "0x000576b0": {
     "name": "VPowerProxy::VIPKeyControl",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 649
+    "line": 669
+  },
+  "0x00059ee0": {
+    "name": "VPowerProxy::onSendGetMemoryInfo",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1145
   },
   "0x00059f34": {
     "name": "VPowerProxy::onSendGetDateTimeValidStatus",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 964
+    "line": 1058
   },
   "0x00059f88": {
     "name": "VPowerProxy::onSendRequestClockDate",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 970
+    "line": 1064
   },
   "0x00059fdc": {
     "name": "VPowerProxy::onSendGetFlatformType",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 976
+    "line": 1070
+  },
+  "0x0005a04c": {
+    "name": "VPowerProxy::GetMemoryInfo",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 1199
   },
   "0x0005a068": {
     "name": "VPowerProxy::GetPowerState",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 451
+    "line": 463
   },
   "0x0005a070": {
     "name": "VPowerProxy::GetTimeDisplayFlags",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 456
+    "line": 468
   },
   "0x0005a0a0": {
     "name": "VPowerProxy::GetPlatformType",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 359
+    "line": 371
   },
   "0x0005a0b8": {
     "name": "VPowerProxy::IsHMIOn",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 389
+    "line": 401
   },
   "0x0005a0c0": {
     "name": "VPowerProxy::onSendGetVersionInfo",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 982
+    "line": 1076
   },
   "0x0005a114": {
     "name": "VPowerProxy::onSendGetDiagCodingInfo",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 988
+    "line": 1082
   },
   "0x0005a168": {
     "name": "VPowerProxy::onSendGetDeviceStatus",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 994
+    "line": 1088
   },
   "0x0005a1bc": {
     "name": "VPowerProxy::onSendGetHostStartStatus",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 1000
+    "line": 1094
   },
   "0x0005a394": {
     "name": "VPowerProxy::SetRvcCoded",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 399
+    "line": 411
   },
   "0x0005a39c": {
     "name": "VPowerProxy::GetRvcCoded",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 394
+    "line": 406
   },
   "0x0005a3ec": {
     "name": "VPowerProxy::SetStartupDone",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 424
+    "line": 436
   },
   "0x0005a3f4": {
     "name": "VPowerProxy::find_usb_by_name",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 429
+    "line": 441
   },
   "0x0005a650": {
     "name": "VPowerProxy::ClearShutdownTimerAndOff",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 640
+    "line": 660
   },
   "0x0005a680": {
     "name": "VPowerProxy::CheckBacklightAfterCamera",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 404
+    "line": 416
   },
   "0x0005a850": {
     "name": "VPowerProxy::GetRemoteWakeFlag",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 490
+    "line": 510
   },
   "0x0005a858": {
     "name": "VPowerProxy::SetBtCallInterrupt",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 496
+    "line": 516
   },
   "0x0005a88c": {
     "name": "VPowerProxy::GetPhoneWakeFlag",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 472
+    "line": 492
   },
   "0x0005ab70": {
     "name": "VPowerProxy::GetVehicleModel",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 334
+    "line": 346
   },
   "0x0005ab8c": {
     "name": "VPowerProxy::PqVehicleModel",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 313
+    "line": 325
   },
   "0x0005ad80": {
     "name": "VPowerProxy::SetVehicleCoding",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 323
+    "line": 335
   },
   "0x0005b4bc": {
     "name": "VPowerProxy::SetSavedHandoverTicks",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 308
+    "line": 320
   },
   "0x0005b510": {
     "name": "VPowerProxy::GetRecoverPage",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 466
+    "line": 478
+  },
+  "0x0005b518": {
+    "name": "VPowerProxy::SetRecoverPage",
+    "file": "control_logic/subsystem/power/vpowerproxy.cpp",
+    "line": 485
   },
   "0x0005b520": {
     "name": "VPowerProxy::RecoverSetupMainPage",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 237
+    "line": 249
   },
   "0x0005b8a0": {
     "name": "VPowerProxy::GetECallMuteStatus",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 484
+    "line": 504
   },
   "0x0005b950": {
     "name": "VPowerProxy::GetErrorPopupOnceFlag",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 507
+    "line": 527
   },
   "0x0005b9cc": {
     "name": "VPowerProxy::GetTempProtect",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 501
+    "line": 521
   },
   "0x0005b9d4": {
     "name": "VPowerProxy::GetPlatformSub",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 364
+    "line": 376
   },
   "0x0005bab4": {
     "name": "VPowerProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/power/vpowerproxy.cpp",
-    "line": 669,
+    "line": 689,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1635
+        "line": 1643
       },
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1750
+        "line": 1758
       }
     ]
   },
   "0x0005ee7c": {
     "name": "VSubsystemProxy::Instance",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 226
+    "line": 203
   },
   "0x0005eec4": {
     "name": "VSubsystemProxy::Init",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 240
+    "line": 217
   },
   "0x0005f0f0": {
     "name": "VSubsystemProxy::OnSendCurAudioSourceNotify",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 234
+    "line": 211
   },
   "0x0005fd24": {
     "name": "VBaseProxy::~VBaseProxy",
@@ -2009,52 +2235,52 @@
   "0x0006167c": {
     "name": "hmi_wrapper_igdt_set_branch",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 568
+    "line": 583
   },
   "0x000616a8": {
     "name": "hmi_wrapper_igdt_set_state",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 574
+    "line": 589
   },
   "0x00061700": {
     "name": "hmi_wrapper_igdt_set_touch_area",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 587
+    "line": 602
   },
   "0x00061758": {
     "name": "hmi_wrapper_igdt_set_color",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 599
+    "line": 614
   },
   "0x00061784": {
     "name": "hmi_wrapper_igdt_set_alpha",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 611
+    "line": 626
   },
   "0x000617b0": {
     "name": "hmi_wrapper_igdt_set_fg_color",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 605
+    "line": 620
   },
   "0x00061808": {
     "name": "hmi_wrapper_igdt_set_xy",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 629
+    "line": 644
   },
   "0x00061840": {
     "name": "hmi_wrapper_igdt_set_x",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 617
+    "line": 632
   },
   "0x0006186c": {
     "name": "hmi_wrapper_igdt_set_y",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 623
+    "line": 638
   },
   "0x000618c4": {
     "name": "hmi_wrapper_igdt_get_xy",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 636
+    "line": 651
   },
   "0x00061958": {
     "name": "hmi_wrapper_igdt_fit_text",
@@ -2069,7 +2295,7 @@
   "0x000619b0": {
     "name": "hmi_wrapper_igdt_get_touch_area",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 593
+    "line": 608
   },
   "0x000619dc": {
     "name": "hmi_wrapper_igdt_get_glyph_metrics",
@@ -2079,22 +2305,22 @@
   "0x00061a10": {
     "name": "hmi_wrapper_igdt_reset_node",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 663
+    "line": 678
   },
   "0x00061a8c": {
     "name": "hmi_wrapper_igdt_set_group_width",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 581
+    "line": 596
   },
   "0x00061b10": {
     "name": "hmi_wrapper_igdt_set_matrix",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 657
+    "line": 672
   },
   "0x00061b3c": {
     "name": "hmi_wrapper_igdt_set_scale",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 651
+    "line": 666
   },
   "0x00061b9c": {
     "name": "hmi_wrapper_igdt_set_text_qstring",
@@ -2129,27 +2355,27 @@
   "0x00062a28": {
     "name": "hmi_wrapper_igdt_get_hardkey_permit",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 678
+    "line": 693
   },
   "0x00062d40": {
     "name": "hmi_wrapper_igdt_set_mutihardkey_permit",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 692
+    "line": 707
   },
   "0x00062d50": {
     "name": "hmi_wrapper_igdt_get_mutihardkey_permit",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 687
+    "line": 702
   },
   "0x00062d60": {
     "name": "hmi_wrapper_igdt_set_touch_permit",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 702
+    "line": 717
   },
   "0x00062d70": {
     "name": "hmi_wrapper_igdt_get_touch_permit",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 697
+    "line": 712
   },
   "0x00062d80": {
     "name": "StretchThreeSliceBar",
@@ -2159,157 +2385,183 @@
   "0x00062e60": {
     "name": "igdtTask::igdtTask",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 707
+    "line": 722
   },
   "0x00062f14": {
     "name": "igdtTask::Instance",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 718
+    "line": 733
   },
   "0x00062f5c": {
     "name": "igdtTask::~igdtTask",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 724
+    "line": 739
   },
   "0x0006304c": {
     "name": "igdtTask::InitializeSlot (0x00062fdc connections)",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 731
+    "line": 746
   },
   "0x00063084": {
     "name": "igdtTask::OnTimeOut",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 751
+    "line": 766
   },
   "0x00063260": {
     "name": "igdtTask::OnCircleReflash",
     "file": "display/igdt/extend/igdt_wrapper.cpp",
-    "line": 742
+    "line": 757
   },
   "0x00063298": {
     "name": "VDisplayTask::IgdtTouchCallback",
     "file": "display/vdisplaytask.cpp",
-    "line": 104
+    "line": 127
   },
   "0x00063344": {
     "name": "VDisplayTask::VDisplayTask",
     "file": "display/vdisplaytask.cpp",
-    "line": 27
+    "line": 31
   },
   "0x000633a4": {
     "name": "VDisplayTask::Instance",
     "file": "display/vdisplaytask.cpp",
-    "line": 36
+    "line": 47
   },
   "0x000633b4": {
     "name": "VDisplayTask::InitializeSlot",
     "file": "display/vdisplaytask.cpp",
-    "line": 90
+    "line": 111
   },
   "0x00063584": {
     "name": "VDisplayTask::Run",
     "file": "display/vdisplaytask.cpp",
-    "line": 82
+    "line": 103
   },
   "0x00063830": {
     "name": "VDisplayTask::PostVersionMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 146
+    "line": 169
+  },
+  "0x0006395c": {
+    "name": "VDisplayTask::PostServiceMsg",
+    "file": "display/vdisplaytask.cpp",
+    "line": 216
   },
   "0x00063b04": {
     "name": "VDisplayTask::PostCalendarMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 154
+    "line": 183
   },
   "0x00063bd8": {
     "name": "VDisplayTask::PostSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 112
+    "line": 135
   },
   "0x00063e54": {
     "name": "VDisplayTask::PostMediaSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 127
+    "line": 150
   },
   "0x00063f28": {
     "name": "VDisplayTask::PostBtSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 180
+    "line": 209
   },
   "0x000640d0": {
     "name": "VDisplayTask::PostBapMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 135
+    "line": 158
   },
   "0x00064278": {
     "name": "VDisplayTask::PostPssSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 120
+    "line": 143
   },
   "0x0006497c": {
     "name": "VDisplayTask::OnShowPage",
     "file": "display/vdisplaytask.cpp",
-    "line": 217
+    "line": 329
   },
   "0x00064994": {
     "name": "VDisplayTask::OnForceShowPage",
     "file": "display/vdisplaytask.cpp",
-    "line": 222
+    "line": 334
   },
   "0x000649ac": {
     "name": "VDisplayTask::OnClosePage",
     "file": "display/vdisplaytask.cpp",
-    "line": 227
+    "line": 339
   },
   "0x000649c4": {
     "name": "VDisplayTask::OnRemoveAllPage",
     "file": "display/vdisplaytask.cpp",
-    "line": 232
+    "line": 344
   },
   "0x000649d4": {
     "name": "VDisplayTask::OnDisplayTimeOut",
     "file": "display/vdisplaytask.cpp",
-    "line": 247
+    "line": 359
+  },
+  "0x00064cf0": {
+    "name": "BuildDiagTouchCheckResponse",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2094,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2107
+      },
+      {
+        "file": "display/vdisplaytask.cpp",
+        "line": 262
+      }
+    ]
   },
   "0x00064d74": {
     "name": "VDisplayTask::SubsystemNotifyMsgSlot",
     "file": "display/vdisplaytask.cpp",
-    "line": 192
+    "line": 298
   },
   "0x00065238": {
     "name": "VDisplayTask::Init",
     "file": "display/vdisplaytask.cpp",
-    "line": 43
+    "line": 54
   },
   "0x00065308": {
-    "name": "VDisplayTask::OnTouchEvent",
-    "file": "display/vdisplaytask.cpp",
-    "line": 257
+    "name": "VDisplayTask::OnTouchEvent (touch-state +0x34 transition helper)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2125,
+    "also": [
+      {
+        "file": "display/vdisplaytask.cpp",
+        "line": 369
+      }
+    ]
   },
   "0x00065454": {
     "name": "VDisplayTask::PostLanguageMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 160
+    "line": 189
   },
   "0x00065524": {
     "name": "VDisplayTask::OnIgdtTouchEvent",
     "file": "display/vdisplaytask.cpp",
-    "line": 286
+    "line": 400
   },
   "0x000657dc": {
     "name": "VDisplayTask::SlotKeyEventNotify",
     "file": "display/vdisplaytask.cpp",
-    "line": 329
+    "line": 443
   },
   "0x000657ec": {
     "name": "VDisplayTask::SlotMediaPlayPauseNotify",
     "file": "display/vdisplaytask.cpp",
-    "line": 322
+    "line": 436
   },
   "0x00066138": {
     "name": "VDisplayTask::OnForceShowCarSetupPage",
     "file": "display/vdisplaytask.cpp",
-    "line": 141
+    "line": 164
   },
   "0x00066498": {
     "name": "VMediaMainOverview::~VMediaMainOverview",
@@ -3528,7 +3780,13 @@
   "0x000af200": {
     "name": "VAMFMProxy::OnSendItem32Opera",
     "file": "control_logic/subsystem/amfm/vamfmproxy.cpp",
-    "line": 450
+    "line": 450,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2813
+      }
+    ]
   },
   "0x000af298": {
     "name": "VAMFMProxy::OnBandQuery4fOpera",
@@ -3628,170 +3886,236 @@
   "0x000afb84": {
     "name": "VBAPProxy::Instance",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 72
+    "line": 73
   },
   "0x000afbd0": {
     "name": "VBAPProxy::Init",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 80
+    "line": 81
   },
   "0x000afbe4": {
     "name": "VBAPProxy::IsOpsAvailable",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 843,
+    "line": 844,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1543
+        "line": 1551
       }
     ]
   },
   "0x000afcc0": {
     "name": "VBAPProxy::IsFpaAvailable",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 736,
+    "line": 737,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1555
+        "line": 1563
       }
     ]
   },
   "0x000b0218": {
     "name": "VBAPProxy::onSetApsMuteCmd",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 901
+    "line": 902
   },
   "0x000b0358": {
     "name": "VBAPProxy::onSetApsSetupManeuverCmd",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 907
+    "line": 908
   },
   "0x000b0b60": {
     "name": "VBAPProxy::OnSetBAPScalarSetting",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 417
+    "line": 418
   },
   "0x000b178c": {
     "name": "VBAPProxy::OnReqCarVsPersonalizationLength",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 369
+    "line": 370
   },
   "0x000b1884": {
     "name": "VBAPProxy::OnReqCarVsPersonalizationData",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 375
+    "line": 376
   },
   "0x000b1994": {
     "name": "VBAPProxy::OnSetCarVsPersonalizationData",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 381
+    "line": 382
   },
   "0x000b1ec0": {
     "name": "VBAPProxy::GetOpsSensorLayout",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 852,
+    "line": 853,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1565
+        "line": 1573
       }
     ]
+  },
+  "0x000b1f0c": {
+    "name": "VBAPProxy::GetClS",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1596
+  },
+  "0x000b1f14": {
+    "name": "VBAPProxy::GetCl15",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1602
+  },
+  "0x000b1f1c": {
+    "name": "VBAPProxy::GetCl58",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1608
+  },
+  "0x000b1f24": {
+    "name": "VBAPProxy::GetCl58d",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1614
+  },
+  "0x000b1f2c": {
+    "name": "VBAPProxy::GetCl58s",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1620
+  },
+  "0x000b1f34": {
+    "name": "VBAPProxy::GetLightSensor",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1626
+  },
+  "0x000b1fb8": {
+    "name": "VBAPProxy::GetDate",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1632
   },
   "0x000b1fd4": {
     "name": "VBAPProxy::GetVehicleCountry",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 148
+    "line": 149
   },
   "0x000b2074": {
     "name": "VBAPProxy::OnsetBapEscStatus",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 249
+    "line": 250
+  },
+  "0x000b21b4": {
+    "name": "VBAPProxy::GetEolTestType",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1562
+  },
+  "0x000b21bc": {
+    "name": "VBAPProxy::GetEolLcdStyle",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1568
+  },
+  "0x000b21c4": {
+    "name": "VBAPProxy::GetEolPattern",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1574
+  },
+  "0x000b21cc": {
+    "name": "VBAPProxy::GetEolGestureMode",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1580
+  },
+  "0x000b21d4": {
+    "name": "VBAPProxy::OnSetBAPEolResponse",
+    "file": "control_logic/subsystem/bap/vbapproxy.cpp",
+    "line": 1586,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2155
+      }
+    ]
   },
   "0x000b2270": {
     "name": "VBAPProxy::OnSetBAPHMIStartUp",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 111
+    "line": 112
   },
   "0x000b2310": {
     "name": "VBAPProxy::OnSetBAPHMIShutDown",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 121
+    "line": 122
   },
   "0x000b27f4": {
     "name": "VBAPProxy::SetUnit",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 154
+    "line": 155
   },
   "0x000b2bb0": {
     "name": "VBAPProxy::OnSetBAPAutoRainClose",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 314
+    "line": 315
   },
   "0x000b2c00": {
     "name": "VBAPProxy::OnSetBAPSetLanguage",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 85
+    "line": 86
   },
   "0x000b2cf0": {
     "name": "VBAPProxy::OnSetBAPBootCover",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 344
+    "line": 345
   },
   "0x000b2d40": {
     "name": "VBAPProxy::OnSetBAPDoorOpen",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 320
+    "line": 321
   },
   "0x000b2de4": {
     "name": "VBAPProxy::OnSetBAPAutoLock",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 326
+    "line": 327
   },
   "0x000b2e84": {
     "name": "VBAPProxy::OnSetBAPAutoUnlock",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 332
+    "line": 333
   },
   "0x000b2f24": {
     "name": "VBAPProxy::OnSetBAPEasyOpen",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 338
+    "line": 339
   },
   "0x000b2f74": {
     "name": "VBAPProxy::OnSetBAPPdcAutoActivate",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 919
+    "line": 920
   },
   "0x000b2fc4": {
     "name": "VBAPProxy::OnSetBAPSeatKeyActive",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 290
+    "line": 291
   },
   "0x000b3014": {
     "name": "VBAPProxy::OnSetBAPSeatEasyEntry",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 296
+    "line": 297
   },
   "0x000b3068": {
     "name": "VBAPProxy::OnSetBAPAlarmSystem",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 350
+    "line": 351
   },
   "0x000b3108": {
     "name": "VBAPProxy::OnSetBAPIntMonitorSystem",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 356
+    "line": 357
   },
   "0x000b34ec": {
     "name": "VBAPProxy::OnSetBAPTiresConfirm",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 256
+    "line": 257
   },
   "0x000b3588": {
     "name": "VBAPProxy::OnSetBAPResetDriveData",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 175
+    "line": 176
   },
   "0x000b3628": {
     "name": "VBAPProxy::OnSetBAPSummerTime",
@@ -3801,350 +4125,359 @@
   "0x000b36c8": {
     "name": "VBAPProxy::OnSetBAPCurConsume",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 182
+    "line": 183
   },
   "0x000b3968": {
     "name": "OnSetBAPConvenConsume: {0x2c, eco(+0x269), conv}",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 194
+    "line": 195
   },
   "0x000b3a10": {
     "name": "OnSetBAPEcoTips: {0x2d, eco, conv(+0x268)}",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 199
+    "line": 200
   },
   "0x000b4098": {
     "name": "VBAPProxy::OnSetBAPClimateSWHeater",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 482
+    "line": 483
   },
   "0x000b4138": {
     "name": "VBAPProxy::OnSetBAPPdcActive",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 925
+    "line": 926
   },
   "0x000b41d8": {
     "name": "VBAPProxy::OnSetBAPPdcFrontVolume",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 931
+    "line": 932
   },
   "0x000b4338": {
     "name": "VBAPProxy::OnSetBAPPdcRearVolume",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 955
+    "line": 956
   },
   "0x000b4498": {
     "name": "VBAPProxy::OnSetBAPAirClean",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 620
+    "line": 621
   },
   "0x000b4540": {
     "name": "VBAPProxy::OnSetBAPWindowHeaterToggle",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 562
+    "line": 563
   },
   "0x000b45ec": {
     "name": "VBAPProxy::OnSetBAPSteelWheelHeaterOnOff",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 514
+    "line": 515
   },
   "0x000b4764": {
     "name": "VBAPProxy::OnSetBAPSteelWheelHeaterSet",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 529
+    "line": 530
   },
   "0x000b4818": {
     "name": "VBAPProxy::OnSetBAPWindowHeaterOnOff",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 556
+    "line": 557
   },
   "0x000b48f8": {
     "name": "VBAPProxy::OnSetBAPPersonalStatus",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 405
+    "line": 406
   },
   "0x000b4cd8": {
     "name": "VBAPProxy::OnSetBAPClimateSteeringWheelHeater",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 488
+    "line": 489
   },
   "0x000b4e2c": {
     "name": "VBAPProxy::OnSetBAPClimateParkheaterMode",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 631
+    "line": 632
   },
   "0x000b4ecc": {
     "name": "VBAPProxy::OnSetBAPClimateCMD",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 459
+    "line": 460
   },
   "0x000b4fd0": {
     "name": "VBAPProxy::OnSetBAPClimateTimerDuration",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 643
+    "line": 644
   },
   "0x000b5080": {
     "name": "VBAPProxy::OnSetBAPClimateSeatHeaterLevel",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 655
+    "line": 656
   },
   "0x000b5164": {
     "name": "VBAPProxy::OnSetBAPResetCategory",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 362
+    "line": 363
   },
   "0x000b5db4": {
     "name": "VBAPProxy::OnSetBAPResetClimateSetting",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 716
+    "line": 717
   },
   "0x000b60c0": {
     "name": "VBAPProxy::OnSetBAPUserProfileAction",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 411
+    "line": 412
   },
   "0x000b6160": {
     "name": "VBAPProxy::OnSetBAPResetIndividualProfile",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 453
+    "line": 454
   },
   "0x000b61ac": {
     "name": "VBAPProxy::OnSetBAPInfo",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 91
+    "line": 92
   },
   "0x000b62d8": {
     "name": "VBAPProxy::OnSetBAPFpaPopUp",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 722
+    "line": 723
   },
   "0x000b6714": {
     "name": "VBAPProxy::CloseFpaPopup",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 744
+    "line": 745
   },
   "0x000b6b70": {
     "name": "VBAPProxy::OnSetBAPOPSPopUp",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 884
+    "line": 885
   },
   "0x000b6c7c": {
     "name": "VBAPProxy::CloseOpsPopup",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 891
+    "line": 892
   },
   "0x000b6c94": {
     "name": "VBAPProxy::OpenOpsPopup",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 896
+    "line": 897
   },
   "0x000b6ca0": {
     "name": "VBAPProxy::SetOpsPopupMode",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 857
+    "line": 858
   },
   "0x000b6cc8": {
     "name": "CarHeadlineTemperature",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1360
+    "line": 1368
   },
   "0x000b6db8": {
     "name": "VBAPProxy::UpdateClimateFunctions",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 768,
+    "line": 769,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1382
+        "line": 1390
       }
     ]
   },
   "0x000b70b0": {
     "name": "VBAPProxy::RequestSensorInfo",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 140
+    "line": 141
   },
   "0x000b7130": {
     "name": "EvaluateBatteryLowWarning",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1598
+    "line": 1606
   },
   "0x000b71f4": {
     "name": "VBAPProxy::SetSystemBatteryLowWarningOnOff",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 1488
+    "line": 1538
   },
   "0x000b7614": {
     "name": "VBAPProxy::OnGetBapVersionInfo",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 168
+    "line": 169
   },
   "0x000b7710": {
     "name": "VBAPProxy::ComputeDisplayMode",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 776,
+    "line": 777,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1420
+        "line": 1428
       }
     ]
   },
   "0x000b783c": {
     "name": "VBAPProxy::UpdateClimateDisplayMode",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 793
+    "line": 794
   },
   "0x000b794c": {
     "name": "VBAPProxy::UpdateSeatheaterDisplayMode",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 829
+    "line": 830
   },
   "0x000b7970": {
     "name": "DecodeClimateTimerMode0",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1504
+    "line": 1512
   },
   "0x000b7bfc": {
     "name": "ComputeClimateTimerNextDate",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1473
+    "line": 1481
   },
   "0x000b7dfc": {
     "name": "VBAPProxy::OnSetBAPClimateTimerAdjust",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 665
+    "line": 666
   },
   "0x000b8008": {
     "name": "VBAPProxy::OnSetBAPClimateParkheaterTimerSelect",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 701
+    "line": 702
   },
   "0x000b80f4": {
     "name": "ShouldShowClimateErrorPopup",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1683
+    "line": 1691
   },
   "0x000b8180": {
     "name": "ShouldShowOpsErrorPopup",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1691
+    "line": 1699
   },
   "0x000b9034": {
     "name": "VBAPProxy::OnSetBAPClimateOFF",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 476
+    "line": 477
   },
   "0x000b92b8": {
     "name": "VBAPProxy::RequestStartStopStopReasons",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 206
+    "line": 207
   },
   "0x000b9314": {
     "name": "VBAPProxy::RequestStartStopRestartReasons",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 212
+    "line": 213
   },
   "0x000b9370": {
     "name": "VBAPProxy::RequestStartStopProhibitReasons",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 218
+    "line": 219
   },
   "0x000b93cc": {
     "name": "VBAPProxy::RequestStartStopStopReasonItems",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 224
+    "line": 225
   },
   "0x000b9438": {
     "name": "VBAPProxy::RequestStartStopRestartReasonItems",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 232
+    "line": 233
   },
   "0x000b94a4": {
     "name": "VBAPProxy::RequestStartStopProhibitReasonItems",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 240
+    "line": 241
   },
   "0x000b9510": {
     "name": "VBAPProxy::OnSetBAPReadFPALength",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 425
+    "line": 426
   },
   "0x000b95c4": {
     "name": "VBAPProxy::OnSetBAPReadFPAConfig",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 431
+    "line": 432
   },
   "0x000b9690": {
     "name": "VBAPProxy::OnSetBAPChangeFPAConfig",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 440
+    "line": 441
   },
   "0x000b9854": {
     "name": "VBAPProxy::OnSendNetworkHMIStartUp",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 104
+    "line": 105
   },
   "0x000b98dc": {
     "name": "VBAPProxy::OnSendNetworkSafecodeLockState",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 761
+    "line": 762
   },
   "0x000b9970": {
     "name": "VBAPProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 1201,
+    "line": 1202,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 811
+        "line": 819
+      },
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2166
       }
     ]
   },
   "0x000bf734": {
     "name": "VBTProxy::Instance",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 72
+    "line": 77
   },
   "0x000bf780": {
     "name": "VBTProxy::Init",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 78
+    "line": 83
   },
   "0x000bf9c8": {
     "name": "VBTProxy::OnSetBTOnCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 264
+    "line": 277
   },
   "0x000bfa64": {
     "name": "VBTProxy::OnSetBTOffCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 269
+    "line": 282
   },
   "0x000bfb44": {
     "name": "VBTProxy::OnBTConnectCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 243
+    "line": 256
   },
   "0x000bfcc0": {
     "name": "VBTProxy::OnBTDisConnectCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 274
+    "line": 287
   },
   "0x000c03d8": {
     "name": "VBTProxy::OnBTReqDeletedDeviceListCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 285
+    "line": 298
   },
   "0x000c0d48": {
     "name": "VBTProxy::OnBTSetSearchCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 215
+    "line": 220
+  },
+  "0x000c0ea0": {
+    "name": "VBTProxy::OnBTSetSearchCancelCmd",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 235
   },
   "0x000c1674": {
     "name": "VBTProxy::OnBTReqVoiceDialCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 315
+    "line": 328
   },
   "0x000c1714": {
     "name": "VBTProxy::OnBTReqHoldAndAcceptCmd",
@@ -4154,17 +4487,17 @@
   "0x000c1ae4": {
     "name": "VBTProxy::OnBTPbDownloadAgainCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 290
+    "line": 303
   },
   "0x000c1c28": {
     "name": "VBTProxy::OnBTDelOneFavoriteCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 295
+    "line": 308
   },
   "0x000c1cd4": {
     "name": "VBTProxy::OnBTDelAllFavoritesCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 300
+    "line": 313
   },
   "0x000c1d60": {
     "name": "VBTProxy::OnBTAddFavCmd",
@@ -4178,79 +4511,104 @@
     "also": [
       {
         "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-        "line": 305
+        "line": 318
       }
     ]
   },
   "0x000c1f54": {
     "name": "VBTProxy::OnBTDelAllProfilesCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 310
+    "line": 323
   },
   "0x000c1fe0": {
     "name": "VBTProxy::OnBTConnectCancelCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 463
+    "line": 476
   },
   "0x000c21e8": {
     "name": "VBTProxy::OnBTDeactiveVoiceDialCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 320
+    "line": 333
   },
   "0x000c2274": {
     "name": "VBTProxy::OnBTCancelGetRemoteSDPCmd",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 381
+    "line": 394
+  },
+  "0x000c23e4": {
+    "name": "VBTProxy::GetBTPhoneConnectDevname",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 980
   },
   "0x000c2a98": {
     "name": "VBTProxy::IsReminderEnabled",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 325
+    "line": 338
   },
   "0x000c2aa8": {
     "name": "VBTProxy::SetReminderEnabled",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 331
+    "line": 344
+  },
+  "0x000c2adc": {
+    "name": "VBTProxy::GetConnectedServices",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 1033
+  },
+  "0x000c2b08": {
+    "name": "VBTProxy::GetBTPairedDeviceNum",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 974
   },
   "0x000c2b90": {
     "name": "VBTProxy::GetA2dpConnectState",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 89
+    "line": 94
   },
   "0x000c2c00": {
     "name": "VBTProxy::GetHfpConnectState",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 405
+    "line": 418
   },
   "0x000c2d10": {
     "name": "VBTProxy::IsVoiceAvailable",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 337
+    "line": 350
+  },
+  "0x000c2fd8": {
+    "name": "VBTProxy::GetBtBattery",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 1020
   },
   "0x000c32d0": {
     "name": "VBTProxy::IsBtPowered",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 411
+    "line": 424
   },
   "0x000c32e0": {
     "name": "VBTProxy::GetCallNum",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 95
+    "line": 100
   },
   "0x000c3328": {
     "name": "VBTProxy::GetSSPPairingDevName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 540
+    "line": 553
+  },
+  "0x000c3494": {
+    "name": "VBTProxy::GetPairedList",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 1039
   },
   "0x000c355c": {
     "name": "VBTProxy::GetDisConnDev",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 546
+    "line": 559
   },
   "0x000c35c0": {
     "name": "VBTProxy::IsPinCodeRequired",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 417
+    "line": 430
   },
   "0x000c3718": {
     "name": "VBTProxy::OnBTAudioBrwPageShowCmd (hide browse)",
@@ -4287,195 +4645,241 @@
     "file": "control_logic/subsystem/bt/bt_browse.cpp",
     "line": 137
   },
+  "0x000c4760": {
+    "name": "VBTProxy::IsPairedDeviceConnected",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 1051
+  },
   "0x000c491c": {
     "name": "VBTProxy::getA2dpUnableConnectedDeviceName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 579
+    "line": 592
   },
   "0x000c4cd8": {
     "name": "VBTProxy::GetPairedBtAudioListNum",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 139
+    "line": 144
   },
   "0x000c4dcc": {
     "name": "VBTProxy::GetPairedBtAudioListName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 153
+    "line": 158
   },
   "0x000c4f30": {
     "name": "VBTProxy::GetPairedBtAudioListDevid",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 160
+    "line": 165
   },
   "0x000c54ec": {
     "name": "VBTProxy::IsVoiceDialActive",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 343
+    "line": 356
   },
   "0x000c55cc": {
     "name": "VBTProxy::SetConnectFrom",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 423
+    "line": 436
   },
   "0x000c55f4": {
     "name": "VBTProxy::GetBTRemoteDevName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 534
+    "line": 547
   },
   "0x000c5700": {
     "name": "VBTProxy::GetConnectFrom",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 431
+    "line": 444
   },
   "0x000c5710": {
     "name": "VBTProxy::SetBTAudioEnabled",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 259
+    "line": 272
   },
   "0x000c579c": {
     "name": "VBTProxy::IsBtReady",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 179
+    "line": 184
   },
   "0x000c5830": {
     "name": "VBTProxy::GetConnectedA2dpDevid",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 167
+    "line": 172
   },
   "0x000c5874": {
     "name": "VBTProxy::GetAbortConnDev",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 560
+    "line": 573
   },
   "0x000c5880": {
     "name": "VBTProxy::GetFailConnDevName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 522
+    "line": 535
   },
   "0x000c5974": {
     "name": "VBTProxy::GetAbortBondDevName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 554
+    "line": 567
   },
   "0x000c5980": {
     "name": "VBTProxy::IsA2dpConnected",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 174
+    "line": 179
   },
   "0x000c5c94": {
     "name": "VBTProxy::SetDialFailedStatus",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 361
+    "line": 374
   },
   "0x000c5ca4": {
     "name": "VBTProxy::GetDialFailedStatus",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 355
+    "line": 368
   },
   "0x000c5cb4": {
     "name": "VBTProxy::GetPairStatusDevName",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 528
+    "line": 541
+  },
+  "0x000c5cd0": {
+    "name": "VBTProxy::GetRawCall1",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 1026
   },
   "0x000c5d0c": {
     "name": "VBTProxy::IsBtPairing",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 125
+    "line": 130
   },
   "0x000c5d2c": {
     "name": "VBTProxy::IsBtSearching",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 119
+    "line": 124
+  },
+  "0x000c5d48": {
+    "name": "VBTProxy::GetConnectedProfileCount",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 993
+  },
+  "0x000c5e1c": {
+    "name": "VBTProxy::GetOperatorString",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 1014,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3090
+      }
+    ]
+  },
+  "0x000c6050": {
+    "name": "VBTProxy::onGetEtmErrorLogCmd",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 962
+  },
+  "0x000c60dc": {
+    "name": "VBTProxy::onSetEtmAuthBlockCmd",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 951
+  },
+  "0x000c61c0": {
+    "name": "VBTProxy::GetEtmAuthBlock",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 968
+  },
+  "0x000c61d0": {
+    "name": "VBTProxy::IsAvrcpConnected",
+    "file": "control_logic/subsystem/bt/vbtproxy.cpp",
+    "line": 1062
   },
   "0x000c668c": {
     "name": "VBTProxy::SetAcceptingFlag",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 602
+    "line": 615
   },
   "0x000c66a4": {
     "name": "VBTProxy::GetRejectingFlag",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 590
+    "line": 603
   },
   "0x000c66b4": {
     "name": "VBTProxy::SetRejectingFlag",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 596
+    "line": 609
   },
   "0x000c67a8": {
     "name": "VBTProxy::GetBtSourcePage",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 185
+    "line": 190
   },
   "0x000c67b8": {
     "name": "VBTProxy::SetBtSourcePage",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 191
+    "line": 196
   },
   "0x000c68d0": {
     "name": "VBTProxy::GetOverwriteReqDevice",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 490
+    "line": 503
   },
   "0x000c68dc": {
     "name": "VBTProxy::SetProfileSelNo",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 484
+    "line": 497
   },
   "0x000c6954": {
     "name": "VBTProxy::GetProfileSelNo",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 478
+    "line": 491
   },
   "0x000c6aac": {
     "name": "VBTProxy::GetDailFailedNum",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 349
+    "line": 362
   },
   "0x000c8858": {
     "name": "VBTProxy::setBtAudioPlaying",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 230
+    "line": 243
   },
   "0x000c8944": {
     "name": "VBTProxy::GetDisconnLostService",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 367
+    "line": 380
   },
   "0x000c8954": {
     "name": "VBTProxy::SetBtCoding",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 83
+    "line": 88
   },
   "0x000c89a8": {
     "name": "VBTProxy::IsBtFunctionAvailable",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 101
+    "line": 106
   },
   "0x000c89f8": {
     "name": "VBTProxy::IsPhoneFunctionAvailable",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 110
+    "line": 115
   },
   "0x000c94c8": {
     "name": "VBTProxy::CommitOverwriteReq",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 398
+    "line": 411
   },
   "0x000ca124": {
     "name": "VBTProxy::GetConnUserAbort",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 567
+    "line": 580
   },
   "0x000ca12c": {
     "name": "VBTProxy::SetConnUserAbort",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 573
+    "line": 586
   },
   "0x000ca6b8": {
     "name": "VBTProxy::RemoteSPPkeyParse",
     "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-    "line": 613
+    "line": 626
   },
   "0x000cb140": {
     "name": "VBTProxy::RecieveVmfMsg (AVRCP browse notifications)",
@@ -4484,7 +4888,7 @@
     "also": [
       {
         "file": "control_logic/subsystem/bt/vbtproxy.cpp",
-        "line": 622
+        "line": 635
       }
     ]
   },
@@ -4718,6 +5122,16 @@
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
     "line": 292
   },
+  "0x000d8708": {
+    "name": "VMediaProxy::GetMediaStatus",
+    "file": "control_logic/subsystem/media/vmediaproxy.cpp",
+    "line": 675
+  },
+  "0x000d8724": {
+    "name": "VMediaProxy::GetMediaRecord",
+    "file": "control_logic/subsystem/media/vmediaproxy.cpp",
+    "line": 681
+  },
   "0x000d8814": {
     "name": "VMediaProxy::SetMountPopupDevice",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
@@ -4756,7 +5170,13 @@
   "0x000d9360": {
     "name": "VMediaProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/media/vmediaproxy.cpp",
-    "line": 570
+    "line": 570,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3166
+      }
+    ]
   },
   "0x000dc43c": {
     "name": "VMediaProxy::GetIpodLoading",
@@ -4771,17 +5191,17 @@
   "0x000dc520": {
     "name": "VMirrorLinkProxy::Init",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 66
+    "line": 62
   },
   "0x000dc6d4": {
     "name": "VMirrorLinkProxy::Instance",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 58
+    "line": 54
   },
   "0x000ddb0c": {
     "name": "VMirrorLinkProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 72
+    "line": 68
   },
   "0x000ed13c": {
     "name": "VPhoneSetupInternalRingTonePage::IgdtKeyHandler",
@@ -6259,7 +6679,7 @@
   "0x0014b818": {
     "name": "VBAPProxy::onSetApsManeuverCmd",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 913,
+    "line": 914,
     "also": [
       {
         "file": "display/page/car/vcar_ops.cpp",
@@ -6290,22 +6710,27 @@
   "0x0014cca4": {
     "name": "VSystemSetupSystemInforPage::VSystemSetupSystemInforPage",
     "file": "display/page/system_setup/vsystemsetup_systeminforpage.cpp",
-    "line": 17
+    "line": 21
   },
   "0x0014d8f8": {
     "name": "VSystemSetupSystemInforPage::SystemsetupSysteminforUpdateData",
     "file": "display/page/system_setup/vsystemsetup_systeminforpage.cpp",
-    "line": 44
+    "line": 57
   },
   "0x0014f31c": {
     "name": "VSystemSetupSystemInforPage::Start",
     "file": "display/page/system_setup/vsystemsetup_systeminforpage.cpp",
-    "line": 38
+    "line": 41
   },
   "0x0014f384": {
     "name": "VSystemSetupSystemInforPage::ReceiveMsg",
     "file": "display/page/system_setup/vsystemsetup_systeminforpage.cpp",
-    "line": 73
+    "line": 86
+  },
+  "0x0014f60c": {
+    "name": "VSystemSetupSystemInforPage::OnUpdateBtnClicked",
+    "file": "display/page/system_setup/vsystemsetup_systeminforpage.cpp",
+    "line": 49
   },
   "0x0014f65c": {
     "name": "VSystemSetupScreensetupPage::IgdtKeyHandler",
@@ -8782,6 +9207,107 @@
     "file": "display/page/tuner/vtunerautostore.cpp",
     "line": 188
   },
+  "0x001b1104": {
+    "name": "VETMMainPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 322
+  },
+  "0x001b11c8": {
+    "name": "VETMMainPage::~VETMMainPage",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 125
+  },
+  "0x001b1254": {
+    "name": "VETMMainPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 229
+  },
+  "0x001b1264": {
+    "name": "VETMMainPage::OnBtnCancelClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 284
+  },
+  "0x001b1288": {
+    "name": "VETMMainPage::OnBtnRestoreClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 290
+  },
+  "0x001b1508": {
+    "name": "VETMMainPage::OnBtnVersionsClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 234
+  },
+  "0x001b151c": {
+    "name": "VETMMainPage::OnBtnHardwareClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 239
+  },
+  "0x001b1538": {
+    "name": "VETMMainPage::OnBtnRadioMonitorClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 245
+  },
+  "0x001b154c": {
+    "name": "VETMMainPage::OnBtnMediaMonitorClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 250
+  },
+  "0x001b1560": {
+    "name": "VETMMainPage::OnBtnSoftSystemClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 255
+  },
+  "0x001b1574": {
+    "name": "VETMMainPage::OnBtnResetPersistenceClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 260
+  },
+  "0x001b15a8": {
+    "name": "VETMMainPage::OnBtnResetEngineeringClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 267
+  },
+  "0x001b15dc": {
+    "name": "VETMMainPage::OnBtnScreenShotModeClicked",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 274
+  },
+  "0x001b1728": {
+    "name": "VETMMainPage::UpdateScreenShot",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 159
+  },
+  "0x001b1a4c": {
+    "name": "VETMMainPage::UpdateButtonState",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 169,
+    "also": [
+      {
+        "file": "display/page/etm/vetmmain.cpp",
+        "line": 198
+      }
+    ]
+  },
+  "0x001b1c44": {
+    "name": "VETMMainPage::UpdateData",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 128
+  },
+  "0x001b2544": {
+    "name": "VETMMainPage::Start",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 182
+  },
+  "0x001b2720": {
+    "name": "VETMMainPage::RREPushHandler",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 223
+  },
+  "0x001b277c": {
+    "name": "VETMMainPage::VETMMainPage",
+    "file": "display/page/etm/vetmmain.cpp",
+    "line": 41
+  },
   "0x001b4520": {
     "name": "VSoundSetupMain::IgdtKeyHandler",
     "file": "display/page/sound/vsoundsetupmain.cpp",
@@ -8915,22 +9441,22 @@
   "0x001c338c": {
     "name": "VPSSProxy::Instance",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 47
+    "line": 54
   },
   "0x001c33d4": {
     "name": "VPSSProxy::Init",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 55
+    "line": 62
   },
   "0x001c35a4": {
     "name": "VPSSProxy::OnSendPSSReadDiagcodingRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 309
+    "line": 331
   },
   "0x001c360c": {
     "name": "VPSSProxy::OnSendPSSWriteBTFriendlyNameRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 135
+    "line": 142
   },
   "0x001c3794": {
     "name": "BtDefaultRadioName",
@@ -8940,66 +9466,86 @@
   "0x001c3b18": {
     "name": "VPSSProxy::OnSendPSSWriteSystemSetupStatusRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 81
+    "line": 88
   },
   "0x001c3ce0": {
     "name": "VPSSProxy::OnSendPSSReadSystemSetupStatusRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 69
+    "line": 76
   },
   "0x001c412c": {
     "name": "VPSSProxy::OnSendPSSSendMediaSubfolderincRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 321
+    "line": 343
   },
   "0x001c4204": {
     "name": "VPSSProxy::OnSendPSSWriteSystemExlapServerRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 207
+    "line": 214
   },
   "0x001c42e8": {
     "name": "VPSSProxy::OnSendPSSReadSystemExlapServerRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 111
+    "line": 118
   },
   "0x001c4c00": {
     "name": "VPSSProxy::OnSendPSSWriteSystemSafecodeLockStateRequest",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 183
+    "line": 190
   },
   "0x001c4ed0": {
     "name": "BuildSafeCodeAssemblyUnlockWrite",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1715,
+    "line": 1723,
     "also": [
       {
         "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-        "line": 200
+        "line": 207
       }
     ]
+  },
+  "0x001c5258": {
+    "name": "VPSSProxy::OnSendPSSWriteSystemMMILanguageListRequest",
+    "file": "control_logic/subsystem/pss/vpssproxy.cpp",
+    "line": 316
   },
   "0x001c5414": {
     "name": "VPSSProxy::GetExlap",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 164
+    "line": 171
+  },
+  "0x001c54c0": {
+    "name": "VPSSProxy::OnSendPSSWriteETMAAOption",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2911,
+    "also": [
+      {
+        "file": "control_logic/subsystem/pss/vpssproxy.cpp",
+        "line": 364
+      },
+      {
+        "file": "control_logic/subsystem/pss/vpssproxy.h",
+        "line": 55
+      }
+    ]
   },
   "0x001c59d0": {
     "name": "VPSSProxy::OnSendPSSWriteVehicleID",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 250
+    "line": 257
   },
   "0x001c5a90": {
     "name": "SafeCodeSuppressesExlap",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1537,
+    "line": 1545,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 1698
+        "line": 1706
       },
       {
         "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-        "line": 350
+        "line": 395
       }
     ]
   },
@@ -9170,6 +9716,508 @@
     "file": "display/page/keypad/vkeypad_textspellersetup.cpp",
     "line": 56
   },
+  "0x001e3ed8": {
+    "name": "ServiceDataInit",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2275,
+    "also": [
+      {
+        "file": "display/page/service/vservice_data.cpp",
+        "line": 12
+      }
+    ]
+  },
+  "0x001e4004": {
+    "name": "VServiceData::Instance",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 21
+  },
+  "0x001e404c": {
+    "name": "VServiceData::SetShowPageMode",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 29
+  },
+  "0x001e4054": {
+    "name": "VServiceData::GetShowPageMode",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 35
+  },
+  "0x001e405c": {
+    "name": "VServiceData::SetFMAMInputRre",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 41
+  },
+  "0x001e4064": {
+    "name": "VServiceData::GetFMAMInputRre",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 47
+  },
+  "0x001e406c": {
+    "name": "VServiceData::SetFMAMShowType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 53
+  },
+  "0x001e4074": {
+    "name": "VServiceData::GetFMAMShowType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 59
+  },
+  "0x001e407c": {
+    "name": "VServiceData::SetAudioChannelBackup",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 65
+  },
+  "0x001e408c": {
+    "name": "VServiceData::SetDownloadTextType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 77
+  },
+  "0x001e4094": {
+    "name": "VServiceData::GetDownloadTextType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 83
+  },
+  "0x001e409c": {
+    "name": "VServiceData::SetReleaseNumber",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 89
+  },
+  "0x001e40a4": {
+    "name": "VServiceData::GetReleaseNumber",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 95
+  },
+  "0x001e40ac": {
+    "name": "VServiceData::SetEngFrequency",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 101
+  },
+  "0x001e40b8": {
+    "name": "VServiceData::GetEngFrequency",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 107
+  },
+  "0x001e40c4": {
+    "name": "VServiceData::SetSignalQuality",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 113
+  },
+  "0x001e40d4": {
+    "name": "VServiceData::GetSignalQuality",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 119
+  },
+  "0x001e40e4": {
+    "name": "VServiceData::SetMultipath",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 125
+  },
+  "0x001e40ec": {
+    "name": "VServiceData::GetMultipath",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 131
+  },
+  "0x001e40f4": {
+    "name": "VServiceData::SetNK",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 137
+  },
+  "0x001e40fc": {
+    "name": "VServiceData::GetNK",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 143
+  },
+  "0x001e4104": {
+    "name": "VServiceData::SetAntenna",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 149
+  },
+  "0x001e410c": {
+    "name": "VServiceData::GetAntenna",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 155
+  },
+  "0x001e4114": {
+    "name": "VServiceData::SetFieldstrength",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 161
+  },
+  "0x001e411c": {
+    "name": "VServiceData::GetFieldstrength",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 167
+  },
+  "0x001e412c": {
+    "name": "VServiceData::ReturnSWDLProgress",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 179
+  },
+  "0x001e414c": {
+    "name": "VServiceData::GetSWDLProgressFlag",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 197
+  },
+  "0x001e4164": {
+    "name": "VServiceData::SetDownloadType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 215
+  },
+  "0x001e4174": {
+    "name": "VServiceData::SetCursorFlag",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 227
+  },
+  "0x001e4184": {
+    "name": "VServiceData::SetServiceModeCursorPos",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 239
+  },
+  "0x001e4194": {
+    "name": "VServiceData::SetRadioMonitorCursorPos",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 251
+  },
+  "0x001e41a4": {
+    "name": "VServiceData::SetSelectReleaseCursorPos",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 263
+  },
+  "0x001e41b4": {
+    "name": "VServiceData::SetAllShowInputTitleType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 275
+  },
+  "0x001e41bc": {
+    "name": "VServiceData::GetAllShowInputTitleType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 281
+  },
+  "0x001e41c4": {
+    "name": "VServiceData::Convert2MonoSpace",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 374
+  },
+  "0x001e4204": {
+    "name": "VServiceData::SetTunerEngineerInfoType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 287
+  },
+  "0x001e420c": {
+    "name": "VServiceData::GetTunerEngineerInfoType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 293
+  },
+  "0x001e4214": {
+    "name": "VServiceData::SetModeInputTitleType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 299
+  },
+  "0x001e421c": {
+    "name": "VServiceData::GetModeInputTitleType",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 305
+  },
+  "0x001e4224": {
+    "name": "VServiceData::SetFMAMInputMode",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 311
+  },
+  "0x001e422c": {
+    "name": "VServiceData::GetFMAMInputMode",
+    "file": "display/page/service/vservice_data.cpp",
+    "line": 317
+  },
+  "0x001e42c4": {
+    "name": "VService_FMAMMonitorsMainPage::IgdtKeyHandler",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 432
+  },
+  "0x001e4474": {
+    "name": "VService_FMAMMonitorsMainPage::~VService_FMAMMonitorsMainPage",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 211
+  },
+  "0x001e4508": {
+    "name": "VService_FMAMMonitorsMainPage::DisplayTitle",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 230
+  },
+  "0x001e45e8": {
+    "name": "VService_FMAMMonitorsMainPage::UpdateContents",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 259
+  },
+  "0x001e5678": {
+    "name": "VService_FMAMMonitorsMainPage::InitContents",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 240
+  },
+  "0x001e5c84": {
+    "name": "VService_FMAMMonitorsMainPage::OnBtnBackClicked",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 322
+  },
+  "0x001e5d50": {
+    "name": "VService_FMAMMonitorsMainPage::OnBtnPreviousClicked",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 333
+  },
+  "0x001e5dc4": {
+    "name": "VService_FMAMMonitorsMainPage::OnBtnNextClicked",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 345
+  },
+  "0x001e5e84": {
+    "name": "VService_FMAMMonitorsMainPage::RREUpHandler",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 357
+  },
+  "0x001e5f30": {
+    "name": "VService_FMAMMonitorsMainPage::RREDnHandler",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 375
+  },
+  "0x001e65ec": {
+    "name": "VService_FMAMMonitorsMainPage::OnReceiveMsg",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 308
+  },
+  "0x001e6754": {
+    "name": "VService_FMAMMonitorsMainPage::UpdateFiledstrength",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 287
+  },
+  "0x001e67a4": {
+    "name": "VService_FMAMMonitorsMainPage::Start",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 221
+  },
+  "0x001e67bc": {
+    "name": "VService_FMAMMonitorsMainPage::VService_FMAMMonitorsMainPage",
+    "file": "display/page/service/vservice_fmam_monitors_main.cpp",
+    "line": 104
+  },
+  "0x001e7a20": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::IgdtKeyHandler",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 442
+  },
+  "0x001e7b90": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::DisplayTitle",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 140
+  },
+  "0x001e7bfc": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::DisplayContents",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 152
+  },
+  "0x001e7eb8": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::InitData",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 133
+  },
+  "0x001e7ef0": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::Start",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 191
+  },
+  "0x001e809c": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::Resume",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 214
+  },
+  "0x001e80d0": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::RREUpHandler",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 220
+  },
+  "0x001e8138": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::RREDnHandler",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 226
+  },
+  "0x001e8210": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::UpdateCursor",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 238
+  },
+  "0x001e82c0": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::RadioMonitorAccordingToCoding",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 274
+  },
+  "0x001e8494": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::OnBackClicked",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 302
+  },
+  "0x001e8684": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::OnList1Clicked",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 342
+  },
+  "0x001e881c": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::OnList2Clicked",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 367
+  },
+  "0x001e89cc": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::GetTitleType",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 128
+  },
+  "0x001e89d4": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::UpdateButtonState",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 251
+  },
+  "0x001e8a50": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::OnReceiveMsg",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 393
+  },
+  "0x001e8d18": {
+    "name": "VService_ModeFMAMSelectreleaseMainPage::VService_ModeFMAMSelectreleaseMainPage",
+    "file": "display/page/service/vservice_mode_fmam_selectrelease_main.cpp",
+    "line": 63
+  },
+  "0x001e9734": {
+    "name": "VService_SWDLAllShowPage::IgdtKeyHandler",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 557
+  },
+  "0x001e97e8": {
+    "name": "VService_SWDLAllShowPage::VService_SWDLAllShowPage",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 69
+  },
+  "0x001eab7c": {
+    "name": "VService_SWDLAllShowPage::DisplayTitle",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 153
+  },
+  "0x001eadac": {
+    "name": "VService_SWDLAllShowPage::DisplayBackButton",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 191
+  },
+  "0x001ec1fc": {
+    "name": "VService_SWDLAllShowPage::DisplayContents",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 198
+  },
+  "0x001ec228": {
+    "name": "VService_SWDLAllShowPage::GetReadingMetainfoResult",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 452
+  },
+  "0x001ec2c8": {
+    "name": "VService_SWDLAllShowPage::Start",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 431
+  },
+  "0x001ec2f0": {
+    "name": "VService_SWDLAllShowPage::Stop",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 446
+  },
+  "0x001ec478": {
+    "name": "VService_SWDLAllShowPage::OnBackClicked",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 480
+  },
+  "0x001ec4ec": {
+    "name": "VService_SWDLAllShowPage::On1BtnClicked",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 494
+  },
+  "0x001ec5d4": {
+    "name": "VService_SWDLAllShowPage::On2BtnLeftClicked",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 530
+  },
+  "0x001ec64c": {
+    "name": "VService_SWDLAllShowPage::On2BtnRightClicked",
+    "file": "display/page/service/vservice_swdl_allshow.cpp",
+    "line": 544
+  },
+  "0x001ec7a4": {
+    "name": "ServiceSwdlProgressWidth",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2347,
+    "also": [
+      {
+        "file": "display/page/service/vservice_swdl_download_progress.cpp",
+        "line": 89
+      }
+    ]
+  },
+  "0x001eca1c": {
+    "name": "VService_SWDLDownloadProgressPage::VService_SWDLDownloadProgressPage",
+    "file": "display/page/service/vservice_swdl_download_progress.cpp",
+    "line": 25
+  },
+  "0x001ed1d4": {
+    "name": "VService_SWDLDownloadProgressPage::Start",
+    "file": "display/page/service/vservice_swdl_download_progress.cpp",
+    "line": 128
+  },
+  "0x001ed3f0": {
+    "name": "VService_SWDLMainPage::IgdtKeyHandler",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 214
+  },
+  "0x001ed4a4": {
+    "name": "VService_SWDLMainPage::VService_SWDLMainPage",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 39
+  },
+  "0x001edeb0": {
+    "name": "VService_SWDLMainPage::UpdateContents",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 94
+  },
+  "0x001ee0c4": {
+    "name": "VService_SWDLMainPage::InitData",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 114
+  },
+  "0x001ee1cc": {
+    "name": "VService_SWDLMainPage::Start",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 131
+  },
+  "0x001ee214": {
+    "name": "VService_SWDLMainPage::ReceiveMsg",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 151
+  },
+  "0x001ee3f4": {
+    "name": "VService_SWDLMainPage::OnBackClicked",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 190
+  },
+  "0x001ee450": {
+    "name": "VService_SWDLMainPage::OnUpdateClicked",
+    "file": "display/page/service/vservice_swdl_main.cpp",
+    "line": 204
+  },
+  "0x001ee5e0": {
+    "name": "VService_SWDLRebootPage::VService_SWDLRebootPage",
+    "file": "display/page/service/vservice_swdl_reboot.cpp",
+    "line": 21
+  },
+  "0x001eedd4": {
+    "name": "VService_SWDLRebootPage::Start",
+    "file": "display/page/service/vservice_swdl_reboot.cpp",
+    "line": 45
+  },
+  "0x001eedfc": {
+    "name": "VService_SWDLRebootPage::End",
+    "file": "display/page/service/vservice_swdl_reboot.cpp",
+    "line": 71
+  },
   "0x001ef89c": {
     "name": "VSystem_TimeAdjustPage::OnTimeSetButton",
     "file": "control_logic/subsystem/system_time_calendar/calendar.h",
@@ -9215,96 +10263,232 @@
     "file": "display/page/system_time_calendar/vsystemsetup_time_date_settings.cpp",
     "line": 42
   },
+  "0x001fa478": {
+    "name": "scr_eol_test_hmi_gesture_test_pan_set_image_info",
+    "file": "display/page/eol_test/veol_test.cpp",
+    "line": 34
+  },
+  "0x001fa4d0": {
+    "name": "VEol_TestPage::VEol_TestPage",
+    "file": "display/page/eol_test/veol_test.cpp",
+    "line": 54
+  },
+  "0x001fa5d0": {
+    "name": "VEol_TestPage::~VEol_TestPage",
+    "file": "display/page/eol_test/veol_test.cpp",
+    "line": 83
+  },
+  "0x001fa718": {
+    "name": "VEol_TestPage::IgdtTouchScreenHandler",
+    "file": "display/page/eol_test/veol_test.cpp",
+    "line": 283
+  },
+  "0x001faba8": {
+    "name": "VEol_TestPage::TimeOut (auto-cycle pattern index)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2248,
+    "also": [
+      {
+        "file": "display/page/eol_test/veol_test.cpp",
+        "line": 313
+      }
+    ]
+  },
+  "0x001fb1d8": {
+    "name": "VEol_TestPage::drawPixel",
+    "file": "display/page/eol_test/veol_test.cpp",
+    "line": 124
+  },
+  "0x001fb224": {
+    "name": "VEol_TestPage::drawLine",
+    "file": "display/page/eol_test/veol_test.cpp",
+    "line": 135
+  },
+  "0x001fb330": {
+    "name": "VEol_TestPage::TouchScreenEvent",
+    "file": "display/page/eol_test/veol_test.cpp",
+    "line": 245
+  },
   "0x001fc340": {
     "name": "VDiagProxy::OnResponesToDIAG",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 48
+    "line": 72
+  },
+  "0x001fc5d0": {
+    "name": "StepDiagEolStatus (0x73:0x02/0x03/0x0f)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2028,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2068
+      }
+    ]
   },
   "0x001fc650": {
     "name": "VDiagProxy::NotifyDiagReady",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 65
+    "line": 120
   },
   "0x001fc6a4": {
     "name": "VDiagProxy::Init",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 42
+    "line": 66
   },
   "0x001fc6c8": {
     "name": "VDiagProxy::GetSpeakerCount",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 97
+    "line": 156
+  },
+  "0x001fc9e4": {
+    "name": "BuildDiagStatusResponse0x14",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2078
   },
   "0x001fce34": {
     "name": "VDiagProxy::GetDiagMode",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 102
+    "line": 162
+  },
+  "0x001fce3c": {
+    "name": "VDiagProxy::GetAudioModeBackup",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 168
   },
   "0x001fce44": {
     "name": "VDiagProxy::GetEolTouchBlock",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 107
+    "line": 174
+  },
+  "0x001fce4c": {
+    "name": "VDiagProxy::GetDiagETMStatus",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 180
   },
   "0x001fceac": {
     "name": "VDiagProxy::GetTimeCoding",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 81
+    "line": 139
   },
   "0x001fcebc": {
     "name": "VDiagProxy::GetUnitsCoding",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 89
+    "line": 147
   },
   "0x001fd174": {
     "name": "VDiagProxy::GetSummerTimeCoding",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 72
+    "line": 127
+  },
+  "0x001fd408": {
+    "name": "VDiagProxy::GetDiagMQBDisplayTesttype",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 207
   },
   "0x001fd628": {
     "name": "VDiagProxy::ApplyAdaptation",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 75,
+    "line": 133,
     "also": [
       {
         "file": "control_logic/subsystem/proxy_decoders.cpp",
-        "line": 780
+        "line": 788
       }
     ]
   },
   "0x001fdca4": {
     "name": "VDiagProxy::GetSpeedLimit",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 112
+    "line": 255
   },
   "0x001fdcac": {
     "name": "VDiagProxy::GetSpeedHyst",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 117
+    "line": 261
+  },
+  "0x001fdcb4": {
+    "name": "VDiagProxy::GetSpeedLimit2",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 267
+  },
+  "0x001fdcbc": {
+    "name": "VDiagProxy::GetSpeedHyst2",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 273
   },
   "0x001fdcc4": {
     "name": "VDiagProxy::GetBtPairingSpeedLimit",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 122
+    "line": 279
+  },
+  "0x001fdccc": {
+    "name": "VDiagProxy::GetBtPairingSpeedHyst",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 285
+  },
+  "0x001fde24": {
+    "name": "VDiagProxy::SendDiagMqbCodingStatus",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 94
   },
   "0x001fdf44": {
     "name": "VDiagProxy::HasParkingAid",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 92
+    "line": 150
+  },
+  "0x001fdf4c": {
+    "name": "VDiagProxy::ClearDiagDisplayTestStatus",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 213
+  },
+  "0x001fdf74": {
+    "name": "VDiagProxy::DiagDisplayTestForMQBDiag",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 224,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 1991
+      }
+    ]
+  },
+  "0x001fe0c0": {
+    "name": "VDiagProxy::SendDiagButtonStatuses",
+    "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
+    "line": 104
   },
   "0x001fe10c": {
     "name": "VDiagProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 128
+    "line": 311,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 1941
+      },
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 1954
+      },
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 1968
+      },
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 1981
+      }
+    ]
   },
   "0x001ff3f4": {
     "name": "VDiagProxy::VDiagProxy",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 21
+    "line": 28
   },
   "0x001ffc10": {
     "name": "VDiagProxy::Instance",
     "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-    "line": 34
+    "line": 58
   },
   "0x001ffee4": {
     "name": "vpopupmanager::vpopupmanager",
@@ -9359,32 +10543,145 @@
   "0x00200d28": {
     "name": "VServiceAuxProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 221
+    "line": 198
   },
   "0x00200ec8": {
     "name": "VServiceAuxProxy::Instance",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 206
+    "line": 183
   },
   "0x002012a4": {
     "name": "VServiceAuxProxy::Init",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 214
+    "line": 191
   },
   "0x00201390": {
-    "name": "VServiceProxy::RecieveVmfMsg",
-    "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 201
+    "name": "DecodeServiceVmfMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1856,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 251
+      }
+    ]
+  },
+  "0x0020164c": {
+    "name": "VServiceProxy::VServiceProxy",
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 54
   },
   "0x00201694": {
     "name": "VServiceProxy::Instance",
-    "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 187
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 65
   },
   "0x002016e0": {
     "name": "VServiceProxy::Init",
-    "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 195
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 73
+  },
+  "0x002016f4": {
+    "name": "BuildServiceSWDownloadModeMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1781,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 85
+      }
+    ]
+  },
+  "0x00201744": {
+    "name": "BuildServiceSystemUpdateEntryMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1791,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 92
+      }
+    ]
+  },
+  "0x00201794": {
+    "name": "BuildServiceReleasePackageMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1801,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 100
+      }
+    ]
+  },
+  "0x002017e4": {
+    "name": "BuildServiceUpdateStartMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1811,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 107
+      }
+    ]
+  },
+  "0x00201828": {
+    "name": "BuildServiceUpdateExitMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1820,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 114
+      }
+    ]
+  },
+  "0x0020186c": {
+    "name": "BuildServiceRadioMonitorTypeMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1829,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 121
+      }
+    ]
+  },
+  "0x002018d4": {
+    "name": "VServiceProxy::SetScreenShotFlag",
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 129
+  },
+  "0x002018e4": {
+    "name": "VServiceProxy::GetScreenShotFlag",
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 135
+  },
+  "0x002018f4": {
+    "name": "BuildServiceScreenShotMsg",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 1840,
+    "also": [
+      {
+        "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+        "line": 141
+      }
+    ]
+  },
+  "0x00201a08": {
+    "name": "VServiceProxy::LaunchScreenShot",
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 163
+  },
+  "0x00201a58": {
+    "name": "VServiceProxy::enable_systeminfo_update_btn_send",
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 172
+  },
+  "0x00201a90": {
+    "name": "VServiceProxy::CopylogtoSDHandler",
+    "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+    "line": 190
   },
   "0x00201fa4": {
     "name": "VSystemTimeCalendarProxy::RecieveVmfMsg",
@@ -9420,6 +10717,21 @@
     "name": "VSystemTimeCalendarProxy::SetNewStartedTime",
     "file": "control_logic/subsystem/system_time_calendar/vsystemtimecalendarproxy.cpp",
     "line": 37
+  },
+  "0x00205200": {
+    "name": "vdiag_displaytest::vdiag_displaytest",
+    "file": "display/page/diag/vdiag_displaytest.cpp",
+    "line": 15
+  },
+  "0x00205274": {
+    "name": "vdiag_displaytest::~vdiag_displaytest",
+    "file": "display/page/diag/vdiag_displaytest.cpp",
+    "line": 22
+  },
+  "0x002052f8": {
+    "name": "vdiag_displaytest::Start",
+    "file": "display/page/diag/vdiag_displaytest.cpp",
+    "line": 25
   },
   "0x0020540c": {
     "name": "VSystemMediaErrorPopupPage::IgdtKeyHandler",
@@ -9472,20 +10784,451 @@
     "file": "display/page/system_setup/vsystemmedia_error_popuppage.cpp",
     "line": 176
   },
+  "0x00206f58": {
+    "name": "VETMRadioMonitorPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 135
+  },
+  "0x0020701c": {
+    "name": "VETMRadioMonitorPage::~VETMRadioMonitorPage",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 104
+  },
+  "0x002070a8": {
+    "name": "VETMRadioMonitorPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 120
+  },
+  "0x002070bc": {
+    "name": "VETMRadioMonitorPage::OnBtnAMMonitorClicked",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 125
+  },
+  "0x00207184": {
+    "name": "VETMRadioMonitorPage::OnBtnFMMonitorClicked",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 130
+  },
+  "0x0020724c": {
+    "name": "VETMRadioMonitorPage::Start",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 107
+  },
+  "0x00207280": {
+    "name": "VETMRadioMonitorPage::Resume",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 114
+  },
+  "0x002072b4": {
+    "name": "VETMRadioMonitorPage::VETMRadioMonitorPage",
+    "file": "display/page/etm/vetmradiomonitor.cpp",
+    "line": 45
+  },
   "0x00207bfc": {
-    "name": "VETMData::VETMData",
-    "file": "display/page/etm/vetmdata.cpp",
-    "line": 12
+    "name": "EtmDataInit",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2362,
+    "also": [
+      {
+        "file": "display/page/etm/vetmdata.cpp",
+        "line": 10
+      }
+    ]
   },
   "0x00207dd4": {
     "name": "VETMData::Instance",
     "file": "display/page/etm/vetmdata.cpp",
-    "line": 15
+    "line": 23
+  },
+  "0x00207e20": {
+    "name": "VETMData::~VETMData",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 18
+  },
+  "0x00207eac": {
+    "name": "VETMData::SetRadioMonitorType",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 31
   },
   "0x00207eb4": {
-    "name": "VETMData::GetTunerPsMode",
+    "name": "VETMData::GetRadioMonitorType",
     "file": "display/page/etm/vetmdata.cpp",
-    "line": 23
+    "line": 37
+  },
+  "0x00207ebc": {
+    "name": "VETMData::SetAdjustValueType",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 43
+  },
+  "0x00207ec4": {
+    "name": "VETMData::GetAdjustValueType",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 49
+  },
+  "0x00207ecc": {
+    "name": "VETMData::SetRadioMonitorFreq",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 55
+  },
+  "0x00207f74": {
+    "name": "VETMData::GetRadioMonitorFreq",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 61
+  },
+  "0x00207fac": {
+    "name": "EtmDataSetSetting",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2370,
+    "also": [
+      {
+        "file": "display/page/etm/vetmdata.cpp",
+        "line": 67
+      }
+    ]
+  },
+  "0x00207fc0": {
+    "name": "EtmDataGetSetting",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2376,
+    "also": [
+      {
+        "file": "display/page/etm/vetmdata.cpp",
+        "line": 73
+      }
+    ]
+  },
+  "0x00207fd4": {
+    "name": "VETMData::SetEtmHmiPicturePath",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 79
+  },
+  "0x00208164": {
+    "name": "VETMData::GetEtmHmiPicturePath",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 92
+  },
+  "0x0020818c": {
+    "name": "EtmDataSetBtInquiry",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2382,
+    "also": [
+      {
+        "file": "display/page/etm/vetmdata.cpp",
+        "line": 100
+      }
+    ]
+  },
+  "0x002081d4": {
+    "name": "EtmDataGetBtInquiry",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2392,
+    "also": [
+      {
+        "file": "display/page/etm/vetmdata.cpp",
+        "line": 106
+      }
+    ]
+  },
+  "0x0020820c": {
+    "name": "VETMData::GetEtmBtInquiryDataNum",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 112
+  },
+  "0x0020821c": {
+    "name": "VETMData::SetEtmBtDevicesSelectedIndex",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 118
+  },
+  "0x0020822c": {
+    "name": "VETMData::GetEtmBtDevicesSelectedIndex",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 124
+  },
+  "0x0020823c": {
+    "name": "VETMData::SetEtmPowerSpellerType",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 130
+  },
+  "0x0020824c": {
+    "name": "VETMData::GetEtmPowerSpellerType",
+    "file": "display/page/etm/vetmdata.cpp",
+    "line": 136
+  },
+  "0x00208264": {
+    "name": "VETMVersionMainPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmversionmain.cpp",
+    "line": 110
+  },
+  "0x002083b4": {
+    "name": "VETMVersionMainPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmversionmain.cpp",
+    "line": 95
+  },
+  "0x002083c8": {
+    "name": "VETMVersionMainPage::OnBtnHmiClicked",
+    "file": "display/page/etm/vetmversionmain.cpp",
+    "line": 100
+  },
+  "0x002083dc": {
+    "name": "VETMVersionMainPage::OnBtnDownloadClicked",
+    "file": "display/page/etm/vetmversionmain.cpp",
+    "line": 105
+  },
+  "0x002083f0": {
+    "name": "VETMVersionMainPage::Start",
+    "file": "display/page/etm/vetmversionmain.cpp",
+    "line": 83
+  },
+  "0x0020844c": {
+    "name": "VETMVersionMainPage::VETMVersionMainPage",
+    "file": "display/page/etm/vetmversionmain.cpp",
+    "line": 24
+  },
+  "0x00208e7c": {
+    "name": "VETMVersionHMIPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmversionhmi.cpp",
+    "line": 143
+  },
+  "0x00208fcc": {
+    "name": "VETMVersionHMIPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmversionhmi.cpp",
+    "line": 138
+  },
+  "0x00209018": {
+    "name": "VETMVersionHMIPage::UpdateList",
+    "file": "display/page/etm/vetmversionhmi.cpp",
+    "line": 82
+  },
+  "0x00209db8": {
+    "name": "VETMVersionHMIPage::Start",
+    "file": "display/page/etm/vetmversionhmi.cpp",
+    "line": 123
+  },
+  "0x00209df0": {
+    "name": "VETMVersionHMIPage::VETMVersionHMIPage",
+    "file": "display/page/etm/vetmversionhmi.cpp",
+    "line": 28
+  },
+  "0x0020a738": {
+    "name": "VETMSoftwarePage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 185
+  },
+  "0x0020a880": {
+    "name": "VETMSoftwarePage::Start",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 116
+  },
+  "0x0020a91c": {
+    "name": "VETMSoftwarePage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 131
+  },
+  "0x0020a930": {
+    "name": "VETMSoftwarePage::OnBtnPowerClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 136
+  },
+  "0x0020a95c": {
+    "name": "VETMSoftwarePage::OnBtnAudioClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 145
+  },
+  "0x0020a970": {
+    "name": "VETMSoftwarePage::OnBtnHmiClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 150
+  },
+  "0x0020a984": {
+    "name": "VETMSoftwarePage::OnBtnCarClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 155
+  },
+  "0x0020a998": {
+    "name": "VETMSoftwarePage::OnBtnPhoneClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 160
+  },
+  "0x0020a9ac": {
+    "name": "VETMSoftwarePage::OnBtnBluetoothClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 165
+  },
+  "0x0020a9c0": {
+    "name": "VETMSoftwarePage::OnBtnMirrorlinkClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 170
+  },
+  "0x0020a9d4": {
+    "name": "VETMSoftwarePage::OnBtnCarplayClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 175
+  },
+  "0x0020a9e8": {
+    "name": "VETMSoftwarePage::OnBtnAndroidautoClicked",
+    "file": "display/page/etm/vetmsoftware.cpp",
+    "line": 180
+  },
+  "0x0020a9fc": {
+    "name": "EtmSoftwareRowVisible",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2435,
+    "also": [
+      {
+        "file": "display/page/etm/vetmsoftware.cpp",
+        "line": 24
+      }
+    ]
+  },
+  "0x0020b9f4": {
+    "name": "VETMAudioManagePage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 167
+  },
+  "0x0020bab0": {
+    "name": "VETMAudioManagePage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 136
+  },
+  "0x0020bac4": {
+    "name": "VETMAudioManagePage::OnBtnVolumeClicked",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 141
+  },
+  "0x0020bad8": {
+    "name": "VETMAudioManagePage::OnBtnSoundClicked",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 146
+  },
+  "0x0020baec": {
+    "name": "VETMAudioManagePage::OnBtnLoudnessClicked",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 151
+  },
+  "0x0020bc7c": {
+    "name": "VETMAudioManagePage::OnBtnAudioClicked",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 162
+  },
+  "0x0020bd50": {
+    "name": "VETMAudioManagePage::init_screen",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 101
+  },
+  "0x0020c2bc": {
+    "name": "VETMAudioManagePage::Start",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 121
+  },
+  "0x0020c368": {
+    "name": "VETMAudioManagePage::VETMAudioManagePage",
+    "file": "display/page/etm/vetmaudiomanage.cpp",
+    "line": 25
+  },
+  "0x0020d128": {
+    "name": "VETMAudioVolumePage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmaudiovolume.cpp",
+    "line": 138
+  },
+  "0x0020d294": {
+    "name": "VETMAudioVolumePage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmaudiovolume.cpp",
+    "line": 133
+  },
+  "0x0020d32c": {
+    "name": "VETMAudioVolumePage::updateVolume",
+    "file": "display/page/etm/vetmaudiovolume.cpp",
+    "line": 106
+  },
+  "0x0020d41c": {
+    "name": "VETMAudioVolumePage::Start",
+    "file": "display/page/etm/vetmaudiovolume.cpp",
+    "line": 113
+  },
+  "0x0020d4bc": {
+    "name": "VETMAudioVolumePage::ReceiveMsg",
+    "file": "display/page/etm/vetmaudiovolume.cpp",
+    "line": 126
+  },
+  "0x0020d500": {
+    "name": "VETMAudioVolumePage::VETMAudioVolumePage",
+    "file": "display/page/etm/vetmaudiovolume.cpp",
+    "line": 52
+  },
+  "0x0020e98c": {
+    "name": "VETMSoundSettingPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmsoundsetting.cpp",
+    "line": 154
+  },
+  "0x0020ea40": {
+    "name": "VETMSoundSettingPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmsoundsetting.cpp",
+    "line": 149
+  },
+  "0x0020eb94": {
+    "name": "EtmFormatSignedToneOffset",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2445,
+    "also": [
+      {
+        "file": "display/page/etm/vetmsoundsetting.cpp",
+        "line": 120
+      }
+    ]
+  },
+  "0x0020fa4c": {
+    "name": "VETMSoundSettingPage::Start",
+    "file": "display/page/etm/vetmsoundsetting.cpp",
+    "line": 131
+  },
+  "0x0020faf0": {
+    "name": "VETMSoundSettingPage::VETMSoundSettingPage",
+    "file": "display/page/etm/vetmsoundsetting.cpp",
+    "line": 58
+  },
+  "0x00211544": {
+    "name": "VETMAudioFwPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmaudiofw.cpp",
+    "line": 163
+  },
+  "0x002115f8": {
+    "name": "VETMAudioFwPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmaudiofw.cpp",
+    "line": 158
+  },
+  "0x00211744": {
+    "name": "EtmFormatGalaSpeedKmh",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2453,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2459
+      },
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2465
+      },
+      {
+        "file": "display/page/etm/vetmaudiofw.cpp",
+        "line": 115
+      }
+    ]
+  },
+  "0x0021201c": {
+    "name": "VETMAudioFwPage::Start",
+    "file": "display/page/etm/vetmaudiofw.cpp",
+    "line": 135
+  },
+  "0x002120c0": {
+    "name": "VETMAudioFwPage::ReceiveMsg",
+    "file": "display/page/etm/vetmaudiofw.cpp",
+    "line": 148
+  },
+  "0x00212130": {
+    "name": "VETMAudioFwPage::VETMAudioFwPage",
+    "file": "display/page/etm/vetmaudiofw.cpp",
+    "line": 53
   },
   "0x002139a8": {
     "name": "VPhoneContactUpdatePage::VPhoneContactUpdatePage",
@@ -9521,6 +11264,746 @@
     "name": "VPhoneContactUpdatePage::OnProCeedButton",
     "file": "display/page/phone/vphonecontactupdatepage.cpp",
     "line": 156
+  },
+  "0x00214860": {
+    "name": "VETMTunerMonitorPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 341
+  },
+  "0x00214b48": {
+    "name": "VETMTunerMonitorPage::Resume",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 226
+  },
+  "0x00214b68": {
+    "name": "VETMTunerMonitorPage::TimeOut (invoked from VPageManager::UpdateHeadline every 20 ms)",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 260
+  },
+  "0x00214bb0": {
+    "name": "VETMTunerMonitorPage::refreshScreen (CO/ANT/IB helpers)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2787,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2792
+      },
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2799
+      },
+      {
+        "file": "display/page/etm/vetmtunermonitor.cpp",
+        "line": 161
+      }
+    ]
+  },
+  "0x00217254": {
+    "name": "VETMTunerMonitorPage::Start",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 220
+  },
+  "0x0021726c": {
+    "name": "VETMTunerMonitorPage::ReceiveMsg",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 232
+  },
+  "0x0021735c": {
+    "name": "VETMTunerMonitorPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 275
+  },
+  "0x002173d4": {
+    "name": "VETMTunerMonitorPage::OnBtnPreviousClicked",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 281
+  },
+  "0x00217448": {
+    "name": "VETMTunerMonitorPage::OnBtnNextClicked",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 290
+  },
+  "0x002174bc": {
+    "name": "VETMTunerMonitorPage::OnBtnSetupClicked",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 299
+  },
+  "0x002175bc": {
+    "name": "VETMTunerMonitorPage::RREUpHandler",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 306
+  },
+  "0x00217668": {
+    "name": "VETMTunerMonitorPage::RREDnHandler",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 316
+  },
+  "0x002177dc": {
+    "name": "VETMTunerMonitorPage::VETMTunerMonitorPage",
+    "file": "display/page/etm/vetmtunermonitor.cpp",
+    "line": 55
+  },
+  "0x002198e8": {
+    "name": "VETMTunerSetupMainPage::VETMTunerSetupMainPage",
+    "file": "display/page/etm/vetmtunersetupmain.cpp",
+    "line": 30
+  },
+  "0x00219db4": {
+    "name": "VETMTunerSetupMainPage::~VETMTunerSetupMainPage",
+    "file": "display/page/etm/vetmtunersetupmain.cpp",
+    "line": 73
+  },
+  "0x00219e44": {
+    "name": "VETMTunerSetupMainPage::ReceiveMsg",
+    "file": "display/page/etm/vetmtunersetupmain.cpp",
+    "line": 96
+  },
+  "0x0021a690": {
+    "name": "VETMTunerSetupMainPage::init_screen",
+    "file": "display/page/etm/vetmtunersetupmain.cpp",
+    "line": 76
+  },
+  "0x0021ac24": {
+    "name": "VETMTunerSetupMainPage::OnBackButton",
+    "file": "display/page/etm/vetmtunersetupmain.cpp",
+    "line": 113
+  },
+  "0x0021ac38": {
+    "name": "VETMTunerSetupMainPage::OnFrequencyButton",
+    "file": "display/page/etm/vetmtunersetupmain.cpp",
+    "line": 118
+  },
+  "0x0021ac58": {
+    "name": "VETMTunerSetupMainPage::OnSpecialButton",
+    "file": "display/page/etm/vetmtunersetupmain.cpp",
+    "line": 124
+  },
+  "0x0021acf4": {
+    "name": "VETMTunerSpecialSetupPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 451
+  },
+  "0x0021ae10": {
+    "name": "EtmSpecialSetupStep: OnLeftButton (OnRightButton at 0x0021aff8)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2559,
+    "also": [
+      {
+        "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+        "line": 376
+      }
+    ]
+  },
+  "0x0021b1f0": {
+    "name": "VETMTunerSpecialSetupPage::OnBackButton",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 387
+  },
+  "0x0021b204": {
+    "name": "VETMTunerSpecialSetupPage::OnListButton",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 392
+  },
+  "0x0021b35c": {
+    "name": "VETMTunerSpecialSetupPage::~VETMTunerSpecialSetupPage",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 212
+  },
+  "0x0021b4a0": {
+    "name": "VETMTunerSpecialSetupPage::OnLeftButton",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 418
+  },
+  "0x0021b564": {
+    "name": "VETMTunerSpecialSetupPage::OnRightButton",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 428
+  },
+  "0x0021b628": {
+    "name": "VETMTunerSpecialSetupPage::VETMTunerSpecialSetupPage",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 53
+  },
+  "0x0021d850": {
+    "name": "VETMTunerSpecialSetupPage::refresh_screen",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 296
+  },
+  "0x00220324": {
+    "name": "VETMTunerSpecialSetupPage::updateSpecialSettingInfo",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 266
+  },
+  "0x0022045c": {
+    "name": "VETMTunerSpecialSetupPage::ReceiveMsg",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 363
+  },
+  "0x002204c0": {
+    "name": "VETMTunerSpecialSetupPage::init_screen",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 215
+  },
+  "0x00222504": {
+    "name": "VETMTunerSpecialSetupPage::Start",
+    "file": "display/page/etm/vetmtunerspecialsetup.cpp",
+    "line": 352
+  },
+  "0x002225d0": {
+    "name": "VETMTunerTimerInfoPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 201
+  },
+  "0x0022269c": {
+    "name": "VETMTunerTimerInfoPage::~VETMTunerTimerInfoPage",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 89
+  },
+  "0x0022272c": {
+    "name": "VETMTunerTimerInfoPage::init_screen",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 92
+  },
+  "0x00222e88": {
+    "name": "VETMTunerTimerInfoPage::refresh_screen",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 116
+  },
+  "0x002234b4": {
+    "name": "VETMTunerTimerInfoPage::Resume",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 152
+  },
+  "0x00223530": {
+    "name": "VETMTunerTimerInfoPage::SelectItem",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 167
+  },
+  "0x00223600": {
+    "name": "VETMTunerTimerInfoPage::OnBackButton",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 174
+  },
+  "0x00223614": {
+    "name": "VETMTunerTimerInfoPage::OnListButton",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 179
+  },
+  "0x002236b0": {
+    "name": "VETMTunerTimerInfoPage::VETMTunerTimerInfoPage",
+    "file": "display/page/etm/vetmtunertimerinfo.cpp",
+    "line": 33
+  },
+  "0x00224368": {
+    "name": "VETMAdjustValuerPage::VETMAdjustValuerPage",
+    "file": "display/page/etm/vetmadjustvalue.cpp",
+    "line": 42
+  },
+  "0x00224880": {
+    "name": "VETMAdjustValuerPage::~VETMAdjustValuerPage",
+    "file": "display/page/etm/vetmadjustvalue.cpp",
+    "line": 91
+  },
+  "0x00224924": {
+    "name": "VETMAdjustValuerPage::updateScreen",
+    "file": "display/page/etm/vetmadjustvalue.cpp",
+    "line": 125
+  },
+  "0x00224a10": {
+    "name": "VETMAdjustValuerPage::setValue",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2749,
+    "also": [
+      {
+        "file": "display/page/etm/vetmadjustvalue.cpp",
+        "line": 132
+      }
+    ]
+  },
+  "0x00224b5c": {
+    "name": "VETMAdjustValuerPage::init_screen (spec table)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2704,
+    "also": [
+      {
+        "file": "display/page/etm/vetmadjustvalue.cpp",
+        "line": 94
+      }
+    ]
+  },
+  "0x002251b0": {
+    "name": "VETMAdjustValuerPage::OnBackButton",
+    "file": "display/page/etm/vetmadjustvalue.cpp",
+    "line": 191
+  },
+  "0x002251c4": {
+    "name": "VETMAdjustValuerPage::OnAddButton",
+    "file": "display/page/etm/vetmadjustvalue.cpp",
+    "line": 203
+  },
+  "0x002251e0": {
+    "name": "VETMAdjustValuerPage::OnMinusButton",
+    "file": "display/page/etm/vetmadjustvalue.cpp",
+    "line": 197
+  },
+  "0x002251fc": {
+    "name": "VETMAdjustValuerPage::OnToneBtnClicked",
+    "file": "display/page/etm/vetmadjustvalue.cpp",
+    "line": 209
+  },
+  "0x0022534c": {
+    "name": "VETMTunerSpellerPage::VETMTunerSpellerPage",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 38
+  },
+  "0x00226728": {
+    "name": "VETMTunerSpellerPage::~VETMTunerSpellerPage",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 158
+  },
+  "0x0022680c": {
+    "name": "VETMTunerSpellerPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 280
+  },
+  "0x00226820": {
+    "name": "VETMTunerSpellerPage::OnBtnFMClicked",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 286
+  },
+  "0x00226968": {
+    "name": "VETMTunerSpellerPage::OnBtnAMClicked",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 291
+  },
+  "0x00226ab0": {
+    "name": "VETMTunerSpellerPage::OnBtnAutoClicked",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 296
+  },
+  "0x00226aec": {
+    "name": "VETMTunerSpellerPage::OnBtnEnterClicked",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 305
+  },
+  "0x00226b2c": {
+    "name": "VETMTunerSpellerPage::updateSpeller (range check)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2493,
+    "also": [
+      {
+        "file": "display/page/etm/vetmtunerspeller.cpp",
+        "line": 195
+      }
+    ]
+  },
+  "0x00226d94": {
+    "name": "VETMTunerSpellerPage::refresh_screen",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 167
+  },
+  "0x00227cd0": {
+    "name": "VETMTunerSpellerPage::ReceiveMsg",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 214
+  },
+  "0x00228194": {
+    "name": "VETMTunerSpellerPage::OnBtnBackspaceClicked",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 314
+  },
+  "0x002281d8": {
+    "name": "VETMTunerSpellerPage::inputString (validation predicate)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2470,
+    "also": [
+      {
+        "file": "display/page/etm/vetmtunerspeller.cpp",
+        "line": 322
+      }
+    ]
+  },
+  "0x002283d0": {
+    "name": "VETMTunerSpellerPage::OnBtnDialDotClicked",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 342
+  },
+  "0x00228924": {
+    "name": "VETMTunerSpellerPage::TimeOut (20 ms tick from VPageManager::UpdateHeadline)",
+    "file": "display/page/etm/vetmtunerspeller.cpp",
+    "line": 242
+  },
+  "0x002289a4": {
+    "name": "VETMHmiLookFeelPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 193
+  },
+  "0x00228b34": {
+    "name": "VETMHmiLookFeelPage::isPictureFile",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2938
+  },
+  "0x002290f8": {
+    "name": "VETMHmiLookFeelPage::findPictureFromSD",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 108
+  },
+  "0x0022944c": {
+    "name": "VETMHmiLookFeelPage::OnBackButton",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 130
+  },
+  "0x00229460": {
+    "name": "VETMHmiLookFeelPage::OnBrightButton",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 135
+  },
+  "0x0022948c": {
+    "name": "VETMHmiLookFeelPage::OnScreenTestButton",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 142
+  },
+  "0x002294a0": {
+    "name": "VETMHmiLookFeelPage::OnLoadPicButton",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 147
+  },
+  "0x00229658": {
+    "name": "VETMHmiLookFeelPage::RREUpHandler",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 154
+  },
+  "0x002296c8": {
+    "name": "VETMHmiLookFeelPage::RREDnHandler",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 165
+  },
+  "0x00229820": {
+    "name": "VETMHmiLookFeelPage::VETMHmiLookFeelPage",
+    "file": "display/page/etm/vetmhmilookfeelpage.cpp",
+    "line": 37
+  },
+  "0x0022a244": {
+    "name": "VETMHmiPicViewPage::End",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 112
+  },
+  "0x0022a28c": {
+    "name": "VETMHmiPicViewPage::IgdtTouchScreenHandler",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 121
+  },
+  "0x0022a398": {
+    "name": "VETMHmiPicViewPage::~VETMHmiPicViewPage",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 78
+  },
+  "0x0022a52c": {
+    "name": "VETMHmiPicViewPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 174
+  },
+  "0x0022a5e0": {
+    "name": "scr_etm_hmi_pic_viewer_set_image_info",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 31
+  },
+  "0x0022a6e0": {
+    "name": "VETMHmiPicViewPage::getPictureInfo",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 93
+  },
+  "0x0022a784": {
+    "name": "VETMHmiPicViewPage::getDisplayImageInfo",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 98
+  },
+  "0x0022b6d8": {
+    "name": "VETMHmiPicViewPage::VETMHmiPicViewPage",
+    "file": "display/page/etm/vetmhmipicviewerpage.cpp",
+    "line": 60
+  },
+  "0x0022b8d8": {
+    "name": "VETMTouchScreenTestPage::~VETMTouchScreenTestPage",
+    "file": "display/page/etm/vetmtouchscreentest.cpp",
+    "line": 35
+  },
+  "0x0022b960": {
+    "name": "VETMTouchScreenTestPage::RREPushHandler",
+    "file": "display/page/etm/vetmtouchscreentest.cpp",
+    "line": 65
+  },
+  "0x0022b9cc": {
+    "name": "VETMTouchScreenTestPage::IgdtTouchScreenHandler",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2952,
+    "also": [
+      {
+        "file": "display/page/etm/vetmtouchscreentest.cpp",
+        "line": 45
+      }
+    ]
+  },
+  "0x0022be18": {
+    "name": "VETMTouchScreenTestPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmtouchscreentest.cpp",
+    "line": 77
+  },
+  "0x0022be94": {
+    "name": "VETMTouchScreenTestPage::VETMTouchScreenTestPage",
+    "file": "display/page/etm/vetmtouchscreentest.cpp",
+    "line": 20
+  },
+  "0x0022c088": {
+    "name": "VETMTouchScreenTestPage::init_screen",
+    "file": "display/page/etm/vetmtouchscreentest.cpp",
+    "line": 38
+  },
+  "0x0022c0e4": {
+    "name": "VETMSwTelMainPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmswtelmainpage.cpp",
+    "line": 207
+  },
+  "0x0022c1a8": {
+    "name": "VETMSwTelMainPage::~VETMSwTelMainPage",
+    "file": "display/page/etm/vetmswtelmainpage.cpp",
+    "line": 109
+  },
+  "0x0022c39c": {
+    "name": "VETMSwTelMainPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmswtelmainpage.cpp",
+    "line": 202
+  },
+  "0x0022c3bc": {
+    "name": "VETMSwTelMainPage::refresh_screen",
+    "file": "display/page/etm/vetmswtelmainpage.cpp",
+    "line": 112
+  },
+  "0x0022ce84": {
+    "name": "VETMSwTelMainPage::updateDisplayInfo",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 3050,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3059
+      },
+      {
+        "file": "display/page/etm/vetmswtelmainpage.cpp",
+        "line": 126
+      }
+    ]
+  },
+  "0x0022da50": {
+    "name": "VETMSwTelMainPage::VETMSwTelMainPage",
+    "file": "display/page/etm/vetmswtelmainpage.cpp",
+    "line": 49
+  },
+  "0x0022e978": {
+    "name": "VETMSwBtMainPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 282
+  },
+  "0x0022ea3c": {
+    "name": "VETMSwBtMainPage::~VETMSwBtMainPage",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 118
+  },
+  "0x0022eb64": {
+    "name": "VETMSwBtMainPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 254
+  },
+  "0x0022eb78": {
+    "name": "VETMSwBtMainPage::OnBtnErrorLogClicked",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 259
+  },
+  "0x0022eb94": {
+    "name": "VETMSwBtMainPage::OnBtnDeviceRangeClicked",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 265
+  },
+  "0x0022ebb0": {
+    "name": "VETMSwBtMainPage::OnBtnAuthProcedureClicked",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 271
+  },
+  "0x0022ed34": {
+    "name": "VETMSwBtMainPage::Resume",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 228
+  },
+  "0x0022ed70": {
+    "name": "VETMSwBtMainPage::refresh_screen",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 142
+  },
+  "0x0022f5cc": {
+    "name": "VETMSwBtMainPage::updateDisplayInfo",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 164
+  },
+  "0x0022f92c": {
+    "name": "VETMSwBtMainPage::ReceiveMsg",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 238
+  },
+  "0x0022f9b4": {
+    "name": "VETMSwBtMainPage::init_screen",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 121
+  },
+  "0x0022fd48": {
+    "name": "VETMSwBtMainPage::VETMSwBtMainPage",
+    "file": "display/page/etm/vetmswbtmainpage.cpp",
+    "line": 36
+  },
+  "0x00230c9c": {
+    "name": "VETMBtErrorLogPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmbterrorlogpage.cpp",
+    "line": 150
+  },
+  "0x00230e0c": {
+    "name": "VETMBtErrorLogPage::BindDataToItem",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2999,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3013
+      },
+      {
+        "file": "display/page/etm/vetmbterrorlogpage.cpp",
+        "line": 121
+      }
+    ]
+  },
+  "0x00231718": {
+    "name": "VETMBtErrorLogPage::~VETMBtErrorLogPage",
+    "file": "display/page/etm/vetmbterrorlogpage.cpp",
+    "line": 79
+  },
+  "0x0023187c": {
+    "name": "VETMBtErrorLogPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmbterrorlogpage.cpp",
+    "line": 145
+  },
+  "0x002318a0": {
+    "name": "VETMBtErrorLogPage::Start",
+    "file": "display/page/etm/vetmbterrorlogpage.cpp",
+    "line": 82
+  },
+  "0x002318e8": {
+    "name": "VETMBtErrorLogPage::ReceiveMsg",
+    "file": "display/page/etm/vetmbterrorlogpage.cpp",
+    "line": 98
+  },
+  "0x00231990": {
+    "name": "VETMBtErrorLogPage::VETMBtErrorLogPage",
+    "file": "display/page/etm/vetmbterrorlogpage.cpp",
+    "line": 35
+  },
+  "0x002329ac": {
+    "name": "VETMBtDevicesPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 185
+  },
+  "0x00232afc": {
+    "name": "VETMBtDevicesPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 180
+  },
+  "0x00232b10": {
+    "name": "VETMBtDevicesPage::OnItemClicked",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 171
+  },
+  "0x00232b3c": {
+    "name": "VETMBtDevicesPage::BindDataToItem (also 0x002355d4)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2958,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2982
+      },
+      {
+        "file": "display/page/etm/vetmbtdevicespage.cpp",
+        "line": 159
+      }
+    ]
+  },
+  "0x00232fc4": {
+    "name": "VETMBtDevicesPage::~VETMBtDevicesPage",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 106
+  },
+  "0x002330d4": {
+    "name": "VETMBtDevicesPage::Start",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 117
+  },
+  "0x0023312c": {
+    "name": "VETMBtDevicesPage::Resume",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 129
+  },
+  "0x00233168": {
+    "name": "VETMBtDevicesPage::ReceiveMsg",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 140
+  },
+  "0x00233228": {
+    "name": "VETMBtDevicesPage::CreateScrollbar",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 36
+  },
+  "0x00233648": {
+    "name": "VETMBtDevicesPage::VETMBtDevicesPage",
+    "file": "display/page/etm/vetmbtdevicespage.cpp",
+    "line": 58
+  },
+  "0x0023456c": {
+    "name": "VETMBtDeviceInfoPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 213
+  },
+  "0x00234778": {
+    "name": "VETMBtDeviceInfoPage::~VETMBtDeviceInfoPage",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 106
+  },
+  "0x00234794": {
+    "name": "VETMBtDeviceInfoPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 208
+  },
+  "0x002347b8": {
+    "name": "VETMBtDeviceInfoPage::Resume",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 194
+  },
+  "0x002347fc": {
+    "name": "VETMBtDeviceInfoPage::refresh_screen",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 109
+  },
+  "0x002355d4": {
+    "name": "VETMBtDeviceInfoPage::updateDisplayInfo",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 127
+  },
+  "0x00235918": {
+    "name": "VETMBtDeviceInfoPage::Start",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 182
+  },
+  "0x00235964": {
+    "name": "VETMBtDeviceInfoPage::VETMBtDeviceInfoPage",
+    "file": "display/page/etm/vetmbtdeviceinfo.cpp",
+    "line": 49
   },
   "0x002366d0": {
     "name": "VPhoneCallStackUpdatePage::IgdtKeyHandler",
@@ -9701,6 +12184,417 @@
     "name": "vconfirmbtswdlinprogress::OnOKClicked",
     "file": "display/page/popup/vconfirmbtswdlinprogress.cpp",
     "line": 74
+  },
+  "0x0023b9d4": {
+    "name": "VETMSwCarMainPage::~VETMSwCarMainPage",
+    "file": "display/page/etm/vetmswcarmainpage.cpp",
+    "line": 113
+  },
+  "0x0023bd60": {
+    "name": "VETMSwCarMainPage::refresh_screen",
+    "file": "display/page/etm/vetmswcarmainpage.cpp",
+    "line": 116
+  },
+  "0x0023cc20": {
+    "name": "VETMSwCarMainPage::updateDisplayInfo",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 3097,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3103
+      },
+      {
+        "file": "display/page/etm/vetmswcarmainpage.cpp",
+        "line": 142
+      }
+    ]
+  },
+  "0x0023d5a4": {
+    "name": "VETMSwCarMainPage::init_screen",
+    "file": "display/page/etm/vetmswcarmainpage.cpp",
+    "line": 167
+  },
+  "0x0023d658": {
+    "name": "VETMSwCarMainPage::Start",
+    "file": "display/page/etm/vetmswcarmainpage.cpp",
+    "line": 179
+  },
+  "0x0023d700": {
+    "name": "VETMSwCarMainPage::ReceiveMsg",
+    "file": "display/page/etm/vetmswcarmainpage.cpp",
+    "line": 195
+  },
+  "0x0023d774": {
+    "name": "VETMSwCarMainPage::VETMSwCarMainPage",
+    "file": "display/page/etm/vetmswcarmainpage.cpp",
+    "line": 44
+  },
+  "0x0023e4c0": {
+    "name": "VETMCarDiagMainPage::VETMCarDiagMainPage",
+    "file": "display/page/etm/vetmcardiagmainpage.cpp",
+    "line": 10
+  },
+  "0x0023e64c": {
+    "name": "VETMCarMuCodePage::VETMCarMuCodePage",
+    "file": "display/page/etm/vetmcarmucodepage.cpp",
+    "line": 10
+  },
+  "0x0023e788": {
+    "name": "VETMMediaMonitorPage::~VETMMediaMonitorPage",
+    "file": "display/page/etm/vetmmediamonitor.cpp",
+    "line": 86
+  },
+  "0x0023e97c": {
+    "name": "VETMMediaMonitorPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmmediamonitor.cpp",
+    "line": 124
+  },
+  "0x0023e990": {
+    "name": "VETMMediaMonitorPage::OnBtnFileInfoClicked",
+    "file": "display/page/etm/vetmmediamonitor.cpp",
+    "line": 129
+  },
+  "0x0023e9cc": {
+    "name": "VETMMediaMonitorPage::refresh_screen",
+    "file": "display/page/etm/vetmmediamonitor.cpp",
+    "line": 89
+  },
+  "0x0023edb8": {
+    "name": "VETMMediaMonitorPage::updateDisplayInfo",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 3110,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3127
+      },
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3132
+      },
+      {
+        "file": "display/page/etm/vetmmediamonitor.cpp",
+        "line": 97
+      }
+    ]
+  },
+  "0x0023f878": {
+    "name": "VETMMediaMonitorPage::VETMMediaMonitorPage",
+    "file": "display/page/etm/vetmmediamonitor.cpp",
+    "line": 31
+  },
+  "0x002404cc": {
+    "name": "VETMMediaFileInfoPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmmediafileinfo.cpp",
+    "line": 136
+  },
+  "0x00240590": {
+    "name": "VETMMediaFileInfoPage::~VETMMediaFileInfoPage",
+    "file": "display/page/etm/vetmmediafileinfo.cpp",
+    "line": 81
+  },
+  "0x00240740": {
+    "name": "VETMMediaFileInfoPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmmediafileinfo.cpp",
+    "line": 131
+  },
+  "0x00240760": {
+    "name": "VETMMediaFileInfoPage::refresh_screen",
+    "file": "display/page/etm/vetmmediafileinfo.cpp",
+    "line": 84
+  },
+  "0x00240c90": {
+    "name": "VETMMediaFileInfoPage::updateDisplayInfo",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 3146,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 3159
+      },
+      {
+        "file": "display/page/etm/vetmmediafileinfo.cpp",
+        "line": 93
+      }
+    ]
+  },
+  "0x00241198": {
+    "name": "VETMMediaFileInfoPage::ReceiveMsg",
+    "file": "display/page/etm/vetmmediafileinfo.cpp",
+    "line": 121
+  },
+  "0x0024126c": {
+    "name": "VETMMediaFileInfoPage::VETMMediaFileInfoPage",
+    "file": "display/page/etm/vetmmediafileinfo.cpp",
+    "line": 31
+  },
+  "0x00241e5c": {
+    "name": "VETMPowerManagerPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 192
+  },
+  "0x00242128": {
+    "name": "VETMPowerManagerPage::refresh_screen",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 98
+  },
+  "0x002421e8": {
+    "name": "VETMPowerManagerPage::updateDisplayInfo",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 109
+  },
+  "0x00242860": {
+    "name": "VETMPowerManagerPage::ReceiveMsg",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 143
+  },
+  "0x002428c4": {
+    "name": "VETMPowerManagerPage::Start",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 121
+  },
+  "0x00242938": {
+    "name": "VETMPowerManagerPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 153
+  },
+  "0x0024294c": {
+    "name": "VETMPowerManagerPage::OnBtnHourClicked",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 158
+  },
+  "0x0024296c": {
+    "name": "VETMPowerManagerPage::OnBtnTelClicked",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 176
+  },
+  "0x0024298c": {
+    "name": "VETMPowerManagerPage::OnBtnStandbyClicked",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 164
+  },
+  "0x002429ac": {
+    "name": "VETMPowerManagerPage::OnBtnWakeupClicked",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 170
+  },
+  "0x002429cc": {
+    "name": "VETMPowerManagerPage::OnBtnRestorClicked",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 182
+  },
+  "0x002429fc": {
+    "name": "VETMPowerManagerPage::VETMPowerManagerPage",
+    "file": "display/page/etm/vetmpowermanage.cpp",
+    "line": 26
+  },
+  "0x002438a0": {
+    "name": "VETMPowerSpellerPage::VETMPowerSpellerPage",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 32
+  },
+  "0x002447e0": {
+    "name": "VETMPowerSpellerPage::~VETMPowerSpellerPage",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 121
+  },
+  "0x002448c4": {
+    "name": "VETMPowerSpellerPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 199
+  },
+  "0x002448d8": {
+    "name": "VETMPowerSpellerPage::OnBtnEnterClicked (0x8f:0x27 timer set)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2851,
+    "also": [
+      {
+        "file": "control_logic/subsystem/proxy_decoders.cpp",
+        "line": 2882
+      },
+      {
+        "file": "display/page/etm/vetmpowerspeller.cpp",
+        "line": 205
+      }
+    ]
+  },
+  "0x00244998": {
+    "name": "VETMPowerSpellerPage::updateSpeller",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2825,
+    "also": [
+      {
+        "file": "display/page/etm/vetmpowerspeller.cpp",
+        "line": 159
+      }
+    ]
+  },
+  "0x00244a78": {
+    "name": "VETMPowerSpellerPage::Start",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 181
+  },
+  "0x00244b30": {
+    "name": "VETMPowerSpellerPage::OnBtnBackspaceClicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 233
+  },
+  "0x00244b74": {
+    "name": "VETMPowerSpellerPage::inputString",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 173
+  },
+  "0x00244bb8": {
+    "name": "VETMPowerSpellerPage::OnBtnDialDotClicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 241
+  },
+  "0x00244c34": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo0Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 243
+  },
+  "0x00244cb0": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo1Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 245
+  },
+  "0x00244d2c": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo2Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 247
+  },
+  "0x00244da8": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo3Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 249
+  },
+  "0x00244e24": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo4Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 251
+  },
+  "0x00244ea0": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo5Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 253
+  },
+  "0x00244f1c": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo6Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 255
+  },
+  "0x00244f98": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo7Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 257
+  },
+  "0x00245014": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo8Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 259
+  },
+  "0x00245090": {
+    "name": "VETMPowerSpellerPage::OnBtnDialNo9Clicked",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 261
+  },
+  "0x0024510c": {
+    "name": "VETMPowerSpellerPage::init_screen",
+    "file": "display/page/etm/vetmpowerspeller.cpp",
+    "line": 124
+  },
+  "0x00245504": {
+    "name": "VETMHardwareMainPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmhardwaremain.cpp",
+    "line": 188
+  },
+  "0x002455e4": {
+    "name": "VETMHardwareMainPage::~VETMHardwareMainPage",
+    "file": "display/page/etm/vetmhardwaremain.cpp",
+    "line": 97
+  },
+  "0x0024570c": {
+    "name": "VETMHardwareMainPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmhardwaremain.cpp",
+    "line": 178
+  },
+  "0x00245720": {
+    "name": "VETMHardwareMainPage::OnBtnMicrophonesClicked",
+    "file": "display/page/etm/vetmhardwaremain.cpp",
+    "line": 183
+  },
+  "0x00245734": {
+    "name": "VETMHardwareMainPage::Start",
+    "file": "display/page/etm/vetmhardwaremain.cpp",
+    "line": 144
+  },
+  "0x002457a8": {
+    "name": "VETMHardwareMainPage::refresh_screen",
+    "file": "display/page/etm/vetmhardwaremain.cpp",
+    "line": 100
+  },
+  "0x00245c40": {
+    "name": "VETMHardwareMainPage::updateDisplayInfo (Gateway Time/Date)",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2923,
+    "also": [
+      {
+        "file": "display/page/etm/vetmhardwaremain.cpp",
+        "line": 118
+      }
+    ]
+  },
+  "0x0024663c": {
+    "name": "VETMHardwareMainPage::VETMHardwareMainPage",
+    "file": "display/page/etm/vetmhardwaremain.cpp",
+    "line": 25
+  },
+  "0x002471c8": {
+    "name": "VETMHardwarePartsPage::~VETMHardwarePartsPage",
+    "file": "display/page/etm/vetmhwpartspage.cpp",
+    "line": 16
+  },
+  "0x00247578": {
+    "name": "VETMHardwarePartsPage::VETMHardwarePartsPage",
+    "file": "display/page/etm/vetmhwpartspage.cpp",
+    "line": 10
+  },
+  "0x00247dbc": {
+    "name": "VETMHwMicrophonePage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmhwmicrophone.cpp",
+    "line": 155
+  },
+  "0x00247f04": {
+    "name": "VETMHwMicrophonePage::Start",
+    "file": "display/page/etm/vetmhwmicrophone.cpp",
+    "line": 109
+  },
+  "0x00247fd8": {
+    "name": "VETMHwMicrophonePage::RREUpHandler",
+    "file": "display/page/etm/vetmhwmicrophone.cpp",
+    "line": 133
+  },
+  "0x0024807c": {
+    "name": "VETMHwMicrophonePage::RREDnHandler",
+    "file": "display/page/etm/vetmhwmicrophone.cpp",
+    "line": 139
+  },
+  "0x0024811c": {
+    "name": "VETMHwMicrophonePage::RREPushHandler",
+    "file": "display/page/etm/vetmhwmicrophone.cpp",
+    "line": 145
+  },
+  "0x002481b0": {
+    "name": "VETMHwMicrophonePage::ReceiveMsg",
+    "file": "display/page/etm/vetmhwmicrophone.cpp",
+    "line": 126
+  },
+  "0x00248554": {
+    "name": "VETMHwMicrophonePage::VETMHwMicrophonePage",
+    "file": "display/page/etm/vetmhwmicrophone.cpp",
+    "line": 39
   },
   "0x00249a50": {
     "name": "VSoundSetupData::Instance",
@@ -10031,7 +12925,7 @@
   "0x00272788": {
     "name": "VBAPProxy::OnSetBAPClimateRearTemperature",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 612
+    "line": 613
   },
   "0x002727c4": {
     "name": "VClimateMainPage::OnRearTemIncreaseBtnClick",
@@ -10121,7 +13015,7 @@
   "0x00276e90": {
     "name": "VBAPProxy::OnSetBAPClimateACSetup",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 592,
+    "line": 593,
     "also": [
       {
         "file": "display/page/climate/vClimate_main.cpp",
@@ -10147,7 +13041,7 @@
   "0x00276fd8": {
     "name": "VBAPProxy::OnSetBAPClimateRearLock",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 606,
+    "line": 607,
     "also": [
       {
         "file": "display/page/climate/vClimate_main.cpp",
@@ -10158,7 +13052,7 @@
   "0x00277044": {
     "name": "VBAPProxy::OnSetBAPClimateSYNC",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 600,
+    "line": 601,
     "also": [
       {
         "file": "display/page/climate/vClimate_main.cpp",
@@ -10229,12 +13123,12 @@
   "0x0027b29c": {
     "name": "VBAPProxy::OnSetBAPWdwAutoClose",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 302
+    "line": 303
   },
   "0x0027b2d0": {
     "name": "VBAPProxy::OnSetBAPOpenComfort",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 308
+    "line": 309
   },
   "0x0027b33c": {
     "name": "VCarOpenClosePage::OnBtnLockClicked",
@@ -10514,17 +13408,17 @@
   "0x002875d4": {
     "name": "VBAPProxy::OnSetBAPMirror",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 263
+    "line": 264
   },
   "0x00287688": {
     "name": "VBAPProxy::OnSetBAPAutoWiperReverse",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 284
+    "line": 285
   },
   "0x002876c4": {
     "name": "VBAPProxy::OnSetBAPAutoWiper",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 278
+    "line": 279
   },
   "0x00287710": {
     "name": "VCarSightPage::CreateScrollBar",
@@ -10594,7 +13488,7 @@
   "0x00292034": {
     "name": "VBAPProxy::OnSetBAPClimateSeatWheelHeater",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 501,
+    "line": 502,
     "also": [
       {
         "file": "display/page/climate/vClimate_setup.cpp",
@@ -10605,7 +13499,7 @@
   "0x00292104": {
     "name": "VBAPProxy::OnSetBAPClimateAutoWinHeater",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 574,
+    "line": 575,
     "also": [
       {
         "file": "display/page/climate/vClimate_setup.cpp",
@@ -10621,7 +13515,7 @@
   "0x002921dc": {
     "name": "VBAPProxy::OnSetBAPClimateAutoAuxiliaryHeater",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 580,
+    "line": 581,
     "also": [
       {
         "file": "display/page/climate/vClimate_setup.cpp",
@@ -10632,7 +13526,7 @@
   "0x00292248": {
     "name": "VBAPProxy::OnSetBAPClimateAutoAirCirculation",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 586,
+    "line": 587,
     "also": [
       {
         "file": "display/page/climate/vClimate_setup.cpp",
@@ -10789,7 +13683,7 @@
   "0x0029b5e8": {
     "name": "VBAPProxy::OnsetBapSelectProfile",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 728,
+    "line": 729,
     "also": [
       {
         "file": "display/page/popup/vcar_fpa.cpp",
@@ -10915,7 +13809,7 @@
   "0x002a2c30": {
     "name": "VBAPProxy::OnSetBAPSteelWheelHeaterAutoOnOff",
     "file": "control_logic/subsystem/bap/vbapproxy.cpp",
-    "line": 542,
+    "line": 543,
     "also": [
       {
         "file": "display/page/car/vcar_climate.cpp",
@@ -10927,6 +13821,26 @@
     "name": "VCarClimatePage::VCarClimatePage",
     "file": "display/page/car/vcar_climate.cpp",
     "line": 40
+  },
+  "0x002a38d8": {
+    "name": "vdiag_mqb_displaytest::Start",
+    "file": "display/page/diag/vdiag_mqb_displaytest.cpp",
+    "line": 31
+  },
+  "0x002a3908": {
+    "name": "vdiag_mqb_displaytest::~vdiag_mqb_displaytest",
+    "file": "display/page/diag/vdiag_mqb_displaytest.cpp",
+    "line": 20
+  },
+  "0x002a3990": {
+    "name": "hmi_mqb_display_test_presentation_handler",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2062
+  },
+  "0x002a39ec": {
+    "name": "vdiag_mqb_displaytest::vdiag_mqb_displaytest",
+    "file": "display/page/diag/vdiag_mqb_displaytest.cpp",
+    "line": 15
   },
   "0x002a3cdc": {
     "name": "VClimateTimerAdjustmentPage::LoadFromProxy",
@@ -14087,11 +17001,11 @@
   "0x0032072c": {
     "name": "DrawScreen (per-screen body)",
     "file": "display/igdt/igdt_scene.cpp",
-    "line": 413,
+    "line": 415,
     "also": [
       {
         "file": "display/igdt/igdt_scene.cpp",
-        "line": 432
+        "line": 434
       }
     ]
   },
@@ -14358,7 +17272,7 @@
   "0x00326b3c": {
     "name": "IgdtSwap",
     "file": "display/igdt/igdt_gl.cpp",
-    "line": 760
+    "line": 819
   },
   "0x00326ee8": {
     "name": "DrawTexturedQuad (tail, also inlined in 0x00326b3c)",
@@ -14414,27 +17328,27 @@
   "0x0032cc70": {
     "name": "VCarPlayProxy::Init",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 91
+    "line": 87
   },
   "0x0032cd7c": {
     "name": "VCarPlayProxy::Instance",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 83
+    "line": 79
   },
   "0x0032e67c": {
     "name": "VCarPlayProxy::SendVersionInfo",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 102
+    "line": 98
   },
   "0x0032eb10": {
     "name": "VCarPlayProxy::GetVersion",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 96
+    "line": 92
   },
   "0x003302f8": {
     "name": "VCarPlayProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 125
+    "line": 121
   },
   "0x003313f0": {
     "name": "VCallInterActiveCtrl::MakeConferenceCallName",
@@ -14659,7 +17573,7 @@
   "0x00348d20": {
     "name": "VAppConnectProxy::ClearSystemAppConnectionPlist",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 244
+    "line": 251
   },
   "0x0034ac5c": {
     "name": "VAppConnectProxy::RecieveVmfMsg",
@@ -14754,17 +17668,73 @@
   "0x0036b0a4": {
     "name": "VCarLifeProxy::Init",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 146
+    "line": 142
   },
   "0x0036b14c": {
     "name": "VCarLifeProxy::Instance",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 138
+    "line": 134
   },
   "0x0036ca04": {
     "name": "VCarLifeProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 152
+    "line": 148
+  },
+  "0x0036e118": {
+    "name": "VETMMirrorLink_Main::IgdtKeyHandler",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 341
+  },
+  "0x0036e1e8": {
+    "name": "VETMMirrorLink_Main::OnVisibilityChanged",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 255
+  },
+  "0x0036e410": {
+    "name": "VETMMirrorLink_Main::OnBtnDropdownDistanceItem1Clicked",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 289
+  },
+  "0x0036e52c": {
+    "name": "VETMMirrorLink_Main::OnBtnDropdownDistanceItem2Clicked",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 304
+  },
+  "0x0036e644": {
+    "name": "VETMMirrorLink_Main::OnBtnBackClicked",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 271
+  },
+  "0x0036e658": {
+    "name": "VETMMirrorLink_Main::OnBtnDistanceClicked",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 276
+  },
+  "0x0036e760": {
+    "name": "VETMMirrorLink_Main::OnBtnDeviceLoceClicked",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 319
+  },
+  "0x0036e880": {
+    "name": "VETMMirrorLink_Main::OnBtnScreenSaverClicked",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 330
+  },
+  "0x0036e9b0": {
+    "name": "VETMMirrorLink_Main::~VETMMirrorLink_Main",
+    "file": "display/page/etm/vetmirrorlinkmain.cpp",
+    "line": 216
+  },
+  "0x0036ed20": {
+    "name": "VETMMirrorLink_Main::VETMMirrorLink_Main",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 3195,
+    "also": [
+      {
+        "file": "display/page/etm/vetmirrorlinkmain.cpp",
+        "line": 46
+      }
+    ]
   },
   "0x00370ccc": {
     "name": "VCarStartStop::UpdateFsgOptions",
@@ -15004,7 +17974,7 @@
   "0x0037d034": {
     "name": "EvaluateSafeCodePinSubmit",
     "file": "control_logic/subsystem/proxy_decoders.cpp",
-    "line": 1733,
+    "line": 1741,
     "also": [
       {
         "file": "display/page/system_setup/vsystemsafecodeinputpage.cpp",
@@ -15090,22 +18060,22 @@
   "0x00382c90": {
     "name": "VAndroidAutoProxy::Init",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 165
+    "line": 161
   },
   "0x00382e40": {
     "name": "VAndroidAutoProxy::Instance",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 157
+    "line": 153
   },
   "0x00384fe0": {
     "name": "VAndroidAutoProxy::GetVersion",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 171
+    "line": 167
   },
   "0x003859b0": {
     "name": "VAndroidAutoProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 177
+    "line": 173
   },
   "0x00386f54": {
     "name": "hmi_popup_climate_function_failure_event_handler",
@@ -15166,6 +18136,36 @@
     "name": "vClimateSetUpNotAvailable::OnOKClicked",
     "file": "display/page/popup/vclimatesetupnotavailable.cpp",
     "line": 98
+  },
+  "0x003888f4": {
+    "name": "VETMCarPlay::IgdtKeyHandler",
+    "file": "display/page/etm/vetmcarplay.cpp",
+    "line": 135
+  },
+  "0x003889a8": {
+    "name": "VETMCarPlay::OnBtnBackClicked",
+    "file": "display/page/etm/vetmcarplay.cpp",
+    "line": 121
+  },
+  "0x003889bc": {
+    "name": "VETMCarPlay::OnBtnDDsClicked",
+    "file": "display/page/etm/vetmcarplay.cpp",
+    "line": 126
+  },
+  "0x00388a8c": {
+    "name": "VETMCarPlay::~VETMCarPlay",
+    "file": "display/page/etm/vetmcarplay.cpp",
+    "line": 97
+  },
+  "0x00388b10": {
+    "name": "VETMCarPlay::Start",
+    "file": "display/page/etm/vetmcarplay.cpp",
+    "line": 100
+  },
+  "0x00388c30": {
+    "name": "VETMCarPlay::VETMCarPlay",
+    "file": "display/page/etm/vetmcarplay.cpp",
+    "line": 25
   },
   "0x00389824": {
     "name": "VCarPersonalMain::UpdateListDisplay",
@@ -15377,6 +18377,259 @@
     "file": "display/page/popup/vvoicedialerror.cpp",
     "line": 75
   },
+  "0x0039f960": {
+    "name": "VETMAndroidAutoMain::~VETMAndroidAutoMain",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 104
+  },
+  "0x0039f9ec": {
+    "name": "VETMAndroidAutoMain::RREUpHandler",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 181
+  },
+  "0x0039fa7c": {
+    "name": "VETMAndroidAutoMain::RREDnHandler",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 192
+  },
+  "0x0039fba4": {
+    "name": "VETMAndroidAutoMain::OnBtnBackClicked",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 219
+  },
+  "0x0039fbb8": {
+    "name": "VETMAndroidAutoMain::OnBtnVideoClicked",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 224
+  },
+  "0x0039fcf4": {
+    "name": "VETMAndroidAutoMain::OnBtnDDSClicked",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 242
+  },
+  "0x0039fe34": {
+    "name": "VETMAndroidAutoMain::OnBtnDriveLevelClicked",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 260
+  },
+  "0x0039fe48": {
+    "name": "VETMAndroidAutoMain::OnBtnDevicesListClicked",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 265
+  },
+  "0x0039fe74": {
+    "name": "VETMAndroidAutoMain::PopFront",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 175
+  },
+  "0x0039fe9c": {
+    "name": "VETMAndroidAutoMain::GetVersionText",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 107
+  },
+  "0x0039fec0": {
+    "name": "VETMAndroidAutoMain::GetDriveLevelText",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 3177,
+    "also": [
+      {
+        "file": "display/page/etm/vetmandroidautomain.cpp",
+        "line": 112
+      }
+    ]
+  },
+  "0x003a02f8": {
+    "name": "VETMAndroidAutoMain::UpdateData",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 124
+  },
+  "0x003a0984": {
+    "name": "VETMAndroidAutoMain::PushBack",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 168
+  },
+  "0x003a09ac": {
+    "name": "VETMAndroidAutoMain::Start",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 155
+  },
+  "0x003a09e8": {
+    "name": "VETMAndroidAutoMain::VETMAndroidAutoMain",
+    "file": "display/page/etm/vetmandroidautomain.cpp",
+    "line": 27
+  },
+  "0x003a1780": {
+    "name": "VETMDriveLevelSpellerPage::VETMDriveLevelSpellerPage",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 31
+  },
+  "0x003a261c": {
+    "name": "VETMDriveLevelSpellerPage::~VETMDriveLevelSpellerPage",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 116
+  },
+  "0x003a2700": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 159
+  },
+  "0x003a2714": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnEnterClicked",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2897,
+    "also": [
+      {
+        "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+        "line": 165
+      }
+    ]
+  },
+  "0x003a2810": {
+    "name": "VETMDriveLevelSpellerPage::updateSpeller",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 129
+  },
+  "0x003a2894": {
+    "name": "VETMDriveLevelSpellerPage::Stop",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 152
+  },
+  "0x003a2934": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnBackspaceClicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 179
+  },
+  "0x003a2964": {
+    "name": "VETMDriveLevelSpellerPage::inputString",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 138
+  },
+  "0x003a2990": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo0Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 186
+  },
+  "0x003a2b04": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo7Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 200
+  },
+  "0x003a2b80": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo6Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 198
+  },
+  "0x003a2bfc": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo5Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 196
+  },
+  "0x003a2c78": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo4Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 194
+  },
+  "0x003a2cf4": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo3Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 192
+  },
+  "0x003a2d70": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo2Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 190
+  },
+  "0x003a2dec": {
+    "name": "VETMDriveLevelSpellerPage::OnBtnDialNo1Clicked",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 188
+  },
+  "0x003a2e68": {
+    "name": "VETMDriveLevelSpellerPage::init_screen",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 119
+  },
+  "0x003a2fb0": {
+    "name": "VETMDriveLevelSpellerPage::Start",
+    "file": "display/page/etm/vetmdrivelevelspeller.cpp",
+    "line": 145
+  },
+  "0x003a3008": {
+    "name": "VETMDevicesPreferenceStatusPage::IgdtKeyHandler",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 168
+  },
+  "0x003a30cc": {
+    "name": "VETMDevicesPreferenceStatusPage::~VETMDevicesPreferenceStatusPage",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 108
+  },
+  "0x003a31c4": {
+    "name": "VETMDevicesPreferenceStatusPage::RREDnHandler",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 153
+  },
+  "0x003a32a8": {
+    "name": "VETMDevicesPreferenceStatusPage::OnBtnBackClicked",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 163
+  },
+  "0x003a32d8": {
+    "name": "VETMDevicesPreferenceStatusPage::updateDeviceList",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 111
+  },
+  "0x003a3708": {
+    "name": "VETMDevicesPreferenceStatusPage::PushBack",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 137
+  },
+  "0x003a374c": {
+    "name": "VETMDevicesPreferenceStatusPage::Start",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 121
+  },
+  "0x003a3794": {
+    "name": "VETMDevicesPreferenceStatusPage::GetDeviceListScrollBar",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 28
+  },
+  "0x003a3bb4": {
+    "name": "VETMDevicesPreferenceStatusPage::VETMDevicesPreferenceStatusPage",
+    "file": "display/page/etm/vetmdevicespreferencestatus.cpp",
+    "line": 50
+  },
+  "0x003a51dc": {
+    "name": "VEolTouchPanelTestPage::VEolTouchPanelTestPage",
+    "file": "display/page/eol_test/veol_touch_panel_test.cpp",
+    "line": 15
+  },
+  "0x003a524c": {
+    "name": "VEolTouchPanelTestPage::~VEolTouchPanelTestPage",
+    "file": "display/page/eol_test/veol_touch_panel_test.cpp",
+    "line": 21
+  },
+  "0x003a52d0": {
+    "name": "VEolTouchPanelTestPage::Start",
+    "file": "display/page/eol_test/veol_touch_panel_test.cpp",
+    "line": 24
+  },
+  "0x003a5314": {
+    "name": "VEolTouchPanelTestPage::updateTouchCount",
+    "file": "display/page/eol_test/veol_touch_panel_test.cpp",
+    "line": 37
+  },
+  "0x003a534c": {
+    "name": "VEolTouchPanelTestPage::IgdtTouchScreenHandler",
+    "file": "control_logic/subsystem/proxy_decoders.cpp",
+    "line": 2253,
+    "also": [
+      {
+        "file": "display/page/eol_test/veol_touch_panel_test.cpp",
+        "line": 45
+      }
+    ]
+  },
   "0x003a5480": {
     "name": "hmi_popup_info_fpa_available_event_handler",
     "file": "display/page/popup/vinfofpaavailable.cpp",
@@ -15515,22 +18768,22 @@
   "0x003aba40": {
     "name": "VAppConnectPopupProxy::Init",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 260
+    "line": 237
   },
   "0x003aba80": {
     "name": "VAppConnectPopupProxy::Instance",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 252
+    "line": 229
   },
   "0x003abac8": {
     "name": "VPSSProxy::RequestExlap",
     "file": "control_logic/subsystem/pss/vpssproxy.cpp",
-    "line": 170
+    "line": 177
   },
   "0x003abb40": {
     "name": "VAppConnectPopupProxy::RecieveVmfMsg",
     "file": "control_logic/subsystem/phase3_stubs.cpp",
-    "line": 265
+    "line": 242
   },
   "0x003abc74": {
     "name": "VConfirmPersonalSafetyPop::InitDataToDynamicWare",
@@ -15570,7 +18823,22 @@
   "0x003af898": {
     "name": "VDisplayTask::PostAudioSubsystemMsg",
     "file": "display/vdisplaytask.cpp",
-    "line": 173
+    "line": 202
+  },
+  "0x003afc30": {
+    "name": "VDisplayTask::NotifySwdlProgress",
+    "file": "display/vdisplaytask.cpp",
+    "line": 223
+  },
+  "0x003afc68": {
+    "name": "VDisplayTask::NotifySwdlSetProgressFlag",
+    "file": "display/vdisplaytask.cpp",
+    "line": 228
+  },
+  "0x003afc7c": {
+    "name": "VDisplayTask::NotifySwdlClearProgressFlag",
+    "file": "display/vdisplaytask.cpp",
+    "line": 233
   },
   "0x003c0f30": {
     "name": "VMoveableItem::~VMoveableItem",
@@ -15592,7 +18860,7 @@
     "0x003f3850": {
       "name": "kScreenByPage",
       "file": "control_logic/subsystem/proxy_decoders.cpp",
-      "line": 79
+      "line": 80
     },
     "0x003f3950": {
       "name": "kPopPageScreen",
@@ -15602,7 +18870,7 @@
     "0x003f3ac4": {
       "name": "kMainPageByAudioSource",
       "file": "control_logic/subsystem/proxy_decoders.cpp",
-      "line": 72
+      "line": 73
     },
     "0x00416f8c": {
       "name": "kOpsDiffMqbType0",
@@ -15668,6 +18936,11 @@
       "name": "kOpsTrailer8kPq",
       "file": "display/page/car/vcar_ops_tables.h",
       "line": 498
+    },
+    "0x0042c0d0": {
+      "name": "DiagMapRegionFromBrand (0xa1:0x12)",
+      "file": "control_logic/subsystem/proxy_decoders.cpp",
+      "line": 1962
     },
     "0x00446d64": {
       "name": "kControlBarWidths: {first_w, other_w, setup_w} for count 0..6",
@@ -15777,7 +19050,7 @@
     "0x00969964": {
       "name": "kSubsystemProxyGroups",
       "file": "control_logic/subsystem/phase3_stubs.cpp",
-      "line": 48
+      "line": 44
     },
     "0x00969978": {
       "name": "kGroups",
@@ -15812,17 +19085,17 @@
     "0x0096c790": {
       "name": "kGroups",
       "file": "control_logic/subsystem/diag/vdiagproxy.cpp",
-      "line": 13
+      "line": 18
     },
     "0x0096c794": {
       "name": "kServiceAuxProxyGroups",
       "file": "control_logic/subsystem/phase3_stubs.cpp",
-      "line": 44
+      "line": 40
     },
     "0x0096c798": {
       "name": "kServiceProxyGroups",
-      "file": "control_logic/subsystem/phase3_stubs.cpp",
-      "line": 40
+      "file": "control_logic/subsystem/service/vserviceproxy.cpp",
+      "line": 19
     },
     "0x0096c79c": {
       "name": "kGroups",
@@ -15852,7 +19125,7 @@
     "0x0096f1cc": {
       "name": "IgdtFirstFrameSwapped",
       "file": "display/igdt/igdt_gl.cpp",
-      "line": 791
+      "line": 850
     },
     "0x0096f1d0": {
       "name": "g_quad: element quad: 4 x (x, y, z, u, v).",
@@ -15882,7 +19155,7 @@
     "0x009701c8": {
       "name": "kAppConnectPopupProxyGroups",
       "file": "control_logic/subsystem/phase3_stubs.cpp",
-      "line": 52
+      "line": 48
     },
     "0x009704c8": {
       "name": "g_hmiAutotestEnabled",
@@ -15892,7 +19165,7 @@
     "0x009704e4": {
       "name": "g_controlTask (set by the constructor, read by Instance).",
       "file": "control_logic/vcontroltask.cpp",
-      "line": 55
+      "line": 57
     },
     "0x00970560": {
       "name": "g_lastMainPage",
@@ -15907,11 +19180,11 @@
     "0x00a0f908": {
       "name": "IgdtDrawState: draw state (current origin, alpha, tint, transform and clip",
       "file": "display/igdt/igdt_gl.h",
-      "line": 19
+      "line": 20
     }
   },
   "_coverage": {
-    "recreated": 3030,
+    "recreated": 3608,
     "total": 9580
   }
 }

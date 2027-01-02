@@ -36,7 +36,14 @@ const char kFile[] = "control_logic/subsystem/pss/vpssproxy.cpp";
 // TODO(phase3): stock member state.
 // 0x001c3338 VPSSProxy::VPSSProxy
 VPSSProxy::VPSSProxy()
-    : m_bt_configured_for_mqb(0), m_logged(false), m_retry(0), m_logged_no_retry_timer(false), m_exlap(true) {
+    : m_bt_configured_for_mqb(0),
+      m_logged(false),
+      m_retry(0),
+      m_logged_no_retry_timer(false),
+      m_exlap(true),
+      m_aa_opt1(1),
+      m_aa_opt2(1),
+      m_aa_drive_level(0) {
     memset(m_speller, 0, sizeof(m_speller));
     ResetSetupReadRetry(&m_setup_retry);
     memset(m_setup_reply, 0, sizeof(m_setup_reply));
@@ -306,6 +313,21 @@ bool VPSSProxy::ResetFactoryCategory(int row) {
     return true;
 }
 
+// 0x001c5258 VPSSProxy::OnSendPSSWriteSystemMMILanguageListRequest
+void VPSSProxy::OnSendPSSWriteSystemMMILanguageListRequest(const uint8_t* list, uint8_t len) {
+    if (!list) return;
+    if (len > 5) len = 5;
+    uint8_t msg[16] = {0x8c, 0x01, 0x00, 0x0c, 0x72, 0x5d, 0x00, 0x00, 0x00, 0x00, 0x05};
+    memcpy(msg + 11, list, len);
+    SendVmfMsg(msg, sizeof(msg));
+    log_simple("INFO", " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteSystemMMILanguageListRequest %d %d %d %d %d %d",
+               16, msg[11], msg[12], msg[13], msg[14], msg[15]);
+    printlog(3, "INFO", "control_logic/subsystem/pss/vpssproxy.cpp",
+             "OnSendPSSWriteSystemMMILanguageListRequest", 0x9f4,
+             " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteSystemMMILanguageListRequest %d %d %d %d %d %d",
+             16, msg[11], msg[12], msg[13], msg[14], msg[15]);
+}
+
 // 0x001c35a4 VPSSProxy::OnSendPSSReadDiagcodingRequest
 void VPSSProxy::OnSendPSSReadDiagcodingRequest() {
     static const uint8_t request[] = {0x8c, 0, 0, 6, 0x72, 0x50, 0, 0, 0, 0x19};
@@ -337,6 +359,29 @@ void VPSSProxy::OnSendPSSWriteMediaSubfolderincRequest(uint8_t value) {
     PSS_LOG("OnSendPSSWriteMediaSubfolderincRequest", 0x6bf,
             " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteMediaSubfolderincRequest %d %d", 12, value);
     SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x001c54c0 VPSSProxy::OnSendPSSWriteETMAAOption
+void VPSSProxy::OnSendPSSWriteETMAAOption(uint8_t opt1, uint8_t opt2, uint8_t drive_level) {
+    {
+        QMutexLocker lock(&m_setup_lock);
+        m_aa_opt1 = opt1;
+        m_aa_opt2 = opt2;
+        m_aa_drive_level = drive_level;
+    }
+    uint8_t msg[14];
+    if (EtmBuildAaOptionFrame(opt1, opt2, drive_level, msg) == 14) {
+        PSS_LOG("OnSendPSSWriteETMAAOption", 0xa60,
+                " ==== HMI ==== INFO: VPSSProxy::OnSendPSSWriteETMAAOption %d %d", 14, opt1);
+        SendVmfMsg(msg, sizeof(msg));
+    }
+}
+
+void VPSSProxy::GetEtmAaOptions(uint8_t* opt1, uint8_t* opt2, uint8_t* drive_level) const {
+    QMutexLocker lock(&m_setup_lock);
+    if (opt1) *opt1 = m_aa_opt1;
+    if (opt2) *opt2 = m_aa_opt2;
+    if (drive_level) *drive_level = m_aa_drive_level;
 }
 
 // No origin tag: the stock body of 0x001c3ce0, shared by the fresh request
@@ -457,6 +502,15 @@ void VPSSProxy::HandleReply(uint8_t grp, uint8_t sub, const uint8_t* data, uint1
     }
     if (grp == kGroups[0] && sub == kPssReadReplySub && len >= 2 && data[0] == 0x4f) {
         if (data[1] == 0 && len >= 8) VMediaProxy::Instance()->SetSubfolderScope(data[7]);
+        return;
+    }
+    if (grp == kGroups[0] && sub == kPssReadReplySub && len >= 2 && data[0] == 0x61) {
+        if (data[1] == 0 && len >= 10) {
+            QMutexLocker lock(&m_setup_lock);
+            m_aa_opt1 = data[7] != 0 ? 1 : 0;
+            m_aa_opt2 = data[8] != 0 ? 1 : 0;
+            m_aa_drive_level = data[9];
+        }
         return;
     }
     if (grp == kGroups[0] && sub == 0xca && len >= 2 && data[0] == kPssBlkSystemSetupNew) {

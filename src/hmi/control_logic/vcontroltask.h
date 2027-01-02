@@ -202,6 +202,11 @@ public:
     void StopUnmountingTimer();
     virtual int GetActiveKeyCode() const;
     virtual bool IsMultiHardkeyPermit() const;
+    virtual bool IsEngineeringModeEnabled() const;
+    virtual bool IsSafeCodeLocked() const;
+    virtual void PrepareServiceModeEntry();
+    virtual void FinishServiceModeEntry();
+    virtual void CloseScreen(uint8_t scr_id);
     virtual void NotifyDisplayKey(uint8_t key, uint8_t state);
     virtual void NotifyBapKey(uint8_t key, uint8_t state);
     virtual int GetOpsPopupMode() const;

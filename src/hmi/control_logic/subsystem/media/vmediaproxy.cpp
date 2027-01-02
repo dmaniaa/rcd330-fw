@@ -671,3 +671,15 @@ void VMediaProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, u
         if (display) display->PostMediaSubsystemMsg(grp, sub, data, len);
     }
 }
+
+// 0x000d8708 VMediaProxy::GetMediaStatus
+void VMediaProxy::GetMediaStatus(uint8_t out[5]) const {
+    if (!out) return;
+    memcpy(out, m_state.media_status, sizeof(m_state.media_status));
+}
+
+// 0x000d8724 VMediaProxy::GetMediaRecord
+void VMediaProxy::GetMediaRecord(uint8_t out[7]) const {
+    if (!out) return;
+    memcpy(out, m_state.media_record, sizeof(m_state.media_record));
+}

@@ -427,13 +427,34 @@ FILTER_MSG VIPCLNotifyFilter::HandleLPCLHardKeySet(const FILTER_MSG& msg) {
         return msg;
     if (!act.IsHMIOn() && !act.IsTempProtect()) act.SetKeyWakeFlag();
     const int mode = act.GetAudioMode();
+    if (state == 7) {
+        if (act.IsSafeCodeLocked()) return msg;
+        if (act.GetBtCallState(0) == 5 || act.GetBtCallState(1) == 5) {
+            if (act.GetMainPage() != 4) act.ClosePopPage(0x2f);
+            if (mode == 0xe || mode == 0x11 || mode == 9) act.RemoveAudioMode(mode);
+        }
+        act.PrepareServiceModeEntry();
+        act.InsertPage(0x11);
+        if (act.IsScreenShown(0xfe)) act.CloseScreen(0xfe);
+        if (act.IsScreenShown(0x39)) act.CloseScreen(0x39);
+        act.FinishServiceModeEntry();
+        return msg;
+    }
+    if (state == 9) {
+        if (act.IsSafeCodeLocked()) return msg;
+        if (!act.IsEngineeringModeEnabled()) return msg;
+        if (act.GetBtCallState(0) == 5 || act.GetBtCallState(1) == 5) {
+            if (act.GetMainPage() != 4) act.ClosePopPage(0x2f);
+            if (mode == 0xe || mode == 0x11 || mode == 9) act.RemoveAudioMode(mode);
+        }
+        act.InsertPage(0x0d);
+        return msg;
+    }
     if (act.GetBtCallState(0) == 5 || act.GetBtCallState(1) == 5) {
         if (act.GetMainPage() != 4) act.ClosePopPage(0x2f);
         if (mode == 0xe || mode == 0x11 || mode == 9) act.RemoveAudioMode(mode);
     }
-    // DEVIATION: forward extended presses to the stock engineering page IDs.
-    // The page manager ignores these until engineering mode is available.
-    act.InsertPage(state == 7 ? 0x11 : state == 9 ? 0x0d : 0x0b);
+    act.InsertPage(0x0b);
     return msg;
 }
 

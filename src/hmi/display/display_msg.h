@@ -26,6 +26,7 @@ enum {
     kDisplayMsgMedia = 8,
     kDisplayMsgBt = 9,
     kDisplayMsgBap = 10,
+    kDisplayMsgService = 11,
     kDisplayMsgDisplay = 14
 };
 

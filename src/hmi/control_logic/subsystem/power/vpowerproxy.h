@@ -64,6 +64,31 @@ public:
     void onSendGetDiagCodingInfo();
     void onSendGetDeviceStatus();
     void onSendGetHostStartStatus();
+    void onSendBrightnessValueToVIP(uint8_t val);
+    void GetBrightnessValues(uint8_t* day, uint8_t* night) const;
+    void onSendResetEtmSettingCmd();
+    void onSendGetStandbyTimerValue();
+    void onSendGetPowerSaveTimerValue();
+    void onSendGetPowerDownDelayTimerValue();
+    void onSendGetHardwareInfo();
+    void onSendGetMemoryInfo();
+    void onSendSetStandbyTimerValue(uint16_t val);
+    void onSendSetHourModeTimerValue(uint8_t val);
+    void onSendSetPhoneTimerValue(uint8_t val);
+    void onSendSetPowerSaveTimerValue(uint8_t val);
+    void onSendSetPowerDownDelayTimerValue(uint8_t val);
+    void onSendGetHourModeTimerValue();
+    void onSendGetPhoneTimerValue();
+    void onSendSetPowerDefaultValue();
+    void GetMemoryInfo(uint16_t* used, uint16_t* total) const;
+    uint16_t GetStandbyTimerValue() const;
+    uint8_t GetPowerSaveTimerValue() const;
+    uint8_t GetHourModeTimerValue() const;
+    uint8_t GetPhoneTimerValue() const;
+    void GetResetCounts(uint16_t* auto_resets, uint16_t* manual_resets) const;
+    void onSendGetBatteryState();
+    uint16_t GetBatteryVoltage() const;
+    uint16_t GetHardwareInfo() const;
     uint8_t GetPlatformType() const;
     uint8_t GetPlatformSub() const;
     uint8_t GetVehicleModel() const;
@@ -94,6 +119,7 @@ public:
     uint8_t GetPowerState() const;
     void GetTimeDisplayFlags(uint8_t* f0, uint8_t* f1, uint8_t* f2) const;
     int GetRecoverPage() const;
+    void SetRecoverPage(int page);
     uint8_t GetPhoneWakeFlag() const;
     bool GetECallMuteStatus() const;
     uint8_t GetRemoteWakeFlag() const;
@@ -154,6 +180,8 @@ private:
     uint8_t m_audio_mode;         // +0x64: VIP audio mode (0x74:0x01 0x81)
     uint8_t m_acc_status;         // +0x65
     uint8_t m_ignition_status;    // +0x66
+    uint8_t m_brightness_day;     // +0x67
+    uint8_t m_brightness_night;   // +0x68
     uint8_t m_time_flags[3];      // +0x80..0x82
     mutable QMutex m_version_lock;
     Versions m_versions;
@@ -183,6 +211,16 @@ private:
     int16_t m_temp_mode;          // +0x76
     int16_t m_temp_disp;          // +0x78
     int16_t m_temp_mech;          // +0x7a
+    uint16_t m_standby_timer;     // +0x6a
+    uint8_t m_power_save_timer;   // +0x6c
+    uint8_t m_power_down_delay_timer; // +0x6d
+    uint16_t m_auto_reset_count;  // +0x6e
+    uint16_t m_manual_reset_count;// +0x70
+    uint16_t m_hw_info;           // +0x72
+    uint8_t m_hour_mode_timer;    // +0x74
+    uint8_t m_phone_timer;        // +0x75
+    uint16_t m_mem_total_mb;      // +0x7c
+    uint16_t m_mem_used_mb;       // +0x7e
     uint8_t m_prev_temp_state;    // DAT_00969960 (initial 2)
     uint32_t m_handover_time;     // +0x0c
     uint32_t m_saved_handover_ticks; // +0x10

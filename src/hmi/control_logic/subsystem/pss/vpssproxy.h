@@ -39,6 +39,7 @@ public:
     void OnSendPSSWriteSystemSafecodeLockStateRequest(uint8_t locked);
     void OnSendPSSWriteSystemSafecodeRemainingAttemptRequest(uint8_t attempts);
     void OnSendPSSWriteSystemSafecodeAssemblyUnlockRequest(uint8_t enable, uint8_t count);
+    void OnSendPSSWriteSystemMMILanguageListRequest(const uint8_t* list, uint8_t len);
     void ReadAdditionalSetupBlocks();
     void OnSendPSSReadSystemExlapServerRequest();
     void OnSendPSSWriteBTFriendlyNameRequest(const uint8_t* name, unsigned length);
@@ -51,6 +52,9 @@ public:
     // Stores the media "Mix/Repeat including subfolders" flag (block 0x4f;
     // VMediaSetup::OnBtnSubfoldersClicked).
     void OnSendPSSWriteMediaSubfolderincRequest(uint8_t value);
+    // 0x001c54c0 VPSSProxy::OnSendPSSWriteETMAAOption
+    void OnSendPSSWriteETMAAOption(uint8_t opt1, uint8_t opt2, uint8_t drive_level);
+    void GetEtmAaOptions(uint8_t* opt1, uint8_t* opt2, uint8_t* drive_level) const;
 
     virtual void RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len);
 
@@ -74,6 +78,9 @@ private:
     bool m_exlap;
     uint8_t m_speller[3];
     uint8_t m_setup_reply[kSetupReplyBytes];  // invalid until a complete successful read
+    uint8_t m_aa_opt1;
+    uint8_t m_aa_opt2;
+    uint8_t m_aa_drive_level;
 };
 
 #endif // RCD330_HMI_CONTROL_LOGIC_SUBSYSTEM_PSS_VPSSPROXY_H

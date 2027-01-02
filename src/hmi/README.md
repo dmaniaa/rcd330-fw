@@ -67,7 +67,7 @@ name is unknown starts with `// File name is ours; stock name unknown.`
 | `main.cpp` | `main` (0x10e58): stock startup order, then `QCoreApplication::exec()` |
 | `control_logic/` | `VControlTask` (control thread), notify filters (`mode/`), key / knob drivers (`input/`) |
 | `control_logic/subsystem/` | the `VBaseProxy` subsystem proxies (power, audio, display, AM/FM, media, BAP, PSS, App-Connect, diag, ...) and their portable decoders |
-| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/media/`, `page/tuner/`, `page/phone/`, `page/phone_setup/`, `page/keypad/`, `page/popup/`, `page/sound/`, `page/system_setup/`, `page/system_time_calendar/`, `page/car/`, `page/climate/`, `page/appconnect/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
+| `display/` | `VDisplayTask` (display thread), `DISPLAY_MSG` routing, pages (`page/media/`, `page/tuner/`, `page/phone/`, `page/phone_setup/`, `page/keypad/`, `page/popup/`, `page/sound/`, `page/system_setup/`, `page/system_time_calendar/`, `page/car/`, `page/climate/`, `page/appconnect/`, `page/service/`, `page/diag/`, `page/eol_test/`, `page/etm/`, `page/base/`), controls (`controls/`, `base/controlcreator`), touch (`multitouch/`) |
 | `display/cache/` | `VMediaBrowseCache` paged media directory records |
 | `display/igdt/` | IGDT: tables, runtime state, string lookup, `_ovg.bin` decode, GLES2 renderer, scene walk, FreeType text, touch hit-test, `igdtTask` render thread |
 | `service/` | libOSAL logging, libvmf_client (`VmfThread`, `VBaseProxy`), tslib, `VBaseTask` |
@@ -152,7 +152,7 @@ lists the ones that affect behaviour.
 
 ## Status
 
-Phases 0–2 and Phases 3a–3g (Tuner, Media, Phone & Bluetooth, Sound, System Setup, Car & BAP, Popups & Priority Arbitration) are complete (`3,030 / 9,580` stock functions traced in `TRACE.json`).
+Phases 0–2 and Phases 3a–3h (Tuner, Media, Phone & Bluetooth, Sound, System Setup, Car & BAP, Popups & Priority Arbitration, Service Mode / ETM / EOL / Diag Display Test) are complete (`3,608 / 9,580` stock functions traced in `TRACE.json`, `223 / 255` `ShowPage` screens).
 
 - **Phase 0-1:** zig toolchain, ABI gate, IGDT tables, strings, `_ovg.bin`,
   the GLES2 / FreeType renderer.
@@ -234,6 +234,8 @@ Run `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.test
 [Phase 3g](../../docs/superpowers/plans/completed/2026-12-28-hmi-phase3g-popups.md) adds the 10-slot popup priority arbitration engine (`control_logic/subsystem/display/pop_page_table.{h,cpp}` + `vdisplayproxy.{h,cpp}`), `vpopupmanager` (`display/page/base/vpopupmanager.{h,cpp}`), and all 75 remaining non-projection, non-camera popup screens across System/Power/Thermal (`display/page/system_setup/`), SafeCode (`display/page/system_setup/` & `display/page/popup/`), Car/FPA/TPMS/Climate/Personalization, Bluetooth, and Phone/Info/Voice Dial (`display/page/popup/`).
 Run `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_popups -v` and repeat with `mqb` (see [Phase 3g verification notes](../../docs/hmi-internals.md#phase-3g-popups-and-priority-arbitration-verified-coverage-and-results) for exact PQ/MQB pixel parity and fixture caveats).
 
-Engineering/service (3h), projection (3i), and camera/RVC (3j) follow
-before the Skoda overlay and device hardening.
+[Phase 3h](../../docs/superpowers/plans/completed/2026-12-29-hmi-phase3h-service-etm-eol.md) adds `VServiceProxy` (`control_logic/subsystem/service/`), `VDiagProxy` completion (`control_logic/subsystem/diag/`), `VServiceData` (`display/page/service/`), full `VETMData` (`display/page/etm/`), SETUP long-press entry (`3 s` Service / `10 s` ETM gated by Ch 50), and all 48 Service/SWDL/EOL/Diag/ETM screens across `display/page/{service,diag,eol_test,etm}/` with dynamic PQ amber (`0xffd88000`) / MQB blue (`0xff1e5aff`) / non-region-2 yellow (`0xffe6be00`) theming.
+Run `RCD330_QEMU_TESTS=1 RCD330_CODING_PROFILE=pq python3 -m unittest tools.tests.test_hmi_service_etm -v` and repeat with `mqb` (see [Phase 3h verification notes](../../docs/hmi-internals.md#phase-3h-service-mode-etm-eol-test-and-diag-display-test-verified-coverage-and-results) for exact measured PQ/MQB pixel parity, TX parity, and fixture/timing caveats).
+
+Projection (3i) and camera/RVC (3j) follow before the Skoda overlay and device hardening.
 [Phase 3d Sound plan](../../docs/superpowers/plans/completed/2026-12-13-hmi-phase3d-sound.md)

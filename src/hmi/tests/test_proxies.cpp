@@ -1,4 +1,5 @@
 // File name is ours; stock name unknown.
+#include "control_logic/subsystem/amfm/amfm_cmd.h"
 #include "control_logic/subsystem/proxy_decoders.h"
 #include "control_logic/subsystem/display/pop_page_table.h"
 #include "control_logic/subsystem/media/media_proxy_state.h"
@@ -458,7 +459,7 @@ static void test_display_page_tables() {
     CHECK(PageHasPhase2Screen(9));      // 0x04 App-Connect idle
     CHECK(PageHasPhase2Screen(2));      // 0x52 Media overview
     CHECK(!PageHasPhase2Screen(8));     // 0x02 App-Connect menu: phase 3
-    CHECK(!PageHasPhase2Screen(0x14));  // 0x59: phase 3
+    CHECK(PageHasPhase2Screen(0x14));   // 0x59: vdiag_mqb_displaytest (Phase 3h Task 3)
     CHECK(!PageHasPhase2Screen(10));    // MirrorLink, MainPageForAudioSource(13)
     CHECK(!PageHasPhase2Screen(MainPageForAudioSource(13)));
     CHECK(!PageHasPhase2Screen(0));
@@ -2230,6 +2231,1257 @@ static void test_car_fpa_tpms_popups() {
     CHECK_EQ(PopPageHoldMs(0xac), 0u);
 }
 
+static void test_service_etm_diag_proxies() {
+    // 1. VServiceProxy 0xBD / 0x8F / 0xC0 TX framing (stock 0x002016f4..0x002018f4 & sysupdate 0x18358).
+    uint8_t msg5[5];
+    BuildServiceSWDownloadModeMsg(1, msg5);
+    const uint8_t exp_mode[5] = {0xbd, 0x05, 0x00, 0x01, 1};
+    for (int i = 0; i < 5; ++i) CHECK_EQ(msg5[i], exp_mode[i]);
+
+    BuildServiceSystemUpdateEntryMsg(0, msg5);
+    const uint8_t exp_entry[5] = {0xbd, 0x06, 0x00, 0x01, 0};
+    for (int i = 0; i < 5; ++i) CHECK_EQ(msg5[i], exp_entry[i]);
+
+    BuildServiceReleasePackageMsg(2, msg5);
+    const uint8_t exp_rel[5] = {0xbd, 0x07, 0x00, 0x01, 2};
+    for (int i = 0; i < 5; ++i) CHECK_EQ(msg5[i], exp_rel[i]);
+
+    uint8_t msg4[4];
+    BuildServiceUpdateStartMsg(msg4);
+    const uint8_t exp_start[4] = {0xbd, 0x08, 0x00, 0x00};
+    for (int i = 0; i < 4; ++i) CHECK_EQ(msg4[i], exp_start[i]);
+
+    BuildServiceUpdateExitMsg(msg4);
+    const uint8_t exp_exit[4] = {0xbd, 0x09, 0x00, 0x00};
+    for (int i = 0; i < 4; ++i) CHECK_EQ(msg4[i], exp_exit[i]);
+
+    uint8_t msg6[6];
+    BuildServiceRadioMonitorTypeMsg(2, msg6);
+    const uint8_t exp_mon[6] = {0x8f, 0x22, 0x00, 0x02, 0x30, 2};
+    for (int i = 0; i < 6; ++i) CHECK_EQ(msg6[i], exp_mon[i]);
+
+    // Screenshot framing clamps path length to 250 bytes.
+    uint8_t long_path[255];
+    for (int i = 0; i < 255; ++i) long_path[i] = 'a';
+    uint8_t shot[256];
+    uint16_t shot_len = 0;
+    CHECK(!BuildServiceScreenShotMsg(false, 0, 5, shot, &shot_len));
+    CHECK(BuildServiceScreenShotMsg(true, long_path, 255, shot, &shot_len));
+    CHECK_EQ(shot_len, 255u);
+    CHECK_EQ(shot[0], 0xc0);
+    CHECK_EQ(shot[1], 1);
+    CHECK_EQ(shot[2], 0);
+    CHECK_EQ(shot[3], 251);
+    CHECK_EQ(shot[4], 250);
+
+    // 2. VServiceProxy 0xBE RX parsing & bounds checks.
+    ServiceRxEvent ev;
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x00, 0, 4, &ev));
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x00, exp_start, 0, &ev));
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x04, exp_start, 0, &ev));
+
+    // Truncated 0xbe:0x01 (needs >= 2 bytes for selector + sub).
+    const uint8_t trunc_01[1] = {3};
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x01, trunc_01, 1, &ev));
+
+    // Progress > 100% is clamped to 100.
+    const uint8_t prog_over[1] = {150};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x04, prog_over, 1, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlProgress);
+    CHECK_EQ(ev.progress, 100);
+    const uint8_t prog_ok[1] = {42};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x04, prog_ok, 1, &ev));
+    CHECK_EQ(ev.progress, 42);
+
+    // Empty package list (0xbe:0x01, data={1, 0}) and oversized version strings.
+    const uint8_t empty_pkg[2] = {1, 0};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, empty_pkg, 2, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlReleasePkg1);
+    CHECK_EQ(ev.text_len, 0);
+    CHECK_EQ(ev.text[0], 0);
+
+    uint8_t huge_info[80];
+    huge_info[0] = 2;
+    for (int i = 1; i < 80; ++i) huge_info[i] = 'V';
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x00, huge_info, 80, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlInfo2PushE4);
+    CHECK_EQ(ev.text_len, 62);
+    CHECK_EQ(ev.text[62], 0);
+
+    uint8_t huge_detail[120];
+    huge_detail[0] = 3;
+    huge_detail[1] = 1;
+    for (int i = 2; i < 120; ++i) huge_detail[i] = 'D';
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, huge_detail, 120, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlDetail);
+    CHECK_EQ(ev.text_len, 99);
+    CHECK_EQ(ev.text[99], 0);
+    CHECK(ev.set_update_btn_flag);
+
+    // 0xbe:0x01 data[0]==0 (exit push 0xe2, len >= 1) vs {3, 0} (abort push 0xe2, len >= 2).
+    const uint8_t exit_e2[1] = {0};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, exit_e2, 1, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlExitPushE2);
+    CHECK(!ev.set_update_btn_flag);
+
+    const uint8_t exit_e2_2[2] = {0, 0};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, exit_e2_2, 2, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlExitPushE2);
+    CHECK(!ev.set_update_btn_flag);
+
+    const uint8_t abort_e2[2] = {3, 0};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, abort_e2, 2, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlAbortPushE2);
+    CHECK(ev.set_update_btn_flag);
+
+    const uint8_t beep_80[1] = {1};
+    CHECK(DecodeServiceVmfMsg(0x80, 0x01, beep_80, 1, &ev));
+    CHECK_EQ(ev.action, kServiceRxBeep);
+
+    // 3. VDiagProxy 0xA1 / 0x73 decoders (display test, EOL, Ch 50 engineering mode, thresholds).
+    uint8_t eng = 1;
+    const uint8_t eng_off[1] = {0};
+    CHECK(!DecodeDiagEngineeringMode(0xa1, 0x0a, eng_off, 0, &eng));
+    CHECK(DecodeDiagEngineeringMode(0xa1, 0x0a, eng_off, 1, &eng));
+    CHECK_EQ(eng, 0);
+    const uint8_t eng_on[1] = {1};
+    CHECK(DecodeDiagEngineeringMode(0xa1, 0x0a, eng_on, 1, &eng));
+    CHECK_EQ(eng, 1);
+
+    CHECK_EQ(DiagMapRegionFromBrand(0), 0);
+    CHECK_EQ(DiagMapRegionFromBrand(1), 1);
+    CHECK_EQ(DiagMapRegionFromBrand(2), 3);
+    CHECK_EQ(DiagMapRegionFromBrand(3), 2);
+    CHECK_EQ(DiagMapRegionFromBrand(4), 4);
+    CHECK_EQ(DiagMapRegionFromBrand(5), 5);
+
+    CHECK_EQ(DiagMapMlCountryCode(1, 0), 0);
+    CHECK_EQ(DiagMapMlCountryCode(1, 9), 1);
+    CHECK_EQ(DiagMapMlCountryCode(2, 2), 3);
+    CHECK_EQ(DiagMapMlCountryCode(2, 3), 2);
+    CHECK_EQ(DiagMapMlCountryCode(2, 4), 4);
+    CHECK_EQ(DiagMapMlCountryCode(2, 9), 0);
+
+    uint8_t lang_mask[5] = {};
+    DecodeDiagMmiLangMask(0x15, lang_mask);
+    CHECK_EQ(lang_mask[0], 1);
+    CHECK_EQ(lang_mask[1], 0);
+    CHECK_EQ(lang_mask[2], 0);
+    CHECK_EQ(lang_mask[3], 1);
+    CHECK_EQ(lang_mask[4], 1);
+
+    DiagThresholdState th = {};
+    const uint8_t th_bad[6] = {5, 10, 20, 10, 30, 15};
+    CHECK(!DecodeDiagThresholds(th_bad, 5, &th));
+    CHECK(DecodeDiagThresholds(th_bad, 6, &th));
+    CHECK(th.invalid);
+    const uint8_t th_ok[6] = {10, 5, 20, 10, 30, 15};
+    CHECK(DecodeDiagThresholds(th_ok, 6, &th));
+    CHECK(!th.invalid);
+    CHECK_EQ(th.bt_limit, 30);
+
+    DiagDisplayTestState dt = {};
+    const uint8_t dt_start[5] = {0x73, 0x1a, 0x03, 0x02, 0x04};
+    CHECK(!DecodeDiagDisplayTestCmd(dt_start, 3, true, &dt));
+    CHECK(DecodeDiagDisplayTestCmd(dt_start, 5, true, &dt));
+    CHECK_EQ(dt.status, 0xc0);
+    CHECK_EQ(dt.color, 2);
+    CHECK_EQ(dt.pattern, 4);
+    CHECK(dt.show_screen_59);
+    const uint8_t dt_stop[5] = {0x73, 0x1a, 0x00, 0x00, 0x00};
+    CHECK(DecodeDiagDisplayTestCmd(dt_stop, 5, true, &dt));
+    CHECK_EQ(dt.status, 0);
+    CHECK(dt.close_screen_59);
+
+    DiagEolState eol = {};
+    eol.status = 0x0d;
+    CHECK_EQ(StepDiagEolStatus(2, &eol), 9);
+    CHECK_EQ(eol.status, 9);
+    CHECK_EQ(StepDiagEolStatus(3, &eol), 9);
+    CHECK_EQ(StepDiagEolStatus(4, &eol), 0x0b);
+    CHECK_EQ(eol.status, 0x0d);
+
+    // 4. ServiceDataState & EtmDataState round-trip state & bounds.
+    ServiceDataState sd;
+    ServiceDataInit(&sd);
+    CHECK_EQ(sd.fm_am_input_rre, 1);
+    CHECK_EQ(sd.release_number, 2);
+    CHECK_EQ(sd.eng_frequency, 0x28c8);
+    CHECK_EQ(sd.signal_quality, 50);
+    CHECK_EQ(sd.field_strength, 35);
+    ServiceDataSetProgress(&sd, 150);
+    CHECK_EQ(sd.swdl_progress, 100);
+    ServiceDataSetInfo(&sd, 0, huge_info + 1, 79);
+    CHECK_EQ(sd.info_len[0], 62);
+    CHECK_EQ(sd.info[0][62], 0);
+    ServiceDataSetReleasePkg(&sd, 0, huge_detail + 2, 118);
+    CHECK_EQ(sd.release_pkg_len[0], 100);
+    CHECK_EQ(sd.release_pkg[0][100], 0);
+
+    EtmDataState etm;
+    EtmDataInit(&etm);
+    CHECK_EQ(etm.radio_monitor_type, 2);
+    CHECK_EQ(etm.adjust_value_type, 6);
+    CHECK_EQ(etm.bt_inquiry_count, 0);
+    EtmSettingData cfg;
+    for (int i = 0; i < 0x1a; ++i) cfg.bytes[i] = static_cast<uint8_t>(i + 1);
+    EtmDataSetSetting(&etm, &cfg);
+    EtmSettingData cfg_out;
+    EtmDataGetSetting(&etm, &cfg_out);
+    CHECK_EQ(cfg_out.bytes[0], 1);
+    CHECK_EQ(cfg_out.bytes[0x19], 0x1a);
+    EtmBtInquiryEntry inq = {};
+    inq.bytes[2] = 30;  // out of bounds (< 30)
+    CHECK(!EtmDataSetBtInquiry(&etm, &inq));
+    CHECK_EQ(etm.bt_inquiry_count, 0);
+    inq.bytes[2] = 4;
+    inq.bytes[10] = 0x5a;
+    CHECK(EtmDataSetBtInquiry(&etm, &inq));
+    CHECK_EQ(etm.bt_inquiry_count, 5);
+    EtmBtInquiryEntry all_inq[30];
+    CHECK_EQ(EtmDataGetBtInquiry(&etm, all_inq), 5);
+    CHECK_EQ(all_inq[4].bytes[10], 0x5a);
+    etm.bt_devices_selected_index = 3;
+    etm.power_speller_type = 2;
+    CHECK_EQ(etm.bt_devices_selected_index, 3u);
+    CHECK_EQ(etm.power_speller_type, 2);
+}
+
+static void test_swdl_state_and_bounds() {
+    // 1. All 6 Service Mode / SWDL screens must be registered in kPhase2PageScreens.
+    const uint8_t kScreens[] = {0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5};
+    for (unsigned i = 0; i < sizeof(kScreens); ++i) {
+        CHECK(ScreenHasPhase2Page(kScreens[i]));
+    }
+
+    // 2. Exact 0xBD framing for SWDL start/exit/mode/entry/release commands.
+    uint8_t msg4[4] = {};
+    BuildServiceUpdateStartMsg(msg4);
+    CHECK_EQ(msg4[0], 0xbd);
+    CHECK_EQ(msg4[1], 0x08);
+    CHECK_EQ(msg4[2], 0x00);
+    CHECK_EQ(msg4[3], 0x00);
+
+    BuildServiceUpdateExitMsg(msg4);
+    CHECK_EQ(msg4[0], 0xbd);
+    CHECK_EQ(msg4[1], 0x09);
+    CHECK_EQ(msg4[2], 0x00);
+    CHECK_EQ(msg4[3], 0x00);
+
+    uint8_t msg5[5] = {};
+    BuildServiceSWDownloadModeMsg(1, msg5);
+    CHECK_EQ(msg5[0], 0xbd);
+    CHECK_EQ(msg5[1], 0x05);
+    CHECK_EQ(msg5[2], 0x00);
+    CHECK_EQ(msg5[3], 0x01);
+    CHECK_EQ(msg5[4], 1);
+
+    BuildServiceSystemUpdateEntryMsg(0, msg5);
+    CHECK_EQ(msg5[0], 0xbd);
+    CHECK_EQ(msg5[1], 0x06);
+    CHECK_EQ(msg5[2], 0x00);
+    CHECK_EQ(msg5[3], 0x01);
+    CHECK_EQ(msg5[4], 0);
+
+    BuildServiceReleasePackageMsg(1, msg5);
+    CHECK_EQ(msg5[0], 0xbd);
+    CHECK_EQ(msg5[1], 0x07);
+    CHECK_EQ(msg5[2], 0x00);
+    CHECK_EQ(msg5[3], 0x01);
+    CHECK_EQ(msg5[4], 1);
+
+    // 3. Empty package list, invalid package slot, oversized version/detail/pkg strings,
+    //    and progress > 100% clamping.
+    ServiceRxEvent ev;
+    const uint8_t empty_pkg1[2] = {1, 0};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, empty_pkg1, 2, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlReleasePkg1);
+    CHECK_EQ(ev.text_len, 0);
+    CHECK_EQ(ev.text[0], 0);
+
+    const uint8_t empty_pkg2_s0[2] = {2, 1};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, empty_pkg2_s0, 2, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlReleasePkg2);
+    CHECK_EQ(ev.pkg_slot, 0);
+    CHECK_EQ(ev.text_len, 0);
+    CHECK_EQ(ev.text[0], 0);
+
+    const uint8_t empty_pkg2_s1[2] = {2, 2};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, empty_pkg2_s1, 2, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlReleasePkg2);
+    CHECK_EQ(ev.pkg_slot, 1);
+    CHECK_EQ(ev.text_len, 0);
+    CHECK_EQ(ev.text[0], 0);
+
+    const uint8_t bad_pkg2_0[2] = {2, 0};
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x01, bad_pkg2_0, 2, &ev));
+    const uint8_t bad_pkg2_3[2] = {2, 3};
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x01, bad_pkg2_3, 2, &ev));
+    const uint8_t trunc_pkg1[1] = {1};
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x01, trunc_pkg1, 1, &ev));
+    const uint8_t trunc_detail[1] = {3};
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x01, trunc_detail, 1, &ev));
+
+    uint8_t huge_pkg[150];
+    huge_pkg[0] = 1;
+    huge_pkg[1] = 0;
+    for (int i = 2; i < 150; ++i) huge_pkg[i] = 'P';
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, huge_pkg, sizeof(huge_pkg), &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlReleasePkg1);
+    CHECK_EQ(ev.text_len, 100);
+    CHECK_EQ(ev.text[100], 0);
+
+    uint8_t huge_ver[90];
+    huge_ver[0] = 1;
+    for (int i = 1; i < 90; ++i) huge_ver[i] = 'S';
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x00, huge_ver, sizeof(huge_ver), &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlInfo1);
+    CHECK_EQ(ev.text_len, 62);
+    CHECK_EQ(ev.text[62], 0);
+
+    uint8_t huge_det[130];
+    huge_det[0] = 3;
+    huge_det[1] = 1;
+    for (int i = 2; i < 130; ++i) huge_det[i] = 'D';
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, huge_det, sizeof(huge_det), &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlDetail);
+    CHECK_EQ(ev.text_len, 99);
+    CHECK_EQ(ev.text[99], 0);
+
+    const uint8_t prog_over[1] = {150};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x04, prog_over, 1, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlProgress);
+    CHECK_EQ(ev.progress, 100);
+
+    const uint8_t prog_max[1] = {255};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x04, prog_max, 1, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlProgress);
+    CHECK_EQ(ev.progress, 100);
+
+    // 4. Cancel / abort mid-download (0xbe:0x01 {3,0}) and exit (0xbe:0x03)
+    //    must route cleanly and leave no stuck state.
+    const uint8_t abort_msg[2] = {3, 0};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x01, abort_msg, 2, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlAbortPushE2);
+    CHECK(ev.set_update_btn_flag);
+
+    const uint8_t clear_msg[1] = {0};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x03, clear_msg, 1, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlClearProgress);
+
+    const uint8_t clear_fail[1] = {1};
+    CHECK(DecodeServiceVmfMsg(0xbe, 0x03, clear_fail, 1, &ev));
+    CHECK_EQ(ev.action, kServiceRxSwdlClearProgress);
+
+    // Malformed/truncated 0xbe:0x03 must be rejected so swdl_progress_flag is
+    // not cleared while screen 0xe3 remains open.
+    const uint8_t clear_bad[1] = {2};
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x03, clear_bad, 1, &ev));
+    CHECK(!DecodeServiceVmfMsg(0xbe, 0x03, clear_msg, 0, &ev));
+
+    ServiceDataState sd;
+    ServiceDataInit(&sd);
+    ServiceDataSetProgress(&sd, 200);
+    CHECK_EQ(sd.swdl_progress, 100);
+    ServiceDataSetProgress(&sd, 0);
+    CHECK_EQ(sd.swdl_progress, 0);
+    ServiceDataSetInfo(&sd, 3, huge_ver + 1, 89);  // invalid slot must be ignored
+    CHECK_EQ(sd.info_len[0], 0);
+    CHECK_EQ(sd.info_len[1], 0);
+    CHECK_EQ(sd.info_len[2], 0);
+    ServiceDataSetReleasePkg(&sd, 2, huge_pkg + 2, 148);  // invalid slot must be ignored
+    CHECK_EQ(sd.release_pkg_len[0], 0);
+    CHECK_EQ(sd.release_pkg_len[1], 0);
+
+    // 5. Bounds-checked radio monitor payload decode & progress/field-strength bar math.
+    bool full = false;
+    uint8_t mon_short[1] = {0x3b};
+    CHECK(!DecodeServiceRadioMonitor(0x6f, 0x00, mon_short, 0, &sd, true, &full));
+    CHECK(DecodeServiceRadioMonitor(0x6f, 0x00, mon_short, 1, &sd, true, &full));
+    CHECK(full);
+    CHECK_EQ(sd.eng_frequency, 0);
+    CHECK_EQ(sd.field_strength, 0);
+
+    uint8_t mon_full[23] = {};
+    mon_full[0] = 0x3b;
+    mon_full[1] = 0x7a;
+    mon_full[2] = 0x26;  // 9850 -> 98.5 MHz
+    const char ps_src[] = "BBC R1  ";
+    memcpy(mon_full + 3, ps_src, 8);
+    mon_full[11] = 55;
+    mon_full[13] = 12;
+    mon_full[14] = 4;
+    mon_full[16] = 1;
+    mon_full[17] = 68;
+    CHECK(DecodeServiceRadioMonitor(0x6f, 0x00, mon_full, sizeof(mon_full), &sd, true, &full));
+    CHECK(full);
+    CHECK_EQ(sd.eng_frequency, 0x267a);
+    CHECK_EQ(sd.eng_ps[0], 'B');
+    CHECK_EQ(sd.eng_ps[4], 'R');
+    CHECK_EQ(sd.signal_quality, 55);
+    CHECK_EQ(sd.multipath, 12);
+    CHECK_EQ(sd.nk, 4);
+    CHECK_EQ(sd.antenna, 1);
+    CHECK_EQ(sd.field_strength, 68);
+    // Screen 0xe0 zeroes field_strength on 0x3b decode.
+    CHECK(DecodeServiceRadioMonitor(0x6f, 0x00, mon_full, sizeof(mon_full), &sd, false, &full));
+    CHECK(full);
+    CHECK_EQ(sd.field_strength, 0);
+    // Item 0x3d updates frequency only.
+    const uint8_t mon_freq[3] = {0x3d, 0x20, 0x27};
+    CHECK(DecodeServiceRadioMonitor(0x6f, 0x00, mon_freq, sizeof(mon_freq), &sd, false, &full));
+    CHECK(!full);
+    CHECK_EQ(sd.eng_frequency, 0x2720);
+    CHECK_EQ(sd.signal_quality, 55);
+
+    CHECK_EQ(ServiceSwdlProgressWidth(0), 0);
+    CHECK_EQ(ServiceSwdlProgressWidth(50), 288);
+    CHECK_EQ(ServiceSwdlProgressWidth(100), 576);
+    CHECK_EQ(ServiceSwdlProgressWidth(150), 576);
+    CHECK_EQ(ServiceSwdlProgressWidth(255), 576);
+
+    CHECK_EQ(ServiceFmAmFieldWidth(0), 0);
+    CHECK_EQ(ServiceFmAmFieldWidth(20), 0);
+    CHECK_EQ(ServiceFmAmFieldWidth(21), 4);
+    CHECK_EQ(ServiceFmAmFieldWidth(70), 232);
+    CHECK_EQ(ServiceFmAmFieldWidth(120), 464);
+    CHECK_EQ(ServiceFmAmFieldWidth(200), 464);
+}
+
+static void test_eol_diag_display_test_state() {
+    // 1. All 4 Diag Display Test / EOL Test screens must be registered.
+    const uint8_t kScreens[] = {0x25, 0x59, 0x27, 0x28};
+    for (unsigned i = 0; i < sizeof(kScreens); ++i) {
+        CHECK(ScreenHasPhase2Page(kScreens[i]));
+    }
+    CHECK_EQ(ScreenForPage(0x14), 0x59);
+
+    // 2. PQ diag display test (0x25): 200-tick cycle 0->1->2->3->0 (0x00205358).
+    uint8_t style = 0;
+    uint8_t ticks = 200;
+    uint8_t next_state = 0xff;
+    for (int i = 0; i < 199; ++i) {
+        CHECK(!DiagDisplayTestTick(&style, &ticks, &next_state));
+    }
+    CHECK_EQ(ticks, 1);
+    CHECK(DiagDisplayTestTick(&style, &ticks, &next_state));
+    CHECK_EQ(style, 1);
+    CHECK_EQ(next_state, 1);
+    CHECK_EQ(ticks, 200);
+    CHECK_EQ(DiagDisplayTestNextStyle(0), 1);
+    CHECK_EQ(DiagDisplayTestNextStyle(1), 2);
+    CHECK_EQ(DiagDisplayTestNextStyle(2), 3);
+    CHECK_EQ(DiagDisplayTestNextStyle(3), 0);
+
+    // 3. MQB diag display test (0x59): patterns 1..9 -> state index 0..8 (0x002a3990).
+    CHECK_EQ(DiagMqbDisplayTestStateIndex(0), -1);
+    for (uint8_t p = 1; p <= 9; ++p) {
+        CHECK_EQ(DiagMqbDisplayTestStateIndex(p), static_cast<int>(p - 1));
+    }
+    CHECK_EQ(DiagMqbDisplayTestStateIndex(10), -1);
+
+    DiagDisplayTestState dt = {};
+    const uint8_t dt_not_ready[5] = {0xa0, 0x01, 0x03, 0x00, 0x02};
+    CHECK(!DecodeDiagDisplayTestCmd(dt_not_ready, 5, false, &dt));
+    CHECK(!dt.show_screen_59);
+    const uint8_t dt_bad_pat[5] = {0xa0, 0x01, 0x03, 0x00, 0x0a};
+    CHECK(!DecodeDiagDisplayTestCmd(dt_bad_pat, 5, true, &dt));
+    CHECK_EQ(dt.status, 0);
+    const uint8_t dt_p7[5] = {0xa0, 0x01, 0x03, 0x02, 0x07};
+    CHECK(DecodeDiagDisplayTestCmd(dt_p7, 5, true, &dt));
+    CHECK_EQ(dt.status, 0xc0);
+    CHECK_EQ(dt.color, 2);
+    CHECK_EQ(dt.pattern, 7);
+    CHECK(dt.show_screen_59);
+    const uint8_t dt_p0[5] = {0xa0, 0x01, 0x03, 0x05, 0x00};
+    CHECK(DecodeDiagDisplayTestCmd(dt_p0, 5, true, &dt));
+    CHECK_EQ(dt.status, 0xc0);
+    CHECK_EQ(dt.sub_pattern, 5);
+    CHECK(dt.close_screen_59);
+    const uint8_t dt_stop[5] = {0xa0, 0x01, 0x00, 0x00, 0x00};
+    CHECK(DecodeDiagDisplayTestCmd(dt_stop, 5, true, &dt));
+    CHECK_EQ(dt.status, 0);
+    CHECK_EQ(dt.pattern, 0);
+    CHECK(dt.close_screen_59);
+
+    // 4. VDiagProxy 0xA0 / VBAPProxy 0xA4 response builders.
+    uint8_t resp5[5] = {};
+    BuildDiagEolResponse(0xa0, 0x01, 0x09, resp5);
+    CHECK_EQ(resp5[0], 0xa0);
+    CHECK_EQ(resp5[1], 0x01);
+    CHECK_EQ(resp5[2], 0x00);
+    CHECK_EQ(resp5[3], 0x01);
+    CHECK_EQ(resp5[4], 0x09);
+
+    uint8_t resp6[6] = {};
+    BuildDiagStatusResponse0x14(0x00, 0x00, 0x00, 0xa0, 0x01, resp6);
+    CHECK_EQ(resp6[4], 0x00);
+    CHECK_EQ(resp6[5], 0x00);
+    BuildDiagStatusResponse0x14(0xc0, 0x00, 0x00, 0xa0, 0x01, resp6);
+    CHECK_EQ(resp6[4], 0xc0);
+    CHECK_EQ(resp6[5], 0x00);
+    BuildDiagStatusResponse0x14(0x00, 0xc0, 0x00, 0xa0, 0x01, resp6);
+    CHECK_EQ(resp6[4], 0xc0);
+    CHECK_EQ(resp6[5], 0x01);
+    BuildDiagStatusResponse0x14(0x00, 0x00, 0xc0, 0xa0, 0x01, resp6);
+    CHECK_EQ(resp6[4], 0xc0);
+    CHECK_EQ(resp6[5], 0x02);
+    BuildDiagStatusResponse0x14(0x00, 0xc0, 0xc0, 0xa0, 0x01, resp6);
+    CHECK_EQ(resp6[4], 0xc0);
+    CHECK_EQ(resp6[5], 0x03);
+
+    uint8_t resp8[8] = {};
+    BuildDiagTouchCheckResponse(false, resp8);
+    CHECK_EQ(resp8[0], 0xa0);
+    CHECK_EQ(resp8[1], 0x01);
+    CHECK_EQ(resp8[2], 0x00);
+    CHECK_EQ(resp8[3], 0x04);
+    CHECK_EQ(resp8[6], 0x7c);
+    CHECK_EQ(resp8[7], 0x01);
+    BuildDiagTouchCheckResponse(true, resp8);
+    CHECK_EQ(resp8[7], 0x00);
+
+    // 4b. StepDiagTouchCheck (0x00064cf0) & UpdateDiagTouchState (0x00065308).
+    DiagTouchTimerAction timer_act = kDiagTouchTimerNone;
+    memset(resp8, 0, sizeof(resp8));
+    CHECK(!StepDiagTouchCheck(1, 0, false, &timer_act, resp8));
+    CHECK_EQ(timer_act, kDiagTouchTimerNone);
+    CHECK(!StepDiagTouchCheck(2, 0, false, &timer_act, resp8));
+    CHECK_EQ(timer_act, kDiagTouchTimerStart);
+    CHECK(StepDiagTouchCheck(2, 0, true, &timer_act, resp8));
+    CHECK_EQ(timer_act, kDiagTouchTimerStop);
+    CHECK_EQ(resp8[7], 0x01);
+    CHECK(StepDiagTouchCheck(2, 1, true, &timer_act, resp8));
+    CHECK_EQ(timer_act, kDiagTouchTimerStop);
+    CHECK_EQ(resp8[7], 0x00);
+    CHECK(StepDiagTouchCheck(2, 1, false, &timer_act, resp8));
+    CHECK_EQ(timer_act, kDiagTouchTimerNone);
+    CHECK_EQ(resp8[7], 0x00);
+
+    int32_t dt_state = 0;
+    const int32_t s_rel1[3] = {2, 0, 0};
+    const int32_t s_prs1[3] = {1, 0, 0};
+    const int32_t s_mov1[3] = {3, 0, 0};
+    const int32_t s_rel2[3] = {2, 2, 0};
+    const int32_t s_rel3_part[3] = {2, 2, 0};
+    const int32_t s_rel3_all[3] = {2, 2, 2};
+    const int32_t s_prs3[3] = {0, 0, 1};
+    CHECK(!UpdateDiagTouchState(1, 1, s_rel1, &dt_state));
+    CHECK(!UpdateDiagTouchState(0, 1, s_prs1, &dt_state));
+    CHECK(!UpdateDiagTouchState(0, 1, s_mov1, &dt_state));
+    CHECK(UpdateDiagTouchState(0, 1, s_rel1, &dt_state));
+    CHECK_EQ(dt_state, 1);
+    CHECK(UpdateDiagTouchState(0, 1, s_prs1, &dt_state));
+    CHECK_EQ(dt_state, 0);
+    CHECK(UpdateDiagTouchState(0, 2, s_rel2, &dt_state));
+    CHECK_EQ(dt_state, 1);
+    CHECK(UpdateDiagTouchState(0, 3, s_prs3, &dt_state));
+    CHECK_EQ(dt_state, 0);
+    CHECK(!UpdateDiagTouchState(0, 3, s_rel3_part, &dt_state));
+    CHECK_EQ(dt_state, 0);
+    CHECK(UpdateDiagTouchState(0, 3, s_rel3_all, &dt_state));
+    CHECK_EQ(dt_state, 1);
+
+    BuildBapEolResponse(0x0c, 1, resp6);
+    CHECK_EQ(resp6[0], 0xa4);
+    CHECK_EQ(resp6[1], 0x14);
+    CHECK_EQ(resp6[2], 0x00);
+    CHECK_EQ(resp6[3], 0x02);
+    CHECK_EQ(resp6[4], 0x0c);
+    CHECK_EQ(resp6[5], 0x01);
+
+    // 5. BAP 0x7b:0x06 / 0x7b:0x08 EOL test decoder (0x000b9970).
+    BapEolAction act = {};
+    const uint8_t bap_touch[3] = {0, 0, 0x0c};
+    CHECK(!DecodeBapEolCmd(0x06, bap_touch, 2, &act));
+    CHECK(DecodeBapEolCmd(0x06, bap_touch, 3, &act));
+    CHECK(act.push_screen_28);
+    CHECK(!act.send_resp);
+
+    const uint8_t bap_style_ok[4] = {0, 0, 6, 2};
+    CHECK(DecodeBapEolCmd(0x08, bap_style_ok, 4, &act));
+    CHECK(act.send_resp);
+    CHECK_EQ(act.resp_type, 6);
+    CHECK_EQ(act.resp_ok, 1);
+    CHECK(act.push_screen_27);
+    CHECK(!act.close_screen_27);
+
+    const uint8_t bap_style_bad[4] = {0, 0, 6, 5};
+    CHECK(DecodeBapEolCmd(0x08, bap_style_bad, 4, &act));
+    CHECK(act.send_resp);
+    CHECK_EQ(act.resp_ok, 0);
+    CHECK(!act.push_screen_27);
+
+    const uint8_t bap_pat_ok[4] = {0, 0, 7, 9};
+    CHECK(DecodeBapEolCmd(0x08, bap_pat_ok, 4, &act));
+    CHECK_EQ(act.resp_type, 7);
+    CHECK_EQ(act.resp_ok, 1);
+    CHECK(act.push_screen_27);
+
+    const uint8_t bap_pat_exit[4] = {0, 0, 7, 0xff};
+    CHECK(DecodeBapEolCmd(0x08, bap_pat_exit, 4, &act));
+    CHECK_EQ(act.resp_type, 7);
+    CHECK_EQ(act.resp_ok, 1);
+    CHECK(act.close_screen_27);
+
+    const uint8_t bap_exit[4] = {0, 0, 11, 0};
+    CHECK(DecodeBapEolCmd(0x08, bap_exit, 4, &act));
+    CHECK_EQ(act.resp_type, 11);
+    CHECK_EQ(act.resp_ok, 1);
+    CHECK(act.close_screen_27);
+
+    // 6. EOL test screen (0x27) style/pattern mapping & auto-cycle math.
+    CHECK_EQ(EolTestStyleStateIndex(0), 0);
+    CHECK_EQ(EolTestStyleStateIndex(2), 2);
+    CHECK_EQ(EolTestStyleStateIndex(3), -1);
+    CHECK_EQ(EolTestPatternStateIndex(0), -1);
+    CHECK_EQ(EolTestPatternStateIndex(1), 0);
+    CHECK_EQ(EolTestPatternStateIndex(14), 13);
+    CHECK_EQ(EolTestPatternStateIndex(15), -1);
+    CHECK_EQ(EolTestAutoCyclePattern(0), 1);
+    CHECK_EQ(EolTestAutoCyclePattern(99), 1);
+    CHECK_EQ(EolTestAutoCyclePattern(100), 2);
+    CHECK_EQ(EolTestAutoCyclePattern(1300), 14);
+    CHECK_EQ(EolTestAutoCyclePattern(1400), 1);
+
+    // 7. EOL touch panel test (0x28) 5-zone hit-tag bitmask (0x003a534c).
+    uint8_t mask = 0;
+    const uint32_t kZoneTags[5] = {0x100003u, 0x100382u, 0x100383u, 0x100384u, 0x100385u};
+    CHECK_EQ(EolTouchPanelTagBit(0x123456u), 0);
+    for (int i = 0; i < 4; ++i) {
+        mask |= EolTouchPanelTagBit(kZoneTags[i]);
+        CHECK(mask != 0x1f);
+    }
+    mask |= EolTouchPanelTagBit(kZoneTags[0]);  // idempotent
+    CHECK(mask != 0x1f);
+    mask |= EolTouchPanelTagBit(kZoneTags[4]);
+    CHECK_EQ(mask, 0x1f);
+
+    // 8. m_eolTouchBlock (0xa1:0x09) & m_diagMode (0xa1:0x10) enforcement.
+    CHECK(!EolTouchBlocked(0, 0));
+    CHECK(EolTouchBlocked(1, 0));
+    CHECK(EolTouchBlocked(0, 1));
+    CHECK(EolTouchBlocked(1, 1));
+    CHECK(!ShouldSwallowHardKeyForDiag(0, 0));
+    CHECK(ShouldSwallowHardKeyForDiag(1, 0));
+    CHECK(ShouldSwallowHardKeyForDiag(0, 1));
+}
+
+static void test_etm_main_version_audio() {
+    // 1. All 8 Task 4 ETM screens are registered as phase-2 supported pages.
+    const uint8_t kEtmScreens[8] = {0x39, 0x4e, 0x4d, 0x3e, 0x2a, 0x2b, 0x2c, 0x3f};
+    for (unsigned i = 0; i < sizeof(kEtmScreens); ++i) {
+        CHECK(ScreenHasPhase2Page(kEtmScreens[i]));
+    }
+    CHECK_EQ(ScreenForPage(0x0d), 0x39);
+    CHECK(PageHasPhase2Screen(0x0d));
+
+    // 2. VETMMainPage (0x39) and VETMSoftwarePage (0x3e) navigation targets.
+    CHECK_EQ(EtmMainTargetScreen(0), 0x4e);
+    CHECK_EQ(EtmMainTargetScreen(1), 0x34);
+    CHECK_EQ(EtmMainTargetScreen(2), 0x3d);
+    CHECK_EQ(EtmMainTargetScreen(3), 0x3b);
+    CHECK_EQ(EtmMainTargetScreen(4), 0x3e);
+    CHECK_EQ(EtmMainTargetScreen(5), 0);
+
+    CHECK_EQ(EtmSoftwareTargetScreen(0), 0x43);
+    CHECK_EQ(EtmSoftwareTargetScreen(1), 0x2b);
+    CHECK_EQ(EtmSoftwareTargetScreen(2), 0x37);
+    CHECK_EQ(EtmSoftwareTargetScreen(3), 0x41);
+    CHECK_EQ(EtmSoftwareTargetScreen(4), 0x45);
+    CHECK_EQ(EtmSoftwareTargetScreen(5), 0x40);
+    CHECK_EQ(EtmSoftwareTargetScreen(6), 0x3c);
+    CHECK_EQ(EtmSoftwareTargetScreen(7), 0x32);
+    CHECK_EQ(EtmSoftwareTargetScreen(8), 0x29);
+    CHECK_EQ(EtmSoftwareTargetScreen(9), 0);
+
+    // 3. VETMMainPage Radio Monitor disable logic (BT call / CarPlay call / audio mode 9).
+    CHECK(!EtmRadioMonitorDisabled(1, 0, 0));
+    CHECK(EtmRadioMonitorDisabled(9, 0, 0));
+    CHECK(EtmRadioMonitorDisabled(1, 1, 0));
+    CHECK(!EtmRadioMonitorDisabled(12, 0, 0));
+    CHECK(EtmRadioMonitorDisabled(12, 0, 3));
+    CHECK(EtmRadioMonitorDisabled(12, 0, 5));
+
+    // 4. VETMSoftwarePage App-Connect row visibility by region mode (0x0020a9fc).
+    CHECK(EtmSoftwareRowVisible(0, 0, false, false, false));
+    CHECK(EtmSoftwareRowVisible(5, 0, false, false, false));
+    CHECK(!EtmSoftwareRowVisible(6, 0, true, true, true));
+    CHECK(!EtmSoftwareRowVisible(7, 0, true, true, true));
+    CHECK(!EtmSoftwareRowVisible(8, 0, true, true, true));
+    CHECK(EtmSoftwareRowVisible(6, 1, true, false, false));
+    CHECK(!EtmSoftwareRowVisible(7, 1, true, false, false));
+    CHECK(!EtmSoftwareRowVisible(8, 1, true, false, false));
+    CHECK(EtmSoftwareRowVisible(6, 2, true, true, true));
+    CHECK(EtmSoftwareRowVisible(7, 2, false, true, false));
+    CHECK(EtmSoftwareRowVisible(8, 2, false, false, true));
+
+    // 5. VETMSoundSettingPage signed tone offset formatting (raw - 9, '+' for > 0).
+    char buf[24];
+    EtmFormatSignedToneOffset(0, buf);
+    CHECK_EQ(strcmp(buf, "-9"), 0);
+    EtmFormatSignedToneOffset(9, buf);
+    CHECK_EQ(strcmp(buf, "0"), 0);
+    EtmFormatSignedToneOffset(10, buf);
+    CHECK_EQ(strcmp(buf, "+1"), 0);
+    EtmFormatSignedToneOffset(18, buf);
+    CHECK_EQ(strcmp(buf, "+9"), 0);
+
+    // 6. VETMAudioFwPage formatting (speed / 100 km/h, mic mV with no space, Yes/No).
+    EtmFormatGalaSpeedKmh(0, buf);
+    CHECK_EQ(strcmp(buf, "0 km/h"), 0);
+    EtmFormatGalaSpeedKmh(12345, buf);
+    CHECK_EQ(strcmp(buf, "123 km/h"), 0);
+    EtmFormatMicLevelMv(0, buf);
+    CHECK_EQ(strcmp(buf, "0mV"), 0);
+    EtmFormatMicLevelMv(425, buf);
+    CHECK_EQ(strcmp(buf, "425mV"), 0);
+    CHECK_EQ(strcmp(EtmYesNo(0), "No"), 0);
+    CHECK_EQ(strcmp(EtmYesNo(1), "Yes"), 0);
+    CHECK_EQ(strcmp(EtmYesNo(2), "No"), 0);
+
+    // 7. Loudness TX request format matches stock 0x00049520.
+    uint8_t msg[8] = {};
+    CHECK_EQ(BuildAudioRequest(0x11, 1, 4, msg), 7);
+    const uint8_t kLoudOn[7] = {0x3e, 0x00, 0x00, 0x03, 0x11, 0x3f, 0x01};
+    CHECK_EQ(memcmp(msg, kLoudOn, sizeof(kLoudOn)), 0);
+}
+
+static void test_etm_tuner_range_and_vmf() {
+    // 1. All 7 Task 5 ETM radio/tuner screens are registered in kPhase2PageScreens.
+    const uint8_t kScreens[7] = {0x3d, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c};
+    for (unsigned i = 0; i < sizeof(kScreens); ++i) {
+        CHECK(ScreenHasPhase2Page(kScreens[i]));
+    }
+
+    // 2. Speller input rules (0x002281d8): max len 5, reject leading '.' / '0', max 1 decimal digit.
+    CHECK(EtmSpellerInputAllowed("", "9"));
+    CHECK(!EtmSpellerInputAllowed("", "."));
+    CHECK(!EtmSpellerInputAllowed("", "0"));
+    CHECK(EtmSpellerInputAllowed("9", "5"));
+    CHECK(EtmSpellerInputAllowed("95", "."));
+    CHECK(!EtmSpellerInputAllowed("95.", "."));
+    CHECK(EtmSpellerInputAllowed("95.", "5"));
+    CHECK(!EtmSpellerInputAllowed("95.5", "0"));
+    CHECK(!EtmSpellerInputAllowed("108.0", "1"));
+
+    // 3. Speller frequency range validation (0x00226b2c), PQ (region 2) & non-PQ fallback.
+    const uint8_t kLimits[10] = {0xfc, 0x21, 0x30, 0x2a, 0x13, 0x02, 0x42, 0x06, 10, 9};
+    uint16_t parsed = 0x1234;
+    CHECK(EtmValidateSpellerFreq("95.5", false, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 9550);
+    CHECK(EtmValidateSpellerFreq("101.1", false, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 10110);
+    CHECK(EtmValidateSpellerFreq("87.0", false, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 8700);
+    CHECK(EtmValidateSpellerFreq("108.0", false, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 10800);
+    CHECK(!EtmValidateSpellerFreq("", false, 2, kLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("86.9", false, 2, kLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("108.1", false, 2, kLimits, &parsed));
+    CHECK(EtmValidateSpellerFreq("95.5", false, 0, kLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("86.5", false, 0, kLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("108.5", false, 0, kLimits, &parsed));
+
+    CHECK(EtmValidateSpellerFreq("531", true, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 531);
+    CHECK(EtmValidateSpellerFreq("1602", true, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 1602);
+    CHECK(!EtmValidateSpellerFreq("532", true, 2, kLimits, &parsed));  // not multiple of step 9
+    CHECK(!EtmValidateSpellerFreq("522", true, 2, kLimits, &parsed));  // below min 531
+    CHECK(!EtmValidateSpellerFreq("1611", true, 2, kLimits, &parsed)); // above max 1602
+    CHECK(!EtmValidateSpellerFreq("", true, 2, kLimits, &parsed));
+    CHECK(EtmValidateSpellerFreq("999", true, 0, kLimits, &parsed));
+    CHECK_EQ(parsed, 999);
+    CHECK(!EtmValidateSpellerFreq("1000", true, 0, kLimits, &parsed));
+    // Trailing dot, two decimal digits, non-digit input, and zeroed band_limits (region 2).
+    CHECK(EtmValidateSpellerFreq("95.", false, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 9500);
+    CHECK(EtmValidateSpellerFreq("95.55", false, 2, kLimits, &parsed));
+    CHECK_EQ(parsed, 9555);
+    CHECK(!EtmValidateSpellerFreq("95.555", false, 2, kLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq(".", false, 2, kLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("95a", false, 2, kLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("9a9", true, 2, kLimits, &parsed));
+    uint8_t kZeroLimits[10];
+    memset(kZeroLimits, 0, sizeof(kZeroLimits));
+    CHECK(!EtmValidateSpellerFreq("95.5", false, 2, kZeroLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("0", false, 2, kZeroLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("999", true, 2, kZeroLimits, &parsed));
+    CHECK(!EtmValidateSpellerFreq("0", true, 2, kZeroLimits, &parsed));
+
+    // 4. Special setup parameter bounds & no-corruption clamping (0x0021ae10 / 0x0021aff8).
+    uint8_t setting[0x1a];
+    memset(setting, 0, sizeof(setting));
+    setting[1] = 1;       // IF BW min 1, max 15
+    setting[2] = 0;       // High-Cut static (inverted): 0..-12 displayed (byte 0..12)
+    setting[3] = 0;       // High-Cut dynamic: table index 0..10
+    setting[4] = 0;       // Soft mute: 0..20 step 2
+    setting[5] = 0xd8;    // -40 signed int8
+    setting[6] = 6;       // -3dB limiter: 6..20 step 1
+    setting[7] = 80;      // AGC starting point: 80..110 step 2
+    setting[8] = 20;      // Mono/Stereo transition: 20..40 step 2
+    setting[10] = 5;      // Mono/Stereo blending u16 LE [10..11]: 5..30 step 1
+    setting[11] = 0;
+    setting[12] = 50;     // Q-Level List in: 50..80 step 5
+    setting[13] = 20;     // Q-Level List out: 20..60 step 5
+    setting[14] = 7;      // AM acceptance clamps 7 -> 6 on dec
+    setting[15] = 0;      // Noise blanker: 0..100 step 5
+    setting[17] = 50;     // De-emphasis 50 <-> 75
+    uint8_t off_idx = 0;
+    // Param 1: IF BW
+    CHECK(!EtmSpecialSetupStep(setting, 1, false, &off_idx));
+    CHECK_EQ(setting[1], 1);
+    CHECK(EtmSpecialSetupStep(setting, 1, true, &off_idx));
+    CHECK_EQ(setting[1], 2);
+    setting[1] = 15;
+    CHECK(!EtmSpecialSetupStep(setting, 1, true, &off_idx));
+    // Param 2: High-Cut static (inverted: inc decrements byte toward 0, dec increments toward 12)
+    CHECK(!EtmSpecialSetupStep(setting, 2, true, &off_idx));
+    CHECK_EQ(setting[2], 0);
+    CHECK(EtmSpecialSetupStep(setting, 2, false, &off_idx));
+    CHECK_EQ(setting[2], 1);
+    setting[2] = 12;
+    CHECK(!EtmSpecialSetupStep(setting, 2, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 2, true, &off_idx));
+    CHECK_EQ(setting[2], 11);
+    // Param 3: High-Cut dynamic (tracks off_station_idx 0..10)
+    CHECK(!EtmSpecialSetupStep(setting, 3, true, 0));
+    CHECK(!EtmSpecialSetupStep(setting, 3, false, &off_idx));
+    CHECK_EQ(off_idx, 0);
+    CHECK(EtmSpecialSetupStep(setting, 3, true, &off_idx));
+    CHECK_EQ(off_idx, 1);
+    CHECK_EQ(setting[3], 1);
+    off_idx = 10;
+    CHECK(!EtmSpecialSetupStep(setting, 3, true, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 3, false, &off_idx));
+    CHECK_EQ(off_idx, 9);
+    CHECK_EQ(setting[3], 9);
+    // Param 4: Soft mute 0..20 step 2
+    CHECK(!EtmSpecialSetupStep(setting, 4, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 4, true, &off_idx));
+    CHECK_EQ(setting[4], 2);
+    setting[4] = 20;
+    CHECK(!EtmSpecialSetupStep(setting, 4, true, &off_idx));
+    // Param 5: Off station noise -40..-10 step 2
+    CHECK(!EtmSpecialSetupStep(setting, 5, false, &off_idx));
+    CHECK_EQ(static_cast<int8_t>(setting[5]), -40);
+    CHECK(EtmSpecialSetupStep(setting, 5, true, &off_idx));
+    CHECK_EQ(static_cast<int8_t>(setting[5]), -38);
+    setting[5] = 0xf6; // -10
+    CHECK(!EtmSpecialSetupStep(setting, 5, true, &off_idx));
+    // Param 6: -3dB limiter 6..20 step 1
+    CHECK(!EtmSpecialSetupStep(setting, 6, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 6, true, &off_idx));
+    CHECK_EQ(setting[6], 7);
+    setting[6] = 20;
+    CHECK(!EtmSpecialSetupStep(setting, 6, true, &off_idx));
+    // Param 7: AGC starting point 80..110 step 2
+    CHECK(!EtmSpecialSetupStep(setting, 7, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 7, true, &off_idx));
+    CHECK_EQ(setting[7], 82);
+    setting[7] = 110;
+    CHECK(!EtmSpecialSetupStep(setting, 7, true, &off_idx));
+    // Param 8: Mono/Stereo transition 20..40 step 2
+    CHECK(!EtmSpecialSetupStep(setting, 8, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 8, true, &off_idx));
+    CHECK_EQ(setting[8], 22);
+    setting[8] = 40;
+    CHECK(!EtmSpecialSetupStep(setting, 8, true, &off_idx));
+    // Param 9: Mono/Stereo blending u16 LE [10..11], 5..30 step 1
+    CHECK(!EtmSpecialSetupStep(setting, 9, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 9, true, &off_idx));
+    CHECK_EQ(setting[10], 6);
+    CHECK_EQ(setting[11], 0);
+    setting[10] = 30; setting[11] = 0;
+    CHECK(!EtmSpecialSetupStep(setting, 9, true, &off_idx));
+    // Param 10: Q-Level List in 50..80 step 5
+    CHECK(!EtmSpecialSetupStep(setting, 10, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 10, true, &off_idx));
+    CHECK_EQ(setting[12], 55);
+    setting[12] = 80;
+    CHECK(!EtmSpecialSetupStep(setting, 10, true, &off_idx));
+    // Param 11: Q-Level List out 20..60 step 5
+    CHECK(!EtmSpecialSetupStep(setting, 11, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 11, true, &off_idx));
+    CHECK_EQ(setting[13], 25);
+    setting[13] = 60;
+    CHECK(!EtmSpecialSetupStep(setting, 11, true, &off_idx));
+    // Param 12: AM acceptance 6..32 step 2 (clamps 7->6, 31->32)
+    CHECK(EtmSpecialSetupStep(setting, 12, false, &off_idx));
+    CHECK_EQ(setting[14], 6);
+    CHECK(!EtmSpecialSetupStep(setting, 12, false, &off_idx));
+    CHECK_EQ(setting[14], 6);
+    setting[14] = 31;
+    CHECK(EtmSpecialSetupStep(setting, 12, true, &off_idx));
+    CHECK_EQ(setting[14], 32);
+    CHECK(!EtmSpecialSetupStep(setting, 12, true, &off_idx));
+    // Param 13: Noise blanker 0..100 step 5
+    CHECK(!EtmSpecialSetupStep(setting, 13, false, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 13, true, &off_idx));
+    CHECK_EQ(setting[15], 5);
+    setting[15] = 100;
+    CHECK(!EtmSpecialSetupStep(setting, 13, true, &off_idx));
+    // Param 14: De-emphasis 50 <-> 75
+    CHECK(EtmSpecialSetupStep(setting, 14, true, &off_idx));
+    CHECK_EQ(setting[17], 75);
+    CHECK(!EtmSpecialSetupStep(setting, 14, true, &off_idx));
+    CHECK(EtmSpecialSetupStep(setting, 14, false, &off_idx));
+    CHECK_EQ(setting[17], 50);
+
+    // 5. Adjust value (0x4b) bounds, step, and cancel-without-write safety (0x00224a10 / 0x00224b5c).
+    uint8_t orig[0x1a];
+    memset(orig, 0xaa, sizeof(orig));
+    uint8_t work[0x1a];
+    memcpy(work, orig, sizeof(work));
+    EtmAdjustSpec spec = {};
+    // Type 0: bytes [18..19] u16 LE, 0..255 step 5 (incl. non-multiple clamping).
+    work[18] = 0; work[19] = 0;
+    CHECK(EtmAdjustLoadSpec(0, work, &spec));
+    CHECK_EQ(spec.min_val, 0);
+    CHECK_EQ(spec.max_val, 255);
+    CHECK_EQ(spec.step, 5);
+    CHECK_EQ(spec.value, 0);
+    CHECK(!EtmAdjustApplyStep(0, &spec, false, work));
+    CHECK_EQ(spec.value, 0);
+    CHECK(EtmAdjustApplyStep(0, &spec, true, work));
+    CHECK_EQ(spec.value, 5);
+    CHECK_EQ(work[18], 5);
+    CHECK_EQ(work[19], 0);
+    work[18] = 253; work[19] = 0;
+    CHECK(EtmAdjustLoadSpec(0, work, &spec));
+    CHECK(EtmAdjustApplyStep(0, &spec, true, work));
+    CHECK_EQ(spec.value, 255);
+    CHECK_EQ(work[18], 255);
+    CHECK_EQ(work[19], 0);
+    CHECK(!EtmAdjustApplyStep(0, &spec, true, work));
+    // Unrelated bytes remain untouched.
+    CHECK_EQ(work[0], 0xaa);
+    CHECK_EQ(work[25], 0xaa);
+    // Type 1: bytes [20..21] u16 LE, 250..750 step 50.
+    work[20] = 0xee; work[21] = 0x02; // 750
+    CHECK(EtmAdjustLoadSpec(1, work, &spec));
+    CHECK_EQ(spec.value, 750);
+    CHECK(!EtmAdjustApplyStep(1, &spec, true, work));
+    CHECK(EtmAdjustApplyStep(1, &spec, false, work));
+    CHECK_EQ(spec.value, 700);
+    // Type 2: byte [22], 3..10 step 1.
+    work[22] = 3;
+    CHECK(EtmAdjustLoadSpec(2, work, &spec));
+    CHECK_EQ(spec.min_val, 3);
+    CHECK_EQ(spec.max_val, 10);
+    CHECK_EQ(spec.step, 1);
+    CHECK(!EtmAdjustApplyStep(2, &spec, false, work));
+    CHECK(EtmAdjustApplyStep(2, &spec, true, work));
+    CHECK_EQ(work[22], 4);
+    work[22] = 10;
+    CHECK(EtmAdjustLoadSpec(2, work, &spec));
+    CHECK(!EtmAdjustApplyStep(2, &spec, true, work));
+    // Type 3: byte [23], 5..15 step 1.
+    work[23] = 5;
+    CHECK(EtmAdjustLoadSpec(3, work, &spec));
+    CHECK_EQ(spec.min_val, 5);
+    CHECK_EQ(spec.max_val, 15);
+    CHECK_EQ(spec.step, 1);
+    CHECK(!EtmAdjustApplyStep(3, &spec, false, work));
+    CHECK(EtmAdjustApplyStep(3, &spec, true, work));
+    CHECK_EQ(work[23], 6);
+    work[23] = 15;
+    CHECK(EtmAdjustLoadSpec(3, work, &spec));
+    CHECK(!EtmAdjustApplyStep(3, &spec, true, work));
+    // Type 4: byte [24], 5..15 step 1.
+    work[24] = 5;
+    CHECK(EtmAdjustLoadSpec(4, work, &spec));
+    CHECK_EQ(spec.min_val, 5);
+    CHECK_EQ(spec.max_val, 15);
+    CHECK_EQ(spec.step, 1);
+    CHECK(!EtmAdjustApplyStep(4, &spec, false, work));
+    CHECK(EtmAdjustApplyStep(4, &spec, true, work));
+    CHECK_EQ(work[24], 6);
+    work[24] = 15;
+    CHECK(EtmAdjustLoadSpec(4, work, &spec));
+    CHECK(!EtmAdjustApplyStep(4, &spec, true, work));
+    // Type 5: brightness 1..100 step 1, never touches setting block.
+    memcpy(work, orig, sizeof(work));
+    CHECK(EtmAdjustLoadSpec(5, work, &spec));
+    spec.value = 100;
+    CHECK(!EtmAdjustApplyStep(5, &spec, true, work));
+    CHECK(EtmAdjustApplyStep(5, &spec, false, work));
+    CHECK_EQ(spec.value, 99);
+    CHECK_EQ(memcmp(work, orig, sizeof(orig)), 0);
+
+    // 6. Radio monitor formatting helpers (0x00214bb0): unsigned CO, ANT, bounded IB.
+    CHECK_EQ(EtmRadioMonitorCo(48, 48), 2);
+    CHECK_EQ(EtmRadioMonitorCo(240, 240), 10);
+    CHECK_EQ(strcmp(EtmRadioMonitorAnt(1), "S"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorAnt(2), "S"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorAnt(4), "A"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorAnt(3), "O"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorAnt(0), "O"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorIb(true, 0), "--"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorIb(true, 15), "13.6"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorIb(true, 255), "--"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorIb(false, 0), "55"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorIb(false, 15), "314"), 0);
+    CHECK_EQ(strcmp(EtmRadioMonitorIb(false, 255), "55"), 0);
+
+    // 7. VAMFMProxy ETM command wire format (0x30 band, 0x31 query, 0x65 freq).
+    uint8_t cmd_buf[5 + 0x1a];
+    CHECK_EQ(EtmBuildItem32Frame(work, cmd_buf), 31);
+    CHECK_EQ(cmd_buf[0], 0x8f);
+    CHECK_EQ(cmd_buf[1], 0x22);
+    CHECK_EQ(cmd_buf[2], 0x00);
+    CHECK_EQ(cmd_buf[3], 0x1b);
+    CHECK_EQ(cmd_buf[4], 0x32);
+    CHECK_EQ(memcmp(cmd_buf + 5, work, 0x1a), 0);
+    const AmfmCmd c30 = AmfmCmdBand(1);
+    CHECK_EQ(c30.len, 6);
+    CHECK_EQ(c30.b[4], 0x30);
+    CHECK_EQ(c30.b[5], 1);
+    const AmfmCmd c31 = AmfmCmdBandQuery31();
+    CHECK_EQ(c31.len, 5);
+    CHECK_EQ(c31.b[4], 0x31);
+    const AmfmCmd c65 = AmfmCmdSetFrequency(9550);
+    CHECK_EQ(c65.len, 7);
+    CHECK_EQ(c65.b[4], 0x65);
+    CHECK_EQ(c65.b[5], 0x25);
+    CHECK_EQ(c65.b[6], 0x4e);
+}
+
+static void test_etm_hw_power_spellers() {
+    // 1. All 9 Phase 3h Task 6 screens registered.
+    const uint8_t screens[9] = {0x34, 0x35, 0x36, 0x37, 0x38, 0x42, 0x43, 0x44, 0x46};
+    for (unsigned i = 0; i < sizeof(screens); ++i) {
+        CHECK(ScreenHasPhase2Page(screens[i]));
+    }
+
+    // 2. Power speller (0x44) numeric validation (1..3600, 1..30, 1..120, 1..120).
+    uint16_t pv = 0xffff;
+    CHECK(EtmValidatePowerSpellerValue(1, "1", &pv)); CHECK_EQ(pv, 1);
+    CHECK(EtmValidatePowerSpellerValue(1, "3600", &pv)); CHECK_EQ(pv, 3600);
+    CHECK(!EtmValidatePowerSpellerValue(1, "0", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, "3601", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, "12345", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, "", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, "12.5", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, "-5", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, "12a", &pv));
+
+    CHECK(EtmValidatePowerSpellerValue(2, "1", &pv)); CHECK_EQ(pv, 1);
+    CHECK(EtmValidatePowerSpellerValue(2, "30", &pv)); CHECK_EQ(pv, 30);
+    CHECK(!EtmValidatePowerSpellerValue(2, "0", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(2, "31", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(2, "1000", &pv));
+
+    CHECK(EtmValidatePowerSpellerValue(3, "1", &pv)); CHECK_EQ(pv, 1);
+    CHECK(EtmValidatePowerSpellerValue(3, "120", &pv)); CHECK_EQ(pv, 120);
+    CHECK(!EtmValidatePowerSpellerValue(3, "0", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(3, "121", &pv));
+
+    CHECK(EtmValidatePowerSpellerValue(4, "1", &pv)); CHECK_EQ(pv, 1);
+    CHECK(EtmValidatePowerSpellerValue(4, "120", &pv)); CHECK_EQ(pv, 120);
+    CHECK(!EtmValidatePowerSpellerValue(4, "0", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(4, "121", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(0, "10", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(5, "10", &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, 0, &pv));
+    CHECK(!EtmValidatePowerSpellerValue(1, "10", 0));
+
+    // 3. Exact stock VMF 0x8f:0x27 power-timer set/get frames.
+    uint8_t pbuf[7];
+    memset(pbuf, 0, sizeof(pbuf));
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(1, 0x012c, pbuf), 7);
+    const uint8_t exp_set1[7] = {0x8f, 0x27, 0x00, 0x03, 0x0b, 0x01, 0x2c};
+    CHECK_EQ(memcmp(pbuf, exp_set1, 7), 0);
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(1, 3601, pbuf), 0);
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(1, 0, pbuf), 0);
+
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(2, 15, pbuf), 6);
+    const uint8_t exp_set2[6] = {0x8f, 0x27, 0x00, 0x02, 0x15, 15};
+    CHECK_EQ(memcmp(pbuf, exp_set2, 6), 0);
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(2, 31, pbuf), 0);
+
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(3, 60, pbuf), 6);
+    const uint8_t exp_set3[6] = {0x8f, 0x27, 0x00, 0x02, 0x17, 60};
+    CHECK_EQ(memcmp(pbuf, exp_set3, 6), 0);
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(3, 121, pbuf), 0);
+
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(4, 45, pbuf), 6);
+    const uint8_t exp_set4[6] = {0x8f, 0x27, 0x00, 0x02, 0x0c, 45};
+    CHECK_EQ(memcmp(pbuf, exp_set4, 6), 0);
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(4, 121, pbuf), 0);
+    CHECK_EQ(EtmBuildPowerTimerSetFrame(5, 1, pbuf), 0);
+
+    uint8_t gbuf[5];
+    CHECK_EQ(EtmBuildPowerTimerGetFrame(1, gbuf), 5); CHECK_EQ(gbuf[4], 0x0e);
+    CHECK_EQ(EtmBuildPowerTimerGetFrame(2, gbuf), 5); CHECK_EQ(gbuf[4], 0x16);
+    CHECK_EQ(EtmBuildPowerTimerGetFrame(3, gbuf), 5); CHECK_EQ(gbuf[4], 0x18);
+    CHECK_EQ(EtmBuildPowerTimerGetFrame(4, gbuf), 5); CHECK_EQ(gbuf[4], 0x0f);
+    CHECK_EQ(EtmBuildPowerTimerGetFrame(0, gbuf), 0);
+
+    // 4. Drive-level speller (0x42) allows only {0, 1, 2, 4, 8, 16}.
+    uint8_t dl = 0xff;
+    const uint8_t valid_dl[6] = {0, 1, 2, 4, 8, 16};
+    const char* valid_dl_s[6] = {"0", "1", "2", "4", "8", "16"};
+    for (int i = 0; i < 6; ++i) {
+        CHECK(EtmValidateDriveLevel(valid_dl_s[i], &dl));
+        CHECK_EQ(dl, valid_dl[i]);
+    }
+    const char* bad_dl[9] = {"", "3", "5", "6", "15", "17", "32", "-1", "016"};
+    for (int i = 0; i < 9; ++i) {
+        CHECK(!EtmValidateDriveLevel(bad_dl[i], &dl));
+    }
+    CHECK(!EtmValidateDriveLevel(0, &dl));
+    CHECK(!EtmValidateDriveLevel("4", 0));
+
+    uint8_t aa_buf[14];
+    CHECK_EQ(EtmBuildAaOptionFrame(1, 0, 8, aa_buf), 14);
+    const uint8_t exp_aa[14] = {0x8c, 0x01, 0x00, 0x0a, 0x72, 0x61, 0x00, 0x00, 0x00, 0x00, 0x03, 1, 0, 8};
+    CHECK_EQ(memcmp(aa_buf, exp_aa, 14), 0);
+
+    // 5. Hardware time formatting (0x00245c40): all 4 (f0, f1) modes.
+    char tbuf[32];
+    EtmFormatHardwareTime(0, 0, 2026, 12, 29, 9, 5, 3, tbuf);
+    CHECK_EQ(strcmp(tbuf, ""), 0);
+    EtmFormatHardwareTime(0, 1, 2026, 12, 29, 9, 5, 3, tbuf);
+    CHECK_EQ(strcmp(tbuf, "09:05:03"), 0);
+    EtmFormatHardwareTime(1, 0, 2026, 12, 29, 9, 5, 3, tbuf);
+    CHECK_EQ(strcmp(tbuf, "2026/12/29"), 0);
+    EtmFormatHardwareTime(1, 1, 2026, 12, 29, 9, 5, 3, tbuf);
+    CHECK_EQ(strcmp(tbuf, "09:05 /29.12.2026"), 0);
+
+    // 6. SD picture filename filter (0x00228b34).
+    CHECK(EtmIsPictureFilename("a.bmp"));
+    CHECK(EtmIsPictureFilename("A.BMP"));
+    CHECK(EtmIsPictureFilename("a.png"));
+    CHECK(EtmIsPictureFilename("A.PNG"));
+    CHECK(EtmIsPictureFilename("a.jpg"));
+    CHECK(EtmIsPictureFilename("A.JPG"));
+    CHECK(EtmIsPictureFilename("a.jpeg"));
+    CHECK(EtmIsPictureFilename("A.JPEG"));
+    CHECK(!EtmIsPictureFilename("a.gif"));
+    CHECK(!EtmIsPictureFilename("a.bmp.txt"));
+    CHECK(!EtmIsPictureFilename(""));
+    CHECK(!EtmIsPictureFilename(0));
+
+    // 7. Touch coordinate readout formatting (0x0022b9cc).
+    char cbuf[24];
+    EtmFormatTouchCoord('X', 320, cbuf);
+    CHECK_EQ(strcmp(cbuf, "X: 320"), 0);
+    EtmFormatTouchCoord('Y', 210, cbuf);
+    CHECK_EQ(strcmp(cbuf, "Y: 210"), 0);
+    EtmFormatTouchCoord('X', 0, cbuf);
+    CHECK_EQ(strcmp(cbuf, "X: 0"), 0);
+}
+
+static void test_etm_bt_car_media_data() {
+    // 1. All 10 Task 7 screens are registered as Phase 2/3 pages.
+    const uint8_t kScreens[10] = {0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x3a, 0x3b, 0x40, 0x41, 0x45};
+    for (unsigned i = 0; i < 10; ++i) {
+        CHECK(ScreenHasPhase2Page(kScreens[i]));
+    }
+
+    // 2. Car speed & battery formatting (0x0023cc20).
+    char buf[24] = {};
+    EtmFormatCarSpeed(8500, buf);
+    CHECK_EQ(strcmp(buf, "85 km/h"), 0);
+    EtmFormatCarSpeed(99, buf);
+    CHECK_EQ(strcmp(buf, "0 km/h"), 0);
+    EtmFormatCarBattery(124, buf);
+    CHECK_EQ(strcmp(buf, "12.4 V"), 0);
+    EtmFormatCarBattery(0, buf);
+    CHECK_EQ(strcmp(buf, "0.0 V"), 0);
+
+    // 3. Media monitor strings (0x0023edb8; stock typo "Unreadble" preserved).
+    CHECK_EQ(strcmp(EtmMediaTypeName(0), "Unknown"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(1), "CDDA"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(2), "CD ROM"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(3), "File System"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(4), "RCP"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(5), "Empty"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(6), "Unreadble"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(7), "Loading"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(8), "Reloading"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(9), "Unsupport"), 0);
+    CHECK_EQ(strcmp(EtmMediaTypeName(10), "Unknown"), 0);
+
+    CHECK_EQ(strcmp(EtmMediaCategoryName(1), "Audio"), 0);
+    CHECK_EQ(strcmp(EtmMediaCategoryName(0), "Unknown"), 0);
+
+    CHECK_EQ(strcmp(EtmMediaErrorName(0), "Unknown"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(1), "No playable files"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(2), "Busy"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(3), "Error"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(4), "Playing"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(5), "Empty"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(6), "Unreadable"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(7), "Copy protected"), 0);
+    CHECK_EQ(strcmp(EtmMediaErrorName(8), "Unknown"), 0);
+
+    // 4. Media file info codecs, channels & BE16 record decode (0x00240c90, 0x000d9360).
+    CHECK_EQ(strcmp(EtmMediaCodecName(0), "CDDA"), 0);
+    CHECK_EQ(strcmp(EtmMediaCodecName(1), "MP3"), 0);
+    CHECK_EQ(strcmp(EtmMediaCodecName(2), "WMA"), 0);
+    CHECK_EQ(strcmp(EtmMediaCodecName(3), "AAC"), 0);
+    CHECK_EQ(strcmp(EtmMediaCodecName(4), "WAVE"), 0);
+    CHECK_EQ(strcmp(EtmMediaCodecName(5), "OGG"), 0);
+    CHECK_EQ(strcmp(EtmMediaCodecName(6), "Unknown"), 0);
+
+    CHECK_EQ(strcmp(EtmMediaChannelName(0), "MONO"), 0);
+    CHECK_EQ(strcmp(EtmMediaChannelName(1), "STEREO"), 0);
+    CHECK_EQ(strcmp(EtmMediaChannelName(2), "Unknown"), 0);
+
+    const uint8_t raw_rec[7] = {2, 1, 0xac, 0x44, 0x01, 0x40, 1};
+    uint8_t dev = 0, codec = 0, ch = 0;
+    uint16_t sr = 0, br = 0;
+    EtmDecodeMediaRecord(raw_rec, &dev, &codec, &sr, &br, &ch);
+    CHECK_EQ(dev, 2);
+    CHECK_EQ(codec, 1);
+    CHECK_EQ(sr, 44100);
+    CHECK_EQ(br, 320);
+    CHECK_EQ(ch, 1);
+}
+
+static void test_etm_projection_diag_screens() {
+    // Task 8: ETM projection diagnostic screens 0x29, 0x32, 0x33, 0x3c.
+    CHECK_EQ(EtmSoftwareTargetScreen(6), 0x3c);
+    CHECK_EQ(EtmSoftwareTargetScreen(7), 0x32);
+    CHECK_EQ(EtmSoftwareTargetScreen(8), 0x29);
+    CHECK(ScreenHasPhase2Page(0x29));
+    CHECK(ScreenHasPhase2Page(0x32));
+    CHECK(ScreenHasPhase2Page(0x33));
+    CHECK(ScreenHasPhase2Page(0x3c));
+
+    char bits[6];
+    EtmFormatAaDriveLevelBits(0, bits);
+    CHECK_EQ(strcmp(bits, "00000"), 0);
+    EtmFormatAaDriveLevelBits(1, bits);
+    CHECK_EQ(strcmp(bits, "00001"), 0);
+    EtmFormatAaDriveLevelBits(2, bits);
+    CHECK_EQ(strcmp(bits, "00010"), 0);
+    EtmFormatAaDriveLevelBits(4, bits);
+    CHECK_EQ(strcmp(bits, "00100"), 0);
+    EtmFormatAaDriveLevelBits(8, bits);
+    CHECK_EQ(strcmp(bits, "01000"), 0);
+    EtmFormatAaDriveLevelBits(16, bits);
+    CHECK_EQ(strcmp(bits, "10000"), 0);
+    EtmFormatAaDriveLevelBits(0x1f, bits);
+    CHECK_EQ(strcmp(bits, "11111"), 0);
+
+    CHECK_EQ(strcmp(EtmMirrorLinkCertName(0), "CCC_DAP"), 0);
+    CHECK_EQ(strcmp(EtmMirrorLinkCertName(1), "CTS_DAB"), 0);
+    CHECK_EQ(strcmp(EtmMirrorLinkCertName(2), ""), 0);
+
+    CHECK(!EtmMirrorLinkShowOptions(0));
+    CHECK(EtmMirrorLinkShowOptions(1));
+    CHECK(EtmMirrorLinkShowOptions(2));
+    CHECK(!EtmMirrorLinkShowOptions(3));
+
+    CHECK_EQ(EtmProjectionThemeColor(1, 0), 0xffe6be00u);
+    CHECK_EQ(EtmProjectionThemeColor(2, 1), 0xffd88000u);
+    CHECK_EQ(EtmProjectionThemeColor(2, 0), 0xff1e5affu);
+}
+
 int main() {
     RUN_TEST(test_power_decoders);
     RUN_TEST(test_appconnect_pss_decoder);
@@ -2283,5 +3535,13 @@ int main() {
     RUN_TEST(test_system_popup_triggers);
     RUN_TEST(test_safecode_lock_gate);
     RUN_TEST(test_car_fpa_tpms_popups);
+    RUN_TEST(test_service_etm_diag_proxies);
+    RUN_TEST(test_swdl_state_and_bounds);
+    RUN_TEST(test_eol_diag_display_test_state);
+    RUN_TEST(test_etm_main_version_audio);
+    RUN_TEST(test_etm_tuner_range_and_vmf);
+    RUN_TEST(test_etm_hw_power_spellers);
+    RUN_TEST(test_etm_bt_car_media_data);
+    RUN_TEST(test_etm_projection_diag_screens);
     return test_summary();
 }

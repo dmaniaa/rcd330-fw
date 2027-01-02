@@ -76,7 +76,7 @@ void vpopupmanager::startBTEnableEngine() {
     VBTProxy* bt = VBTProxy::Instance();
     const BtState state = bt->GetState();
     const int region = VAppConnectProxy::Instance()->GetRegionMode();
-    // TODO(phase3h): query VCarPlayProxy active state (0x0032d164) once ported.
+    // TODO(phase3i): query VCarPlayProxy active state (0x0032d164) once ported.
     const BtEnableDecision decision = BtDecideEnableEngine(
         state.powered, state.Connected(kBtProfileHfp) != 0, region, false);
     VDisplayProxy* display = VDisplayProxy::Instance();

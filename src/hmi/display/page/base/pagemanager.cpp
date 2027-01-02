@@ -28,6 +28,55 @@
 #include "display/page/system_time_calendar/vsystem_dateadjust.h"
 #include "display/page/system_setup/vsystemsetup_internalversioninforpage.h"
 #include "display/page/system_setup/vsystemsetup_copyrightspage.h"
+#include "display/page/service/vservice_data.h"
+#include "display/page/service/vservice_fmam_monitors_main.h"
+#include "display/page/service/vservice_mode_fmam_selectrelease_main.h"
+#include "display/page/service/vservice_swdl_allshow.h"
+#include "display/page/service/vservice_swdl_download_progress.h"
+#include "display/page/service/vservice_swdl_main.h"
+#include "display/page/service/vservice_swdl_reboot.h"
+#include "display/page/diag/vdiag_displaytest.h"
+#include "display/page/diag/vdiag_mqb_display_test.h"
+#include "display/page/eol_test/veol_test.h"
+#include "display/page/eol_test/veol_touch_panel_test.h"
+#include "display/page/etm/vetmaudiofw.h"
+#include "display/page/etm/vetmaudiomanage.h"
+#include "display/page/etm/vetmaudiovolume.h"
+#include "display/page/etm/vetmadjustvalue.h"
+#include "display/page/etm/vetmdrivelevelspeller.h"
+#include "display/page/etm/vetmhardwaremain.h"
+#include "display/page/etm/vetmhmilookfeelpage.h"
+#include "display/page/etm/vetmhmipicviewerpage.h"
+#include "display/page/etm/vetmhwmicrophone.h"
+#include "display/page/etm/vetmhwpartspage.h"
+#include "display/page/etm/vetmmain.h"
+#include "display/page/etm/vetmpowermanage.h"
+#include "display/page/etm/vetmpowerspeller.h"
+#include "display/page/etm/vetmradiomonitor.h"
+#include "display/page/etm/vetmsoftware.h"
+#include "display/page/etm/vetmsoundsetting.h"
+#include "display/page/etm/vetmtouchscreentest.h"
+#include "display/page/etm/vetmtunermonitor.h"
+#include "display/page/etm/vetmtunersetupmain.h"
+#include "display/page/etm/vetmtunerspecialsetup.h"
+#include "display/page/etm/vetmtunerspeller.h"
+#include "display/page/etm/vetmtunertimerinfo.h"
+#include "display/page/etm/vetmversionhmi.h"
+#include "display/page/etm/vetmversionmain.h"
+#include "display/page/etm/vetmbtdeviceinfo.h"
+#include "display/page/etm/vetmbtdevicespage.h"
+#include "display/page/etm/vetmbterrorlogpage.h"
+#include "display/page/etm/vetmcardiagmainpage.h"
+#include "display/page/etm/vetmcarmucodepage.h"
+#include "display/page/etm/vetmmediafileinfo.h"
+#include "display/page/etm/vetmmediamonitor.h"
+#include "display/page/etm/vetmswbtmainpage.h"
+#include "display/page/etm/vetmswcarmainpage.h"
+#include "display/page/etm/vetmswtelmainpage.h"
+#include "display/page/etm/vetmandroidautomain.h"
+#include "display/page/etm/vetmcarplay.h"
+#include "display/page/etm/vetmdevicespreferencestatus.h"
+#include "display/page/etm/vetmirrorlinkmain.h"
 #include "display/page/car/vcar_climate.h"
 #include "display/page/car/vcar_driveassistant.h"
 #include "display/page/car/vcar_fsg_operate.h"
@@ -183,6 +232,7 @@
 #include "display/page/system_setup/vsystempopup_alert_system_ops_errorpage.h"
 #include "display/page/system_setup/vsystempopup_alert_system_speller_disclaimer_1.h"
 #include "display/page/system_setup/vsystempopup_alert_system_speller_disclaimer_2.h"
+#include "display/controls/controlbase/vcursorlogic.h"
 #include "control_logic/subsystem/audio/vaudioproxy.h"
 #include "control_logic/subsystem/bt/vbtproxy.h"
 #include "service/osal/osal_api.h"
@@ -426,6 +476,54 @@ VPageManager::VPageManager()
     hmi_wrapper_igdt_set_screen_key_handler(0xdc, VTempDoNotForgetPhonePop::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0xd4, VProgressBTServReqPop::IgdtKeyHandler);
     hmi_wrapper_igdt_set_screen_key_handler(0xd7, VProgressWaitingPop::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe0, VService_FMAMMonitorsMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe1, VService_ModeFMAMSelectreleaseMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe2, VService_SWDLAllShowPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe3, VService_SWDLDownloadProgressPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe4, VService_SWDLMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0xe5, VService_SWDLRebootPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x25, vdiag_displaytest::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x59, vdiag_mqb_displaytest::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x27, VEol_TestPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x28, VEolTouchPanelTestPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x39, VETMMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x4e, VETMVersionMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x4d, VETMVersionHMIPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x3e, VETMSoftwarePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x2a, VETMAudioFwPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x2b, VETMAudioManagePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x2c, VETMAudioVolumePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x3f, VETMSoundSettingPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x3d, VETMRadioMonitorPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x47, VETMTunerMonitorPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x48, VETMTunerSpellerPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x49, VETMTunerSetupMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x4a, VETMTunerSpecialSetupPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x4b, VETMAdjustValuerPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x4c, VETMTunerTimerInfoPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x34, VETMHardwareMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x35, VETMHwMicrophonePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x36, VETMHardwarePartsPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x37, VETMHmiLookFeelPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x38, VETMHmiPicViewPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x42, VETMDriveLevelSpellerPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x43, VETMPowerManagerPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x44, VETMPowerSpellerPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x46, VETMTouchScreenTestPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x2d, VETMBtDeviceInfoPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x2e, VETMBtDevicesPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x2f, VETMBtErrorLogPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x30, VETMCarDiagMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x31, VETMCarMuCodePage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x3a, VETMMediaFileInfoPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x3b, VETMMediaMonitorPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x40, VETMSwBtMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x41, VETMSwCarMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x45, VETMSwTelMainPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x29, VETMAndroidAutoMain::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x32, VETMCarPlay::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x33, VETMDevicesPreferenceStatusPage::IgdtKeyHandler);
+    hmi_wrapper_igdt_set_screen_key_handler(0x3c, VETMMirrorLink_Main::IgdtKeyHandler);
     // TODO(phase3x): stock has a key handler for almost every screen; each
     // page's plan registers its own. Already-ported screens without theirs:
     // 0x03 AppConnectInfo (0x00345a58) and 0x04 AppNoConn (0x0033a58c);
@@ -1143,6 +1241,165 @@ void VPageManager::ShowPage(uint8_t scr_id) {
         if (FindPage(scr_id)) return;
         page = new VKeypad_TextSpellerSetupPage();
         break;
+    case 0xe0:
+        page = new VService_FMAMMonitorsMainPage();
+        break;
+    case 0xe1: {
+        VService_ModeFMAMSelectreleaseMainPage* existing_service =
+            dynamic_cast<VService_ModeFMAMSelectreleaseMainPage*>(FindPage(0xe1));
+        STDPlusLogicalControlLibrary::VCursorLogic::Instance()->ClearCursor(true);
+        if (existing_service && existing_service->GetTitleType() == 0 &&
+            VServiceData::Instance()->GetShowPageMode() != 2) {
+            return;
+        }
+        page = new VService_ModeFMAMSelectreleaseMainPage();
+        break;
+    }
+    case 0xe2:
+        for (int i = 0; i < kLayerCount; ++i) {
+            if (m_layers[i].scr_id == 0xe2) reuse = true;
+        }
+        if (!reuse) page = new VService_SWDLAllShowPage();
+        break;
+    case 0xe3:
+        page = new VService_SWDLDownloadProgressPage();
+        break;
+    case 0xe4:
+        for (int i = 0; i < kLayerCount; ++i) {
+            if (m_layers[i].scr_id == 0xe4) reuse = true;
+        }
+        if (!reuse) page = new VService_SWDLMainPage();
+        break;
+    case 0xe5:
+        page = new VService_SWDLRebootPage();
+        break;
+    case 0x25:
+        page = new vdiag_displaytest();
+        break;
+    case 0x59:
+        page = new vdiag_mqb_displaytest();
+        break;
+    case 0x27:
+        if (HasScreenEntry(0x27)) return;
+        page = new VEol_TestPage();
+        break;
+    case 0x28:
+        page = new VEolTouchPanelTestPage();
+        break;
+    case 0x39:
+        page = new VETMMainPage();
+        break;
+    case 0x4e:
+        page = new VETMVersionMainPage();
+        break;
+    case 0x4d:
+        page = new VETMVersionHMIPage();
+        break;
+    case 0x3e:
+        page = new VETMSoftwarePage();
+        break;
+    case 0x2a:
+        page = new VETMAudioFwPage();
+        break;
+    case 0x2b:
+        page = new VETMAudioManagePage();
+        break;
+    case 0x2c:
+        page = new VETMAudioVolumePage();
+        break;
+    case 0x3f:
+        page = new VETMSoundSettingPage();
+        break;
+    case 0x3d:
+        page = new VETMRadioMonitorPage();
+        break;
+    case 0x47:
+        page = new VETMTunerMonitorPage();
+        break;
+    case 0x48:
+        page = new VETMTunerSpellerPage();
+        break;
+    case 0x49:
+        page = new VETMTunerSetupMainPage();
+        break;
+    case 0x4a:
+        page = new VETMTunerSpecialSetupPage();
+        break;
+    case 0x4b:
+        page = new VETMAdjustValuerPage();
+        break;
+    case 0x4c:
+        page = new VETMTunerTimerInfoPage();
+        break;
+    case 0x34:
+        page = new VETMHardwareMainPage();
+        break;
+    case 0x35:
+        page = new VETMHwMicrophonePage();
+        break;
+    case 0x36:
+        page = new VETMHardwarePartsPage();
+        break;
+    case 0x37:
+        page = new VETMHmiLookFeelPage();
+        break;
+    case 0x38:
+        page = new VETMHmiPicViewPage();
+        break;
+    case 0x42:
+        page = new VETMDriveLevelSpellerPage();
+        break;
+    case 0x43:
+        page = new VETMPowerManagerPage();
+        break;
+    case 0x44:
+        page = new VETMPowerSpellerPage();
+        break;
+    case 0x46:
+        page = new VETMTouchScreenTestPage();
+        break;
+    case 0x2d:
+        page = new VETMBtDeviceInfoPage();
+        break;
+    case 0x2e:
+        page = new VETMBtDevicesPage();
+        break;
+    case 0x2f:
+        page = new VETMBtErrorLogPage();
+        break;
+    case 0x30:
+        page = new VETMCarDiagMainPage();
+        break;
+    case 0x31:
+        page = new VETMCarMuCodePage();
+        break;
+    case 0x3a:
+        page = new VETMMediaFileInfoPage();
+        break;
+    case 0x3b:
+        page = new VETMMediaMonitorPage();
+        break;
+    case 0x40:
+        page = new VETMSwBtMainPage();
+        break;
+    case 0x41:
+        page = new VETMSwCarMainPage();
+        break;
+    case 0x45:
+        page = new VETMSwTelMainPage();
+        break;
+    case 0x29:
+        page = new VETMAndroidAutoMain();
+        break;
+    case 0x32:
+        page = new VETMCarPlay();
+        break;
+    case 0x33:
+        page = new VETMDevicesPreferenceStatusPage();
+        break;
+    case 0x3c:
+        page = new VETMMirrorLink_Main();
+        break;
     default:
         // A screen in kPhase2PageScreens without a case here is a bug.
         log_simple("ERROR", " ==== HMI ==== ERROR: VPageManager::ShowPage: no page class for phase-2 screen %d",
@@ -1152,6 +1409,15 @@ void VPageManager::ShowPage(uint8_t scr_id) {
 
     VBasePage* existing = FindPage(scr_id);
     if (reuse && existing) {
+        if (scr_id == 0xe2) {
+            if (VService_SWDLAllShowPage* swdl = dynamic_cast<VService_SWDLAllShowPage*>(existing)) {
+                swdl->RefreshOnReuse();
+            }
+        } else if (scr_id == 0xe4) {
+            if (VService_SWDLMainPage* swdl = dynamic_cast<VService_SWDLMainPage*>(existing)) {
+                swdl->RefreshOnReuse();
+            }
+        }
         if (!hmi_wrapper_igdt_is_page_shown(scr_id)) ShowIgdtScreen(scr_id);
         return;
     }

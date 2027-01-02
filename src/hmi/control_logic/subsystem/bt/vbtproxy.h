@@ -39,10 +39,24 @@ public:
     bool SendCommand(const BtCommand& command);
     void RequestPairedDevices();
     bool StartSearch();
+    bool StopSearch();                                     // 0x000c0ea0
     void ResetAudioCmdComplete();
     bool ConfirmPair(bool accept);
     bool RequestConnect(uint8_t device_id, uint16_t profile);
     bool SetBTAudioEnabled(uint8_t enable);
+    void onSetEtmAuthBlockCmd(uint8_t enable);
+    void onGetEtmErrorLogCmd();                            // 0x000c6050
+    uint8_t GetEtmAuthBlock() const;                       // 0x000c61c0
+    uint8_t GetBTPairedDeviceNum() const;                  // 0x000c2b08
+    uint8_t GetBTPhoneConnectDevname(char out[100]) const; // 0x000c23e4
+    uint8_t GetConnectedProfileCount() const;              // 0x000c5d48
+    QString GetOperatorString() const;                     // 0x000c5e1c
+    uint8_t GetBtBattery() const;                          // 0x000c2fd8
+    void GetRawCall1(uint8_t out[0xf8]) const;             // 0x000c5cd0
+    uint32_t GetConnectedServices() const;                 // 0x000c2adc
+    int GetPairedList(BtDevice out[5]) const;              // 0x000c3494
+    bool IsPairedDeviceConnected(int index) const;         // 0x000c4760
+    bool IsAvrcpConnected() const;                         // 0x000c61d0
     void OnSetBTOnCmd();                                   // 0x000bf9c8
     void OnSetBTOffCmd();                                  // 0x000bfa64
     void OnBTDisConnectCmd(uint8_t dev_id, uint16_t service, uint8_t reason); // 0x000bfcc0
@@ -130,7 +144,7 @@ private:
     bool m_conn_user_abort;
     bool m_rejecting_call;
     bool m_accepting_call;
-    // TODO(phase3h): update from BT PIN-request notification (stock IsPinCodeRequired).
+    // TODO(phase4): update from BT PIN-request notification (stock IsPinCodeRequired).
     bool m_pin_required;
     bool m_serv_req_valid;
     uint8_t m_serv_req_addr[8];
@@ -142,6 +156,11 @@ private:
     OverwriteReq m_overwrite_req;
     OverwriteReq m_overwrite_active;
     bool m_overwrite_pending;
+    uint8_t m_etm_auth_block;     // +0xad91 (default 1 in 0x000bea40)
+    uint8_t m_hf_service;         // +0x2c75 (0x1f/0x20 sub 0x23)
+    char m_operator_name[0x82];   // +0x2bf3 (0x1f/0x20 sub 0x24)
+    bool m_roaming;               // +0x2dac (0x1f/0x20 sub 0x26)
+    uint8_t m_raw_call1[0xf8];    // +0x86d0 (0x1f/0x20 sub 0x09)
 };
 
 #endif

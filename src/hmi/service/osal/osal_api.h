@@ -23,6 +23,13 @@ void printlog(int level, const char *tag, const char *file, const char *func, in
 // with 0x); def_value when the file, section or key is missing.
 long ini_getl(const char *section, const char *key, long def_value, const char *filename);
 
+// OptLogGet (libOSAL 0x00019d68): copies 0x1010c-byte optlog struct; 0 on success.
+int OptLogGet(void *out_buf);
+
+// FileExist (libOSAL 0x0001a9f8): finds a file matching substr inside dir,
+// writing the full path (up to 256 bytes) to out_path; 1 found, 0 missing, -1 error.
+int FileExist(const char *substr, const char *dir, char *out_path);
+
 #ifdef __cplusplus
 }
 #endif

@@ -34,7 +34,8 @@ VBAPProxy* g_bapProxy = 0;
 } // namespace
 
 // 0x000af434 VBAPProxy::VBAPProxy
-VBAPProxy::VBAPProxy() : m_car(), m_savedTrip(0), m_persAction(0), m_persTargetUser(1), m_env_p0(0), m_env_p6(0), m_country_valid(0), m_country(0), m_keys_enabled(false), m_logged(false), m_bapStopped(true), m_bapAckRetries(0), m_fsgChanged(false) {
+VBAPProxy::VBAPProxy() : m_car(), m_savedTrip(0), m_persAction(0), m_persTargetUser(1), m_env_p0(0), m_env_p6(0), m_cl_s(0), m_cl_15(0), m_cl_58(0), m_cl_58d(0), m_cl_58s(0), m_country_valid(0), m_country(0), m_keys_enabled(false), m_logged(false), m_bapStopped(true), m_bapAckRetries(0), m_fsgChanged(false), m_eolTestType(0), m_eolLcdStyle(0), m_eolPattern(0), m_eolGestureMode(0), m_apsActive(0) {
+    memset(m_date, 0, sizeof(m_date));
     m_batteryWarn.warn1 = 0;
     m_batteryWarn.warn2 = 0;
     m_batteryWarn.last_ign = 0;
@@ -1374,8 +1375,31 @@ void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
         if (VDisplayTask* task = VDisplayTask::Instance()) task->PostBapMsg(grp, sub, data, len);
         return;
     }
-    if (grp == 0x7b && (sub == 6 || sub == 11 || sub == 12)) {
-        if (sub == 6 && len >= 3 && (data[2] == 1 || data[2] == 2)) m_keys_enabled = data[2] == 1;
+    if (grp == 0x7b && (sub == 6 || sub == 8 || sub == 11 || sub == 12)) {
+        if (sub == 6) {
+            if (len >= 3 && (data[2] == 1 || data[2] == 2)) m_keys_enabled = data[2] == 1;
+            BapEolAction act = {};
+            if (DecodeBapEolCmd(sub, data, len, &act) && act.push_screen_28) {
+                VDisplayProxy::Instance()->PushPage(0x28);
+            }
+        } else if (sub == 8) {
+            BapEolAction act = {};
+            if (DecodeBapEolCmd(sub, data, len, &act)) {
+                {
+                    QMutexLocker lock(&m_statusLock);
+                    if (act.update_eol_type) m_eolTestType = act.eol_type;
+                    if (act.update_lcd_style) m_eolLcdStyle = act.lcd_style;
+                    if (act.update_pattern) m_eolPattern = act.pattern;
+                    if (act.update_gesture) m_eolGestureMode = act.gesture;
+                }
+                if (act.send_resp) OnSetBAPEolResponse(act.resp_type, act.resp_ok);
+                VDisplayProxy* disp = VDisplayProxy::Instance();
+                if (act.close_screen_27) disp->RemovePage(0x27);
+                else if (act.push_screen_27) disp->PushPage(0x27);
+                if (VDisplayTask* task = VDisplayTask::Instance()) task->PostBapMsg(grp, sub, data, len);
+                return;
+            }
+        }
         VControlTask* control = VControlTask::Instance();
         if (control) control->BAPsubsystemNotifyMsg(sub, data, len);
         return;
@@ -1399,23 +1423,49 @@ void VBAPProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uin
         if (VDisplayTask* task = VDisplayTask::Instance()) task->PostBapMsg(grp, sub, data, len);
         return;
     }
+    if (grp == kGrpBapEnv && sub == 2 && len >= 1) {
+        {
+            QMutexLocker lock(&m_statusLock);
+            m_apsActive = data[0];
+        }
+        if (VDisplayTask* task = VDisplayTask::Instance()) task->PostBapMsg(grp, sub, data, len);
+        return;
+    }
+    if (grp == kGrpBapEnv && sub == 3 && len >= 3) {
+        {
+            QMutexLocker lock(&m_statusLock);
+            m_cl_s = data[0];
+            m_cl_15 = data[1];
+            m_cl_58 = data[2];
+        }
+        if (VDisplayTask* task = VDisplayTask::Instance()) task->PostBapMsg(grp, sub, data, len);
+        return;
+    }
     if (grp == kGrpBapEnv && sub == kEnvStatus) {
         BapExtTemp env = GetEnvStatus();
         if (!DecodeBapEnvStatus(data, len, &env)) {
             log_simple("INFO", " ==== HMI ==== INFO: VBAPProxy: drop short 0xa2:0x05 (len %u)\n", len);
             return;
         }
-        if (VPowerProxy::Instance()->GetPlatformType() != 1) {
+        const uint8_t platform = VPowerProxy::Instance()->GetPlatformType();
+        if (platform != 1) {
             // Stock marks the temperature invalid (0xff) only on platform 1;
             // the others store pData[3..4] at +0x234/+0x235 instead.
             env.invalid = false;
         }
-        QMutexLocker lock(&m_statusLock);
-        m_env = env;
-        m_env_p0 = data[0];
-        m_env_p6 = data[6];
+        {
+            QMutexLocker lock(&m_statusLock);
+            m_env = env;
+            m_env_p0 = data[0];
+            m_env_p6 = data[6];
+            if (platform != 1) {
+                m_cl_58d = data[3];
+                m_cl_58s = data[4];
+            }
+        }
         // TODO(phase3): night-mode changes go to CarPlay (0x0032ea34),
         // Android Auto (0x00384f00) and MirrorLink (0x000dd560).
+        if (VDisplayTask* task = VDisplayTask::Instance()) task->PostBapMsg(grp, sub, data, len);
         return;
     }
     if (grp == kGrpBapEnv && sub == kCarInfo && len >= 2) {
@@ -1507,4 +1557,81 @@ void VBAPProxy::SetSystemBatteryLowWarningOnOff(uint8_t warn1, uint8_t warn2) {
 
 void VBAPProxy::RefreshBatteryLowWarning() {
     SetSystemBatteryLowWarningOnOff(m_batteryWarn.warn1, m_batteryWarn.warn2);
+}
+
+// 0x000b21b4 VBAPProxy::GetEolTestType
+uint8_t VBAPProxy::GetEolTestType() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_eolTestType;
+}
+
+// 0x000b21bc VBAPProxy::GetEolLcdStyle
+uint8_t VBAPProxy::GetEolLcdStyle() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_eolLcdStyle;
+}
+
+// 0x000b21c4 VBAPProxy::GetEolPattern
+uint8_t VBAPProxy::GetEolPattern() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_eolPattern;
+}
+
+// 0x000b21cc VBAPProxy::GetEolGestureMode
+uint8_t VBAPProxy::GetEolGestureMode() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_eolGestureMode;
+}
+
+// 0x000b21d4 VBAPProxy::OnSetBAPEolResponse
+void VBAPProxy::OnSetBAPEolResponse(uint8_t type, uint8_t ok) {
+    uint8_t msg[6] = {};
+    BuildBapEolResponse(type, ok, msg);
+    log_simple("INFO", " ==== HMI ==== INFO: VBAPProxy::OnSetBAPEolResponse");
+    printlog(3, "INFO", "control_logic/subsystem/bap/vbapproxy.cpp", "OnSetBAPEolResponse", 0x16c3,
+             " ==== HMI ==== INFO: VBAPProxy::OnSetBAPEolResponse");
+    SendVmfMsg(msg, sizeof(msg));
+}
+
+// 0x000b1f0c VBAPProxy::GetClS
+uint8_t VBAPProxy::GetClS() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_cl_s;
+}
+
+// 0x000b1f14 VBAPProxy::GetCl15
+uint8_t VBAPProxy::GetCl15() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_cl_15;
+}
+
+// 0x000b1f1c VBAPProxy::GetCl58
+uint8_t VBAPProxy::GetCl58() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_cl_58;
+}
+
+// 0x000b1f24 VBAPProxy::GetCl58d
+uint8_t VBAPProxy::GetCl58d() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_cl_58d;
+}
+
+// 0x000b1f2c VBAPProxy::GetCl58s
+uint8_t VBAPProxy::GetCl58s() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_cl_58s;
+}
+
+// 0x000b1f34 VBAPProxy::GetLightSensor
+uint8_t VBAPProxy::GetLightSensor() const {
+    QMutexLocker lock(&m_statusLock);
+    return m_env_p0;
+}
+
+// 0x000b1fb8 VBAPProxy::GetDate
+void VBAPProxy::GetDate(uint8_t out[7]) const {
+    if (!out) return;
+    QMutexLocker lock(&m_statusLock);
+    memcpy(out, m_date, sizeof(m_date));
 }

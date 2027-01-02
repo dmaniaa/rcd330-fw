@@ -357,6 +357,12 @@ void VAudioProxy::onSetRVCOffNotify() {
     SendVmfMsg(msg, sizeof(msg));
 }
 
+// 0x00049694 VAudioProxy::onGetMicLevelCmd
+void VAudioProxy::onGetMicLevelCmd(uint8_t enable) {
+    const uint8_t msg[7] = {0x3e, 0x00, 0x00, 0x03, 0x14, 0x3f, enable};
+    SendVmfMsg(msg, sizeof(msg));
+}
+
 // 0x00049f24 VAudioProxy::RecieveVmfMsg
 void VAudioProxy::RecieveVmfMsg(uint8_t grp, uint8_t sub, const uint8_t* data, uint16_t len) {
     if (!data || !len) return;

@@ -1749,7 +1749,7 @@ void VMediaBrwPage::OnReceiveMsg(const DISPLAY_MSG& msg) {
         return;
     }
     if (msg.type != kDisplayMsgMedia) {
-        // TODO(phase3h): the VIP HMI-in (type 3) branch.
+        // TODO(phase3i): the VIP HMI-in (type 3, 0x74:0x01:0x82) branch checking VAppConnectProxy.
         return;
     }
     if (msg.grp != 0x2a) return;
